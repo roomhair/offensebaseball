@@ -1,6 +1,6 @@
 // ヘッドレス検証：node tools/sim.js
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
-require('../src/data.js'); require('../src/engine.js'); require('../src/season.js');
+require('../src/data.js'); require('../src/engine.js'); require('../src/pitching.js'); require('../src/season.js'); require('../src/scout.js');
 const BB = globalThis.BB;
 function teamMatch(strUs, strThem, n) {
   const agg = BB.emptyStats(); let runsUs = 0, runsThem = 0, wins = 0, innings = 0, E = 0;
@@ -74,11 +74,15 @@ if (mode === 'human') {
       if (BB.battingSide(m) !== 'us') { BB.autoPA(m); continue; }
       const p = BB.genPitch(m);
       const dist = Math.max(Math.abs(p.zx), Math.abs(p.zy));
-      let swing = p.inZone ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dist < 1.3 ? 0.35 : 0.1);
-      BB.userPitch(m, p, swing ? { act: 'swing', err: BB.gauss() * sd } : { act: 'take' });
+      // フォークは見かけの軌道（ストライク）に釣られやすい。変化球は球速差でタイミングがずれやすい
+      const fooled = p.type === 'フォーク' && Math.random() < 0.6;
+      let swing = (p.inZone || fooled) ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dist < 1.3 ? 0.35 : 0.1);
+      const extra = p.type === 'ストレート' ? 0 : (Math.random() < 0.5 ? (p.dur - (560 + (150 - BB.pitOf(BB.defense(m).pitcher).v) * 11)) * 0.5 : 0);
+      BB.userPitch(m, p, swing ? { act: 'swing', err: BB.gauss() * sd - extra } : { act: 'take' });
     }
   }
   for (const [a, b] of [[50, 50], [40, 40], [60, 60], [50, 60]]) {
+    let fk = { n: 0, sw: 0, miss: 0, inplay: 0, hit: 0 };
     const agg = BB.emptyStats(); let ru = 0, rt = 0, w = 0; const n = 300;
     for (let i = 0; i < n; i++) {
       const A = BB.genTeam('A', 'x', a), B = BB.genTeam('B', 'x', b);
@@ -87,5 +91,29 @@ if (mode === 'human') {
     }
     const c = BB.calc(agg);
     console.log(`human sd${sd} us${a} vs ${b}: R ${(ru/n).toFixed(2)}-${(rt/n).toFixed(2)} win ${(w/n*100).toFixed(0)}% AVG ${BB.fmt3(c.avg)} OBP ${BB.fmt3(c.obp)} SLG ${BB.fmt3(c.slg)} K% ${(agg.SO/agg.PA*100).toFixed(1)} BB% ${((agg.BB+agg.HBP)/agg.PA*100).toFixed(1)} HR/G ${(agg.HR/n).toFixed(2)} pitches/PA ${'-'}`);
+  }
+}
+if (mode === 'velo') {
+  const bands = [[0, 110], [110, 120], [120, 130], [130, 135], [135, 140], [140, 145], [145, 150], [150, 155], [155, 200]];
+  function hist(vs) { return bands.map(([a, b]) => `${a}-${b - 1}:${(vs.filter(v => v >= a && v < b).length / vs.length * 100).toFixed(1)}%`).join(' '); }
+  for (const [label, lo, hi] of [['弱小(26-34)', 26, 34], ['県平均(35-42)', 35, 42], ['県強豪(52-58)', 52, 58], ['全国平均(46-54)', 46, 54], ['全国強豪(58-64)', 58, 64]]) {
+    const vs = [], byGrade = { 1: [], 2: [], 3: [] };
+    for (let i = 0; i < 3000; i++) { const t = BB.genTeam('x', 'x', BB.ri(lo, hi)); const pe = t.lineup.find(e => e.pos === '投'); const p = t.players.find(q => q.id === pe.pid); vs.push(p.pit.v); }
+    for (const g of [1, 2, 3]) for (let i = 0; i < 1500; i++) { const p = BB.genPlayer({ grade: g, pos: '投', base: BB.ri(lo, hi) + 6, spread: 8, year: 2026 }); byGrade[g].push(p.pit.v); }
+    const mean = a => (a.reduce((s, x) => s + x, 0) / a.length).toFixed(1);
+    console.log(`${label}: 平均${mean(vs)} 最高${Math.max(...vs)} | 学年別平均 1年${mean(byGrade[1])} 2年${mean(byGrade[2])} 3年${mean(byGrade[3])}\n  ${hist(vs)}`);
+  }
+  // 変化球の球速・個性
+  const types = {}; let fastSl = 0, slowCv = 0, nP = 0;
+  for (let i = 0; i < 4000; i++) { const p = BB.genPlayer({ grade: 3, pos: '投', base: BB.ri(30, 66), spread: 8, year: 2026 }); nP++;
+    for (const x of p.pit.ps) { (types[x.t] = types[x.t] || []).push(p.pit.v * x.r); if (x.note === '高速スライダー') fastSl++; if (x.note === 'スローカーブ') slowCv++; } }
+  for (const t in types) { const a = types[t]; console.log(`${t}: 平均${(a.reduce((s, x) => s + x, 0) / a.length).toFixed(1)}km/h 範囲${Math.min(...a).toFixed(0)}-${Math.max(...a).toFixed(0)}`); }
+  console.log(`高速スライダー ${(fastSl / nP * 100).toFixed(1)}% スローカーブ ${(slowCv / nP * 100).toFixed(1)}% （投手あたり）`);
+  // 世代No.1投手（20年分）
+  const S = BB.newGame('テスト高校', '神奈川');
+  for (let y = 0; y < 20; y++) {
+    const a = BB.makeAces(S);
+    const f = h => { const x = a[h]; const pit = x.pit; return `${x.title} ${x.name}(${x.school}・${x.grade}年) ${pit.v}km/h 制球${pit.c} ${pit.ps.map(q => (q.note || q.t) + Math.round(pit.v * q.r) + '/キレ' + q.k).join(',')}`; };
+    if (y < 8) console.log(2026 + y, f('R'), '|', f('L'));
   }
 }

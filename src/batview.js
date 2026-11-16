@@ -176,8 +176,9 @@
     return BB.wait(windupMs).then(function () {
       if (!self.running) return;
       self.pitcherPose = 'throw';
-      var rel = proj(-2, 55, 6.2);
-      var tx = ZC[0] + pitch.zx * ZW, ty = ZC[1] - pitch.zy * ZH;
+      var rel = proj(pitch.hand === 'L' ? 2 : -2, 55, 6.2);
+      var mv = pitch.mv || { dx: 0, dy: 0, start: 1, pow: 1 };
+      var ax0 = pitch.ax != null ? pitch.ax : pitch.zx, ay0 = pitch.ay != null ? pitch.ay : pitch.zy;
       var f0 = rel[2];
       var t0 = performance.now(), tArr = t0 + pitch.dur;
       if (onRelease) onRelease(tArr);
@@ -188,8 +189,11 @@
         var depth = 55 * (1 - tt);
         var f = CAM / (depth + CAM);
         var k = (f - f0) / (1 - f0);
-        var late = 1 - Math.pow(Math.min(1, tt), 3);
-        var ax = tx - pitch.brk * ZW * late, ay = ty - pitch.drop * ZH * late;
+        // 変化：start以降に pow 乗で効いてくる（フォークは終盤に急落）
+        var g = tt <= mv.start ? 0 : Math.pow(Math.min(1.25, (tt - mv.start) / (1 - mv.start)), mv.pow);
+        var zxNow = ax0 + mv.dx * g, zyNow = ay0 + mv.dy * g;
+        var tx = ZC[0] + zxNow * ZW, ty = ZC[1] - zyNow * ZH;
+        var ax = tx, ay = ty;
         self.ball = { x: rel[0] + (ax - rel[0]) * k, y: rel[1] + (ay - rel[1]) * k, r: 1.6 + 4.2 * Math.max(0, k), front: t > 0.97 };
         if (t > 0.35) self.pitcherPose = 'stand';
       }).then(function () { self.ball = null; self.pitcherPose = 'stand'; return tArr; });

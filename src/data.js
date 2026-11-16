@@ -42,6 +42,7 @@
 
   // パワプロ準拠のランク境界（S:90-100 A:80-89 B:70-79 C:60-69 D:50-59 E:40-49 F:20-39 G:1-19）
   BB.rank = function (v) {
+    if (v >= 101) return 'SS';
     if (v >= 90) return 'S';
     if (v >= 80) return 'A';
     if (v >= 70) return 'B';

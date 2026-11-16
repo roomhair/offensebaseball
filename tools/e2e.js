@@ -31,6 +31,8 @@ const shotDir = process.argv[2] || '/tmp';
   await click('[data-act="modal-back"]'); await click('[data-act="modal-back"]');
   // 練習試合
   await click('[data-act="play-practice"]');
+  await shot('04b_preview');
+  await click('[data-act="start-match"]');
   await page.waitForTimeout(500);
   // ページ内で自動打撃：投球到達の瞬間に「打つ」、走者がいれば盗塁、時々バント
   const playLog = await page.evaluate(() => new Promise(res => {
@@ -63,7 +65,8 @@ const shotDir = process.argv[2] || '/tmp';
   await shot('06_result');
   await click('[data-act="go-growth"]');
   await shot('07_growth');
-  await click('[data-act="go-home"]');
+  if (await page.$('[data-act="go-awaken"]')) { await click('[data-act="go-awaken"]'); await shot('07b_awaken'); }
+  await click('[data-act="go-next"]');
   await click('[data-act="enter-tournament"]');
   await shot('08_bracket');
   // 大会をAPIで進める（UIの結果画面も経由）
@@ -72,9 +75,13 @@ const shotDir = process.argv[2] || '/tmp';
     if (ph !== 'pref' && ph !== 'nat') break;
     await page.evaluate(ph => { BB.go('bracket', { stage: ph }); }, ph);
     await click(`[data-act="play-tourney"][data-stage="${ph}"]`);
+    await click('[data-act="start-match"]');
     await page.evaluate(() => { const S = BB.getState(); BB.UI.fv && BB.UI.fv.destroy(); BB.simWhole(S.match, 'smart'); BB.go('match'); });
     await page.waitForSelector('[data-act="m-result"]', { timeout: 20000 });
     await click('[data-act="m-result"]');
+    await click('[data-act="go-growth"]');
+    if (await page.$('[data-act="go-awaken"]')) { await click('[data-act="go-awaken"]'); await shot('07b_awaken'); }
+    await click('[data-act="go-next"]');
   }
   await shot('09_last_result');
   await page.evaluate(() => BB.go('tourneyEnd'));
@@ -109,6 +116,19 @@ const shotDir = process.argv[2] || '/tmp';
   for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
   await click('[data-act="go-records"]');
   await shot('16_records');
+  // 天才・覚醒・世代No.1の表示確認（テスト用に状態を作る）
+  await page.evaluate(() => {
+    const S = BB.getState(); const p = S.players[0]; BB.makeGenius(p, 'meet'); p.meet = 105; BB.autosave(S);
+    S.season.lastGrowth = { label: 'テスト', official: true, growth: [], awaken: [{ pid: p.id, name: p.name, pos: p.pos, ups: [{ k: 'meet', before: 92, after: 105 }, { k: 'speed', before: 60, after: 74 }] }] };
+    BB.go('awaken');
+  });
+  await page.waitForTimeout(900);
+  await shot('18_awaken_forced');
+  await page.evaluate(() => BB.go('home'));
+  await shot('19_home_genius');
+  await page.evaluate(() => { const S = BB.getState(); BB.showPlayer(S.players[0].id); });
+  await shot('19b_genius_detail');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
   // スマホ幅
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => BB.go('home'));

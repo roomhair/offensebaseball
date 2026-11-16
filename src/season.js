@@ -36,6 +36,7 @@
 
   BB.startSeason = function (S) {
     S.season = { year: S.year, practice: null, games: [], pref: null, nat: null, result: null, growth: null, newcomers: null };
+    BB.makeAces(S);
     S.phase = 'preseason';
   };
 
@@ -90,7 +91,9 @@
     var r0 = [];
     for (var k = 0; k < 32; k += 2) r0.push({ a: k, b: k + 1, w: null, sa: null, sb: null });
     rounds.push(r0);
-    return { stage: stage, teams: teams, rounds: rounds, round: 0, alive: true, champion: false, usIdx: pos };
+    var T = { stage: stage, teams: teams, rounds: rounds, round: 0, alive: true, champion: false, usIdx: pos };
+    BB.placeAces(S, T, stage);
+    return T;
   };
 
   function teamStr(t) { return t.str; }
@@ -155,7 +158,7 @@
     } else {
       var T = S.season[kind];
       var t = BB.currentOpponent(T);
-      if (!t.roster) t.roster = BB.genTeam(t.name, t.pref, t.str);
+      if (!t.roster) { t.roster = BB.genTeam(t.name, t.pref, t.str); BB.attachAce(S, t); }
       opp = t.roster;
       round = T.round;
       label = (kind === 'pref' ? '県予選 ' : '全国大会 ') + BB.ROUND_NAMES[T.round];
@@ -190,8 +193,14 @@
     };
     S.season.games.push(rec);
     var out = { rec: rec };
+    out.growth = BB.applyGrowth(S, m, m.kind !== 'practice');
+    out.awaken = BB.rollAwakening(S, m);
+    S.season.lastGrowth = { label: m.label, opp: m.them.name, official: m.kind !== 'practice', growth: out.growth, awaken: out.awaken };
+    if (out.awaken.length) {
+      S.awakenLog = S.awakenLog || [];
+      out.awaken.forEach(function (a) { S.awakenLog.push({ year: S.year, label: m.label, pid: a.pid, name: a.name, ups: a.ups }); });
+    }
     if (m.kind === 'practice') {
-      out.growth = BB.applyGrowth(S, m);
       S.season.practice = rec;
       S.season.growth = out.growth;
       S.phase = 'summer';
@@ -240,32 +249,44 @@
   // ---------- 練習試合による成長 ----------
   // 打撃結果ごとの成長量（数値の上限100、弾道は4）
   BB.GROWTH_RULES = [
-    { key: '1B', label: '単打', gain: { meet: 3 } },
-    { key: '2B', label: '二塁打', gain: { meet: 3, power: 3, speed: 2 } },
-    { key: '3B', label: '三塁打', gain: { meet: 3, power: 2, speed: 4 } },
-    { key: 'HR', label: '本塁打', gain: { power: 5, meet: 2, traj: 1 } },
+    { key: '1B', label: '単打', gain: { meet: 2 } },
+    { key: '2B', label: '二塁打', gain: { meet: 2, power: 2, speed: 1 } },
+    { key: '3B', label: '三塁打', gain: { meet: 2, power: 1, speed: 3 } },
+    { key: 'HR', label: '本塁打', gain: { power: 4, meet: 1, traj: 1 } },
     { key: 'BB', label: '四死球', gain: { meet: 1 } },
-    { key: 'SB', label: '盗塁成功', gain: { speed: 3 } },
+    { key: 'SB', label: '盗塁成功', gain: { speed: 2 } },
     { key: 'SH', label: '犠打', gain: { meet: 1 } },
     { key: 'SF', label: '犠飛', gain: { power: 2 } }
   ];
-  BB.applyGrowth = function (S, m) {
+  BB.DEF_GROWTH_RULES = [
+    { key: 'GP', label: '好守備', gain: { field: 2, catch: 1 } },
+    { key: 'PO4', label: 'アウト処理（4つごと）', gain: { catch: 1 } },
+    { key: 'CSK', label: '盗塁刺', gain: { arm: 2 } }
+  ];
+  // official=true のとき公式戦（成長判定：各成長ポイントが確率で発生）
+  BB.applyGrowth = function (S, m, official) {
     var by = BB.byId(S), res = [];
     m.us.lineup.forEach(function (e) {
       var p = by[e.pid]; if (!p) return;
       var b = m.box[e.pid];
-      var counts = { '1B': b.H - b.D - b.T - b.HR, '2B': b.D, '3B': b.T, HR: b.HR, BB: b.BB + b.HBP, SB: b.SB, SH: b.SH, SF: b.SF };
+      var db = (m.dbox && m.dbox[e.pid]) || { PO: 0, GP: 0, E: 0, CSK: 0 };
+      var counts = { '1B': b.H - b.D - b.T - b.HR, '2B': b.D, '3B': b.T, HR: b.HR, BB: b.BB + b.HBP, SB: b.SB, SH: b.SH, SF: b.SF, GP: db.GP, PO4: Math.floor(db.PO / 4), CSK: db.CSK };
       var before = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { before[k] = p[k]; });
       var reasons = [];
-      BB.GROWTH_RULES.forEach(function (rule) {
+      BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES).forEach(function (rule) {
         var n = counts[rule.key] || 0; if (!n) return;
         var parts = [];
         for (var k in rule.gain) {
           var g = rule.gain[k] * n; if (!g) continue;
-          if (k !== 'traj') g = Math.max(1, Math.round(g * (BB.POT_MULT[p.pot] || 1)));
-          parts.push(BB.STAT_LABEL[k] + '+' + g);
-          if (k === 'traj') p.traj = Math.min(4, p.traj + g);
-          else p[k] = Math.min(100, p[k] + g);
+          if (official) { var gg = 0; for (var i = 0; i < g; i++) if (chance(BB.OFFICIAL_GROWTH)) gg++; g = gg; if (!g) continue; }
+          if (k !== 'traj') {
+            g = Math.max(1, Math.round(g * (BB.POT_MULT[p.pot] || 1) * (p.genius === k ? BB.GENIUS_MULT : 1)));
+          } else if (official && !chance(0.5)) continue; // 公式戦の弾道は判定
+          var cap = k === 'traj' ? 4 : BB.statCap(p, k);
+          var nv = p[k] >= cap ? p[k] : Math.min(cap, p[k] + g);
+          if (nv === p[k]) continue;
+          parts.push(BB.STAT_LABEL[k] + '+' + (nv - p[k]) + (p.genius === k ? '（天才）' : ''));
+          p[k] = nv;
         }
         if (parts.length) reasons.push({ label: rule.label, n: n, text: parts.join(' ') });
       });
@@ -295,24 +316,20 @@
     return { ability: Math.round(ab * 10) / 10, stat: Math.round(statBonus * 10) / 10, team: team, total: Math.round(total * 10) / 10 };
   };
   BB.evalLabel = function (t) {
-    if (t >= 80) return '超高校級';
-    if (t >= 74) return 'ドラフト上位候補';
-    if (t >= 69) return 'プロ注目';
-    if (t >= 64) return '有望株';
+    if (t >= 88) return '超高校級';
+    if (t >= 81) return 'ドラフト上位候補';
+    if (t >= 75) return 'プロ注目';
+    if (t >= 68) return '有望株';
     if (t >= 58) return '主力級';
     if (t >= 50) return 'レギュラー級';
     return '控え';
   };
+  BB.DRAFT_LINE = [88, 84, 81, 78.5, 76.5, 74.5, 71]; // ドラフト1位〜6位・育成の評価ライン（調整用）
   BB.DRAFT_LABEL = ['ドラフト1位', 'ドラフト2位', 'ドラフト3位', 'ドラフト4位', 'ドラフト5位', 'ドラフト6位', '育成ドラフト'];
   function draftRankFor(total) {
     var t = total + BB.gauss() * 2.2;
-    if (t >= 80) return 1;
-    if (t >= 76) return 2;
-    if (t >= 73) return 3;
-    if (t >= 70.5) return 4;
-    if (t >= 68.5) return 5;
-    if (t >= 66.5) return 6;
-    if (t >= 63) return 7; // 育成
+    var D = BB.DRAFT_LINE;
+    for (var i = 0; i < D.length; i++) if (t >= D[i]) return i + 1; // 7 = 育成
     return 0;
   }
 
@@ -336,7 +353,7 @@
       var snapshot = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { snapshot[k] = p[k]; });
       var base = {
         id: p.id, name: p.name, pos: p.pos, bats: p.bats, throws: p.throws, school: S.school, gradYear: S.year,
-        enrollYear: p.enrollYear, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
+        enrollYear: p.enrollYear, genius: p.genius || null, title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
       };
       if (x.rank) {
         var team;
@@ -344,7 +361,7 @@
         team = BB.pick(choices.length ? choices : BB.PRO_TEAMS); teamsUsed[team + x.rank] = 1;
         var pro = Object.assign({}, base, {
           draftYear: S.year, draftRank: x.rank, draftLabel: BB.DRAFT_LABEL[x.rank - 1], draftTeam: team,
-          team: team, teamHistory: [{ year: S.year + 1, team: team }], ability: JSON.parse(JSON.stringify(snapshot)),
+          team: team, teamHistory: [{ year: S.year + 1, team: team }], ability: BB.proEntryAbility(snapshot),
           potential: p.potential, birthYear: S.year - 18, ikusei: x.rank === 7, status: x.rank === 7 ? '育成' : '現役',
           seasons: [], retireYear: null, zeroYears: 0
         });
@@ -394,6 +411,7 @@
     var nc = picks.map(function (pos) {
       var star = chance(0.1);
       var p = BB.genPlayer({ grade: 1, pos: pos, base: 44 + (star ? 14 : 0), spread: 9, year: S.year, school: S.school, used: S.usedNames });
+      if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
       S.players.push(p);
       return p;
     });
@@ -406,6 +424,8 @@
   };
 
   // ---------- プロ野球シーズン生成 ----------
+  // プロ入り時：高校での100超えはプロの水準では100として扱う（プロでの伸び次第）
+  BB.proEntryAbility = function (snap) { var a = JSON.parse(JSON.stringify(snap)); BB.STAT_KEYS.forEach(function (k) { a[k] = Math.min(100, a[k]); }); return a; };
   function proBat(a) { return a.meet * 0.45 + a.power * 0.4 + a.speed * 0.15 + (a.traj - 2) * 3; }
   BB.proBat = proBat;
   function developPro(pro, age) {
@@ -422,7 +442,8 @@
       if (k === 'speed' && age >= 28) d -= 1.2;
       if (k === 'power' && age >= 24 && age <= 30) d += 0.6;
       d += BB.gauss() * 1.6;
-      a[k] = Math.round(clamp(a[k] + d, 10, 100));
+      var capP = pro.genius === k ? 110 : 100;
+      a[k] = Math.round(clamp(a[k] + d, 10, Math.max(capP, a[k])));
     });
     if (a.traj < 4 && a.power >= 75 && chance(0.25)) a.traj++;
     if (a.traj > 1 && age >= 34 && chance(0.2)) a.traj--;
@@ -536,9 +557,15 @@
   // 古いセーブデータの補正
   BB.migrate = function (S) {
     if (!S) return S;
-    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); }
+    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p && !p.pit) p.pit = BB.genPitching(p); }
     (S.players || []).forEach(fix);
-    if (S.match) { S.match.us.players.forEach(fix); S.match.them.players.forEach(fix); }
+    if (S.match) {
+      var by = BB.byId(S);
+      S.match.us.players.forEach(function (p) { var o = by[p.id]; if (o) { if (!p.pot) p.pot = o.pot; if (!p.pit) p.pit = o.pit; } fix(p); });
+      S.match.them.players.forEach(fix);
+      if (!S.match.dbox) S.match.dbox = {};
+    }
+    if (S.season && !S.season.aces) BB.makeAces(S);
     return S;
   };
   // ---------- セーブ ----------

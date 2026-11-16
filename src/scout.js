@@ -1,0 +1,111 @@
+/* 世代No.1投手の選出・対戦相手の紹介文 */
+(function (BB) {
+  'use strict';
+  var clamp = BB.clamp, chance = BB.chance, pick = BB.pick;
+
+  // ---------- 世代No.1右腕・左腕 ----------
+  BB.makeAces = function (S) {
+    var used = {}; used[S.school] = 1;
+    var cands = [];
+    for (var i = 0; i < 40; i++) {
+      var str = clamp(Math.round(57 + BB.gauss() * 5), 46, 70);
+      var school = BB.schoolName(used), pref = chance(0.12) ? S.pref : pick(BB.PREFS);
+      var p = BB.genPlayer({ grade: chance(0.25) ? 2 : 3, pos: '投', base: str + 6, spread: 8, year: S.year, school: school, used: {} });
+      p.throws = chance(0.32) ? 'L' : 'R';
+      if (p.throws === 'L' && p.bats === '右') p.bats = '左';
+      cands.push({ p: p, school: school, pref: pref, str: str });
+    }
+    S.players.forEach(function (p) { delete p.title; });
+    S.players.filter(function (p) { return p.pos === '投'; }).forEach(function (p) { cands.push({ p: p, school: S.school, pref: S.pref, str: 0, ours: true }); });
+    function score(c) { return BB.pitcherRating(BB.pitOf(c.p)) + (c.p.grade - 3) * 1.5; }
+    var aces = {};
+    ['R', 'L'].forEach(function (h) {
+      var best = null, bs = -1e9;
+      cands.forEach(function (c) { if ((c.p.throws === 'L' ? 'L' : 'R') !== h) return; var v = score(c); if (v > bs) { bs = v; best = c; } });
+      if (!best) return;
+      best.p.title = h === 'R' ? '世代No.1右腕' : '世代No.1左腕';
+      aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
+    });
+    S.season.aces = aces;
+    return aces;
+  };
+
+  // トーナメント表へ世代No.1投手の所属校を組み込む
+  BB.placeAces = function (S, T, stage) {
+    var aces = S.season.aces || {};
+    ['R', 'L'].forEach(function (h) {
+      var a = aces[h]; if (!a || a.ours) return;
+      var inPref = a.pref === S.pref;
+      if ((stage === 'pref') !== inPref) return;
+      var idx = -1;
+      for (var k = 0; k < 40 && idx < 0; k++) { var i = BB.ri(0, 31); if (!T.teams[i].us && !T.teams[i].aceKey) idx = i; }
+      if (idx < 0) return;
+      T.teams[idx] = { name: a.school, pref: a.pref, str: Math.max(a.str, stage === 'pref' ? 52 : 58), aceKey: h };
+    });
+  };
+  BB.attachAce = function (S, t) {
+    if (!t.aceKey || !t.roster) return;
+    var a = (S.season.aces || {})[t.aceKey]; if (!a || !a.player) return;
+    var R = t.roster;
+    var le = R.lineup.filter(function (e) { return e.pos === '投'; })[0];
+    if (!le) return;
+    R.players = R.players.filter(function (p) { return p.id !== le.pid; });
+    R.players.push(a.player);
+    le.pid = a.player.id;
+  };
+
+  // ---------- 紹介文 ----------
+  function avg(arr, f) { return arr.reduce(function (s, x) { return s + f(x); }, 0) / Math.max(1, arr.length); }
+  function pitchListText(pit) {
+    return pit.ps.map(function (x) { return (x.note || x.t) + '（' + Math.round(pit.v * x.r) + 'km/h前後）'; }).join('、');
+  }
+  BB.scoutReport = function (S, m) {
+    var T = m.them, by = {};
+    T.players.forEach(function (p) { by[p.id] = p; });
+    var lu = T.lineup.map(function (e, i) { return { p: by[e.pid], pos: e.pos, n: i + 1 }; });
+    var bat = avg(lu, function (x) { return BB.batScore(x.p); });
+    var pow = avg(lu, function (x) { return x.p.power; });
+    var spd = avg(lu, function (x) { return x.p.speed; });
+    var def = avg(lu, function (x) { return BB.defScore(x.p, x.pos); });
+    var pe = lu.filter(function (x) { return x.pos === '投'; })[0];
+    var pitcher = pe.p, pit = BB.pitOf(pitcher);
+    var hand = pitcher.throws === 'L' ? '左腕' : '右腕';
+    var best = pit.ps.slice().sort(function (a, b) { return b.k - a.k; })[0];
+    var hitters = lu.filter(function (x) { return x.pos !== '投'; }).sort(function (a, b) { return BB.batScore(b.p) - BB.batScore(a.p); });
+    var star = hitters[0];
+    var lines = [];
+    // チームの特徴
+    var batT = bat >= 60 ? pick(['強力打線が自慢のチーム', '上位から下位まで切れ目のない強打のチーム', '打ち勝つ野球を掲げる強打のチーム'])
+      : bat >= 52 ? pick(['攻守にバランスの取れたチーム', '打線にまとまりのあるチーム', '着実に得点を重ねる堅実なチーム'])
+        : bat >= 44 ? pick(['打線はやや小粒だが粘り強いチーム', '少ないチャンスをものにしたいチーム', '一戦ごとに力をつけてきたチーム'])
+          : pick(['打線に課題を抱えるチーム', '得点力不足に悩むチーム']);
+    var extra = [];
+    if (pow >= 60) extra.push(pick(['一発のある打者が並ぶ', '長打力は県内でも上位']));
+    if (spd >= 60) extra.push(pick(['機動力を絡めた攻撃が持ち味', '足を使った揺さぶりが得意']));
+    if (def >= 62) extra.push(pick(['堅い守備で失点を防ぐ', '内外野ともに守備は鉄壁']));
+    else if (def < 46) extra.push(pick(['守備にはやや不安がある', '守りのミスが失点につながりやすい']));
+    lines.push((T.pref && m.kind === 'nat' ? T.pref + '代表の' : '') + T.name + 'は' + batT + '。' + (extra.length ? extra.join('。') + '。' : ''));
+    // 投手陣
+    var vc = BB.velocityClass(pit.v);
+    var style = pit.v >= 140 ? '本格派' : (pit.c >= 70 ? '制球力が武器の技巧派' : (pit.v < 118 ? '軟投派' : '先発の柱'));
+    var ptxt;
+    if (pitcher.title) {
+      ptxt = '注目は' + pitcher.title + 'の' + pitcher.name + '（' + pitcher.grade + '年）。最速' + pit.v + 'km/hの直球' + (best ? 'と' + (best.note || ('鋭い' + best.t)) : '') + 'を武器に、' + pick(['各地の強打者を次々と抑えてきた', '今大会屈指の好投手として名高い', 'スカウトの視線を一身に集める']) + '。' + (pit.c >= 65 ? '制球も安定しており、甘い球は少ない。' : '');
+    } else {
+      ptxt = 'エースは' + hand + 'の' + pitcher.name + '（' + pitcher.grade + '年）。' + style + 'で、最速' + pit.v + 'km/h（' + vc + '）。' + (pit.ps.length ? '変化球は' + pitchListText(pit) + '。' : '') + (pit.c >= 68 ? pick(['四球はほとんど出さない。', 'コーナーを丁寧に突く投球が光る。']) : (pit.c < 40 ? pick(['ただし制球にはばらつきがある。', '四球から崩れる場面も。']) : ''));
+    }
+    lines.push(ptxt);
+    // 注目打者
+    if (star) {
+      var tr = [];
+      if (star.p.power >= 65) tr.push('長打力');
+      if (star.p.meet >= 65) tr.push('巧みなバットコントロール');
+      if (star.p.speed >= 65) tr.push('俊足');
+      if (!tr.length) tr.push(star.p.meet >= star.p.power ? 'ミート力' : 'パンチ力');
+      lines.push('打線では' + star.n + '番・' + star.p.name + '（' + BB.POS_FULL[star.pos] + '）に注意。' + tr.join('と') + 'が持ち味。');
+    }
+    var forks = pit.ps.some(function (x) { return x.t === 'フォーク'; });
+    if (forks && !pitcher.title) lines.push('決め球のフォークには要注意。低めの落ちる球を見極めたい。');
+    return { lines: lines, pitcher: pitcher, pit: pit, star: star && star.p, ace: !!pitcher.title, bat: bat, def: def };
+  };
+})(globalThis.BB = globalThis.BB || {});

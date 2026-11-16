@@ -39,6 +39,7 @@
     p.traj = Math.round(clamp(tr, 1, 4));
     p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
     p.pot = BB.potLetter(p.potential); // 潜在能力（練習試合での伸びやすさ）
+    p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
     return p;
   };
 
@@ -115,7 +116,8 @@
     var pit = d.byPos['投'] || { arm: 40, field: 40, catch: 40 };
     var pp = byId[(lineup.filter(function (e) { return e.pos === '投'; })[0] || {}).pid];
     // 投手力：肩力を球威として最重視
-    d.pitcherQ = (pp ? (pp.arm * 0.6 + pp.field * 0.2 + pp.catch * 0.2) * posFactor(pp, '投') : pit.arm) - 9;
+    d.pitcher = pp || null;
+    d.pitcherQ = pp ? BB.pitcherRating(BB.pitOf(pp)) - (pp.pos === '投' ? 0 : 8) : 40;
     d.catcherArm = (d.byPos['捕'] || { arm: 40 }).arm;
     var sum = 0, n = 0;
     for (var k in d.byPos) { sum += d.byPos[k].field; n++; }
@@ -193,7 +195,7 @@
       bases: [null, null, null],
       line: { us: [], them: [] }, R: { us: 0, them: 0 }, H: { us: 0, them: 0 }, E: { us: 0, them: 0 },
       order: { us: 0, them: 0 },
-      box: {}, finished: false, winner: null, log: [], paLog: [], stealDone: false
+      box: {}, dbox: {}, finished: false, winner: null, log: [], paLog: [], stealDone: false
     };
     m.us.lineup.forEach(function (e) {
       m.box[e.pid] = BB.emptyStats(); m.box[e.pid].seq = [];
@@ -388,14 +390,21 @@
     if (kind === 'ground') pErr += (50 - f.arm) * 0.0006;
     if (kind === 'pop') pErr *= 0.4;
     pErr = clamp(pErr, 0.004, 0.13);
-    if (chance(pErr)) return reachOnError(m, b, kind, pos, f);
-
-    if (kind === 'ground') return groundOut(m, b, pos, f);
-    if (kind === 'line') return lineOut(m, b, pos, f);
-    if (kind === 'pop') return popOut(m, b, pos);
-    return flyOut(m, b, pos, f);
+    var usField = BB.fieldingSide(m) === 'us' && f.id;
+    if (chance(pErr)) { if (usField) dboxOf(m, f.id).E++; return reachOnError(m, b, kind, pos, f); }
+    var good = false;
+    if (usField) { var db = dboxOf(m, f.id); db.PO++; if (pHit >= 0.3 && chance(0.6)) { db.GP++; good = true; } }
+    var res;
+    if (kind === 'ground') res = groundOut(m, b, pos, f);
+    else if (kind === 'line') res = lineOut(m, b, pos, f);
+    else if (kind === 'pop') res = popOut(m, b, pos);
+    else res = flyOut(m, b, pos, f);
+    if (good) { res.text = DIR[pos] + 'の好守備! ' + res.text; res.goodPlay = true; }
+    return res;
   }
 
+  function dboxOf(m, id) { if (!m.dbox) m.dbox = {}; if (!m.dbox[id]) m.dbox[id] = { PO: 0, GP: 0, E: 0, CSK: 0 }; return m.dbox[id]; }
+  BB.dboxOf = dboxOf;
   function homeRun(m, b, pos) {
     var scored = m.bases.filter(Boolean);
     var batR = runnerObj(b);
@@ -767,6 +776,7 @@
       if (t.double) { nb[1] = before[0]; nb[0] = null; }
       textSteal = runner.name + '、' + lbl + '失敗… 捕手の送球でタッチアウト';
       outRunners.push(runner.pid);
+      if (BB.fieldingSide(m) === 'us' && d.byPos['捕']) dboxOf(m, d.byPos['捕'].id).CSK++;
       if (bs === 'us' && m.box[runner.pid]) m.box[runner.pid].CS++;
       if (t.double && bs === 'us' && m.box[before[0].pid]) m.box[before[0].pid].SB++;
     }
@@ -808,42 +818,30 @@
 
   // ---------- 投球の生成（タイミング打撃用） ----------
   BB.genPitch = function (m) {
-    var d = defense(m), pq = d.pitcherQ;
-    var zoneP = clamp(0.53 + (m.balls - m.strikes) * 0.035 + (pq - 50) * 0.001, 0.4, 0.68);
-    var inZone = chance(zoneP), zx, zy;
-    if (inZone) { zx = (rnd() * 2 - 1) * 0.92; zy = (rnd() * 2 - 1) * 0.92; }
-    else {
-      var off = 1.12 + Math.pow(rnd(), 1.6) * 0.9;
-      if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
-      else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
-    }
-    var breaking = chance(0.32);
-    var kmh = Math.round(clamp(110 + pq * 0.55 + BB.gauss() * 3.5, 98, 158));
-    var type = 'ストレート', brk = 0;
-    if (breaking) {
-      type = BB.pick(['カーブ', 'スライダー', 'フォーク']);
-      kmh -= type === 'カーブ' ? ri(24, 32) : ri(10, 18);
-      brk = type === 'スライダー' ? (chance(0.5) ? 1 : -1) * 0.7 : 0;
-    }
-    var dur = Math.round(clamp(560 + (160 - kmh) * 10, 560, 1150));
-    return { inZone: Math.abs(zx) <= 1 && Math.abs(zy) <= 1, zx: zx, zy: zy, kmh: kmh, type: type, dur: dur, brk: brk, drop: type === 'フォーク' ? 0.9 : (type === 'カーブ' ? 0.6 : 0) };
+    var d = defense(m);
+    var pitcher = d.pitcher || { arm: 50, field: 50, catch: 50, pos: '投', grade: 2, throws: 'R' };
+    return BB.genPitchFull(m, pitcher, d);
   };
   function ri(a, b) { return BB.ri(a, b); }
   // タイミングの許容幅（ミートが高いほど広い）
-  BB.timingWindow = function (b) { var w1 = 14 + b.meet * 0.36; return { perfect: w1, ok: w1 * 2.4 }; };
+  BB.timingWindow = function (b) { var w1 = 18 + b.meet * 0.4; return { perfect: w1, ok: w1 * 2.5 }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   BB.swingOutcome = function (m, b, pitch, err) {
     var w = BB.timingWindow(b), a = Math.abs(err);
     if (a > w.ok) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
     var perfect = a <= w.perfect;
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
-    var locF = dist <= 1 ? 1 : clamp(1 - (dist - 1) * 1.1, 0.15, 1);
+    var fork = pitch.type === 'フォーク';
+    var locF = dist <= 1 ? 1 : clamp(1 - (dist - 1) * (fork ? 0.6 : 1.1), fork ? 0.35 : 0.15, 1);
     var pq = defense(m).pitcherQ;
-    var pc = clamp((perfect ? 0.9 : 0.66) * locF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002 - (pitch.drop ? 0.05 : 0), 0.05, 0.99);
-    if (!chance(pc)) return { r: 'swing', timing: perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い') };
+    var typeF = 1;
+    if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
+    else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
+    var pc = clamp((perfect ? 0.9 : 0.66) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
+    if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.15 : 0);
     if (chance(pFoul)) return { r: 'foul' };
-    return { r: 'inplay', weak: dist > 1.15 || (!perfect && chance(0.5)), perfect: perfect && dist <= 1 };
+    return { r: 'inplay', weak: dist > 1.15 || (!perfect && chance(0.5)) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05 };
   };
   BB.takeOutcome = function (pitch) {
     if (pitch.inZone) return { r: 'called' };

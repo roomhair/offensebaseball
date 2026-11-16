@@ -1,0 +1,362 @@
+/* フィールド描画（Canvas）・ドット絵スプライト・効果音/BGM */
+(function (BB) {
+  'use strict';
+
+  // ---------- ドット絵スプライト ----------
+  var SPRITE = [
+    '..CC..',
+    '.CCCC.',
+    '..SS..',
+    '..SS..',
+    '.UUUU.',
+    'UUUUUU',
+    '.UUUU.',
+    '.P..P.',
+    '.P..P.',
+    '.K..K.'
+  ];
+  var SPRITE_BAT = [
+    '..CC...B',
+    '.CCCC.B.',
+    '..SS.B..',
+    '..SSB...',
+    '.UUUU...',
+    'UUUUUU..',
+    '.UUUU...',
+    '.P..P...',
+    '.P..P...',
+    '.K..K...'
+  ];
+  BB.drawSprite = function (ctx, x, y, pal, px, pat, flip) {
+    pat = pat || SPRITE; px = px || 2;
+    var w = pat[0].length, hgt = pat.length;
+    var ox = Math.round(x - (w * px) / 2), oy = Math.round(y - hgt * px);
+    for (var r = 0; r < hgt; r++) {
+      for (var c = 0; c < w; c++) {
+        var ch = pat[r].charAt(flip ? w - 1 - c : c);
+        if (ch === '.') continue;
+        ctx.fillStyle = pal[ch] || '#f0f';
+        ctx.fillRect(ox + c * px, oy + r * px, px, px);
+      }
+    }
+  };
+  BB.PAL_US = { C: '#1d3d8f', S: '#f1c79b', U: '#f4f4ee', P: '#1d3d8f', K: '#222', B: '#c9a26b' };
+  BB.PAL_THEM = { C: '#a3262a', S: '#e8b98c', U: '#b9b9b0', P: '#a3262a', K: '#222', B: '#c9a26b' };
+
+  // ---------- フィールド ----------
+  var W = 480, H = 360, SC = 0.68, HX = 240, HY = 338;
+  function tc(x, y) { return [HX + x * SC, HY - y * SC]; }
+  BB.toCanvas = tc;
+  var BASE_PT = [[0, 0], [63.6, 63.6], [0, 127.3], [-63.6, 63.6]];
+  BB.BASE_PT = BASE_PT;
+
+  var crowdCache = null;
+  function crowd() {
+    if (crowdCache) return crowdCache;
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    g.fillStyle = '#16241f'; g.fillRect(0, 0, W, H);
+    var cols = ['#d9d2c0', '#e2604c', '#6fb4e6', '#f2c14e', '#8c9a90', '#ffffff', '#1d3d8f', '#a3262a'];
+    for (var y = 0; y < H; y += 4) {
+      for (var x = (y / 4) % 2 ? 2 : 0; x < W; x += 4) {
+        if (Math.random() < 0.62) { g.fillStyle = cols[Math.floor(Math.random() * cols.length)]; g.globalAlpha = 0.35 + Math.random() * 0.35; g.fillRect(x, y, 2, 2); }
+      }
+    }
+    g.globalAlpha = 1;
+    crowdCache = c; return c;
+  }
+
+  BB.drawField = function (ctx, opts) {
+    opts = opts || {};
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(crowd(), 0, 0);
+    var R = 330 * SC;
+    // 芝（スタンドの内側）
+    ctx.save();
+    ctx.beginPath(); ctx.arc(HX, HY, R, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = '#2f7d3f'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#2a7238';
+    for (var i = 0; i < 16; i++) { if (i % 2) ctx.fillRect(0, HY - R + i * 22, W, 11); }
+    ctx.restore();
+    // フェンス
+    ctx.lineWidth = 5; ctx.strokeStyle = '#123a2a';
+    ctx.beginPath(); ctx.arc(HX, HY, R, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#f2c14e';
+    ctx.beginPath(); ctx.arc(HX, HY, R - 3, Math.PI * 1.21, Math.PI * 1.79); ctx.stroke();
+    // 内野の土
+    var c2 = tc(0, 62);
+    ctx.fillStyle = '#c97b45';
+    ctx.beginPath(); ctx.arc(c2[0], c2[1], 96 * SC, 0, Math.PI * 2); ctx.fill();
+    var hp = tc(0, 0);
+    ctx.beginPath(); ctx.moveTo(hp[0], hp[1] + 12);
+    var p1 = tc(80, 72), p3 = tc(-80, 72);
+    ctx.lineTo(p1[0], p1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(p3[0], p3[1]); ctx.closePath(); ctx.fill();
+    // 内野の芝
+    ctx.fillStyle = '#358a45';
+    var b1 = tc(53, 63.6), b2 = tc(0, 117), b3 = tc(-53, 63.6), b0 = tc(0, 11);
+    ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(b3[0], b3[1]); ctx.closePath(); ctx.fill();
+    // マウンド
+    var md = tc(0, 60.5);
+    ctx.fillStyle = '#c97b45'; ctx.beginPath(); ctx.arc(md[0], md[1], 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f2efe0'; ctx.fillRect(md[0] - 3, md[1] - 1, 6, 2);
+    // ファウルライン
+    ctx.strokeStyle = '#f2efe0'; ctx.lineWidth = 1.5;
+    var fl = tc(-233, 233), fr = tc(233, 233);
+    ctx.beginPath(); ctx.moveTo(hp[0], hp[1]); ctx.lineTo(fl[0], fl[1]); ctx.moveTo(hp[0], hp[1]); ctx.lineTo(fr[0], fr[1]); ctx.stroke();
+    // バッターボックス
+    ctx.strokeRect(hp[0] - 13, hp[1] - 8, 8, 13); ctx.strokeRect(hp[0] + 5, hp[1] - 8, 8, 13);
+    // ベース
+    ctx.fillStyle = '#ffffff';
+    [1, 2, 3].forEach(function (i) { var p = tc(BASE_PT[i][0], BASE_PT[i][1]); ctx.fillRect(p[0] - 3, p[1] - 3, 6, 6); });
+    ctx.beginPath(); ctx.moveTo(hp[0] - 4, hp[1] - 3); ctx.lineTo(hp[0] + 4, hp[1] - 3); ctx.lineTo(hp[0] + 4, hp[1] + 1); ctx.lineTo(hp[0], hp[1] + 4); ctx.lineTo(hp[0] - 4, hp[1] + 1); ctx.closePath(); ctx.fill();
+    // 塁上ランプ（走者がいる塁を強調）
+    if (opts.bases) {
+      opts.bases.forEach(function (r, i) {
+        if (!r) return; var p = tc(BASE_PT[i + 1][0], BASE_PT[i + 1][1]);
+        ctx.fillStyle = '#f2c14e'; ctx.fillRect(p[0] - 4, p[1] - 4, 8, 8);
+      });
+    }
+  };
+
+  // ---------- 試合用フィールドビュー ----------
+  BB.FieldView = function (canvas) {
+    this.cv = canvas;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    this.ctx = canvas.getContext('2d');
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.fielders = {}; this.runners = []; this.ball = null; this.batter = null; this.fieldPal = BB.PAL_THEM; this.batPal = BB.PAL_US;
+    this.bases = [null, null, null];
+    this.running = true;
+    var self = this;
+    function loop() { if (!self.running) return; self.draw(); requestAnimationFrame(loop); }
+    requestAnimationFrame(loop);
+  };
+  var FV = BB.FieldView.prototype;
+  FV.destroy = function () { this.running = false; };
+  FV.setup = function (fieldPal, batPal, batterHand) {
+    this.fieldPal = fieldPal; this.batPal = batPal;
+    this.fielders = {};
+    for (var k in BB.SPOT) { var s = BB.SPOT[k]; this.fielders[k] = { x: s[0], y: s[1], hx: s[0], hy: s[1] }; }
+    this.batterHand = batterHand || '右';
+  };
+  FV.setBases = function (bases) {
+    this.bases = bases.slice();
+    this.runners = [];
+    for (var i = 0; i < 3; i++) if (bases[i]) this.runners.push({ pid: bases[i].pid, x: BASE_PT[i + 1][0], y: BASE_PT[i + 1][1], a: 1 });
+  };
+  FV.resetFielders = function () { for (var k in this.fielders) { var f = this.fielders[k]; f.x = f.hx; f.y = f.hy; } };
+  FV.draw = function () {
+    var ctx = this.ctx;
+    BB.drawField(ctx, { bases: this.bases });
+    var self = this;
+    var px = 2;
+    // 守備陣
+    for (var k in this.fielders) {
+      var f = this.fielders[k], p = tc(f.x, f.y);
+      BB.drawSprite(ctx, p[0], p[1] + 4, this.fieldPal, px, null, f.x > 0);
+    }
+    // 打者
+    if (this.batter !== false) {
+      var lefty = this.batterHand === '左';
+      var bp = tc(lefty ? 12 : -12, 0);
+      BB.drawSprite(ctx, bp[0], bp[1] + 6, this.batPal, px, SPRITE_BAT, lefty);
+    }
+    // 走者
+    this.runners.forEach(function (r) {
+      var p = tc(r.x, r.y);
+      ctx.globalAlpha = r.a;
+      BB.drawSprite(ctx, p[0], p[1] + 3, self.batPal, px);
+      ctx.globalAlpha = 1;
+    });
+    // ボール
+    if (this.ball) {
+      var b = this.ball, g = tc(b.x, b.y);
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(g[0], g[1], 3, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+      var size = 2.4 + b.h * 0.035;
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(g[0], g[1] - b.h * SC, size, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#d33'; ctx.lineWidth = 0.6; ctx.stroke();
+    }
+  };
+
+  function tween(dur, fn) {
+    return new Promise(function (res) {
+      if (dur <= 0) { fn(1); res(); return; }
+      var t0 = performance.now();
+      function step(t) {
+        var k = Math.min(1, (t - t0) / dur);
+        fn(k);
+        if (k < 1) requestAnimationFrame(step); else res();
+      }
+      requestAnimationFrame(step);
+    });
+  }
+  BB.tween = tween;
+  BB.wait = function (ms) { return new Promise(function (r) { setTimeout(r, Math.max(0, ms)); }); };
+
+  FV.animPitch = function (mul) {
+    var self = this;
+    var s = BB.SPOT['投'];
+    return tween(320 * mul, function (k) { self.ball = { x: 0, y: s[1] * (1 - k), h: 6 }; }).then(function () { self.ball = null; });
+  };
+  FV.animBall = function (ball, mul, fielderPos) {
+    var self = this;
+    if (!ball) return Promise.resolve();
+    var dur = { ground: 520, line: 460, fly: 950, pop: 900, bunt: 380, foul: 600 }[ball.kind] || 600;
+    if (ball.arc >= 1.3) dur = 1200;
+    dur *= mul;
+    var to = ball.to, maxH = ball.kind === 'ground' || ball.kind === 'bunt' ? 0 : (ball.kind === 'line' ? 25 : 70 * (ball.arc || 1));
+    var f = fielderPos ? this.fielders[fielderPos] : null;
+    var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
+    var dist = f ? Math.hypot(to[0] - fx0, to[1] - fy0) : 0;
+    var reach = f && dist < 140;
+    return tween(dur, function (k) {
+      var hgt = maxH * 4 * k * (1 - k);
+      if (ball.kind === 'ground' || ball.kind === 'bunt') hgt = Math.abs(Math.sin(k * Math.PI * 3)) * 6 * (1 - k);
+      self.ball = { x: to[0] * k, y: to[1] * k, h: hgt };
+      if (reach) { var kk = Math.min(1, k * 1.15); f.x = fx0 + (to[0] - fx0) * kk * 0.92; f.y = fy0 + (to[1] - fy0) * kk * 0.92; }
+    });
+  };
+  function pathPts(from, to) { // 塁番号 0..4 (4=本塁)
+    var pts = [];
+    for (var i = from; i <= to; i++) { var b = BASE_PT[i % 4]; pts.push([b[0], b[1]]); }
+    return pts;
+  }
+  FV.animRunners = function (ev, mul) {
+    var self = this;
+    var moves = [];
+    var after = ev.basesAfter || [null, null, null];
+    var scored = ev.scored || [], outs = ev.outRunners || [];
+    function targetOf(pid, from) {
+      for (var i = 0; i < 3; i++) if (after[i] && after[i].pid === pid) return { to: i + 1 };
+      if (scored.indexOf(pid) >= 0) return { to: 4 };
+      if (outs.indexOf(pid) >= 0) return { to: Math.min(4, from + 1), out: true };
+      if ((ev.outsAfter || 0) >= 3) return { to: from, out: false, stay: true };
+      return { to: from };
+    }
+    (ev.basesBefore || []).forEach(function (r, i) {
+      if (!r) return;
+      var t = targetOf(r.pid, i + 1);
+      var rr = null;
+      self.runners.forEach(function (x) { if (x.pid === r.pid) rr = x; });
+      if (!rr) { rr = { pid: r.pid, x: BASE_PT[i + 1][0], y: BASE_PT[i + 1][1], a: 1 }; self.runners.push(rr); }
+      moves.push({ r: rr, pts: pathPts(i + 1, t.to), out: t.out });
+    });
+    if (ev.type === 'play' && ev.batter) {
+      var bt = ev.batterTo || 0;
+      var br = { pid: ev.batter.id, x: 0, y: 0, a: 1 };
+      self.runners.push(br);
+      self.batter = false;
+      if (bt === 0) moves.push({ r: br, pts: [[0, 0], [BASE_PT[1][0] * 0.6, BASE_PT[1][1] * 0.6]], out: true });
+      else moves.push({ r: br, pts: pathPts(0, bt) });
+    }
+    if (!moves.length) return Promise.resolve();
+    var maxSeg = 1;
+    moves.forEach(function (mv) { maxSeg = Math.max(maxSeg, mv.pts.length - 1); });
+    var dur = 430 * maxSeg * mul;
+    return tween(dur, function (k) {
+      moves.forEach(function (mv) {
+        var segs = mv.pts.length - 1;
+        if (segs <= 0) return;
+        var kk = Math.min(1, k * maxSeg / segs);
+        var pos = kk * segs, si = Math.min(segs - 1, Math.floor(pos)), f = pos - si;
+        var a = mv.pts[si], b = mv.pts[si + 1];
+        mv.r.x = a[0] + (b[0] - a[0]) * f; mv.r.y = a[1] + (b[1] - a[1]) * f;
+        if (mv.out) mv.r.a = 1 - kk * 0.8;
+      });
+    });
+  };
+  FV.animSteal = function (ev, mul) {
+    return this.animRunners(ev, mul * 1.3);
+  };
+
+  // ---------- オーディオ ----------
+  var AU = BB.Audio = { ctx: null, master: null, bgmGain: null, seGain: null, bgmTimer: null, track: null, settings: { bgm: 40, se: 70 } };
+  AU.init = function () {
+    if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+    try {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      AU.ctx = new C();
+      AU.bgmGain = AU.ctx.createGain(); AU.seGain = AU.ctx.createGain();
+      AU.bgmGain.connect(AU.ctx.destination); AU.seGain.connect(AU.ctx.destination);
+      AU.apply();
+    } catch (e) { AU.ctx = null; }
+  };
+  AU.apply = function () {
+    if (!AU.ctx) return;
+    AU.bgmGain.gain.value = (AU.settings.bgm / 100) * 0.16;
+    AU.seGain.gain.value = (AU.settings.se / 100) * 0.5;
+  };
+  function tone(freq, dur, type, vol, when, dest, slideTo) {
+    var c = AU.ctx; if (!c) return;
+    var t = c.currentTime + (when || 0);
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol || 0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest || AU.seGain); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, vol, freq, when, attack) {
+    var c = AU.ctx; if (!c) return;
+    var t = c.currentTime + (when || 0);
+    var len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    var s = c.createBufferSource(); s.buffer = buf;
+    var f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = 0.7;
+    var g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.3, t + (attack || 0.005));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(AU.seGain); s.start(t); s.stop(t + dur);
+  }
+  var NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C3: 130.8, D3: 146.8, E3: 164.8, F3: 174.6, G3: 196, A3: 220, B3: 246.9, G2: 98, A2: 110, F2: 87.3, C6: 1046.5 };
+  AU.se = function (name) {
+    if (!AU.ctx || AU.settings.se <= 0) return;
+    switch (name) {
+      case 'click': tone(1300, 0.04, 'square', 0.12); break;
+      case 'ball': tone(330, 0.07, 'triangle', 0.25); break;
+      case 'strike': tone(660, 0.09, 'square', 0.18); break;
+      case 'foul': noise(0.06, 0.25, 2500); tone(500, 0.06, 'triangle', 0.15); break;
+      case 'hit': noise(0.07, 0.6, 3000); tone(1400, 0.08, 'square', 0.15, 0, null, 700); break;
+      case 'out': tone(300, 0.18, 'sawtooth', 0.15, 0, null, 150); break;
+      case 'cheer': noise(1.4, 0.35, 900, 0, 0.25); break;
+      case 'hr':
+        noise(0.08, 0.7, 3000); noise(2.2, 0.45, 900, 0.1, 0.3);
+        ['C5', 'E5', 'G5', 'C6'].forEach(function (n, i) { tone(NOTE[n], 0.22, 'square', 0.2, 0.15 + i * 0.12); });
+        break;
+      case 'score': ['G4', 'C5', 'E5'].forEach(function (n, i) { tone(NOTE[n], 0.14, 'square', 0.18, i * 0.09); }); break;
+      case 'win': ['C5', 'C5', 'C5', 'G4', 'A4', 'B4', 'C5'].forEach(function (n, i) { tone(NOTE[n], 0.18, 'square', 0.2, [0, .14, .28, .42, .62, .82, 1.02][i]); }); break;
+      case 'lose': ['E4', 'D4', 'C4'].forEach(function (n, i) { tone(NOTE[n], 0.35, 'triangle', 0.25, i * 0.3); }); break;
+      case 'up': ['C5', 'E5', 'G5'].forEach(function (n, i) { tone(NOTE[n], 0.1, 'square', 0.15, i * 0.06); }); break;
+      case 'draft': ['G4', 'C5', 'E5', 'G5', 'E5', 'G5'].forEach(function (n, i) { tone(NOTE[n], 0.16, 'square', 0.2, i * 0.11); }); break;
+    }
+  };
+  // BGM：オリジナルの短いループ（マーチ調・試合用）
+  var TRACKS = {
+    main: { bpm: 132, mel: 'C5 2,E5 1,G5 1,A5 2,G5 2,E5 2,C5 1,D5 1,E5 4,F5 2,A5 1,F5 1,E5 2,C5 2,D5 2,B4 1,C5 1,D5 4,C5 2,E5 1,G5 1,A5 2,G5 2,F5 2,E5 1,D5 1,C5 2,G4 2,A4 2,B4 2,C5 4,- 4', bass: 'C3 4,G3 4,F3 4,C3 4,F3 4,G3 4,G3 4,G2 4,C3 4,G3 4,F3 4,C3 4,F3 4,G3 4,C3 4,C3 4' },
+    game: { bpm: 150, mel: 'E5 1,E5 1,- 1,E5 1,G5 2,E5 2,D5 1,D5 1,- 1,D5 1,F5 2,D5 2,C5 1,E5 1,G5 1,C6 1,A5 2,G5 2,F5 1,E5 1,D5 1,C5 1,D5 4', bass: 'C3 2,G2 2,C3 2,G2 2,G2 2,D3 2,G2 2,D3 2,A2 2,E3 2,F2 2,C3 2,G2 2,D3 2,G2 4' }
+  };
+  function parseSeq(s) { return s.split(',').map(function (x) { var p = x.trim().split(' '); return [p[0], +p[1]]; }); }
+  AU.playBgm = function (name) {
+    if (!AU.ctx) return;
+    if (AU.track === name) return;
+    AU.stopBgm();
+    AU.track = name;
+    var tr = TRACKS[name]; if (!tr) return;
+    var mel = parseSeq(tr.mel), bass = parseSeq(tr.bass);
+    var beat = 60 / tr.bpm / 2;
+    var melLen = mel.reduce(function (a, x) { return a + x[1]; }, 0);
+    var bassLen = bass.reduce(function (a, x) { return a + x[1]; }, 0);
+    var loopLen = Math.max(melLen, bassLen) * beat;
+    function schedule() {
+      if (AU.track !== name || !AU.ctx) return;
+      var t = 0;
+      mel.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.9, 'square', 0.22, t, AU.bgmGain); t += n[1] * beat; });
+      t = 0;
+      bass.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.85, 'triangle', 0.35, t, AU.bgmGain); t += n[1] * beat; });
+    }
+    schedule();
+    AU.bgmTimer = setInterval(schedule, loopLen * 1000);
+  };
+  AU.stopBgm = function () { if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null; };
+})(globalThis.BB = globalThis.BB || {});

@@ -1,0 +1,112 @@
+// ブラウザでの動作確認： node tools/e2e.js [shotDir]
+const { chromium } = require('playwright');
+const path = require('path');
+const shotDir = process.argv[2] || '/tmp';
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  const url = 'file://' + path.resolve(__dirname, '../dist/index.html');
+  await page.goto(url);
+  const shot = n => page.screenshot({ path: `${shotDir}/${n}.png`, fullPage: true });
+  const click = async sel => { await page.click(sel); await page.waitForTimeout(150); };
+  await shot('01_title');
+  await click('[data-act="new"]');
+  await page.fill('#ng-school', '桜ヶ丘高校');
+  await click('[data-act="start-new"]');
+  await shot('02_home');
+  // 選手詳細
+  await click('.pn');
+  await shot('03_detail');
+  await click('[data-act="modal-back"]');
+  // オーダー
+  await click('[data-act="go-order"]');
+  await click('[data-k="L0"]'); await click('[data-k="L3"]');
+  await shot('04_order');
+  await click('[data-act="go-home"]');
+  // 設定を「はやい」に
+  await click('[data-act="info"]'); await click('[data-act="open-settings"]'); await click('[data-act="set-speed"][data-v="3"]');
+  await click('[data-act="modal-back"]'); await click('[data-act="modal-back"]');
+  // 練習試合
+  await click('[data-act="play-practice"]');
+  await page.waitForTimeout(500);
+  // 守備（先攻が相手の場合）を待ち、打つ/バント/盗塁を数回
+  const actOnce = async () => {
+    await page.waitForFunction(() => { const b = document.querySelector('[data-act="m-swing"]'); return (b && !b.disabled) || BB.getState().match.finished; }, null, { timeout: 120000 });
+    const st = await page.evaluate(() => { const m = BB.getState().match; return { fin: m.finished, steal: !document.querySelector('[data-act="m-steal"]').disabled }; });
+    if (st.fin) return false;
+    if (st.steal) await click('[data-act="m-steal"]'); else await click('[data-act="m-swing"]');
+    return true;
+  };
+  for (let i = 0; i < 12; i++) { if (!(await actOnce())) break; }
+  await page.waitForTimeout(400);
+  await shot('05_match');
+  // バントを試す
+  await page.waitForFunction(() => { const b = document.querySelector('[data-act="m-bunt"]'); return (b && !b.disabled) || BB.getState().match.finished; }, null, { timeout: 120000 });
+  if (!(await page.evaluate(() => BB.getState().match.finished))) await click('[data-act="m-bunt"]');
+  await page.waitForTimeout(2500);
+  // 残りはAPIで消化して結果画面へ
+  await page.evaluate(() => { const S = BB.getState(); BB.UI.fv && BB.UI.fv.destroy(); BB.simWhole(S.match, 'smart'); BB.go('match'); });
+  await page.waitForSelector('[data-act="m-result"]', { timeout: 20000 });
+  await click('[data-act="m-result"]');
+  await shot('06_result');
+  await click('[data-act="go-growth"]');
+  await shot('07_growth');
+  await click('[data-act="go-home"]');
+  await click('[data-act="enter-tournament"]');
+  await shot('08_bracket');
+  // 大会をAPIで進める（UIの結果画面も経由）
+  for (let g = 0; g < 12; g++) {
+    const ph = await page.evaluate(() => BB.getState().phase);
+    if (ph !== 'pref' && ph !== 'nat') break;
+    await page.evaluate(ph => { BB.go('bracket', { stage: ph }); }, ph);
+    await click(`[data-act="play-tourney"][data-stage="${ph}"]`);
+    await page.evaluate(() => { const S = BB.getState(); BB.UI.fv && BB.UI.fv.destroy(); BB.simWhole(S.match, 'smart'); BB.go('match'); });
+    await page.waitForSelector('[data-act="m-result"]', { timeout: 20000 });
+    await click('[data-act="m-result"]');
+  }
+  await shot('09_last_result');
+  await page.evaluate(() => BB.go('tourneyEnd'));
+  await shot('10_tourney_end');
+  await click('[data-act="do-retire"]');
+  await click('[data-act="draft-all"]');
+  await shot('11_retire');
+  await click('[data-act="do-newyear"]');
+  await shot('12_newyear');
+  // 再読み込みで保持されるか
+  const before = await page.evaluate(() => ({ y: BB.getState().year, n: BB.getState().players.length, h: BB.getState().history.length }));
+  await page.reload();
+  await click('[data-act="continue"]');
+  const after = await page.evaluate(() => ({ y: BB.getState().year, n: BB.getState().players.length, h: BB.getState().history.length }));
+  console.log('reload check', JSON.stringify(before), JSON.stringify(after));
+  await shot('13_after_reload');
+  // 数年分をAPIで進め、プロ選手画面を確認
+  await page.evaluate(() => {
+    const S = BB.getState();
+    for (let y = 0; y < 4; y++) {
+      BB.startMatch(S, 'practice'); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); BB.enterTournament(S);
+      while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
+      BB.retireSeniors(S); BB.newYear(S);
+    }
+    // プロ選手が出なかった場合はテスト用に1人を指名済みにはしない（実データのみ）
+    BB.autosave(S); BB.go('home');
+  });
+  await click('[data-act="info"]'); await click('.modal [data-act="open-pros"]');
+  await shot('14_pros');
+  const hasPro = await page.$('.modal .pn');
+  if (hasPro) { await hasPro.click(); await page.waitForTimeout(200); await shot('15_pro_detail'); }
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
+  await click('[data-act="go-records"]');
+  await shot('16_records');
+  // スマホ幅
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => BB.go('home'));
+  await shot('17_mobile_home');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  console.log('mobile overflow:', overflow);
+  console.log('pros:', await page.evaluate(() => BB.getState().pros.length));
+  console.log(errors.length ? errors.join('\n') : 'no errors');
+  await browser.close();
+})().catch(e => { console.error(e); process.exit(1); });

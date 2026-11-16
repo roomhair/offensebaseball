@@ -253,8 +253,22 @@
     // 影：足元から斜め後ろ（左下）へ長く伸びる
     ctx.save(); ctx.translate(base[0] + (lefty ? 22 : -22), base[1] + 2); ctx.rotate(lefty ? 0.2 : -0.2);
     ctx.fillStyle = 'rgba(150,80,20,.42)'; ctx.beginPath(); ctx.ellipse(0, 0, 44, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    var pose = this.batPose === 'swing' ? 'follow' : this.batPose;
-    BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1] + 3, BAT_SCALE, lefty);
+    var pose = this.batPose;
+    // 振った直後の残像（バットの軌跡）
+    var since = performance.now() - (this.swingAt || -1e9);
+    if (since < 260 && (pose === 'swing' || pose === 'follow')) {
+      var a = 1 - since / 260, sx = lefty ? -1 : 1, P0 = BB.BATTER_POSE;
+      var hx = base[0] + sx * 9 * BAT_SCALE, hy = base[1] - 56 * BAT_SCALE;
+      var R0 = 44 * BAT_SCALE, R1 = 18 * BAT_SCALE;
+      var angS = Math.atan2(P0.stance.tip[1] + 56, (P0.stance.tip[0] - 9)), angF = Math.atan2(P0.follow.tip[1] + 56, (P0.follow.tip[0] - 9)) + Math.PI * 2;
+      ctx.save(); ctx.translate(hx, hy); ctx.scale(sx, 0.55);
+      var grad = ctx.createRadialGradient(0, 0, R1, 0, 0, R0);
+      grad.addColorStop(0, 'rgba(255,255,255,0)'); grad.addColorStop(1, 'rgba(255,255,255,' + (0.75 * a).toFixed(2) + ')');
+      ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(0, 0, R0, angS, angF, false); ctx.arc(0, 0, R1, angF, angS, true); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,200,' + (0.9 * a).toFixed(2) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, R0 - 2, angS + 0.3, angF - 0.2, false); ctx.stroke();
+      ctx.restore();
+    }
+    BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1], BAT_SCALE, lefty);
   };
 
   function tween(dur, fn) {
@@ -271,12 +285,12 @@
   function plateXZ(zx, zy) { return [zx * 0.85, 2.55 + zy * 0.95]; }
   // 投球：本家の画面上の動きを計測して再現（出だしはゆっくり、打者の手前で一気に迫る。
   //       影はボールの真下に一定の距離で付いてくる。到達点は画面の横49%・縦57%）
-  var SH_OFF = H * 0.11, BAT_SCALE = 1.9;
+  var SH_OFF = H * 0.11, BAT_SCALE = 2.0;
   // 到達点：本塁の真上、打者の肩の高さ（本家の比率）。ゾーンの大きさは打者の大きさに比例
   // 打者の立ち位置：いただいたイラストの比率（本塁から横に画面幅の約2割、足元は本塁よりわずかに上）
   V.batterBase = function (c, lefty) {
     var pl = proj(c || this.camera(), [0, 0, 0]); if (!pl) return null;
-    return [pl[0] + (lefty ? 1 : -1) * W * 0.2, pl[1] + H * 0.06];
+    return [pl[0] + (lefty ? 1 : -1) * W * 0.204, pl[1] + H * 0.095];
   };
   V.arrival = function () {
     var c = this.camera(), pl = proj(c, [0, 0, 0]), bb = this.batterBase(c, false);
@@ -315,7 +329,11 @@
     });
   };
   // スイング：一瞬で振り抜き、フォロースルーを保つ
-  V.swing = function () { this.batPose = 'follow'; }; // 本家どおり、一瞬で振り抜いた姿勢になりそのまま保つ
+  // スイング：野球部物語のように一瞬で振り抜き、残像を残してフォロースルーで止まる
+  V.swing = function () {
+    var self = this; this.batPose = 'swing'; this.swingAt = performance.now();
+    setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, 70);
+  };
   V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stance'; };
 
   // ---------- 打球（カメラが打球を追う） ----------

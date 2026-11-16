@@ -262,8 +262,8 @@
     cv.width = 480 * dpr; cv.height = 360 * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
-    var bp = BB.projStadium(BB.BAT_CAM, [-4.5, -0.2, 0]);
-    if (bp) BB.drawFigure(ctx, 'batter', 'us', 'stance', bp[0], bp[1] + 3, 1.7, false);
+    var bp = BB.projStadium(BB.BAT_CAM, [-10.6, -5, 0]);
+    if (bp) BB.drawFigure(ctx, 'batter', 'us', 'stance', bp[0], bp[1], 1.04, false);
   };
 
   // ---------- 優勝 ----------
@@ -577,7 +577,7 @@
     document.getElementById('pitchinfo').textContent = '';
     v.throwPitch(pitch, function (tArr) {
       mc.tArrive = tArr; mc.state = 'flight'; updateButtons();
-    }, 650).then(function () {
+    }, 900).then(function () {
       if (!alive(tok)) return;
       mc.state = 'resolving'; updateButtons();
       var input = mc.input || { act: 'take' };

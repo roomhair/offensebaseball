@@ -28,101 +28,138 @@
   }
   function lerp(a, b, k) { return a + (b - a) * k; }
 
-  // ---------- 打者：いただいたイラストをなぞった形（右打者・後ろ足の足元が原点、高さ約76単位） ----------
-  // pose: stance（構え）/ swing（振り抜く瞬間）/ follow（フォロースルー）/ bunt
-  BB.BATTER_POSE = {
-    stance: { head: [6.2, -67.7], sh: [-8.7, -55], shF: [5.6, -54], el: [-9.5, -50.5], elF: [13.8, -50], h1: [7.7, -60], h2: [13.8, -56.4], tip: [-20.5, -88], tw: 0,
-      bk: [-2.6, -18.5], ba: [0.5, -4.6], fh: [3, -31.8], fk: [12.5, -25.5], fa: [12, -17.5], ff: [13.5, -15.2] },
-    swing: { head: [7.5, -66.5], sh: [-6.5, -54], shF: [8.5, -53], el: [-2, -48], elF: [16, -49], h1: [12, -50], h2: [15, -51], tip: [52, -58], tw: 2,
-      bk: [-1, -18], ba: [1.5, -4.6], fh: [3.5, -31.8], fk: [10.5, -24], fa: [11.5, -18], ff: [12.5, -16.4] },
-    follow: { head: [4.5, -67], sh: [-6.5, -55], shF: [8, -54], el: [-12, -57], elF: [1, -59], h1: [-8, -63], h2: [-4.5, -64], tip: [-40, -76], tw: 3,
-      bk: [0, -18.5], ba: [2.5, -5.5], fh: [4, -31.8], fk: [11, -24], fa: [11, -18], ff: [12, -16.4] },
-    bunt: { head: [7, -66.5], sh: [-6.5, -54], shF: [7.5, -53], el: [-2, -47], elF: [15, -49], h1: [11, -51], h2: [16, -52.5], tip: [34, -56], tw: 1.5,
-      bk: [-2.6, -18.5], ba: [0.5, -4.6], fh: [2.6, -31.8], fk: [9.7, -24.6], fa: [9.2, -18.5], ff: [10.3, -16.4] }
+  // ---------- 打者：いただいたイラストの輪郭を面でなぞった形 ----------
+  // 単位＝イラストの1px。原点＝後ろ足の足元（イラストの (93,300)）。高さ約148、バット先端まで約172
+  function I(x, y) { return [x - 93, y - 300]; }
+  // なめらかな閉曲線（Catmull-Rom）で塗り、輪郭線を付ける
+  function blob(g, pts, fill, ol) {
+    var q = pts.map(function (p) { return I(p[0], p[1]); }), n = q.length;
+    g.beginPath(); g.moveTo(q[0][0], q[0][1]);
+    for (var i = 0; i < n; i++) {
+      var p0 = q[(i - 1 + n) % n], p1 = q[i], p2 = q[(i + 1) % n], p3 = q[(i + 2) % n];
+      g.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+    }
+    g.closePath();
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (ol !== 0) { g.lineJoin = 'round'; g.strokeStyle = OUT; g.lineWidth = ol == null ? 1.7 : ol; g.stroke(); }
+  }
+  function armI(g, pts, w, fill) { limb(g, pts.map(function (p) { return I(p[0], p[1]); }), w, fill, 1.7); }
+  function batI(g, h, t) { // 先が太いバット
+    var a = I(h[0], h[1]), b = I(t[0], t[1]);
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    function pt(k, w) { return [a[0] + dx * k + nx * w, a[1] + dy * k + ny * w]; }
+    var top = [pt(0, 1.5), pt(0.3, 1.9), pt(0.62, 3.5), pt(0.96, 3.8)], bot = [pt(0.96, -3.8), pt(0.62, -3.5), pt(0.3, -1.9), pt(0, -1.5)];
+    g.beginPath(); g.moveTo(top[0][0], top[0][1]); top.slice(1).forEach(function (p) { g.lineTo(p[0], p[1]); });
+    g.quadraticCurveTo(b[0] + ux * 3.4, b[1] + uy * 3.4, bot[0][0], bot[0][1]); bot.slice(1).forEach(function (p) { g.lineTo(p[0], p[1]); });
+    g.closePath();
+    var grd = g.createLinearGradient(a[0], a[1], b[0], b[1]); grd.addColorStop(0, '#c9a25a'); grd.addColorStop(1, '#e9cf8c');
+    g.fillStyle = grd; g.fill(); g.lineJoin = 'round'; g.strokeStyle = OUT; g.lineWidth = 1.7; g.stroke();
+    g.beginPath(); var h1 = pt(0.4, 1.2), h2 = pt(0.92, 2.2); g.moveTo(h1[0], h1[1]); g.lineTo(h2[0], h2[1]); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.1; g.stroke();
+    ell(g, a[0] - ux * 1, a[1] - uy * 1, 2.3, 2.3, '#b98f4a', 1.4);
+  }
+  // 手とバット先端（イラスト座標）。残像の計算にも使う
+  BB.BATTER_GEOM = {
+    stance: { hands: [110, 187], tip: [58, 131] },
+    swing: { hands: [126, 205], tip: [188, 197] },
+    follow: { hands: [89, 180], tip: [45, 158] },
+    bunt: { hands: [118, 204], tip: [168, 196] }
   };
   function batter(g, P, pose, flip) {
-    var Q = BB.BATTER_POSE[pose] || BB.BATTER_POSE.stance, tw = Q.tw;
-    // --- 前足（投手側・奥） ---
-    limb(g, [Q.fh, Q.fk], 7.6, P.pants);
-    limb(g, [Q.fk, [lerp(Q.fk[0], Q.fa[0], 0.4), lerp(Q.fk[1], Q.fa[1], 0.4)]], 6.5, P.pants);
-    limb(g, [[lerp(Q.fk[0], Q.fa[0], 0.3), lerp(Q.fk[1], Q.fa[1], 0.3)], Q.fa], 5.2, P.sock);
-    shape(g, [[Q.ff[0] - 3, Q.ff[1] - 2.5], [Q.ff[0] + 4.5, Q.ff[1] - 1.8], [Q.ff[0] + 5.5, Q.ff[1] + 1.2], [Q.ff[0] - 3.2, Q.ff[1] + 1.4]], SHOE, 1.3);
-    // --- 後ろ足（捕手側・手前） ---
-    var bh = [-6.5, -31];
-    limb(g, [bh, Q.bk], 9, P.pants);
-    limb(g, [Q.bk, [lerp(Q.bk[0], Q.ba[0], 0.38), lerp(Q.bk[1], Q.ba[1], 0.38)]], 7.4, P.pants);
-    limb(g, [[lerp(Q.bk[0], Q.ba[0], 0.3), lerp(Q.bk[1], Q.ba[1], 0.3)], Q.ba], 6, P.sock);
-    g.fillStyle = P.pantsD; g.beginPath(); g.moveTo(bh[0] - 3.5, bh[1]); g.lineTo(Q.bk[0] - 3.5, Q.bk[1]); g.lineTo(Q.bk[0] - 1.5, Q.bk[1]); g.lineTo(bh[0] - 1, bh[1]); g.closePath(); g.fill();
-    shape(g, [[Q.ba[0] - 4.5, Q.ba[1] - 1], [Q.ba[0] + 5, Q.ba[1] - 1], [Q.ba[0] + 6, Q.ba[1] + 3.2], [Q.ba[0] - 5, Q.ba[1] + 3.2]], SHOE, 1.4);
-    // --- 腰（ズボン）・ベルト ---
-    shape(g, [[-12.5 + tw, -38.5], [5.5 + tw, -38.5], [6 + tw, -31], [-10.5, -29.5]], P.pants);
-    g.fillStyle = P.belt; g.beginPath(); g.moveTo(-12.6 + tw, -39); g.lineTo(5.6 + tw, -39); g.lineTo(5.6 + tw, -36.4); g.lineTo(-12.4 + tw, -36.4); g.closePath(); g.fill();
-    // --- 胴体（背中側が手前、胸は投手側） ---
-    var T = [[-12 + tw, -38], [-12.5 + tw, -48], [-9.5 + tw, -56], [-1 + tw, -59], [6 + tw, -56.5], [7.5 + tw, -48], [5.5 + tw, -38]];
-    shape(g, T, P.uni);
-    g.save(); g.beginPath(); g.moveTo(-12 + tw, -38.5); g.lineTo(-12.5 + tw, -48); g.lineTo(-9.5 + tw, -55.5); g.lineTo(-5.5 + tw, -56.5); g.lineTo(-7 + tw, -38.5); g.closePath(); g.fillStyle = P.uniD; g.fill(); g.restore();
-    shape(g, T, 'rgba(0,0,0,0)');
-    // 胸のマーク
-    if (pose !== 'follow') { g.save(); g.translate(1 + tw, -48); g.rotate(-0.25); shape(g, [[-1, -3], [5, -4.2], [5.5, 0], [-0.5, 1]], P.acc, 0.9); g.restore(); }
-    // --- 奥の腕（投手側） ---
-    limb(g, [Q.shF, Q.elF, Q.h2], 4.4, P.sleeve);
-    // --- バット ---
-    var hm = [(Q.h1[0] + Q.h2[0]) / 2, (Q.h1[1] + Q.h2[1]) / 2];
-    var gx = lerp(Q.h1[0], Q.tip[0], 0.14), gy = lerp(Q.h1[1], Q.tip[1], 0.14);
-    g.lineCap = 'round';
-    g.beginPath(); g.moveTo(Q.h2[0], Q.h2[1]); g.lineTo(gx, gy); g.strokeStyle = OUT; g.lineWidth = 5.2; g.stroke(); g.strokeStyle = GRIP; g.lineWidth = 2.6; g.stroke();
-    g.beginPath(); g.moveTo(gx, gy); g.lineTo(Q.tip[0], Q.tip[1]); g.strokeStyle = OUT; g.lineWidth = 7.6; g.stroke();
-    var grd = g.createLinearGradient(gx, gy, Q.tip[0], Q.tip[1]); grd.addColorStop(0, '#cfa95e'); grd.addColorStop(1, '#ecd393');
-    g.strokeStyle = grd; g.lineWidth = 4.8; g.stroke();
-    g.beginPath(); g.moveTo(lerp(gx, Q.tip[0], 0.2) - 0.6, lerp(gy, Q.tip[1], 0.2) - 1); g.lineTo(Q.tip[0] - 0.6, Q.tip[1] - 1); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.2; g.stroke();
-    // --- 首・ヘルメット ---
-    var H0 = Q.head;
-    shape(g, [[H0[0] - 6, H0[1] + 6.5], [H0[0] + 1, H0[1] + 6.5], [H0[0] + 0.5, H0[1] + 9.5], [H0[0] - 5, H0[1] + 9.5]], P.mainD, 1.1);
-    ell(g, H0[0], H0[1], 8, 7.6, P.main);
-    g.beginPath(); g.ellipse(H0[0], H0[1], 8, 7.6, 0, Math.PI * 0.35, Math.PI * 1.05); g.lineTo(H0[0], H0[1]); g.closePath(); g.fillStyle = P.mainD; g.fill();
-    shape(g, [[H0[0] + 5, H0[1] + 0.5], [H0[0] + 10.5, H0[1] + 3], [H0[0] + 10, H0[1] + 5], [H0[0] + 4.5, H0[1] + 3.5]], P.main, 1.2); // ひさし
-    shape(g, [[H0[0] + 1.5, H0[1] + 1], [H0[0] + 6.5, H0[1] + 2], [H0[0] + 6.5, H0[1] + 7.5], [H0[0] + 2, H0[1] + 7.5]], P.mainD, 1.2); // 耳あて
-    g.beginPath(); g.ellipse(H0[0] - 2.5, H0[1] - 3.8, 3.4, 1.7, -0.5, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.85)'; g.fill();
-    ell(g, H0[0], H0[1], 8, 7.6, 'rgba(0,0,0,0)');
-    // --- 手前の腕（捕手側）：肘を張る ---
-    limb(g, [Q.sh, Q.el], 4.9, P.sleeve);
-    limb(g, [Q.el, Q.h1], 4.3, P.sleeve);
-    // --- 手袋（赤） ---
-    ell(g, Q.h2[0], Q.h2[1], 3.4, 3.1, P.acc, 1.3);
-    ell(g, Q.h1[0], Q.h1[1], 3.7, 3.3, P.acc, 1.3);
-    g.fillStyle = P.accD; g.fillRect(Q.h1[0] - 2.5, Q.h1[1] + 1.2, 4.5, 1.2);
+    var G = BB.BATTER_GEOM[pose] || BB.BATTER_GEOM.stance;
+    var turn = pose === 'swing' ? 3 : (pose === 'follow' ? 5 : 0); // 振ると腰と肩が投手側へ回る
+    // --- 前足（投手側・奥）---
+    blob(g, [[97, 228], [108, 232], [116 + turn * 0.4, 243], [114 + turn * 0.4, 254], [110 + turn * 0.4, 263], [102, 262], [100, 250], [94, 240]], P.pants);
+    blob(g, [[103 + turn * 0.4, 259], [113 + turn * 0.4, 258], [121 + turn * 0.4, 263], [120 + turn * 0.4, 269], [106 + turn * 0.4, 270], [102 + turn * 0.4, 266]], SHOE);
+    // --- 後ろ足（捕手側・手前）：ズボン → ストッキング → スパイク ---
+    blob(g, [[81, 264], [92, 264], [94, 280], [96, 291], [86, 292], [84, 280]], P.sock);
+    blob(g, [[71, 226], [98, 229], [100, 240], [96, 252], [93, 262], [91, 269], [80, 269], [76, 256], [68, 242], [67, 232]], P.pants);
+    blob(g, [[70, 228], [75, 229], [74, 242], [80, 256], [83, 268], [80, 268], [76, 256], [68, 242]], P.pantsD, 0);
+    blob(g, [[83, 289], [96, 288], [105, 293], [105, 300], [84, 300], [81, 296]], SHOE);
+    // --- 胴体 ---
+    var T = [[83 + turn, 184], [93 + turn, 186], [104 + turn, 193], [106 + turn, 205], [102 + turn * 0.5, 218], [100, 227], [71, 224], [72, 210], [76 + turn * 0.6, 196]];
+    blob(g, T, P.uni);
+    blob(g, [[83 + turn, 185], [76 + turn * 0.6, 197], [72, 211], [71.5, 223], [78, 224], [80, 208], [87 + turn, 192]], P.uniD, 0);
+    blob(g, T, null);
+    if (pose !== 'follow') { armI(g, [[94 + turn, 207], [102 + turn, 199]], 1.6, P.acc); armI(g, [[96 + turn, 209], [103 + turn, 203]], 1.2, P.acc); }
+    // ベルト
+    var bl = [I(70.5, 221), I(100.5, 225), I(100, 229.5), I(70.5, 226)];
+    shape(g, bl, P.belt, 1.2);
+    // --- 腕・バット・ヘルメット（構えはイラストどおり、ほかは同じ絵柄で）---
+    function helmet(dx) {
+      blob(g, [[95 + dx, 168], [104 + dx, 170], [106 + dx, 180], [101 + dx, 187], [94 + dx, 184], [92 + dx, 175]], P.mainD);
+      blob(g, [[111 + dx, 171], [119 + dx, 172], [118 + dx, 179], [112 + dx, 181]], P.skinD, 1.2);
+      var c = I(108 + dx, 163);
+      ell(g, c[0], c[1], 12, 11, P.main);
+      g.save(); g.beginPath(); g.ellipse(c[0], c[1], 12, 11, 0, 0, Math.PI * 2); g.clip();
+      g.fillStyle = P.mainD; g.beginPath(); g.ellipse(c[0] - 5, c[1] + 8, 13, 7, 0.3, 0, Math.PI * 2); g.fill(); g.restore();
+      blob(g, [[117 + dx, 163], [125 + dx, 166], [127.5 + dx, 170], [120 + dx, 171.5], [114 + dx, 169]], P.main);
+      g.beginPath(); g.ellipse(c[0] - 3.5, c[1] - 5.5, 4.6, 2.2, -0.5, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.75)'; g.fill();
+      ell(g, c[0], c[1], 12, 11, 'rgba(0,0,0,0)');
+    }
+    function gloves(h, far) {
+      blob(g, [[far[0] - 4, far[1] - 4], [far[0] + 4, far[1] - 4], [far[0] + 6, far[1] + 2], [far[0] + 2, far[1] + 6], [far[0] - 4, far[1] + 4]], P.acc);
+      blob(g, [[h[0] - 6, h[1] - 6], [h[0] + 3, h[1] - 7], [h[0] + 8, h[1] - 1], [h[0] + 5, h[1] + 6], [h[0] - 4, h[1] + 7], [h[0] - 8, h[1] + 1]], P.acc);
+      armI(g, [[h[0] - 5, h[1] + 4], [h[0] + 2, h[1] + 5]], 1.1, P.accD);
+    }
+    if (pose === 'stance') {
+      blob(g, [[116, 193], [126, 196], [129, 203], [124, 208], [116, 205], [113, 198]], P.sleeve); // 奥の腕
+      batI(g, [113, 189], G.tip);
+      helmet(0);
+      blob(g, [[80, 197], [90, 193], [104, 188], [107, 194], [96, 201], [84, 206], [79, 203]], P.sleeve); // 手前の前腕
+      blob(g, [[80, 186], [90, 188], [92, 197], [86, 203], [78, 200], [76, 192]], P.uni); // 肩（袖）
+      gloves([110, 186], [121, 193]);
+    } else if (pose === 'swing' || pose === 'bunt') {
+      var hs = G.hands, far = pose === 'bunt' ? [140, 200] : [hs[0] + 3, hs[1] + 1];
+      armI(g, [[103 + turn, 196], [116, 205], far], 6, P.sleeve);
+      helmet(turn * 0.6);
+      batI(g, pose === 'bunt' ? [110, 205] : [hs[0] - 3, hs[1]], G.tip);
+      armI(g, [[86 + turn, 193], [104, 204], hs], 7, P.sleeve);
+      blob(g, [[80 + turn, 186], [90 + turn, 188], [93 + turn, 197], [86 + turn, 202], [78 + turn, 199], [76 + turn, 192]], P.uni);
+      gloves(hs, far);
+    } else { // follow：振り抜いてバットが左肩の後ろへ
+      var hf = G.hands;
+      batI(g, [hf[0] + 3, hf[1] + 1], G.tip);
+      armI(g, [[103 + turn, 196], [102, 185], [hf[0] + 4, hf[1] + 1]], 6, P.sleeve);
+      helmet(turn * 0.6);
+      armI(g, [[86 + turn, 193], [80, 186], hf], 7, P.sleeve);
+      blob(g, [[81 + turn, 187], [91 + turn, 188], [94 + turn, 197], [87 + turn, 202], [79 + turn, 199], [77 + turn, 192]], P.uni);
+      gloves(hf, [hf[0] + 6, hf[1] - 2]);
+    }
   }
 
-  // ---------- 投手（正面）単位：高さ36 ----------
+  // ---------- 投手（正面・関節つき。ポーズ間を補間して自然な投球動作にする）単位：高さ36 ----------
+  // T=投げる腕（右投手は画面の左側）、G=グラブの腕。st=軸足、fr=踏み出す足
+  BB.PITCHER_POSE = {
+    set:     { head: [0, -33], sh: [0, -28], hip: [0, -17], stK: [-2.4, -9], stF: [-2.8, 0], frK: [2.4, -9], frF: [2.8, 0], tE: [-5, -23.5], tH: [-0.8, -21.5], gE: [5, -23.5], gH: [0.8, -21.5] },
+    lift:    { head: [-0.6, -33.6], sh: [-0.5, -28.6], hip: [-0.3, -17.2], stK: [-2.2, -9], stF: [-2.6, 0], frK: [4.2, -20], frF: [2.4, -11.5], tE: [-5.5, -24.5], tH: [-0.5, -24.5], gE: [5, -25], gH: [1, -24.5] },
+    stride:  { head: [0.8, -30], sh: [0.8, -25.2], hip: [0.5, -14.6], stK: [-4.6, -8], stF: [-7, -0.2], frK: [5.2, -8.4], frF: [7.4, 0.6], tE: [-8, -26.5], tH: [-10.5, -32.5], gE: [6.8, -24], gH: [9.6, -21.5] },
+    release: { head: [2.2, -27.6], sh: [2.2, -23.2], hip: [1.2, -13.8], stK: [-4.8, -8.2], stF: [-8, -1.5], frK: [5.6, -7.4], frF: [7.2, 0.8], tE: [-2.8, -29.5], tH: [-1.2, -35], gE: [6.6, -19.5], gH: [4.4, -17] },
+    follow:  { head: [3.4, -24.4], sh: [3, -20.2], hip: [1.6, -12.8], stK: [-5.4, -11.5], stF: [-9, -6.5], frK: [5.8, -7], frF: [7.2, 0.8], tE: [3.2, -15.5], tH: [7.4, -10.5], gE: [7.4, -18.5], gH: [5, -20.5] }
+  };
+  function mixPose(A, B, k) { var o = {}; for (var key in A) o[key] = [lerp(A[key][0], B[key][0], k), lerp(A[key][1], B[key][1], k)]; return o; }
   function pitcher(g, P, pose) {
-    var lean = pose === 'release' ? 2.5 : (pose === 'follow' ? 3.5 : 0), ol = 0.9;
-    var hip = [lean * 0.4, -16];
-    // 脚
-    if (pose === 'lift') {
-      limb(g, [[-1.5, -16], [-1.5, -1]], 3.2, P.uni, ol); limb(g, [[1.5, -16], [6, -14], [5, -9]], 3.2, P.uni, ol);
-      ell(g, -1.5, 0, 2.6, 1.2, SHOE, ol); ell(g, 5, -8.5, 2, 1.1, SHOE, ol);
-    } else if (pose === 'release' || pose === 'follow') {
-      limb(g, [[-1, -16], [-5, -8], [-6, -1]], 3.2, P.uni, ol); limb(g, [[2, -16], [4, -8], [3, -1]], 3.2, P.uni, ol);
-      ell(g, -6, 0, 2.5, 1.1, SHOE, ol); ell(g, 3, 0, 2.5, 1.1, SHOE, ol);
-    } else {
-      limb(g, [[-2, -16], [-2.5, -1]], 3.2, P.uni, ol); limb(g, [[2, -16], [2.5, -1]], 3.2, P.uni, ol);
-      ell(g, -2.5, 0, 2.5, 1.1, SHOE, ol); ell(g, 2.5, 0, 2.5, 1.1, SHOE, ol);
-    }
+    var PP = BB.PITCHER_POSE, J;
+    if (typeof pose === 'string') J = PP[pose] || PP.set;
+    else J = mixPose(PP[pose.a] || PP.set, PP[pose.b] || PP.set, pose.k);
+    var ol = 0.9, pants = P.pants || P.uni;
+    function shoe(f) { ell(g, f[0], f[1] - 0.4, 2.7, 1.3, SHOE, ol); }
+    // 脚（軸足 → 踏み出す足）
+    limb(g, [[J.hip[0] - 1.8, J.hip[1]], J.stK, [J.stF[0], J.stF[1] - 1.2]], 3.3, pants, ol); shoe(J.stF);
+    limb(g, [[J.hip[0] + 1.8, J.hip[1]], J.frK, [J.frF[0], J.frF[1] - 1.2]], 3.3, pants, ol); shoe(J.frF);
     // 胴
-    shape(g, [[-5 + lean, -29], [5 + lean, -29], [4.5 + hip[0], -15], [-4.5 + hip[0], -15]], P.uni, ol);
-    g.fillStyle = P.uniD; g.fillRect(2.2 + lean * 0.7, -28, 2, 12);
-    g.fillStyle = P.mainD; g.fillRect(-4.6 + hip[0], -16.6, 9.2, 1.3);
-    // 腕
-    var sR = [4.5 + lean, -27], sL = [-4.5 + lean, -27];
-    if (pose === 'set') { limb(g, [sR, [3 + lean, -22], [0.5 + lean, -21]], 2.4, P.uni, ol); limb(g, [sL, [-3 + lean, -22], [0 + lean, -21]], 2.4, P.uni, ol); ell(g, 0.3 + lean, -21, 2.4, 2.4, GLOVE, ol); }
-    else if (pose === 'lift') { limb(g, [sR, [3, -31], [1, -34]], 2.4, P.uni, ol); limb(g, [sL, [-3, -31], [-1, -34]], 2.4, P.uni, ol); ell(g, 0, -34.5, 2.4, 2.4, GLOVE, ol); }
-    else if (pose === 'back') { limb(g, [sR, [9, -30], [12, -35]], 2.4, P.uni, ol); ell(g, 12, -35.5, 1.5, 1.5, P.skin, 0.7); limb(g, [sL, [-8, -25], [-11, -26]], 2.4, P.uni, ol); ell(g, -12, -26, 2.4, 2.4, GLOVE, ol); }
-    else if (pose === 'release') { limb(g, [sR, [6 + lean, -33], [3 + lean, -37]], 2.4, P.uni, ol); ell(g, 3 + lean, -37.5, 1.5, 1.5, P.skin, 0.7); limb(g, [sL, [-8, -22], [-9, -19]], 2.4, P.uni, ol); ell(g, -9.5, -19, 2.4, 2.4, GLOVE, ol); }
-    else { limb(g, [sR, [3 + lean, -20], [-3 + lean, -15]], 2.4, P.uni, ol); limb(g, [sL, [-8, -21], [-9, -18]], 2.4, P.uni, ol); ell(g, -9.5, -18, 2.4, 2.4, GLOVE, ol); }
+    shape(g, [[J.sh[0] - 4.8, J.sh[1]], [J.sh[0] + 4.8, J.sh[1]], [J.hip[0] + 4, J.hip[1] + 1.2], [J.hip[0] - 4, J.hip[1] + 1.2]], P.uni, ol);
+    g.fillStyle = P.uniD; g.beginPath(); g.moveTo(J.sh[0] + 2.4, J.sh[1] + 0.6); g.lineTo(J.sh[0] + 4.3, J.sh[1] + 0.6); g.lineTo(J.hip[0] + 3.6, J.hip[1] + 0.6); g.lineTo(J.hip[0] + 1.8, J.hip[1] + 0.6); g.closePath(); g.fill();
+    g.strokeStyle = P.belt || P.mainD; g.lineWidth = 1.4; g.beginPath(); g.moveTo(J.hip[0] - 3.9, J.hip[1] + 0.4); g.lineTo(J.hip[0] + 3.9, J.hip[1] + 0.4); g.stroke();
+    // グラブの腕
+    limb(g, [[J.sh[0] + 4.4, J.sh[1] + 1], J.gE, J.gH], 2.5, P.uni, ol);
+    ell(g, J.gH[0], J.gH[1], 2.5, 2.5, GLOVE, ol);
     // 頭・帽子
-    ell(g, lean, -32, 3.4, 3.6, P.skin, ol);
-    shape(g, [[-3.6 + lean, -33.5], [3.6 + lean, -33.5], [3 + lean, -37], [-3 + lean, -37]], P.main, ol);
-    g.fillStyle = P.mainD; g.fillRect(-4 + lean, -33.8, 8, 1.2);
+    ell(g, J.head[0], J.head[1], 3.4, 3.6, P.skin, ol);
+    shape(g, [[J.head[0] - 3.7, J.head[1] - 1.3], [J.head[0] + 3.7, J.head[1] - 1.3], [J.head[0] + 3, J.head[1] - 4.8], [J.head[0] - 3, J.head[1] - 4.8]], P.main, ol);
+    g.fillStyle = P.mainD; g.fillRect(J.head[0] - 4.2, J.head[1] - 1.7, 8.4, 1.2);
+    // 投げる腕（いちばん手前）
+    limb(g, [[J.sh[0] - 4.4, J.sh[1] + 1], J.tE, J.tH], 2.5, P.uni, ol);
+    ell(g, J.tH[0], J.tH[1], 1.6, 1.6, P.skin, 0.7);
   }
 
   // ---------- 野手（構え／走る）単位：高さ22 ----------

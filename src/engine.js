@@ -40,9 +40,16 @@
     p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
     p.pot = BB.potLetter(p.potential); // 潜在能力（練習試合での伸びやすさ）
     p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
+    BB.genBody(p);
     return p;
   };
 
+  // 身長・体重（パワーが高いほど大柄になりやすい）
+  BB.genBody = function (p) {
+    var ht = Math.round(clamp(171 + BB.gauss() * 5.5 + (p.power - 50) * 0.06 + (p.grade - 2) * 1.2, 158, 192));
+    var wt = Math.round(clamp(ht - 106 + BB.gauss() * 5 + (p.power - 50) * 0.12, 48, 98));
+    p.ht = ht; p.wt = wt; return p;
+  };
   BB.potLetter = function (v) { return v >= 1.3 ? 'S' : v >= 0.5 ? 'A' : v >= -0.3 ? 'B' : v >= -1.0 ? 'C' : 'D'; };
   BB.POT_MULT = { S: 1.5, A: 1.25, B: 1, C: 0.8, D: 0.6 };
   BB.batScore = function (p) { return p.meet * 0.42 + p.power * 0.38 + p.speed * 0.12 + (p.traj - 2) * 3; };

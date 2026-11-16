@@ -353,7 +353,7 @@
       var snapshot = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { snapshot[k] = p[k]; });
       var base = {
         id: p.id, name: p.name, pos: p.pos, bats: p.bats, throws: p.throws, school: S.school, gradYear: S.year,
-        enrollYear: p.enrollYear, genius: p.genius || null, title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
+        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
       };
       if (x.rank) {
         var team;
@@ -398,6 +398,7 @@
         if (nv !== p[k]) g[k] = nv - p[k];
         p[k] = nv;
       });
+      if (p.ht) { p.ht += BB.ri(0, 2); p.wt += BB.ri(1, 4); }
       growth.push({ id: p.id, name: p.name, g: g });
     });
     // 新入生（ポジションの不足を補う）
@@ -557,11 +558,11 @@
   // 古いセーブデータの補正
   BB.migrate = function (S) {
     if (!S) return S;
-    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p && !p.pit) p.pit = BB.genPitching(p); }
+    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p && !p.pit) p.pit = BB.genPitching(p); if (p && !p.ht) BB.genBody(p); }
     (S.players || []).forEach(fix);
     if (S.match) {
       var by = BB.byId(S);
-      S.match.us.players.forEach(function (p) { var o = by[p.id]; if (o) { if (!p.pot) p.pot = o.pot; if (!p.pit) p.pit = o.pit; } fix(p); });
+      S.match.us.players.forEach(function (p) { var o = by[p.id]; if (o) { if (!p.pot) p.pot = o.pot; if (!p.pit) p.pit = o.pit; if (!p.ht) { p.ht = o.ht; p.wt = o.wt; } } fix(p); });
       S.match.them.players.forEach(fix);
       if (!S.match.dbox) S.match.dbox = {};
     }

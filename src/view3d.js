@@ -68,57 +68,109 @@
   }
 
   // ---------- 球場の描画 ----------
-  var GREEN = '#5f8f12', GREEN2 = '#5a880f', DIRT = '#e36d0b', LINE = '#fbfbf2', WALL = '#2f63b7';
+  // セルルックの配色
+  var GREEN = '#4fc23b', GREEN2 = '#62d04b', GREEN_IN = '#52c63e', DIRT = '#f28a2c', DIRT_D = '#d66d17', LINE = '#ffffff', WALL = '#1d3d63', WALL_TOP = '#ffd23a';
+  var BILL = ['#e8463c', '#f6c531', '#3cb371', '#2fb3c6', '#f08a2c', '#8b5cf6', '#e8463c', '#2fb3c6', '#f6c531', '#3cb371'];
+  var seatPat = null;
+  function seatPattern(ctx) {
+    if (seatPat) return seatPat;
+    var c = document.createElement('canvas'); c.width = 64; c.height = 24;
+    var g = c.getContext('2d');
+    g.fillStyle = '#2f6fb3'; g.fillRect(0, 0, 64, 24);
+    for (var y = 0; y < 24; y += 6) { g.fillStyle = '#3f86cf'; g.fillRect(0, y, 64, 3); g.fillStyle = '#245a96'; g.fillRect(0, y + 5, 64, 1); }
+    var cols = ['#ffffff', '#f6c531', '#e8463c', '#ffffff', '#1d2c5e'];
+    for (var i = 0; i < 26; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(Math.floor(Math.random() * 62), Math.floor(Math.random() * 4) * 6, 2, 2); }
+    seatPat = ctx.createPattern(c, 'repeat');
+    return seatPat;
+  }
   function drawPark(ctx, c) {
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
     // 空
-    ctx.fillStyle = '#5ec8f0'; ctx.fillRect(0, 0, W, H);
-    // 観客席（外野スタンド）・フェンス・スコアボード
+    var sky = ctx.createLinearGradient(0, 0, 0, H * 0.4);
+    sky.addColorStop(0, '#4eaef0'); sky.addColorStop(1, '#bfe6fb');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    [[70, 22, 34], [380, 30, 40], [230, 12, 26]].forEach(function (cl) {
+      ctx.beginPath(); ctx.ellipse(cl[0], cl[1], cl[2], cl[2] * 0.32, 0, 0, Math.PI * 2); ctx.ellipse(cl[0] + cl[2] * 0.4, cl[1] - 5, cl[2] * 0.5, cl[2] * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    });
     var seg = 36, a0 = -1.05, a1 = 1.05;
-    var pat = crowdPattern(ctx);
+    var p = function (r, a, z) { return [Math.sin(a) * r, Math.cos(a) * r, z]; };
+    var pat = seatPattern(ctx);
+    // 照明塔
+    [-0.85, 0.85].forEach(function (a) {
+      var base = p(FENCE + 95, a, 50), top = p(FENCE + 95, a, 120);
+      var b1 = proj(c, base), t1 = proj(c, top);
+      if (b1 && t1) {
+        ctx.strokeStyle = '#8a97a6'; ctx.lineWidth = Math.max(2, 3 * t1[2] / 3); ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(t1[0], t1[1]); ctx.stroke();
+        var w = Math.max(10, 26 * t1[2] / 3), h = w * 0.55;
+        ctx.fillStyle = '#5b6878'; ctx.fillRect(t1[0] - w / 2, t1[1] - h, w, h);
+        ctx.fillStyle = '#fff6c8'; for (var q = 0; q < 3; q++) ctx.fillRect(t1[0] - w / 2 + 2 + q * (w - 4) / 3, t1[1] - h + 2, (w - 4) / 3 - 1.5, h - 4);
+      }
+    });
+    // スタンド（座席）と上段の看板
     for (var i = 0; i < seg; i++) {
       var aa = a0 + (a1 - a0) * i / seg, ab = a0 + (a1 - a0) * (i + 1) / seg;
-      var p = function (r, a, z) { return [Math.sin(a) * r, Math.cos(a) * r, z]; };
-      fillPoly(ctx, c, [p(FENCE + 4, aa, 9), p(FENCE + 4, ab, 9), p(FENCE + 85, ab, 46), p(FENCE + 85, aa, 46)], pat);
-      fillPoly(ctx, c, [p(FENCE + 85, aa, 46), p(FENCE + 85, ab, 46), p(FENCE + 85, ab, 51), p(FENCE + 85, aa, 51)], '#101010');
+      fillPoly(ctx, c, [p(FENCE + 4, aa, 9), p(FENCE + 4, ab, 9), p(FENCE + 80, ab, 44), p(FENCE + 80, aa, 44)], pat);
+      fillPoly(ctx, c, [p(FENCE + 80, aa, 44), p(FENCE + 80, ab, 44), p(FENCE + 80, ab, 58), p(FENCE + 80, aa, 58)], BILL[Math.floor(i / 3) % BILL.length]);
+      fillPoly(ctx, c, [p(FENCE + 80, aa, 58), p(FENCE + 80, ab, 58), p(FENCE + 80, ab, 59.5), p(FENCE + 80, aa, 59.5)], '#1b2a3a');
     }
-    fillPoly(ctx, c, [[-20, FENCE + 92, 40], [90, FENCE + 92, 40], [90, FENCE + 92, 78], [-20, FENCE + 92, 78]], '#111');
+    // スコアボード（中央）
+    fillPoly(ctx, c, [[-62, FENCE + 86, 30], [62, FENCE + 86, 30], [62, FENCE + 86, 92], [-62, FENCE + 86, 92]], '#163f33');
+    fillPoly(ctx, c, [[-54, FENCE + 85, 40], [54, FENCE + 85, 40], [54, FENCE + 85, 84], [-54, FENCE + 85, 84]], '#0e2c23');
+    fillPoly(ctx, c, [[-20, FENCE + 85, 92], [20, FENCE + 85, 92], [20, FENCE + 85, 104], [-20, FENCE + 85, 104]], '#163f33');
+    for (var row = 0; row < 3; row++) for (var col = 0; col < 9; col++) {
+      var x0 = -46 + col * 10.5, z0 = 76 - row * 11;
+      fillPoly(ctx, c, [[x0, FENCE + 84.5, z0], [x0 + 6, FENCE + 84.5, z0], [x0 + 6, FENCE + 84.5, z0 - 6], [x0, FENCE + 84.5, z0 - 6]], row === 0 ? '#f6c531' : '#e9f4ee');
+    }
     // 芝生（フェンス内）
-    var g = circ(0, 0, FENCE, 40, -1.05, 1.05);
-    g.push([400, -90, 0], [-400, -90, 0]);
-    fillPoly(ctx, c, g, GREEN);
-    // 芝目（外野の帯）
-    for (var r = 180; r < FENCE; r += 50) fillPoly(ctx, c, circ(0, 0, r, 30, -0.8, 0.8).concat(circ(0, 0, r + 22, 30, 0.8, -0.8)), GREEN2);
-    // フェンス（壁）
+    var gr = circ(0, 0, FENCE, 40, -1.05, 1.05);
+    gr.push([400, -90, 0], [-400, -90, 0]);
+    fillPoly(ctx, c, gr, GREEN);
+    // 芝目（明るい帯を交互に）
+    for (var r = 40; r < FENCE; r += 36) fillPoly(ctx, c, circ(0, 0, r, 30, -1.0, 1.0).concat(circ(0, 0, r + 18, 30, 1.0, -1.0)), GREEN2);
+    // 光の筋（中央上から放射状に、うっすら明るく）
+    var fc = proj(c, [0, FENCE, 0]);
+    if (fc) {
+      ctx.save(); ctx.globalAlpha = 0.09; ctx.fillStyle = '#ffffff';
+      for (var k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(fc[0], fc[1]); ctx.lineTo(fc[0] + k * 150 - 25, H); ctx.lineTo(fc[0] + k * 150 + 25, H); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    // フェンス（壁）と黄色い上端
     for (var j = 0; j < seg; j++) {
       var ba = a0 + (a1 - a0) * j / seg, bb = a0 + (a1 - a0) * (j + 1) / seg;
-      fillPoly(ctx, c, [[Math.sin(ba) * FENCE, Math.cos(ba) * FENCE, 0], [Math.sin(bb) * FENCE, Math.cos(bb) * FENCE, 0], [Math.sin(bb) * (FENCE + 4), Math.cos(bb) * (FENCE + 4), 9], [Math.sin(ba) * (FENCE + 4), Math.cos(ba) * (FENCE + 4), 9]], WALL);
+      fillPoly(ctx, c, [p(FENCE, ba, 0), p(FENCE, bb, 0), p(FENCE + 4, bb, 9), p(FENCE + 4, ba, 9)], WALL);
+      fillPoly(ctx, c, [p(FENCE + 4, ba, 9), p(FENCE + 4, bb, 9), p(FENCE + 4.3, bb, 10.5), p(FENCE + 4.3, ba, 10.5)], WALL_TOP);
     }
-    // 内野の土（扇形）・本塁周り
-    fillPoly(ctx, c, [[0, -6, 0]].concat(circ(0, 0, 150, 30, -0.86, 0.86)), DIRT);
-    fillPoly(ctx, c, circ(0, 0, 26, 24), DIRT);
+    // 内野の土（ふちを濃く）
+    fillPoly(ctx, c, [[0, -8, 0]].concat(circ(0, 0, 153, 30, -0.87, 0.87)), DIRT_D);
+    fillPoly(ctx, c, [[0, -5, 0]].concat(circ(0, 0, 150, 30, -0.86, 0.86)), DIRT);
+    fillPoly(ctx, c, circ(0, 0, 28, 24), DIRT_D);
+    fillPoly(ctx, c, circ(0, 0, 26.5, 24), DIRT);
     // 内野の芝
-    fillPoly(ctx, c, [[0, 12, 0], [55, 64, 0], [0, 116, 0], [-55, 64, 0]], GREEN);
+    fillPoly(ctx, c, [[0, 13, 0], [54, 64, 0], [0, 115, 0], [-54, 64, 0]], GREEN_IN);
+    fillPoly(ctx, c, [[0, 30, 0], [37, 64, 0], [0, 98, 0], [-37, 64, 0]], GREEN2);
     // マウンド
-    fillPoly(ctx, c, circ(0, 60.5, 10, 20), DIRT);
+    fillPoly(ctx, c, circ(0, 60.5, 10.5, 20), DIRT_D);
+    fillPoly(ctx, c, circ(0, 60.5, 9.5, 20), DIRT);
     fillPoly(ctx, c, [[-1.2, 60, 0], [1.2, 60, 0], [1.2, 60.6, 0], [-1.2, 60.6, 0]], LINE);
     // ファウルライン
-    line3(ctx, c, [0, 0, 0], [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 2);
-    line3(ctx, c, [0, 0, 0], [FENCE * 0.707, FENCE * 0.707, 0], LINE, 2);
+    line3(ctx, c, [0, 0, 0], [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
+    line3(ctx, c, [0, 0, 0], [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
     // バッターボックス
     [[-6.5, -2.5], [2.5, 6.5]].forEach(function (b) {
       var y0 = -3, y1 = 3;
-      [[[b[0], y0, 0], [b[1], y0, 0]], [[b[1], y0, 0], [b[1], y1, 0]], [[b[1], y1, 0], [b[0], y1, 0]], [[b[0], y1, 0], [b[0], y0, 0]]].forEach(function (s) { line3(ctx, c, s[0], s[1], LINE, 2); });
+      [[[b[0], y0, 0], [b[1], y0, 0]], [[b[1], y0, 0], [b[1], y1, 0]], [[b[1], y1, 0], [b[0], y1, 0]], [[b[0], y1, 0], [b[0], y0, 0]]].forEach(function (sg) { line3(ctx, c, sg[0], sg[1], LINE, 3); });
     });
     // ホームベース・塁
-    fillPoly(ctx, c, [[-0.9, 0.4, 0], [0.9, 0.4, 0], [0.9, -0.5, 0], [0, -1.3, 0], [-0.9, -0.5, 0]], LINE);
+    fillPoly(ctx, c, [[-1.0, 0.5, 0], [1.0, 0.5, 0], [1.0, -0.5, 0], [0, -1.4, 0], [-1.0, -0.5, 0]], '#9aa7b4');
+    fillPoly(ctx, c, [[-0.9, 0.6, 0], [0.9, 0.6, 0], [0.9, -0.4, 0], [0, -1.3, 0], [-0.9, -0.4, 0]], LINE);
     [[63.6, 63.6], [0, 127.3], [-63.6, 63.6]].forEach(function (b) {
-      fillPoly(ctx, c, [[b[0], b[1] - 1.6, 0], [b[0] + 1.6, b[1], 0], [b[0], b[1] + 1.6, 0], [b[0] - 1.6, b[1], 0]], LINE);
+      fillPoly(ctx, c, [[b[0], b[1] - 1.7, 0], [b[0] + 1.7, b[1], 0], [b[0], b[1] + 1.7, 0], [b[0] - 1.7, b[1], 0]], LINE);
     });
   }
 
   // ---------- ビュー ----------
-  var BAT_POS = [0, -30, 30], BAT_TGT = [0, 55, -20], BAT_F = 460;
+  var BAT_POS = [0, -42, 33], BAT_TGT = [0, 78, -14], BAT_F = 485;
   BB.View3D = function (canvas) {
     this.cv = canvas;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -149,8 +201,8 @@
     // 人物・ボールを奥から描く
     var items = [];
     var runPh = Math.floor(performance.now() / 110) % 2 ? 'run1' : 'run2';
-    for (var k in this.fielders) { var fd = this.fielders[k]; items.push({ q: [fd.x, fd.y, 0], kind: 'fielder', team: this.fieldTeam, pose: fd.moving ? runPh : 'crouch', flip: fd.x > 0, k: 0.36 }); }
-    items.push({ q: [0, 60.5, 0.8], kind: 'pitcher', team: this.fieldTeam, pose: this.pitcherPose, flip: false, k: 0.3 });
+    for (var k in this.fielders) { var fd = this.fielders[k]; items.push({ q: [fd.x, fd.y, 0], kind: 'fielder', team: this.fieldTeam, pose: fd.moving ? runPh : 'crouch', flip: fd.x > 0, k: 0.4 }); }
+    items.push({ q: [0, 60.5, 0.8], kind: 'pitcher', team: this.fieldTeam, pose: this.pitcherPose, flip: false, k: 0.36 });
     this.runners.forEach(function (r) { items.push({ q: [r.x, r.y, 0], kind: 'fielder', team: self.batTeam, pose: runPh, k: 0.26 }); });
     if (this.mode !== 'bat' && !this.hideBatter) items.push({ q: [this.batHand === '左' ? 3.5 : -3.5, -0.5, 0], kind: 'batter', team: this.batTeam, pose: this.batPose, flip: this.batHand === '左', k: 0.2 });
     items.forEach(function (it) { it.v = toCam(c, it.q); });
@@ -158,12 +210,17 @@
     var b = this.ball;
     function drawBall() {
       if (!b) return;
+      if (b.sx != null) {
+        ctx.fillStyle = 'rgba(20,30,0,.6)'; ctx.beginPath(); ctx.ellipse(b.sx, b.shy, b.sr * 1.05, b.sr * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.sx, b.sy, b.sr, 0, Math.PI * 2); ctx.fill();
+        return;
+      }
       var sh = proj(c, [b.x, b.y, 0]);
       if (sh) { ctx.fillStyle = 'rgba(20,30,0,.55)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], Math.max(1.5, 0.45 * sh[2]), Math.max(1, 0.25 * sh[2]), 0, 0, Math.PI * 2); ctx.fill(); }
       var p = proj(c, [b.x, b.y, b.z]);
       if (p) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(1.6, 0.3 * p[2]), 0, Math.PI * 2); ctx.fill(); }
     }
-    var ballDepth = b ? toCam(c, [b.x, b.y, b.z])[2] : -1;
+    var ballDepth = b ? (b.sx != null ? 30 : toCam(c, [b.x, b.y, b.z])[2]) : -1;
     var ballDrawn = false;
     items.forEach(function (it) {
       if (b && !ballDrawn && ballDepth > it.v[2]) { drawBall(); ballDrawn = true; }
@@ -174,8 +231,7 @@
     });
     // ストライクゾーン（設定で表示）
     if (this.mode === 'bat' && this.showZone) {
-      var z1 = proj(c, [-0.85, 0, 1.6]), z2 = proj(c, [0.85, 0, 3.5]);
-      if (z1 && z2) { ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.strokeRect(z1[0], z2[1], z2[0] - z1[0], z1[1] - z2[1]); }
+      var A = this.arrival(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(A.x - A.zw, A.y - A.zh, A.zw * 2, A.zh * 2);
     }
     // 打席カメラの打者（大きく手前に描く）
     var front = b && b.front;
@@ -184,18 +240,20 @@
     if (b && !ballDrawn) drawBall();
     // 結果テキスト
     if (this.text) {
-      ctx.font = '26px DotGothic16, monospace'; ctx.textAlign = 'center';
-      ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.strokeText(this.text, W / 2, this.mode === 'bat' ? 128 : 112);
-      ctx.fillStyle = '#fff'; ctx.fillText(this.text, W / 2, this.mode === 'bat' ? 128 : 112);
+      ctx.font = '900 30px "Zen Kaku Gothic New", "Noto Sans JP", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      var ty = this.mode === 'bat' ? 128 : H * 0.36;
+      ctx.lineWidth = 7; ctx.strokeStyle = '#14202e'; ctx.strokeText(this.text, W / 2, ty);
+      ctx.fillStyle = '#fff'; ctx.fillText(this.text, W / 2, ty);
     }
   };
   V.drawBatter = function (ctx, c) {
     var lefty = this.batHand === '左';
-    var base = proj(c, [lefty ? 4.5 : -4.5, -0.3, 0]); if (!base) return;
-    // 長く伸びる影（斜め後ろ）
-    ctx.save(); ctx.translate(base[0] - 24, base[1] - 4); ctx.rotate(-0.22);
-    ctx.fillStyle = 'rgba(70,30,0,.38)'; ctx.beginPath(); ctx.ellipse(0, 0, 40, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    BB.drawFigure(ctx, 'batter', this.batTeam, this.batPose, base[0], base[1] + 4, 2.5, lefty);
+    var base = proj(c, [lefty ? 4.5 : -4.5, -0.2, 0]); if (!base) return;
+    // 影：足元から斜め後ろ（左下）へ長く伸びる
+    ctx.save(); ctx.translate(base[0] + (lefty ? 22 : -22), base[1] + 2); ctx.rotate(lefty ? 0.2 : -0.2);
+    ctx.fillStyle = 'rgba(120,50,0,.32)'; ctx.beginPath(); ctx.ellipse(0, 0, 44, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    var pose = this.batPose === 'swing' ? 'follow' : this.batPose;
+    BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1] + 3, BAT_SCALE, lefty);
   };
 
   function tween(dur, fn) {
@@ -210,6 +268,16 @@
   // ---------- 投球 ----------
   // ゾーン単位(zx,zy) → 本塁上の実座標
   function plateXZ(zx, zy) { return [zx * 0.85, 2.55 + zy * 0.95]; }
+  // 投球：本家の画面上の動きを計測して再現（出だしはゆっくり、打者の手前で一気に迫る。
+  //       影はボールの真下に一定の距離で付いてくる。到達点は画面の横49%・縦57%）
+  var SH_OFF = H * 0.129, BAT_SCALE = 1.7;
+  // 到達点：本塁の真上、打者の肩の高さ（本家の比率）。ゾーンの大きさは打者の大きさに比例
+  V.arrival = function () {
+    var c = this.camera(), pl = proj(c, [0, 0, 0]), bb = proj(c, [-4.5, -0.2, 0]);
+    if (!pl || !bb) return { x: W * 0.49, y: H * 0.57, zw: 15, zh: 17 };
+    return { x: pl[0] + W * 0.02, y: bb[1] - 50 * BAT_SCALE, zw: 9 * BAT_SCALE, zh: 10 * BAT_SCALE };
+  };
+  function pitchFrac(t) { return 0.45 * t + 0.55 * Math.pow(t, 4); }
   V.throwPitch = function (pitch, onRelease, windupMs) {
     var self = this;
     this.mode = 'bat'; this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F; this.text = null;
@@ -221,26 +289,27 @@
     return BB.wait(wu).then(function () {
       if (!self.running) return;
       self.pitcherPose = 'release';
-      var rel = [pitch.hand === 'L' ? 1.8 : -1.8, 54, 6.2];
+      var rp = proj(self.camera(), [pitch.hand === 'L' ? 1.8 : -1.8, 55, 6.2]) || [W * 0.46, H * 0.33];
       var mv = pitch.mv || { dx: 0, dy: 0, start: 1, pow: 1 };
       var ax0 = pitch.ax != null ? pitch.ax : pitch.zx, ay0 = pitch.ay != null ? pitch.ay : pitch.zy;
+      var A = self.arrival(), ARR = [A.x, A.y], PZW = A.zw, PZH = A.zh;
       var t0 = performance.now(), tArr = t0 + pitch.dur;
       if (onRelease) onRelease(tArr);
-      return tween(pitch.dur + 180, function () {
+      return tween(pitch.dur + 200, function () {
         var t = (performance.now() - t0) / pitch.dur;
-        if (t > 1.2) { self.ball = null; return; }
+        if (t > 1.3) { self.ball = null; return; }
         var g = t <= mv.start ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow);
-        var pz = plateXZ(ax0 + mv.dx * g, ay0 + mv.dy * g);
-        // 本塁へ向かって直線的に近づき、変化分だけずれる
-        var x = lerp(rel[0], pz[0], Math.min(t, 1.2)), z = lerp(rel[2], pz[1], Math.min(t, 1.2));
-        var y = rel[1] * (1 - t);
-        self.ball = { x: x, y: y, z: Math.max(0.15, z), front: t > 0.96 };
+        var tx = ARR[0] + (ax0 + mv.dx * g) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
+        var f = t <= 1 ? pitchFrac(t) : 1 + (t - 1) * 4.5; // 到達後は捕手の方へ抜けていく
+        var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;
+        var r = 1.5 + 1.6 * Math.min(1.4, f);
+        self.ball = { sx: x, sy: y, sr: r, shy: y + SH_OFF, front: t > 0.97 };
         if (t > 0.3) self.pitcherPose = 'follow';
       }).then(function () { self.ball = null; self.pitcherPose = 'set'; return tArr; });
     });
   };
   // スイング：一瞬で振り抜き、フォロースルーを保つ
-  V.swing = function () { var self = this; this.batPose = 'swing'; setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, 50); };
+  V.swing = function () { this.batPose = 'follow'; }; // 本家どおり、一瞬で振り抜いた姿勢になりそのまま保つ
   V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stance'; };
 
   // ---------- 打球（カメラが打球を追う） ----------
@@ -259,33 +328,34 @@
         self.ball = { x: to[0] * k, y: to[1] * k, z: 3 * (1 - k) + h, front: false };
       }).then(function () { self.ball = null; });
     }
-    var dur = ({ ground: 900, line: 900, fly: 1500, pop: 1300 }[kind] || 1100) * mul;
-    if (ball.arc >= 1.3) dur = 2000 * mul;
-    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 14 : (kind === 'pop' ? 110 : 60 + dist * 0.18) * (ball.arc >= 1.3 ? 1.3 : 1));
+    // 本家の計測：打ってから約0.5秒は打席のカメラのまま（打球は画面上へ抜け、影がグラウンドを進む）→
+    //            約0.5秒かけてカメラが上を向きながら引いて球場全体へ → 打球と野手をゆっくり追う
+    var dur = ({ ground: 1300, line: 1300, fly: 2000, pop: 1800 }[kind] || 1500) * mul;
+    if (ball.arc >= 1.3) dur = 2600 * mul;
+    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 16 : (kind === 'pop' ? 120 : 70 + dist * 0.2) * (ball.arc >= 1.3 ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
-    var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 160;
+    var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
     this.mode = 'follow';
     var startPos = this.camPos.slice(), startTgt = this.camTgt.slice(), startF = this.camF;
-    var lookX = 0, lookY = 60;
+    var lookX = to[0] * 0.3, lookY = 150;
+    var tA = 500 * mul, tB = 500 * mul;
+    var t0 = performance.now();
     return tween(dur, function (k) {
       var x = to[0] * k, y = to[1] * k;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * k * (1 - k);
       self.ball = { x: x, y: y, z: z, front: false };
-      // カメラ：打席から引いて上がり、打球の方向を向く（深い打球ほどスタンドが見える）
-      // 1) まず打席の位置のままカメラが上を向き、2) その後に引いて打球を追う
-      var tilt = Math.min(1, k * 3.2), pull = Math.max(0, Math.min(1, (k - 0.18) * 1.8));
-      lookX = lerp(lookX, x * 0.85, 0.12); lookY = lerp(lookY, Math.max(70, y * 0.95), 0.12);
-      var fPos = [lookX * 0.18, -95 + lookY * 0.12, 48];
-      var fTgt = [lookX, lookY, Math.min(26, z * 0.25) + (dist > 220 ? 8 : 0)];
-      var tiltTgt = [x * 0.4, 120, -4];
-      self.camTgt = lerp3(lerp3(startTgt, tiltTgt, tilt), fTgt, pull);
-      self.camPos = lerp3(startPos, fPos, pull); self.camF = lerp(startF, 520, pull);
-      if (fieldGo) { var kk = Math.min(1, k * 1.15) * 0.96; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.95; }
+      var el = performance.now() - t0;
+      var cb = Math.max(0, Math.min(1, (el - tA) / tB)); cb = cb * cb * (3 - 2 * cb);
+      lookX = lerp(lookX, x * 0.7, 0.05); lookY = lerp(lookY, Math.max(140, y * 0.9), 0.05);
+      var fPos = [lookX * 0.15, -110 + lookY * 0.08, 52];
+      var fTgt = [lookX, lookY, 4];
+      self.camPos = lerp3(startPos, fPos, cb); self.camTgt = lerp3(startTgt, fTgt, cb); self.camF = lerp(startF, 470, cb);
+      if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f) f.moving = false;
       if (text) self.text = text;
-      return BB.wait(900 * mul);
+      return BB.wait(1100 * mul);
     }).then(function () {
       self.ball = null; self.text = null;
       self.mode = 'bat'; self.camPos = BAT_POS.slice(); self.camTgt = BAT_TGT.slice(); self.camF = BAT_F;
@@ -300,4 +370,5 @@
   // タイトル等で使う静止画
   BB.drawStadium = function (ctx, pos, tgt, focal) { drawPark(ctx, cam(pos || BAT_POS, tgt || BAT_TGT, focal || BAT_F)); };
   BB.BAT_CAM = { pos: BAT_POS, tgt: BAT_TGT, F: BAT_F };
+  BB.projStadium = function (cm, q) { return proj(cam(cm.pos, cm.tgt, cm.F), q); };
 })(globalThis.BB = globalThis.BB || {});

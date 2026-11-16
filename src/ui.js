@@ -250,10 +250,20 @@
   SCREENS.title = function () {
     var hasSave = !!BB.loadAuto();
     return topbar() + '<div class="title-screen">' +
-      '<div class="hero"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">白球の夏</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div>' +
+      '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">白球の夏</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
       '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>練習試合</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
       '<div class="title-actions"><button class="btn primary" data-act="new">はじめる</button><button class="btn" data-act="continue"' + (hasSave ? '' : ' disabled') + '>続きから</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' +
       '<div class="panel"><h3>白球の夏とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
+  };
+
+  AFTER.title = function () {
+    var cv = document.getElementById('title-cv'); if (!cv) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = 480 * dpr; cv.height = 360 * dpr;
+    var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
+    var bp = BB.projStadium(BB.BAT_CAM, [-4.5, -0.2, 0]);
+    if (bp) BB.drawFigure(ctx, 'batter', 'us', 'stance', bp[0], bp[1] + 3, 1.7, false);
   };
 
   // ---------- 優勝 ----------
@@ -271,12 +281,12 @@
     (function loop(t) {
       if (UI.screen !== 'champion') return;
       var k = (t - t0) / 1000;
-      ctx.fillStyle = '#2f8a3f'; ctx.fillRect(0, 0, 480, 300);
-      ctx.fillStyle = '#c97b45'; ctx.fillRect(0, 210, 480, 90);
-      ctx.fillStyle = '#5b6b62'; ctx.fillRect(0, 0, 480, 70);
+      ctx.fillStyle = '#4fc23b'; ctx.fillRect(0, 0, 480, 300);
+      ctx.fillStyle = '#f28a2c'; ctx.fillRect(0, 215, 480, 85);
+      ctx.fillStyle = '#2f6fb3'; ctx.fillRect(0, 0, 480, 70); ctx.fillStyle = '#4eaef0'; ctx.fillRect(0, 0, 480, 26);
       for (var j = 0; j < 9; j++) {
         var x = 50 + j * 48, jump = Math.abs(Math.sin(k * 5 + j)) * 30;
-        BB.drawSprite(ctx, x, 250 - jump, BB.PAL_US, 4, j % 2 ? BB.SPR.windup : BB.SPR.throw, j % 3 === 0);
+        BB.drawFigure(ctx, 'pitcher', 'us', j % 2 ? 'lift' : 'release', x, 262 - jump, 2.4, j % 3 === 0);
       }
       confetti.forEach(function (c) { c[1] += c[3] * 1.5; if (c[1] > 300) c[1] = -5; ctx.fillStyle = c[2]; ctx.fillRect(c[0] + Math.sin(k * 3 + c[1] * 0.05) * 6, c[1], 4, 4); });
       requestAnimationFrame(loop);
@@ -479,8 +489,8 @@
   }
   function lamps(n, max, cls) { var s = '<span class="lamp ' + cls + '">'; for (var i = 0; i < max; i++) s += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return s + '</span>'; }
   function diamondSvg(bases) {
-    function sq(x, y, on) { return '<rect x="' + (x - 6) + '" y="' + (y - 6) + '" width="12" height="12" transform="rotate(45 ' + x + ' ' + y + ')" fill="' + (on ? '#ffffff' : 'none') + '" stroke="#ffffff" stroke-width="1.5"/>'; }
-    return '<svg width="54" height="40" viewBox="0 0 54 40" aria-label="塁状況">' + sq(43, 22, !!bases[0]) + sq(27, 8, !!bases[1]) + sq(11, 22, !!bases[2]) + '</svg>';
+    function sq(x, y, on) { return '<rect x="' + (x - 6) + '" y="' + (y - 6) + '" width="12" height="12" rx="1.5" transform="rotate(45 ' + x + ' ' + y + ')" fill="' + (on ? '#ffd23a' : 'rgba(255,255,255,.08)') + '" stroke="' + (on ? '#ffd23a' : 'rgba(255,255,255,.6)') + '" stroke-width="1.5"/>'; }
+    return '<svg width="58" height="44" viewBox="0 0 58 44" aria-label="塁状況"><path d="M29 40 L49 22 L29 4 L9 22 Z" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"/>' + sq(47, 22, !!bases[0]) + sq(29, 7, !!bases[1]) + sq(11, 22, !!bases[2]) + '<rect x="25.5" y="35.5" width="7" height="7" transform="rotate(45 29 39)" fill="#fff"/></svg>';
   }
   function compactStats(b) {
     return '<div class="cstats"><span>弾道<b class="traj">' + b.traj + '</b></span>' + BB.STAT_KEYS.map(function (k) { var r = BB.rank(b[k]); return '<span>' + BB.STAT_LABEL[k].replace('守備力', '守備') + '<b class="rk rk-' + r + '">' + r + '</b><i class="num">' + b[k] + '</i></span>'; }).join('') + '</div>';
@@ -491,13 +501,19 @@
     var half = m.inning + (m.half === 'top' ? '表' : '裏');
     var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them';
     var nameOf = function (s) { return s === 'us' ? m.us.name : m.them.name; };
-    document.getElementById('hud-count').innerHTML = '<div class="hd-dia">' + diamondSvg(m.bases) + '</div>' +
-      '<div class="hd-grid"><span>S' + m.strikes + '</span><span>' + (m.finished ? '終了' : half) + '</span><span>B' + m.balls + '</span><span>' + esc(abbr(nameOf(top), nameOf(bot))) + m.R[top] + '</span><span>O' + m.outs + '</span><span>' + esc(abbr(nameOf(bot), nameOf(top))) + m.R[bot] + '</span></div>';
+    var lampRow = function (lbl, n, max, cls) { var t = '<div class="lr"><b>' + lbl + '</b>'; for (var i = 0; i < max; i++) t += '<i class="' + (i < n ? cls : '') + '"></i>'; return t + '</div>'; };
+    document.getElementById('hud-count').innerHTML =
+      '<div class="hp-score"><div class="hp-inn">' + (m.finished ? '試合終了' : half) + '</div>' +
+      '<div class="hp-team' + (!m.finished && BB.battingSide(m) === top ? ' now' : '') + '"><span>' + esc(abbr(nameOf(top), nameOf(bot))) + '</span><b>' + m.R[top] + '</b></div>' +
+      '<div class="hp-team' + (!m.finished && BB.battingSide(m) === bot ? ' now' : '') + '"><span>' + esc(abbr(nameOf(bot), nameOf(top))) + '</span><b>' + m.R[bot] + '</b></div></div>' +
+      '<div class="hp-count">' + lampRow('B', m.balls, 3, 'b') + lampRow('S', m.strikes, 2, 's') + lampRow('O', m.outs, 2, 'o') + '</div>' +
+      '<div class="hp-dia">' + diamondSvg(m.bases) + '</div>';
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
     if (!m.finished) {
       var bs = BB.battingSide(m), b = BB.currentBatter(m), nb = BB.nextBatter(m, 1), nb2 = BB.nextBatter(m, 2);
       var idx = m.order[bs] % 9, pos = m[bs].lineup[idx].pos;
-      hb.innerHTML = '<div>' + (idx + 1) + '番 ' + pn(b) + '</div><div>ミ' + b.meet + ' パ' + b.power + '</div><div>走' + b.speed + ' 弾' + b.traj + '</div>';
+      hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + pn(b) + '</div>' +
+        '<div class="hb-st"><span>ミート <b>' + b.meet + '</b></span><span>パワー <b>' + b.power + '</b></span><span>走力 <b>' + b.speed + '</b></span><span>弾道 <b>' + b.traj + '</b></span></div>';
       var today = bs === 'us' && m.box[b.id] ? m.box[b.id].seq.join(' ') : '';
       var st = bs === 'us' ? (S.players.filter(function (p) { return p.id === b.id; })[0] || {}).stats : null;
       var cs = st ? BB.calc(st) : null;

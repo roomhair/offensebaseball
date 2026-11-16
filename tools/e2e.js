@@ -32,21 +32,30 @@ const shotDir = process.argv[2] || '/tmp';
   // 練習試合
   await click('[data-act="play-practice"]');
   await page.waitForTimeout(500);
-  // 守備（先攻が相手の場合）を待ち、打つ/バント/盗塁を数回
-  const actOnce = async () => {
-    await page.waitForFunction(() => { const b = document.querySelector('[data-act="m-swing"]'); return (b && !b.disabled) || BB.getState().match.finished; }, null, { timeout: 120000 });
-    const st = await page.evaluate(() => { const m = BB.getState().match; return { fin: m.finished, steal: !document.querySelector('[data-act="m-steal"]').disabled }; });
-    if (st.fin) return false;
-    if (st.steal) await click('[data-act="m-steal"]'); else await click('[data-act="m-swing"]');
-    return true;
-  };
-  for (let i = 0; i < 12; i++) { if (!(await actOnce())) break; }
-  await page.waitForTimeout(400);
+  // ページ内で自動打撃：投球到達の瞬間に「打つ」、走者がいれば盗塁、時々バント
+  const playLog = await page.evaluate(() => new Promise(res => {
+    const log = []; let pitches = 0, last = null; const t0 = performance.now();
+    (function tick() {
+      const S = BB.getState(), m = S && S.match, mc = BB.UI.mc;
+      if (!m || m.finished || pitches >= 30 || performance.now() - t0 > 150000) return res({ pitches, log, R: m && m.R, finished: m && m.finished, inning: m && m.inning, mlog: m && m.log.map(l => l.t) });
+      if (BB.battingSide(m) === 'us' && mc && mc.state === 'idle') {
+        if (BB.canSteal(m) && !m.stealDone && !m.stealCall) { BB.matchInput('steal'); log.push('steal-call'); }
+      }
+      if (BB.battingSide(m) === 'us' && mc && mc.state === 'flight' && !mc.input && mc.pitch !== last) {
+        pitches++; last = mc.pitch;
+        if (pitches % 9 === 0) { BB.matchInput('bunt'); log.push('bunt'); }
+        else if (mc.pitch.inZone || Math.random() < 0.2) {
+          const wait = mc.tArrive - performance.now() + (Math.random() * 40 - 20);
+          setTimeout(() => { BB.matchInput('swing'); }, Math.max(0, wait));
+          log.push('swing');
+        } else log.push('take');
+      }
+      setTimeout(tick, 30);
+    })();
+  }));
+  console.log('play', JSON.stringify({ pitches: playLog.pitches, R: playLog.R, inning: playLog.inning, acts: playLog.log.slice(0, 40).join(',') }));
+  console.log(playLog.mlog.join('\n'));
   await shot('05_match');
-  // バントを試す
-  await page.waitForFunction(() => { const b = document.querySelector('[data-act="m-bunt"]'); return (b && !b.disabled) || BB.getState().match.finished; }, null, { timeout: 120000 });
-  if (!(await page.evaluate(() => BB.getState().match.finished))) await click('[data-act="m-bunt"]');
-  await page.waitForTimeout(2500);
   // 残りはAPIで消化して結果画面へ
   await page.evaluate(() => { const S = BB.getState(); BB.UI.fv && BB.UI.fv.destroy(); BB.simWhole(S.match, 'smart'); BB.go('match'); });
   await page.waitForSelector('[data-act="m-result"]', { timeout: 20000 });

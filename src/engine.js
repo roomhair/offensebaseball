@@ -38,9 +38,12 @@
     var tr = (p.power - 45) / 18 + 1.6 + BB.gauss() * 0.6;
     p.traj = Math.round(clamp(tr, 1, 4));
     p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
+    p.pot = BB.potLetter(p.potential); // 潜在能力（練習試合での伸びやすさ）
     return p;
   };
 
+  BB.potLetter = function (v) { return v >= 1.3 ? 'S' : v >= 0.5 ? 'A' : v >= -0.3 ? 'B' : v >= -1.0 ? 'C' : 'D'; };
+  BB.POT_MULT = { S: 1.5, A: 1.25, B: 1, C: 0.8, D: 0.6 };
   BB.batScore = function (p) { return p.meet * 0.42 + p.power * 0.38 + p.speed * 0.12 + (p.traj - 2) * 3; };
   BB.defScore = function (p, pos) {
     pos = pos || p.pos;
@@ -345,7 +348,7 @@
   var DIR = { '左': 'レフト', '中': 'センター', '右': 'ライト', '三': 'サード', '遊': 'ショート', '二': 'セカンド', '一': 'ファースト', '投': 'ピッチャー', '捕': 'キャッチャー' };
   var DIR1 = { '左': '左', '中': '中', '右': '右', '三': '三', '遊': '遊', '二': '二', '一': '一', '投': '投', '捕': '捕' };
 
-  function inPlay(m, b, weak) {
+  function inPlay(m, b, weak, perfect) {
     var d = defense(m), pq = d.pitcherQ;
     var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1];
     var ln = clamp(0.20 + (b.meet - 50) * 0.0015, 0.12, 0.28);
@@ -362,6 +365,7 @@
     if (kind === 'fly') {
       var pHR = clamp(0.035 + (b.power - 50) * 0.0058 + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015, 0.003, 0.55);
       if (weak) pHR *= 0.3;
+      if (perfect) pHR = Math.min(0.7, pHR * 1.3);
       if (chance(pHR)) return homeRun(m, b, pos);
     }
     // エラー判定（アウトになりうる打球）
@@ -374,6 +378,7 @@
       pHit = 0.20 + (b.power - 50) * 0.002 - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001;
     } else pHit = 0.01;
     if (weak) pHit *= 0.6;
+    if (perfect) pHit += 0.05;
     pHit = clamp(pHit, 0.005, 0.85);
 
     if (chance(pHit)) return baseHit(m, b, kind, pos, f);
@@ -433,7 +438,7 @@
       if (bs[2]) scored.push(bs[2]);
       if (bs[1]) scored.push(bs[1]);
       if (bs[0]) {
-        var p1 = clamp(0.38 + (bs[0].speed - 50) * 0.009 - (ofArm - 50) * 0.006 + two, 0.05, 0.95);
+        var p1 = clamp(0.38 + (bs[0].speed - 50) * 0.009 - (ofArm - 50) * 0.006 + two + (m.hitRun ? 0.3 : 0), 0.05, 0.97);
         if (chance(p1)) scored.push(bs[0]); else nb[2] = bs[0];
       }
       nb[1] = batR;
@@ -452,7 +457,7 @@
         } else nb[2] = bs[1];
       }
       if (bs[0]) {
-        var p3 = isOF && !nb[2] ? clamp(0.26 + (bs[0].speed - 50) * 0.007 - (ofArm - 50) * 0.005 + (pos === '右' ? 0.12 : 0), 0.02, 0.85) : 0;
+        var p3 = isOF && !nb[2] ? clamp(0.26 + (bs[0].speed - 50) * 0.007 - (ofArm - 50) * 0.005 + (pos === '右' ? 0.12 : 0) + (m.hitRun ? 0.35 : 0), 0.02, 0.92) : 0;
         if (chance(p3)) nb[2] = bs[0]; else nb[1] = bs[0];
       }
       nb[0] = batR;
@@ -497,7 +502,7 @@
     var ball = { to: jitter(SPOT[pos], 26), arc: 0, kind: 'ground' };
     var forced1 = !!bs[0];
     // 併殺
-    if (forced1 && outs < 2) {
+    if (forced1 && outs < 2 && !m.hitRun) {
       var pDP = clamp(0.45 - (b.speed - 50) * 0.006 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.002 + (pos === '投' ? -0.1 : 0), 0.08, 0.8);
       if (chance(pDP)) {
         // 走者進塁（フォースで押し出された分のみ）
@@ -546,7 +551,7 @@
     var bs = m.bases, nb = bs.slice();
     var ball = { to: jitter(SPOT[pos], 20), arc: 0.3, kind: 'line' };
     // 飛び出し併殺
-    if (m.outs < 2 && (bs[0] || bs[1]) && chance(0.1)) {
+    if (m.outs < 2 && (bs[0] || bs[1]) && chance(m.hitRun ? 0.35 : 0.1)) {
       var i = bs[1] ? 1 : 0, out = bs[i]; nb[i] = null;
       return { text: DIR[pos] + 'ライナー、飛び出した走者も戻れずダブルプレー!', short: DIR1[pos] + '直', kind: 'line', fielder: pos, ball: ball, newBases: nb, scored: [], outsAdd: 2, batterTo: 0, outRunners: [out.pid] };
     }
@@ -616,7 +621,7 @@
       return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: { to: [(chance(0.5) ? -1 : 1) * (130 + rnd() * 80), 60 + rnd() * 120], arc: 0.8, kind: 'foul' } };
     }
     // インプレー
-    return applyPA(m, inPlay(m, b, r.weak));
+    return applyPA(m, inPlay(m, b, r.weak, r.perfect));
   }
 
   function walk(m, b, hbp) {
@@ -634,10 +639,10 @@
   }
 
   // ---------- バント ----------
-  function doBunt(m) {
+  function doBunt(m, forcedZone) {
     var b = BB.currentBatter(m), d = defense(m), pq = d.pitcherQ;
-    var inZone = chance(0.58);
-    if (!inZone && chance(0.6)) {
+    var inZone = forcedZone != null ? forcedZone : chance(0.58);
+    if (forcedZone == null && !inZone && chance(0.6)) {
       m.balls++;
       if (m.balls >= 4) return walk(m, b, false);
       return { type: 'pitch', pitch: 'ball', text: 'ボール（バントの構えから見送り）' };
@@ -737,14 +742,14 @@
     return clamp(p, 0.06, 0.96);
   };
 
-  function doSteal(m) {
+  function doSteal(m, prGiven) {
     var t = BB.stealTarget(m);
     if (!t) return null;
     var bs = BB.battingSide(m);
     var p = BB.stealProb(m);
     var d = defense(m);
     var success = chance(p);
-    var pr = BB.pitchTake(m, d.pitcherQ);
+    var pr = prGiven || BB.pitchTake(m, d.pitcherQ);
     var before = m.bases.slice();
     var nb = m.bases.slice();
     var runner = t.runner;
@@ -798,6 +803,100 @@
       ev.follow = applyPA(m, { text: '見逃し三振', short: '見三振', kind: 'k', newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0, stat: { SO: 1 } });
     }
     return ev;
+  }
+
+
+  // ---------- 投球の生成（タイミング打撃用） ----------
+  BB.genPitch = function (m) {
+    var d = defense(m), pq = d.pitcherQ;
+    var zoneP = clamp(0.53 + (m.balls - m.strikes) * 0.035 + (pq - 50) * 0.001, 0.4, 0.68);
+    var inZone = chance(zoneP), zx, zy;
+    if (inZone) { zx = (rnd() * 2 - 1) * 0.92; zy = (rnd() * 2 - 1) * 0.92; }
+    else {
+      var off = 1.12 + Math.pow(rnd(), 1.6) * 0.9;
+      if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
+      else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
+    }
+    var breaking = chance(0.32);
+    var kmh = Math.round(clamp(110 + pq * 0.55 + BB.gauss() * 3.5, 98, 158));
+    var type = 'ストレート', brk = 0;
+    if (breaking) {
+      type = BB.pick(['カーブ', 'スライダー', 'フォーク']);
+      kmh -= type === 'カーブ' ? ri(24, 32) : ri(10, 18);
+      brk = type === 'スライダー' ? (chance(0.5) ? 1 : -1) * 0.7 : 0;
+    }
+    var dur = Math.round(clamp(560 + (160 - kmh) * 10, 560, 1150));
+    return { inZone: Math.abs(zx) <= 1 && Math.abs(zy) <= 1, zx: zx, zy: zy, kmh: kmh, type: type, dur: dur, brk: brk, drop: type === 'フォーク' ? 0.9 : (type === 'カーブ' ? 0.6 : 0) };
+  };
+  function ri(a, b) { return BB.ri(a, b); }
+  // タイミングの許容幅（ミートが高いほど広い）
+  BB.timingWindow = function (b) { var w1 = 14 + b.meet * 0.36; return { perfect: w1, ok: w1 * 2.4 }; };
+  // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
+  BB.swingOutcome = function (m, b, pitch, err) {
+    var w = BB.timingWindow(b), a = Math.abs(err);
+    if (a > w.ok) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
+    var perfect = a <= w.perfect;
+    var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
+    var locF = dist <= 1 ? 1 : clamp(1 - (dist - 1) * 1.1, 0.15, 1);
+    var pq = defense(m).pitcherQ;
+    var pc = clamp((perfect ? 0.9 : 0.66) * locF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002 - (pitch.drop ? 0.05 : 0), 0.05, 0.99);
+    if (!chance(pc)) return { r: 'swing', timing: perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い') };
+    var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.15 : 0);
+    if (chance(pFoul)) return { r: 'foul' };
+    return { r: 'inplay', weak: dist > 1.15 || (!perfect && chance(0.5)), perfect: perfect && dist <= 1 };
+  };
+  BB.takeOutcome = function (pitch) {
+    if (pitch.inZone) return { r: 'called' };
+    var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
+    if (dist > 1.6 && chance(0.12)) return { r: 'hbp' };
+    return { r: 'ball' };
+  };
+  // ユーザーの1球：input = {act:'take'|'swing'|'bunt', err}
+  BB.userPitch = function (m, pitch, input) {
+    if (m.finished || BB.battingSide(m) !== 'us') return [];
+    var b = BB.currentBatter(m);
+    var steal = m.stealCall && BB.canSteal(m) && !m.stealDone;
+    m.stealCall = false;
+    var r;
+    if (input.act === 'bunt') {
+      if (steal) m.hitRun = true;
+      var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy)) < 1.25);
+      m.hitRun = false;
+      if (steal && ev.type === 'pitch' && ev.pitch !== 'foul') { // 空振り・見送り → 盗塁判定
+        var se = doStealAfter(m, ev); return se;
+      }
+      return [ev];
+    }
+    r = input.act === 'swing' ? BB.swingOutcome(m, b, pitch, input.err) : BB.takeOutcome(pitch);
+    if (steal) {
+      if (r.r === 'ball' || r.r === 'called' || r.r === 'swing') {
+        var sev = doSteal(m, { r: r.r === 'ball' ? 'ball' : 'called' });
+        sev.swing = r.r === 'swing'; sev.timing = r.timing;
+        var out = [sev]; if (sev.follow) out.push(sev.follow);
+        return out;
+      }
+      if (r.r === 'inplay') { m.hitRun = true; var e2 = resolvePitch(m, b, r); m.hitRun = false; e2.hitRun = true; return [e2]; }
+      // ファウル・死球は盗塁取り消し
+    }
+    var e = resolvePitch(m, b, r);
+    if (r.timing) e.timing = r.timing;
+    if (e.type === 'pitch' && r.r === 'swing') e.text = '空振り' + (r.timing ? '（' + r.timing + '）' : '');
+    return [e];
+  };
+  function doStealAfter(m, pitchEv) {
+    // バント空振り等の後に走者が走っていた場合：カウントは既に更新済みのため、盗塁の成否のみ判定
+    var t = BB.stealTarget(m); if (!t) return [pitchEv];
+    var p = BB.stealProb(m) + 0.05;
+    var bs = BB.battingSide(m), before = m.bases.slice(), nb = m.bases.slice(), outR = [];
+    var ok = chance(p);
+    if (ok) { nb[t.to] = t.runner; nb[t.from] = null; if (t.double) { nb[1] = before[0]; nb[0] = null; } if (bs === 'us' && m.box[t.runner.pid]) m.box[t.runner.pid].SB++; }
+    else { nb[t.from] = null; if (t.double) { nb[1] = before[0]; nb[0] = null; } outR.push(t.runner.pid); if (bs === 'us' && m.box[t.runner.pid]) m.box[t.runner.pid].CS++; m.outs++; }
+    m.bases = nb; m.stealDone = true;
+    var txt = t.runner.name + (ok ? '、盗塁成功!' : '、盗塁失敗…');
+    m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' ' + txt, side: bs });
+    var ev = { type: 'steal', side: bs, success: ok, text: pitchEv.text + '　' + txt, basesBefore: before, basesAfter: nb.slice(), outRunners: outR, outsBefore: m.outs - (ok ? 0 : 1), outsAfter: Math.min(3, m.outs) };
+    if (m.outs >= 3) { m.balls = 0; m.strikes = 0; ev.basesAfter = [null, null, null]; var ch = endHalf(m); ev.change = true; if (ch.end) ev.end = true; }
+    return [ev];
   }
 
   // ---------- 公開API：ユーザー操作 ----------

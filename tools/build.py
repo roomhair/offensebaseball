@@ -3,7 +3,7 @@
 import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 src = root / 'src'
-order = ['data.js', 'engine.js', 'season.js', 'field.js', 'ui.js']
+order = ['data.js', 'engine.js', 'season.js', 'field.js', 'batview.js', 'ui.js']
 scripts = '\n'.join('<script>\n' + (src / f).read_text(encoding='utf-8') + '\n</script>' for f in order)
 scripts += "\n<script>BB.boot();</script>"
 html = (src / 'index.html').read_text(encoding='utf-8').replace('<!--SCRIPTS-->', scripts)

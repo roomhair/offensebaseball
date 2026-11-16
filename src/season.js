@@ -4,6 +4,7 @@
   var clamp = BB.clamp, chance = BB.chance, ri = BB.ri;
 
   BB.START_YEAR = 2026;
+  BB.ROSTER = 10;
   BB.SAVE_KEY = 'yakyubu_story_auto_v1';
   BB.SLOT_KEY = 'yakyubu_story_slot_v1_';
   BB.ROUND_NAMES = ['1回戦', '2回戦', '準々決勝', '準決勝', '決勝'];
@@ -17,11 +18,11 @@
       settings: { bgm: 40, se: 70, speed: 2 }, created: Date.now()
     };
     var plan = {
-      3: ['投', '捕', '遊', '中', '一', '右'],
-      2: ['投', '二', '三', '左', '捕', '中'],
-      1: ['投', '遊', '右', '一', '左']
+      3: ['投', '捕', '遊', '中'],
+      2: ['二', '三', '左'],
+      1: ['一', '右', '投']
     };
-    var bases = { 3: 50, 2: 44, 1: 37 };
+    var bases = { 3: 52, 2: 47, 1: 42 };
     [3, 2, 1].forEach(function (g) {
       plan[g].forEach(function (pos) {
         var p = BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), year: S.year, school: S.school, used: S.usedNames });
@@ -185,7 +186,7 @@
       us: m.R.us, them: m.R.them, result: m.winner === 'us' ? '勝' : (m.winner === 'them' ? '負' : '分'),
       innings: m.inning, line: { us: m.line.us.slice(), them: m.line.them.slice() }, usHome: m.usHome,
       H: { us: m.H.us, them: m.H.them }, E: { us: m.E.us, them: m.E.them },
-      box: m.us.lineup.map(function (e) { var b = m.box[e.pid]; var p = by[e.pid]; return { pid: e.pid, name: p ? p.name : '?', pos: e.pos, seq: b.seq.slice(), AB: b.AB, H: b.H, HR: b.HR, RBI: b.RBI, R: b.R, BB: b.BB + b.HBP, SO: b.SO, SB: b.SB }; })
+      box: m.us.lineup.map(function (e) { var b = m.box[e.pid]; var p = by[e.pid]; return { pid: e.pid, name: p ? p.name : '?', pos: e.pos, seq: b.seq.slice(), PA: b.PA, AB: b.AB, H: b.H, HR: b.HR, RBI: b.RBI, R: b.R, BB: b.BB + b.HBP, SO: b.SO, SB: b.SB }; })
     };
     S.season.games.push(rec);
     var out = { rec: rec };
@@ -261,6 +262,7 @@
         var parts = [];
         for (var k in rule.gain) {
           var g = rule.gain[k] * n; if (!g) continue;
+          if (k !== 'traj') g = Math.max(1, Math.round(g * (BB.POT_MULT[p.pot] || 1)));
           parts.push(BB.STAT_LABEL[k] + '+' + g);
           if (k === 'traj') p.traj = Math.min(4, p.traj + g);
           else p[k] = Math.min(100, p[k] + g);
@@ -384,13 +386,14 @@
     // 新入生（ポジションの不足を補う）
     var need = BB.POSITIONS.slice();
     S.players.forEach(function (p) { var i = need.indexOf(p.pos); if (i >= 0) need.splice(i, 1); });
-    var picks = need.slice(0, 6);
+    var count = Math.max(3, BB.ROSTER - S.players.length, need.length);
+    var picks = need.slice(0, count);
     var pool = ['投', '捕', '遊', '中', '二', '三', '左', '右', '一', '投'];
     BB.shuffle(pool);
-    while (picks.length < 6) picks.push(pool.pop());
+    while (picks.length < count) picks.push(pool.pop());
     var nc = picks.map(function (pos) {
       var star = chance(0.1);
-      var p = BB.genPlayer({ grade: 1, pos: pos, base: 40 + (star ? 14 : 0), spread: 9, year: S.year, school: S.school, used: S.usedNames });
+      var p = BB.genPlayer({ grade: 1, pos: pos, base: 44 + (star ? 14 : 0), spread: 9, year: S.year, school: S.school, used: S.usedNames });
       S.players.push(p);
       return p;
     });
@@ -530,6 +533,14 @@
     return t;
   };
 
+  // 古いセーブデータの補正
+  BB.migrate = function (S) {
+    if (!S) return S;
+    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); }
+    (S.players || []).forEach(fix);
+    if (S.match) { S.match.us.players.forEach(fix); S.match.them.players.forEach(fix); }
+    return S;
+  };
   // ---------- セーブ ----------
   function strip(S) {
     // 試合中の守備キャッシュは保存不要
@@ -541,7 +552,7 @@
     try { localStorage.setItem(BB.SAVE_KEY, BB.serialize(S)); return true; } catch (e) { return false; }
   };
   BB.loadAuto = function () {
-    try { var t = localStorage.getItem(BB.SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+    try { var t = localStorage.getItem(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
   };
   BB.saveSlot = function (S, n) {
     try {
@@ -551,7 +562,7 @@
     } catch (e) { return false; }
   };
   BB.loadSlot = function (n) {
-    try { var t = localStorage.getItem(BB.SLOT_KEY + n); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+    try { var t = localStorage.getItem(BB.SLOT_KEY + n); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
   };
   BB.slotMeta = function (n) {
     try { var t = localStorage.getItem(BB.SLOT_KEY + n + '_meta'); return t ? JSON.parse(t) : null; } catch (e) { return null; }
@@ -564,6 +575,6 @@
     var json = decodeURIComponent(escape(atob(code.trim())));
     var S = JSON.parse(json);
     if (!S || !S.players || !S.year) throw new Error('invalid');
-    return S;
+    return BB.migrate(S);
   };
 })(globalThis.BB = globalThis.BB || {});

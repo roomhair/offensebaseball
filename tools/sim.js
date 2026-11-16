@@ -65,3 +65,27 @@ if (mode === 'pro') {
   const c = BB.calc(regs);
   console.log(`regular seasons: n=${(regs.PA/550).toFixed(0)} AVG ${BB.fmt3(c.avg)} OPS ${BB.fmt3(c.ops)} HR/550PA ${(regs.HR/regs.PA*550).toFixed(1)} maxHR ${maxHR} maxAVG ${BB.fmt3(maxAvg)} SB/550 ${(regs.SB/regs.PA*550).toFixed(1)}`);
 }
+if (mode === 'human') {
+  // 人間のプレイを模したタイミング打撃（err ~ N(0, sd)）
+  const sd = +process.argv[3] || 55;
+  function humanPlay(m) {
+    let g = 0;
+    while (!m.finished && g++ < 5000) {
+      if (BB.battingSide(m) !== 'us') { BB.autoPA(m); continue; }
+      const p = BB.genPitch(m);
+      const dist = Math.max(Math.abs(p.zx), Math.abs(p.zy));
+      let swing = p.inZone ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dist < 1.3 ? 0.35 : 0.1);
+      BB.userPitch(m, p, swing ? { act: 'swing', err: BB.gauss() * sd } : { act: 'take' });
+    }
+  }
+  for (const [a, b] of [[50, 50], [40, 40], [60, 60], [50, 60]]) {
+    const agg = BB.emptyStats(); let ru = 0, rt = 0, w = 0; const n = 300;
+    for (let i = 0; i < n; i++) {
+      const A = BB.genTeam('A', 'x', a), B = BB.genTeam('B', 'x', b);
+      const m = BB.createMatch({ kind: 'test', year: 2026, us: { name: 'A', players: A.players, lineup: A.lineup }, them: { name: 'B', players: B.players, lineup: B.lineup } });
+      humanPlay(m); for (const k in m.box) BB.addStats(agg, m.box[k]); ru += m.R.us; rt += m.R.them; if (m.winner === 'us') w++;
+    }
+    const c = BB.calc(agg);
+    console.log(`human sd${sd} us${a} vs ${b}: R ${(ru/n).toFixed(2)}-${(rt/n).toFixed(2)} win ${(w/n*100).toFixed(0)}% AVG ${BB.fmt3(c.avg)} OBP ${BB.fmt3(c.obp)} SLG ${BB.fmt3(c.slg)} K% ${(agg.SO/agg.PA*100).toFixed(1)} BB% ${((agg.BB+agg.HBP)/agg.PA*100).toFixed(1)} HR/G ${(agg.HR/n).toFixed(2)} pitches/PA ${'-'}`);
+  }
+}

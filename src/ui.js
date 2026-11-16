@@ -263,7 +263,7 @@
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
     var bp = BB.projStadium(BB.BAT_CAM, [-10.6, -5, 0]);
-    if (bp) BB.drawFigure(ctx, 'batter', 'us', 'stance', bp[0], bp[1], 1.04, false);
+    if (bp) BB.drawFigure(ctx, 'batter', 'us', 'stance', bp[0], bp[1], 0.78, false);
   };
 
   // ---------- 優勝 ----------

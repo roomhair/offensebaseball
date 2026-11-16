@@ -170,7 +170,7 @@
   }
 
   // ---------- ビュー ----------
-  var BAT_POS = [0, -36, 58], BAT_TGT = [0, 95, -32], BAT_F = 270;
+  var BAT_POS = [0, -40, 120], BAT_TGT = [0, 95, -40], BAT_F = 330;
   BB.View3D = function (canvas) {
     this.cv = canvas;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -250,7 +250,7 @@
   V.pitcherPoseNow = function () {
     var a = this.pAnim; if (!a) return 'set';
     var t = performance.now() - a.t0, wu = a.wu;
-    var K = [[0, 'set'], [wu * 0.32, 'lift'], [wu * 0.55, 'lift'], [wu * 0.88, 'stride'], [wu, 'release'], [wu + 150, 'follow'], [wu + 750, 'follow'], [wu + 1050, 'set']];
+    var K = [[0, 'set'], [wu * 0.3, 'lift'], [wu * 0.5, 'lift'], [wu * 0.78, 'stride'], [wu * 0.92, 'cock'], [wu, 'release'], [wu + 170, 'follow'], [wu + 800, 'follow'], [wu + 1100, 'set']];
     if (t >= K[K.length - 1][0]) { this.pAnim = null; return 'set'; }
     for (var i = 0; i < K.length - 1; i++) if (t < K[i + 1][0]) { var k = (t - K[i][0]) / (K[i + 1][0] - K[i][0]); k = k * k * (3 - 2 * k); return { a: K[i][1], b: K[i + 1][1], k: Math.max(0, k) }; }
     return 'set';
@@ -258,7 +258,7 @@
   // 打者：打席のカメラでは大きく、カメラが引くと同じ絵のまま連続して小さくなる
   V.batterScale = function (c) {
     if (this._k0 == null) { var p0 = proj(cam(BAT_POS, BAT_TGT, BAT_F), [0, 0, 0]); this._k0 = p0 ? p0[2] : 1; }
-    var p = proj(c, [0, 0, 0]); return p ? BAT_SCALE * p[2] / this._k0 : BAT_SCALE;
+    var p = proj(c, [0, 0, 0]); return p ? BAT_SCALE * Math.min(1, p[2] / this._k0) : BAT_SCALE;
   };
   V.drawBatter = function (ctx, c) {
     var lefty = this.batHand === '左';
@@ -298,7 +298,7 @@
   function plateXZ(zx, zy) { return [zx * 0.85, 2.55 + zy * 0.95]; }
   // 投球：本家の画面上の動きを計測して再現（出だしはゆっくり、打者の手前で一気に迫る。
   //       影はボールの真下に一定の距離で付いてくる。到達点は画面の横49%・縦57%）
-  var SH_OFF = H * 0.11, BAT_SCALE = 1.04;
+  var SH_OFF = H * 0.075, BAT_SCALE = 0.78;
   // 到達点：本塁の真上、打者の肩の高さ（本家の比率）。ゾーンの大きさは打者の大きさに比例
   // 打者の立ち位置：いただいたイラストの比率（本塁から横に画面幅の約2割、足元は本塁よりわずかに上）
   V.batterBase = function (c, lefty) {
@@ -384,9 +384,10 @@
       var el = performance.now() - t0;
       var cb = Math.max(0, Math.min(1, (el - tA) / tB)); cb = cb * cb * (3 - 2 * cb);
       lookX = lerp(lookX, x * 0.7, 0.05); lookY = lerp(lookY, Math.max(140, y * 0.9), 0.05);
-      var fPos = [lookX * 0.15, -110 + lookY * 0.08, 52];
-      var fTgt = [lookX, lookY, 4];
-      self.camPos = lerp3(startPos, fPos, cb); self.camTgt = lerp3(startTgt, fTgt, cb); self.camF = lerp(startF, 470, cb);
+      // 追うカメラも野球盤のように高い位置から。打球の方向へ向きを変えつつ、少し引いて全体を映す
+      var fPos = [lookX * 0.2, -95 + lookY * 0.05, 175];
+      var fTgt = [lookX * 0.8, Math.min(lookY, 230) * 0.75 + 40, 0];
+      self.camPos = lerp3(startPos, fPos, cb); self.camTgt = lerp3(startTgt, fTgt, cb); self.camF = lerp(startF, 330, cb);
       if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f) f.moving = false;

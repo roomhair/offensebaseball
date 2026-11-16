@@ -69,15 +69,15 @@
 
   // ---------- 球場の描画 ----------
   // セルルックの配色
-  var GREEN = '#4fc23b', GREEN2 = '#62d04b', GREEN_IN = '#52c63e', DIRT = '#f28a2c', DIRT_D = '#d66d17', LINE = '#ffffff', WALL = '#1d3d63', WALL_TOP = '#ffd23a';
-  var BILL = ['#e8463c', '#f6c531', '#3cb371', '#2fb3c6', '#f08a2c', '#8b5cf6', '#e8463c', '#2fb3c6', '#f6c531', '#3cb371'];
+  var GREEN = '#80cf42', GREEN2 = '#94d543', GREEN_IN = '#8fd443', DIRT = '#e79242', DIRT_D = '#cf7a32', LINE = '#ffffff', WALL = '#395b5c', WALL_TOP = '#2c4748';
+  var BILL = ['#e44853', '#eac05a', '#6dc588', '#4a8fd8', '#9a6cd6', '#e44853', '#3fb6c4', '#eac05a', '#6dc588', '#f08a3c'];
   var seatPat = null;
   function seatPattern(ctx) {
     if (seatPat) return seatPat;
     var c = document.createElement('canvas'); c.width = 64; c.height = 24;
     var g = c.getContext('2d');
-    g.fillStyle = '#2f6fb3'; g.fillRect(0, 0, 64, 24);
-    for (var y = 0; y < 24; y += 6) { g.fillStyle = '#3f86cf'; g.fillRect(0, y, 64, 3); g.fillStyle = '#245a96'; g.fillRect(0, y + 5, 64, 1); }
+    g.fillStyle = '#3f6c83'; g.fillRect(0, 0, 64, 24);
+    for (var y = 0; y < 24; y += 6) { g.fillStyle = '#3b78a5'; g.fillRect(0, y, 64, 3); g.fillStyle = '#2f5a70'; g.fillRect(0, y + 5, 64, 1); }
     var cols = ['#ffffff', '#f6c531', '#e8463c', '#ffffff', '#1d2c5e'];
     for (var i = 0; i < 26; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(Math.floor(Math.random() * 62), Math.floor(Math.random() * 4) * 6, 2, 2); }
     seatPat = ctx.createPattern(c, 'repeat');
@@ -87,7 +87,7 @@
     ctx.imageSmoothingEnabled = true;
     // 空
     var sky = ctx.createLinearGradient(0, 0, 0, H * 0.4);
-    sky.addColorStop(0, '#4eaef0'); sky.addColorStop(1, '#bfe6fb');
+    sky.addColorStop(0, '#6cc4ef'); sky.addColorStop(1, '#c4ecfb');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#ffffff';
     [[70, 22, 34], [380, 30, 40], [230, 12, 26]].forEach(function (cl) {
@@ -115,9 +115,9 @@
       fillPoly(ctx, c, [p(FENCE + 80, aa, 58), p(FENCE + 80, ab, 58), p(FENCE + 80, ab, 59.5), p(FENCE + 80, aa, 59.5)], '#1b2a3a');
     }
     // スコアボード（中央）
-    fillPoly(ctx, c, [[-62, FENCE + 86, 30], [62, FENCE + 86, 30], [62, FENCE + 86, 92], [-62, FENCE + 86, 92]], '#163f33');
-    fillPoly(ctx, c, [[-54, FENCE + 85, 40], [54, FENCE + 85, 40], [54, FENCE + 85, 84], [-54, FENCE + 85, 84]], '#0e2c23');
-    fillPoly(ctx, c, [[-20, FENCE + 85, 92], [20, FENCE + 85, 92], [20, FENCE + 85, 104], [-20, FENCE + 85, 104]], '#163f33');
+    fillPoly(ctx, c, [[-62, FENCE + 86, 30], [62, FENCE + 86, 30], [62, FENCE + 86, 92], [-62, FENCE + 86, 92]], '#225448');
+    fillPoly(ctx, c, [[-54, FENCE + 85, 40], [54, FENCE + 85, 40], [54, FENCE + 85, 84], [-54, FENCE + 85, 84]], '#24393e');
+    fillPoly(ctx, c, [[-20, FENCE + 85, 92], [20, FENCE + 85, 92], [20, FENCE + 85, 104], [-20, FENCE + 85, 104]], '#225448');
     for (var row = 0; row < 3; row++) for (var col = 0; col < 9; col++) {
       var x0 = -46 + col * 10.5, z0 = 76 - row * 11;
       fillPoly(ctx, c, [[x0, FENCE + 84.5, z0], [x0 + 6, FENCE + 84.5, z0], [x0 + 6, FENCE + 84.5, z0 - 6], [x0, FENCE + 84.5, z0 - 6]], row === 0 ? '#f6c531' : '#e9f4ee');
@@ -170,7 +170,7 @@
   }
 
   // ---------- ビュー ----------
-  var BAT_POS = [0, -42, 33], BAT_TGT = [0, 78, -14], BAT_F = 485;
+  var BAT_POS = [0, -36, 58], BAT_TGT = [0, 95, -32], BAT_F = 270;
   BB.View3D = function (canvas) {
     this.cv = canvas;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -211,14 +211,15 @@
     function drawBall() {
       if (!b) return;
       if (b.sx != null) {
-        ctx.fillStyle = 'rgba(20,30,0,.6)'; ctx.beginPath(); ctx.ellipse(b.sx, b.shy, b.sr * 1.05, b.sr * 0.6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.sx, b.sy, b.sr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(60,40,10,.45)'; ctx.beginPath(); ctx.ellipse(b.sx, b.shy, b.sr * 1.05, b.sr * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.sx, b.sy, b.sr, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1d2433'; ctx.lineWidth = 1.3; ctx.stroke();
+        ctx.strokeStyle = '#d0392f'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(b.sx - b.sr * 0.9, b.sy, b.sr * 0.7, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(b.sx + b.sr * 0.9, b.sy, b.sr * 0.7, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
         return;
       }
       var sh = proj(c, [b.x, b.y, 0]);
-      if (sh) { ctx.fillStyle = 'rgba(20,30,0,.55)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], Math.max(1.5, 0.45 * sh[2]), Math.max(1, 0.25 * sh[2]), 0, 0, Math.PI * 2); ctx.fill(); }
+      if (sh) { ctx.fillStyle = 'rgba(60,40,10,.45)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], Math.max(2.6, 0.6 * sh[2]), Math.max(1.5, 0.32 * sh[2]), 0, 0, Math.PI * 2); ctx.fill(); }
       var p = proj(c, [b.x, b.y, b.z]);
-      if (p) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(1.6, 0.3 * p[2]), 0, Math.PI * 2); ctx.fill(); }
+      if (p) { var br = Math.max(2.8, 0.55 * p[2]); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0], p[1], br, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1d2433'; ctx.lineWidth = 1.2; ctx.stroke(); }
     }
     var ballDepth = b ? (b.sx != null ? 30 : toCam(c, [b.x, b.y, b.z])[2]) : -1;
     var ballDrawn = false;
@@ -248,10 +249,10 @@
   };
   V.drawBatter = function (ctx, c) {
     var lefty = this.batHand === '左';
-    var base = proj(c, [lefty ? 4.5 : -4.5, -0.2, 0]); if (!base) return;
+    var base = this.batterBase(c, lefty); if (!base) return;
     // 影：足元から斜め後ろ（左下）へ長く伸びる
     ctx.save(); ctx.translate(base[0] + (lefty ? 22 : -22), base[1] + 2); ctx.rotate(lefty ? 0.2 : -0.2);
-    ctx.fillStyle = 'rgba(120,50,0,.32)'; ctx.beginPath(); ctx.ellipse(0, 0, 44, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = 'rgba(150,80,20,.42)'; ctx.beginPath(); ctx.ellipse(0, 0, 44, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     var pose = this.batPose === 'swing' ? 'follow' : this.batPose;
     BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1] + 3, BAT_SCALE, lefty);
   };
@@ -270,10 +271,15 @@
   function plateXZ(zx, zy) { return [zx * 0.85, 2.55 + zy * 0.95]; }
   // 投球：本家の画面上の動きを計測して再現（出だしはゆっくり、打者の手前で一気に迫る。
   //       影はボールの真下に一定の距離で付いてくる。到達点は画面の横49%・縦57%）
-  var SH_OFF = H * 0.129, BAT_SCALE = 1.7;
+  var SH_OFF = H * 0.11, BAT_SCALE = 1.9;
   // 到達点：本塁の真上、打者の肩の高さ（本家の比率）。ゾーンの大きさは打者の大きさに比例
+  // 打者の立ち位置：いただいたイラストの比率（本塁から横に画面幅の約2割、足元は本塁よりわずかに上）
+  V.batterBase = function (c, lefty) {
+    var pl = proj(c || this.camera(), [0, 0, 0]); if (!pl) return null;
+    return [pl[0] + (lefty ? 1 : -1) * W * 0.2, pl[1] + H * 0.06];
+  };
   V.arrival = function () {
-    var c = this.camera(), pl = proj(c, [0, 0, 0]), bb = proj(c, [-4.5, -0.2, 0]);
+    var c = this.camera(), pl = proj(c, [0, 0, 0]), bb = this.batterBase(c, false);
     if (!pl || !bb) return { x: W * 0.49, y: H * 0.57, zw: 15, zh: 17 };
     return { x: pl[0] + W * 0.02, y: bb[1] - 50 * BAT_SCALE, zw: 9 * BAT_SCALE, zh: 10 * BAT_SCALE };
   };
@@ -302,7 +308,7 @@
         var tx = ARR[0] + (ax0 + mv.dx * g) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
         var f = t <= 1 ? pitchFrac(t) : 1 + (t - 1) * 4.5; // 到達後は捕手の方へ抜けていく
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;
-        var r = 1.5 + 1.6 * Math.min(1.4, f);
+        var r = 3 + 3.6 * Math.min(1.4, f);
         self.ball = { sx: x, sy: y, sr: r, shy: y + SH_OFF, front: t > 0.97 };
         if (t > 0.3) self.pitcherPose = 'follow';
       }).then(function () { self.ball = null; self.pitcherPose = 'set'; return tArr; });

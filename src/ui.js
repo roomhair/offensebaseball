@@ -192,6 +192,7 @@
         '<label class="row"><span style="width:7em">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
         '<label class="row"><span style="width:7em">効果音の音量</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
         '<div class="row"><span style="width:7em">試合の演出速度</span>' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div>' +
+        '<div class="row"><span style="width:7em">ストライクゾーン</span>' + [[0, '表示しない'], [1, '表示する']].map(function (o) { return '<button class="btn small' + ((st.zone ? 1 : 0) === o[0] ? ' primary' : '') + '" data-act="set-zone" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted" style="font-size:12px">ブラウザの仕様上、音は画面を一度クリックした後に鳴ります。</span></div>' +
         '</div>' +
         (S ? '<div class="panel"><h3>データの削除</h3><p class="muted" style="font-size:12px;margin:0 0 6px">自動セーブのデータを消してタイトルに戻ります。スロットに保存したデータは残ります。</p><div class="row" id="del-area"><button class="btn small red" data-act="del-ask">自動セーブを削除</button></div></div>' : ''),
@@ -252,15 +253,10 @@
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = 480 * dpr; cv.height = 360 * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    BB.drawBatField(ctx);
+    BB.drawStadium(ctx, [0, -95, 46], [0, 240, 14], 500);
     var g = ctx.createLinearGradient(0, 0, 0, 160);
     g.addColorStop(0, 'rgba(255,170,90,.45)'); g.addColorStop(1, 'rgba(255,170,90,0)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 480, 160);
-    var mp = BB.projBat(0, 60.5, 0);
-    BB.drawSprite(ctx, mp[0], mp[1] + 3, BB.PAL_THEM, 4, BB.SPR.windup);
-    BB.drawSprite(ctx, 240 - 62, 318 + 22, BB.PAL_US, 6, BB.SPR.batR);
-    ctx.strokeStyle = '#d8b27a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(240 - 48, 318 - 12); ctx.lineTo(240 - 48 + Math.cos(-2.2) * 48, 318 - 12 + Math.sin(-2.2) * 48); ctx.stroke();
   };
 
   // ---------- 優勝 ----------
@@ -440,13 +436,14 @@
       '<button class="btn" data-act="m-steal">盗塁<small id="steal-p">走者なし</small></button></div></div>' +
       '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div class="panel batter-card" id="batter"></div><div class="panel"><h3 id="pitch-hist-h">投球履歴</h3><div class="log" id="pitch-hist"></div></div><div class="panel"><h3>実況</h3><div class="log" id="log"></div></div>' +
       '<div class="row"><button class="btn small" data-act="m-skip" id="skip-btn" hidden>守備を早送り</button><button class="btn small" data-act="m-lineup">オーダー表</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:0">投手が投げたボールがストライクゾーン（白い枠）に届く瞬間に「打つ」。振らなければ見送り。ミートが高いほどタイミングの許容幅が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></div></div>';
+      '<p class="muted" style="font-size:12px;margin:0">投手が投げたボールがホームベース上に届く瞬間に「打つ」。ボールの影で高さが分かります（ストライクゾーンの枠はINFO→設定で表示できます）。振らなければ見送り。ミートが高いほどタイミングの許容幅が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></div></div>';
   };
   AFTER.match = function () {
     var m = S.match;
     if (!m) { go('home'); return; }
     var cv = document.getElementById('bat-cv');
-    UI.fv = new BB.BatView(cv);
+    UI.fv = new BB.View3D(cv);
+    UI.fv.showZone = !!UI.settings.zone;
     UI.mc = { busy: false, skip: false, state: 'idle', input: null, tArrive: 0, token: {} };
     setupView();
     updateMatchUI();
@@ -482,8 +479,8 @@
   }
   function lamps(n, max, cls) { var s = '<span class="lamp ' + cls + '">'; for (var i = 0; i < max; i++) s += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return s + '</span>'; }
   function diamondSvg(bases) {
-    function sq(x, y, on) { return '<rect x="' + (x - 6) + '" y="' + (y - 6) + '" width="12" height="12" transform="rotate(45 ' + x + ' ' + y + ')" fill="' + (on ? '#f2c14e' : '#20382e') + '" stroke="#f2efe0" stroke-width="1.5"/>'; }
-    return '<svg width="54" height="40" viewBox="0 0 54 40" aria-label="塁状況">' + sq(43, 22, !!bases[0]) + sq(27, 8, !!bases[1]) + sq(11, 22, !!bases[2]) + '<rect x="23" y="30" width="8" height="8" fill="#f2efe0" transform="rotate(45 27 34)"/></svg>';
+    function sq(x, y, on) { return '<rect x="' + (x - 6) + '" y="' + (y - 6) + '" width="12" height="12" transform="rotate(45 ' + x + ' ' + y + ')" fill="' + (on ? '#ffffff' : 'none') + '" stroke="#ffffff" stroke-width="1.5"/>'; }
+    return '<svg width="54" height="40" viewBox="0 0 54 40" aria-label="塁状況">' + sq(43, 22, !!bases[0]) + sq(27, 8, !!bases[1]) + sq(11, 22, !!bases[2]) + '</svg>';
   }
   function compactStats(b) {
     return '<div class="cstats"><span>弾道<b class="traj">' + b.traj + '</b></span>' + BB.STAT_KEYS.map(function (k) { var r = BB.rank(b[k]); return '<span>' + BB.STAT_LABEL[k].replace('守備力', '守備') + '<b class="rk rk-' + r + '">' + r + '</b><i class="num">' + b[k] + '</i></span>'; }).join('') + '</div>';
@@ -494,14 +491,13 @@
     var half = m.inning + (m.half === 'top' ? '表' : '裏');
     var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them';
     var nameOf = function (s) { return s === 'us' ? m.us.name : m.them.name; };
-    document.getElementById('hud-count').innerHTML = '<div class="row" style="gap:8px;align-items:center">' + diamondSvg(m.bases) +
-      '<div class="cnt"><div><span class="lbl">S</span>' + lamps(m.strikes, 2, 's') + '</div><div><span class="lbl">B</span>' + lamps(m.balls, 3, 'b') + '</div><div><span class="lbl">O</span>' + lamps(m.outs, 2, 'o') + '</div></div>' +
-      '<div class="scr"><div class="gold">' + (m.finished ? '試合終了' : half) + '</div><div>' + esc(abbr(nameOf(top), nameOf(bot))) + ' <b class="num">' + m.R[top] + '</b></div><div>' + esc(abbr(nameOf(bot), nameOf(top))) + ' <b class="num">' + m.R[bot] + '</b></div></div></div>';
+    document.getElementById('hud-count').innerHTML = '<div class="hd-dia">' + diamondSvg(m.bases) + '</div>' +
+      '<div class="hd-grid"><span>S' + m.strikes + '</span><span>' + (m.finished ? '終了' : half) + '</span><span>B' + m.balls + '</span><span>' + esc(abbr(nameOf(top), nameOf(bot))) + m.R[top] + '</span><span>O' + m.outs + '</span><span>' + esc(abbr(nameOf(bot), nameOf(top))) + m.R[bot] + '</span></div>';
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
     if (!m.finished) {
       var bs = BB.battingSide(m), b = BB.currentBatter(m), nb = BB.nextBatter(m, 1), nb2 = BB.nextBatter(m, 2);
       var idx = m.order[bs] % 9, pos = m[bs].lineup[idx].pos;
-      hb.innerHTML = '<div class="pixel"><span class="gold">' + (idx + 1) + '番</span> ' + pn(b) + ' <span class="muted">' + pos + '</span></div>' + compactStats(b);
+      hb.innerHTML = '<div>' + (idx + 1) + '番 ' + pn(b) + '</div><div>ミ' + b.meet + ' パ' + b.power + '</div><div>走' + b.speed + ' 弾' + b.traj + '</div>';
       var today = bs === 'us' && m.box[b.id] ? m.box[b.id].seq.join(' ') : '';
       var st = bs === 'us' ? (S.players.filter(function (p) { return p.id === b.id; })[0] || {}).stats : null;
       var cs = st ? BB.calc(st) : null;
@@ -593,22 +589,36 @@
     evs.forEach(function (e) { chain = chain.then(function () { if (alive(tok)) return animateEvent(e, mul); }); });
     return chain;
   }
+  function resultLabel(ev) {
+    if (ev.hr) return 'ホームラン';
+    if (ev.hitType === '3B') return 'スリーベース';
+    if (ev.hitType === '2B') return 'ツーベース';
+    if (ev.hitType) return 'ヒット';
+    if (ev.kind === 'walk') return ev.short === '死球' ? 'デッドボール' : 'フォアボール';
+    if (ev.kind === 'k') return '三振';
+    if (/失/.test(ev.short || '')) return 'エラー';
+    if (/犠/.test(ev.short || '')) return /飛/.test(ev.short) ? '犠牲フライ' : '送りバント';
+    if ((ev.outsAfter - ev.outsBefore) >= 2) return 'ゲッツー';
+    if (ev.outsAfter > ev.outsBefore) return 'アウト';
+    return '';
+  }
   function animateEvent(ev, mul) {
     var v = UI.fv; if (!v || !ev) return Promise.resolve();
     if (ev.type === 'pitch') {
       seForPitch(ev.pitch);
       var p = ev.ball ? v.hitBall(ev.ball, null, mul * 0.6) : Promise.resolve();
-      return p.then(function () { v.ball = null; updateMatchUI(); return banner(ev.text, '', 650 * mul); });
+      return p.then(function () { v.ball = null; updateMatchUI(); return v.flash(ev.pitch === 'ball' ? 'ボール' : (ev.pitch === 'foul' ? 'ファウル' : (ev.pitch === 'swing' ? '空振り' : 'ストライク')), 700 * mul); });
     }
     if (ev.type === 'steal') {
       BB.Audio.se(ev.success ? 'up' : 'out');
       updateMatchUI();
+      v.flash(ev.success ? 'セーフ' : 'アウト', 900 * mul);
       return banner((ev.swing ? '空振り　' : '') + ev.text, ev.success ? '' : 'out', 1300 * mul);
     }
     if (ev.type === 'play') {
       var pre;
-      if (ev.ball) { BB.Audio.se(ev.kind === 'bunt' ? 'foul' : 'hit'); pre = v.hitBall(ev.ball, ev.fielder, mul); }
-      else { if (ev.kind === 'k') BB.Audio.se('strike'); if (ev.kind === 'walk') BB.Audio.se('ball'); pre = Promise.resolve(); }
+      if (ev.ball) { BB.Audio.se(ev.kind === 'bunt' ? 'foul' : 'hit'); pre = v.hitBall(ev.ball, ev.fielder, mul, resultLabel(ev)); }
+      else { if (ev.kind === 'k') BB.Audio.se('strike'); if (ev.kind === 'walk') BB.Audio.se('ball'); pre = v.flash(resultLabel(ev), 900 * mul); }
       return pre.then(function () {
         v.ball = null;
         if (ev.hr) BB.Audio.se('hr');
@@ -617,7 +627,7 @@
         else if (ev.outsAfter > ev.outsBefore) BB.Audio.se('out');
         updateMatchUI();
         var cls = ev.hr ? 'hr' : (ev.outsAfter > ev.outsBefore && !ev.hitType ? 'out' : '');
-        return banner(ev.text + (ev.runs ? '（' + ev.runs + '点）' : ''), cls, (ev.hr ? 1800 : 1250) * mul);
+        return banner(ev.text + (ev.runs ? '（' + ev.runs + '点）' : ''), cls, (ev.hr ? 1500 : 1100) * mul);
       });
     }
     return Promise.resolve();
@@ -968,6 +978,7 @@
       case 'open-pros': openModal(prosModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
+      case 'set-zone': UI.settings.zone = +d.v; saveSettings(); if (UI.fv) UI.fv.showZone = !!UI.settings.zone; renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;
       case 'del-no': renderModal(); break;

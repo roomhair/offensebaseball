@@ -154,20 +154,13 @@ table.t tr.click:hover td { background: rgba(255, 255, 255, .05); }
 .awaken-btn { animation: blink 1s steps(2) infinite; }
 .hud-tr { position: absolute; right: 8px; top: 8px; background: rgba(8, 20, 15, .8); padding: 2px 8px; font-size: 14px; color: var(--gold); }
 .hud-tr:empty { display: none; }
-.hud-bl { position: absolute; left: 6px; bottom: 6px; background: rgba(8, 20, 15, .82); border: 2px solid #3d7a62; padding: 5px 7px; font-size: 13px; max-width: 58%; }
+.hud-bl, .hud-br { position: absolute; bottom: 6px; color: #fff; font-family: var(--font-pixel); font-size: 15px; line-height: 1.3; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 0 #000; pointer-events: auto; }
+.hud-bl { left: 8px; }
 .hud-bl:empty { display: none; }
-.hud-bl .pn { font-family: var(--font-pixel); }
-.cstats { display: grid; grid-template-columns: repeat(2, auto); gap: 1px 10px; font-size: 11px; margin-top: 3px; }
-.cstats span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
-.cstats b.rk { font-size: 10px; min-width: 1.2em; }
-.cstats i { font-style: normal; }
-.hud-br { position: absolute; right: 6px; bottom: 6px; background: rgba(8, 20, 15, .82); border: 2px solid #3d7a62; padding: 5px 8px; font-family: var(--font-pixel); font-size: 13px; }
-.hud-br .cnt { display: flex; flex-direction: column; gap: 2px; }
-.hud-br .lamp { display: inline-flex; gap: 3px; vertical-align: middle; }
-.hud-br .lamp i { width: 10px; height: 10px; border-radius: 50%; background: #213a31; display: inline-block; border: 1px solid #000; }
-.hud-br .lamp.b i.on { background: #5fd36e; } .hud-br .lamp.s i.on { background: #f2c14e; } .hud-br .lamp.o i.on { background: #e2604c; }
-.hud-br .lbl { display: inline-block; width: 1.1em; }
-.hud-br .scr { display: flex; flex-direction: column; gap: 1px; min-width: 3.4em; }
+.hud-bl .pn { color: #fff; text-decoration: none; font-family: var(--font-pixel); }
+.hud-br { right: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.hud-br .hd-grid { display: grid; grid-template-columns: auto auto; gap: 0 12px; }
+.hud-br svg { filter: drop-shadow(1px 1px 0 #000); }
 .steal-flag { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: var(--red); color: #fff; padding: 2px 10px; font-size: 14px; }
 .jikkyo { position: absolute; left: 6%; right: 6%; top: 10%; background: rgba(8, 20, 15, .9); border: 3px solid var(--chalk); padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; min-height: 40%; }
 .jikkyo .jh { color: var(--gold); font-size: 16px; }
@@ -243,7 +236,7 @@ input[type=range] { width: 200px; max-width: 100%; }
   .topbar .school { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .reveal, .push, .aw-head, .awaken-card, .awaken-btn { animation: none; } }
-@media (max-width: 520px) { .hud-bl { font-size: 11px; padding: 3px 5px; } .hud-bl { display: none; } .hud-br { font-size: 11px; padding: 3px 5px; top: 4px; left: 4px; right: auto; bottom: auto; } .hud-br svg { width: 40px; height: 30px; } .hud-br .lamp i { width: 8px; height: 8px; } .hud-tr { font-size: 11px; } .jikkyo { font-size: 12px; left: 3%; right: 3%; top: 4%; } }
+@media (max-width: 520px) { .hud-bl, .hud-br { font-size: 11px; } .hud-br svg { width: 36px; height: 27px; } .hud-tr { font-size: 11px; } .jikkyo { font-size: 12px; left: 3%; right: 3%; top: 4%; } }
 </style>
 <div id="app"></div>
 <div id="modal-root"></div>

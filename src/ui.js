@@ -456,7 +456,8 @@
     var m = S.match, v = UI.fv; if (!v) return;
     var mine = BB.battingSide(m) === 'us';
     v.fieldPal = mine ? BB.PAL_THEM : BB.PAL_US; v.batPal = mine ? BB.PAL_US : BB.PAL_THEM;
-    v.resetFielders(); v.batPose = 'stand'; v.pitcherPose = 'stand'; v.ball = null;
+    v.fieldTeam = mine ? 'them' : 'us'; v.batTeam = mine ? 'us' : 'them';
+    v.resetFielders(); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
     v.hideBatter = m.finished;
     if (!m.finished) v.batHand = BB.currentBatter(m).bats === '左' ? '左' : (BB.currentBatter(m).bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : '右');
   }
@@ -567,7 +568,7 @@
       var input = mc.input || { act: 'take' };
       var batterId = BB.currentBatter(m).id;
       var evs = BB.userPitch(m, pitch, input);
-      v.bunt(false);
+      if (input.act === 'bunt') v.bunt(false);
       // 球種・球速は投球後に確定表示
       document.getElementById('pitchinfo').textContent = pitch.type + ' ' + pitch.kmh + 'km/h';
       if (mc.histBatter !== batterId) { mc.hist = []; mc.histBatter = batterId; mc.histName = (BB.playerById(m, 'us', batterId) || {}).name || ''; }

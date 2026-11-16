@@ -109,7 +109,8 @@
       if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
       else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
     }
-    var dur = Math.round(clamp(560 + (150 - kmh) * 11, 480, 1400));
+    // 投球の到達時間：18.44m を実際の球速で進む時間（高校生の120km/h台で約0.5秒）
+    var dur = Math.round(clamp(66400 / kmh, 380, 900));
     return {
       type: t, kmh: kmh, k: k, dur: dur, zx: zx, zy: zy, mv: mv, hand: hand,
       inZone: Math.abs(zx) <= 1 && Math.abs(zy) <= 1,

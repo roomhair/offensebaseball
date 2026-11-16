@@ -79,10 +79,10 @@
     for (var i = 0; i < seg; i++) {
       var aa = a0 + (a1 - a0) * i / seg, ab = a0 + (a1 - a0) * (i + 1) / seg;
       var p = function (r, a, z) { return [Math.sin(a) * r, Math.cos(a) * r, z]; };
-      fillPoly(ctx, c, [p(FENCE + 4, aa, 9), p(FENCE + 4, ab, 9), p(FENCE + 110, ab, 75), p(FENCE + 110, aa, 75)], pat);
-      fillPoly(ctx, c, [p(FENCE + 110, aa, 75), p(FENCE + 110, ab, 75), p(FENCE + 110, ab, 82), p(FENCE + 110, aa, 82)], '#101010');
+      fillPoly(ctx, c, [p(FENCE + 4, aa, 9), p(FENCE + 4, ab, 9), p(FENCE + 85, ab, 46), p(FENCE + 85, aa, 46)], pat);
+      fillPoly(ctx, c, [p(FENCE + 85, aa, 46), p(FENCE + 85, ab, 46), p(FENCE + 85, ab, 51), p(FENCE + 85, aa, 51)], '#101010');
     }
-    fillPoly(ctx, c, [[-40, FENCE + 118, 70], [70, FENCE + 118, 70], [70, FENCE + 118, 112], [-40, FENCE + 118, 112]], '#111');
+    fillPoly(ctx, c, [[-20, FENCE + 92, 40], [90, FENCE + 92, 40], [90, FENCE + 92, 78], [-20, FENCE + 92, 78]], '#111');
     // 芝生（フェンス内）
     var g = circ(0, 0, FENCE, 40, -1.05, 1.05);
     g.push([400, -90, 0], [-400, -90, 0]);
@@ -124,11 +124,11 @@
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr;
     this.ctx = canvas.getContext('2d'); this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.fieldPal = BB.PAL_THEM; this.batPal = BB.PAL_US;
+    this.fieldPal = BB.PAL_THEM; this.batPal = BB.PAL_US; this.fieldTeam = 'them'; this.batTeam = 'us';
     this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F;
     this.mode = 'bat';
     this.fielders = {}; this.resetFielders();
-    this.pitcherPose = 'stand'; this.batPose = 'stand'; this.batHand = '右';
+    this.pitcherPose = 'set'; this.batPose = 'stance'; this.batHand = '右';
     this.ball = null; this.showZone = false; this.swingT = -1; this.hideBatter = false; this.text = null;
     this.runners = [];
     this.running = true;
@@ -148,10 +148,11 @@
     drawPark(ctx, c);
     // 人物・ボールを奥から描く
     var items = [];
-    for (var k in this.fielders) items.push({ q: [this.fielders[k].x, this.fielders[k].y, 0], pal: this.fieldPal, pat: BB.SPR.stand, flip: this.fielders[k].x > 0 });
-    items.push({ q: [0, 60.5, 0.6], pal: this.fieldPal, pat: BB.SPR[this.pitcherPose] || BB.SPR.stand });
-    this.runners.forEach(function (r) { items.push({ q: [r.x, r.y, 0], pal: self.batPal, pat: BB.SPR.stand }); });
-    if (this.mode !== 'bat' && !this.hideBatter) items.push({ q: [this.batHand === '左' ? 4 : -4, 0, 0], pal: this.batPal, pat: BB.SPR.batR, flip: this.batHand === '左' });
+    var runPh = Math.floor(performance.now() / 110) % 2 ? 'run1' : 'run2';
+    for (var k in this.fielders) { var fd = this.fielders[k]; items.push({ q: [fd.x, fd.y, 0], kind: 'fielder', team: this.fieldTeam, pose: fd.moving ? runPh : 'crouch', flip: fd.x > 0, k: 0.36 }); }
+    items.push({ q: [0, 60.5, 0.8], kind: 'pitcher', team: this.fieldTeam, pose: this.pitcherPose, flip: false, k: 0.3 });
+    this.runners.forEach(function (r) { items.push({ q: [r.x, r.y, 0], kind: 'fielder', team: self.batTeam, pose: runPh, k: 0.26 }); });
+    if (this.mode !== 'bat' && !this.hideBatter) items.push({ q: [this.batHand === '左' ? 3.5 : -3.5, -0.5, 0], kind: 'batter', team: this.batTeam, pose: this.batPose, flip: this.batHand === '左', k: 0.2 });
     items.forEach(function (it) { it.v = toCam(c, it.q); });
     items.sort(function (a, b) { return b.v[2] - a.v[2]; });
     var b = this.ball;
@@ -168,8 +169,8 @@
       if (b && !ballDrawn && ballDepth > it.v[2]) { drawBall(); ballDrawn = true; }
       if (it.v[2] < NEAR) return;
       var p = projC(c, it.v);
-      var px = Math.max(1, Math.min(7, 0.62 * p[2]));
-      BB.drawSprite(ctx, p[0], p[1] + px, it.pal, px, it.pat, it.flip);
+      var sc = Math.max(0.5, Math.min(3, it.k * p[2]));
+      BB.drawFigure(ctx, it.kind, it.team, it.pose, p[0], p[1] + sc, sc, it.flip);
     });
     // ストライクゾーン（設定で表示）
     if (this.mode === 'bat' && this.showZone) {
@@ -190,21 +191,11 @@
   };
   V.drawBatter = function (ctx, c) {
     var lefty = this.batHand === '左';
-    var base = proj(c, [lefty ? 4.6 : -4.6, -0.5, 0]); if (!base) return;
-    var px = 8;
-    var bx = base[0], by = base[1] + 6;
-    var pat = this.batPose === 'bunt' ? BB.SPR.buntR : BB.SPR.batR;
-    // 影
-    ctx.fillStyle = 'rgba(40,20,0,.35)'; ctx.beginPath(); ctx.ellipse(bx + (lefty ? -12 : 12), by - 2, 28, 7, 0, 0, Math.PI * 2); ctx.fill();
-    BB.drawSprite(ctx, bx, by, this.batPal, px, pat, lefty);
-    if (this.batPose !== 'bunt') {
-      var hx = bx + (lefty ? -18 : 18), hy = by - 46, ang;
-      if (this.swingT >= 0) { var k = Math.min(1, (performance.now() - this.swingT) / 140); ang = -2.3 + k * 3.6; } else ang = -2.15;
-      if (lefty) ang = Math.PI - ang;
-      ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(ang) * 64, hy + Math.sin(ang) * 64); ctx.stroke();
-      ctx.lineCap = 'butt';
-    }
+    var base = proj(c, [lefty ? 4.5 : -4.5, -0.3, 0]); if (!base) return;
+    // 長く伸びる影（斜め後ろ）
+    ctx.save(); ctx.translate(base[0] - 24, base[1] - 4); ctx.rotate(-0.22);
+    ctx.fillStyle = 'rgba(70,30,0,.38)'; ctx.beginPath(); ctx.ellipse(0, 0, 40, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    BB.drawFigure(ctx, 'batter', this.batTeam, this.batPose, base[0], base[1] + 4, 2.5, lefty);
   };
 
   function tween(dur, fn) {
@@ -222,10 +213,14 @@
   V.throwPitch = function (pitch, onRelease, windupMs) {
     var self = this;
     this.mode = 'bat'; this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F; this.text = null;
-    this.pitcherPose = 'windup';
-    return BB.wait(windupMs).then(function () {
+    if (this.batPose !== 'bunt') this.batPose = 'stance';
+    this.pitcherPose = 'set';
+    var wu = windupMs || 650;
+    setTimeout(function () { self.pitcherPose = 'lift'; }, wu * 0.25);
+    setTimeout(function () { self.pitcherPose = 'back'; }, wu * 0.72);
+    return BB.wait(wu).then(function () {
       if (!self.running) return;
-      self.pitcherPose = 'throw';
+      self.pitcherPose = 'release';
       var rel = [pitch.hand === 'L' ? 1.8 : -1.8, 54, 6.2];
       var mv = pitch.mv || { dx: 0, dy: 0, start: 1, pow: 1 };
       var ax0 = pitch.ax != null ? pitch.ax : pitch.zx, ay0 = pitch.ay != null ? pitch.ay : pitch.zy;
@@ -240,12 +235,13 @@
         var x = lerp(rel[0], pz[0], Math.min(t, 1.2)), z = lerp(rel[2], pz[1], Math.min(t, 1.2));
         var y = rel[1] * (1 - t);
         self.ball = { x: x, y: y, z: Math.max(0.15, z), front: t > 0.96 };
-        if (t > 0.35) self.pitcherPose = 'stand';
-      }).then(function () { self.ball = null; self.pitcherPose = 'stand'; return tArr; });
+        if (t > 0.3) self.pitcherPose = 'follow';
+      }).then(function () { self.ball = null; self.pitcherPose = 'set'; return tArr; });
     });
   };
-  V.swing = function () { this.swingT = performance.now(); var self = this; setTimeout(function () { self.swingT = -1; }, 420); };
-  V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stand'; };
+  // スイング：一瞬で振り抜き、フォロースルーを保つ
+  V.swing = function () { var self = this; this.batPose = 'swing'; setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, 50); };
+  V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stance'; };
 
   // ---------- 打球（カメラが打球を追う） ----------
   // ball: {to:[x,y], arc, kind}, text: 表示する結果
@@ -277,19 +273,23 @@
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * k * (1 - k);
       self.ball = { x: x, y: y, z: z, front: false };
       // カメラ：打席から引いて上がり、打球の方向を向く（深い打球ほどスタンドが見える）
-      var ck = Math.min(1, k * 2.2);
+      // 1) まず打席の位置のままカメラが上を向き、2) その後に引いて打球を追う
+      var tilt = Math.min(1, k * 3.2), pull = Math.max(0, Math.min(1, (k - 0.18) * 1.8));
       lookX = lerp(lookX, x * 0.85, 0.12); lookY = lerp(lookY, Math.max(70, y * 0.95), 0.12);
       var fPos = [lookX * 0.18, -95 + lookY * 0.12, 48];
       var fTgt = [lookX, lookY, Math.min(26, z * 0.25) + (dist > 220 ? 8 : 0)];
-      self.camPos = lerp3(startPos, fPos, ck); self.camTgt = lerp3(startTgt, fTgt, ck); self.camF = lerp(startF, 520, ck);
-      if (fieldGo) { var kk = Math.min(1, k * 1.15) * 0.96; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; }
+      var tiltTgt = [x * 0.4, 120, -4];
+      self.camTgt = lerp3(lerp3(startTgt, tiltTgt, tilt), fTgt, pull);
+      self.camPos = lerp3(startPos, fPos, pull); self.camF = lerp(startF, 520, pull);
+      if (fieldGo) { var kk = Math.min(1, k * 1.15) * 0.96; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.95; }
     }).then(function () {
+      if (f) f.moving = false;
       if (text) self.text = text;
       return BB.wait(900 * mul);
     }).then(function () {
       self.ball = null; self.text = null;
       self.mode = 'bat'; self.camPos = BAT_POS.slice(); self.camTgt = BAT_TGT.slice(); self.camF = BAT_F;
-      self.resetFielders();
+      self.resetFielders(); self.batPose = 'stance';
     });
   };
   V.flash = function (text, ms) {

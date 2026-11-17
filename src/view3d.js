@@ -417,7 +417,7 @@
     if (hr) dur = Math.max(dur, 3400);
     dur = Math.max(650, dur) * mul;
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
-    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) : (kind === 'pop' ? 110 : 35 + dist * 0.12 + 25 * (1 - q)) * (hr ? 1.3 : 1));
+    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) : (kind === 'pop' ? 110 : 20 + dist * 0.13 + 15 * (1 - q)) * (hr ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
@@ -433,7 +433,11 @@
     var tA = 430 * mul;
     var t0 = performance.now();
     var hitPt = this.lastPitchPt || null, off = null;
-    return tween(dur + HOLD, function () {
+    // ヒット：ボールは落ちた（抜けた）あと弾んで転がり、野手は少し遅れて追いつく（捕ったように見せない）
+    var isHit = !!ball.hit && !hr && kind !== 'pop';
+    var ROLL = isHit ? 700 * mul : 0, dl = Math.hypot(to[0], to[1]) || 1;
+    var rollD = kind === 'ground' ? 28 : 34, end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
+    return tween(dur + HOLD + ROLL, function () {
       var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
       var el0 = now - t0;
       if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
@@ -447,6 +451,12 @@
       // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
       var kz = air ? Math.pow(kr, 0.82) : kr;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
+      var rk = ROLL ? Math.max(0, Math.min(1, (el1 - dur) / ROLL)) : 0;
+      if (rk > 0) { // 落ちたあと：弾んで転がり、だんだん止まる
+        var e = 1 - (1 - rk) * (1 - rk);
+        x = to[0] + (end[0] - to[0]) * e; y = to[1] + (end[1] - to[1]) * e;
+        z = kind === 'ground' ? 0.3 : 0.3 + Math.abs(Math.sin(Math.min(1, rk * 1.6) * Math.PI * 2)) * 5 * (1 - rk);
+      }
       var nb = { x: x, y: y, z: z, front: false };
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
       if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
@@ -458,18 +468,20 @@
         var dy = yb - yaw0, mY = halfH * 0.45;
         var tYaw = yaw0 + (Math.abs(dy) > mY ? (dy - Math.sign(dy) * mY) : 0);
         tYaw = yaw0 + Math.max(-0.45, Math.min(0.45, tYaw - yaw0));
-        var tPit = kind === 'ground' ? pit0 : pit0 + Math.max(0, pb - pit0 - halfV * 0.45); // ゴロでは上下に動かさない
-        tPit = Math.min(pit0 + 0.5, tPit);
+        var tPit = kind === 'ground' ? pit0 : pit0 + Math.max(0, pb - pit0 - halfV * 0.8); // ゴロでは上下に動かさない。打球が画面の上端近くに来たときだけ上を向く
+        tPit = Math.min(pit0 + 0.38, tPit);
         var a = 1 - Math.exp(-dt / 0.6);
         yaw += (tYaw - yaw) * a; pit += (tPit - pit) * a;
         var d = [Math.sin(yaw) * Math.cos(pit), Math.cos(yaw) * Math.cos(pit), Math.sin(pit)];
         self.camPos = pos; self.camTgt = [pos[0] + d[0] * 100, pos[1] + d[1] * 100, pos[2] + d[2] * 100]; self.camF = F0;
       }
-      if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
+      if (fieldGo && isHit) { // ヒット：打球が落ちる時点では届かず、転がるボールに追いつく
+        var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
+      } else if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f) f.moving = false;
       if (text) self.text = text;
-      return BB.wait(1100 * mul);
+      return BB.swait(1100 * mul);
     }).then(function () {
       self.ball = null; self.text = null;
       self.mode = 'bat'; self.camPos = BAT_POS.slice(); self.camTgt = BAT_TGT.slice(); self.camF = BAT_F;
@@ -478,7 +490,7 @@
   };
   V.flash = function (text, ms) {
     var self = this; this.text = text;
-    return BB.wait(ms).then(function () { if (self.text === text) self.text = null; });
+    return BB.swait(ms).then(function () { if (self.text === text) self.text = null; });
   };
 
   // タイトル等で使う静止画

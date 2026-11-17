@@ -165,10 +165,10 @@
     return [sgn * Math.sin(th) * d, Math.cos(th) * d];
   }
   BB.foulPoint = foulPoint;
-  function gapPoint(pos, deep) {
+  function gapPoint(pos, deep, shallow) {
     var a = { '左': -32, '中': 0, '右': 32, '三': -40, '遊': -14, '二': 14, '一': 40, '投': 0, '捕': 0 }[pos] || 0;
     a += (rnd() - 0.5) * 22;
-    var d = deep ? 280 + rnd() * 70 : 175 + rnd() * 50;
+    var d = deep ? 280 + rnd() * 70 : (shallow ? 150 + rnd() * 45 : 175 + rnd() * 50); // shallow：外野手の前に落ちる
     var r = a * Math.PI / 180;
     return [Math.sin(r) * d, Math.cos(r) * d];
   }
@@ -395,8 +395,14 @@
     }
     // エラー判定（アウトになりうる打球）
     var pHit;
+    // 内野安打：ボテボテ（打ち損じ）のショートゴロ・サードゴロで、足が速いときだけ
+    if (kind === 'ground' && weak && (pos === '遊' || pos === '三')) {
+      var pInf = clamp(0.10 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.001, 0.02, 0.32);
+      if (chance(pInf)) { var ih = baseHit(m, b, kind, pos, f); ih.infield = true; return ih; }
+    }
     if (kind === 'ground') {
-      pHit = 0.28 + (b.meet - 50) * 0.002 + (b.speed - 50) * 0.003 - (f.field - 50) * 0.0025 - (f.arm - 50) * 0.001 - (pq - 50) * 0.0008;
+      // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
+      pHit = 0.20 + (b.meet - 50) * 0.002 + (b.speed - 50) * 0.001 - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008;
     } else if (kind === 'line') {
       pHit = 0.71 + (b.meet - 50) * 0.003 + (b.power - 50) * 0.001 - (f.field - 50) * 0.002 - (pq - 50) * 0.001;
     } else if (kind === 'fly') {
@@ -406,7 +412,7 @@
     if (perfect) pHit += 0.05;
     pHit = clamp(pHit, 0.005, 0.85);
 
-    if (chance(pHit)) return baseHit(m, b, kind, pos, f);
+    if (chance(pHit)) return baseHit(m, b, kind, pos, f, true);
 
     // アウト性の打球 → エラーの可能性（捕球・守備力・肩力）
     var pErr = 0.022 + (50 - f.catch) * 0.0011 + (50 - f.field) * 0.0004;
@@ -441,9 +447,11 @@
     };
   }
 
-  function baseHit(m, b, kind, pos, f) {
+  function baseHit(m, b, kind, pos, f, through) {
     var outs = m.outs, bs = m.bases;
     var isOF = '左中右'.indexOf(pos) >= 0;
+    // ライナー・フライのヒットは内野の頭を越えて外野へ（内野安打にはしない）
+    if (!isOF && kind !== 'ground') { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中', '捕': '中' }[pos] || '中'; isOF = true; }
     var hitType = '1B';
     if (kind === 'line' || kind === 'fly') {
       var pTriple = clamp(0.025 + (b.speed - 50) * 0.0025 - (f.arm - 50) * 0.0008, 0.003, 0.12);
@@ -453,7 +461,7 @@
       if (r < pTriple) hitType = '3B'; else if (r < pTriple + pDouble) hitType = '2B';
     } else if (kind === 'ground') {
       if ((pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
-      else if (chance(0.55)) { pos = { '三': '左', '遊': '中', '二': '中', '一': '右', '投': '中' }[pos] || pos; isOF = true; }
+      else if (through) { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos; isOF = true; } // 内野を抜けて外野へ
     }
     var ofArm = isOF ? f.arm : 50;
     var scored = [], nb = [null, null, null], outRunners = [];
@@ -496,6 +504,7 @@
       if (isOF) {
         text = DIR[pos] + '前' + (scored.length ? 'タイムリーヒット!' : 'ヒット');
         if (kind === 'line' && chance(0.3)) text = DIR[pos] + 'へ痛烈なライナー、' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
+        if (kind === 'fly') text = DIR[pos] + 'の前にポトリと落ちる' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
       } else {
         text = DIR[pos] + 'への内野安打' + (scored.length ? '、ランナー生還!' : '');
       }
@@ -503,7 +512,7 @@
     }
     var res = {
       text: text, short: short, kind: kind, hitType: hitType, fielder: pos,
-      ball: { to: isOF ? gapPoint(pos, hitType !== '1B') : jitter(SPOT[pos], 30), arc: kind === 'ground' ? 0 : (kind === 'line' ? 0.4 : 1), kind: kind },
+      ball: { to: isOF ? gapPoint(pos, hitType !== '1B', kind === 'fly' && hitType === '1B') : jitter(SPOT[pos], 30), arc: kind === 'ground' ? 0 : (kind === 'line' ? 0.4 : 1), kind: kind, hit: true },
       newBases: nb, scored: scored, outsAdd: outRunners.length, outRunners: outRunners.map(function (r) { return r.pid; }), batterTo: hitType === '1B' ? 1 : hitType === '2B' ? 2 : 3,
       runsCountOnThirdOut: true
     };

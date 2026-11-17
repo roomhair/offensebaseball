@@ -568,10 +568,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return [sgn * Math.sin(th) * d, Math.cos(th) * d];
   }
   BB.foulPoint = foulPoint;
-  function gapPoint(pos, deep) {
+  function gapPoint(pos, deep, shallow) {
     var a = { '左': -32, '中': 0, '右': 32, '三': -40, '遊': -14, '二': 14, '一': 40, '投': 0, '捕': 0 }[pos] || 0;
     a += (rnd() - 0.5) * 22;
-    var d = deep ? 280 + rnd() * 70 : 175 + rnd() * 50;
+    var d = deep ? 280 + rnd() * 70 : (shallow ? 150 + rnd() * 45 : 175 + rnd() * 50); // shallow：外野手の前に落ちる
     var r = a * Math.PI / 180;
     return [Math.sin(r) * d, Math.cos(r) * d];
   }
@@ -798,8 +798,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     // エラー判定（アウトになりうる打球）
     var pHit;
+    // 内野安打：ボテボテ（打ち損じ）のショートゴロ・サードゴロで、足が速いときだけ
+    if (kind === 'ground' && weak && (pos === '遊' || pos === '三')) {
+      var pInf = clamp(0.10 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.001, 0.02, 0.32);
+      if (chance(pInf)) { var ih = baseHit(m, b, kind, pos, f); ih.infield = true; return ih; }
+    }
     if (kind === 'ground') {
-      pHit = 0.28 + (b.meet - 50) * 0.002 + (b.speed - 50) * 0.003 - (f.field - 50) * 0.0025 - (f.arm - 50) * 0.001 - (pq - 50) * 0.0008;
+      // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
+      pHit = 0.20 + (b.meet - 50) * 0.002 + (b.speed - 50) * 0.001 - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008;
     } else if (kind === 'line') {
       pHit = 0.71 + (b.meet - 50) * 0.003 + (b.power - 50) * 0.001 - (f.field - 50) * 0.002 - (pq - 50) * 0.001;
     } else if (kind === 'fly') {
@@ -809,7 +815,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (perfect) pHit += 0.05;
     pHit = clamp(pHit, 0.005, 0.85);
 
-    if (chance(pHit)) return baseHit(m, b, kind, pos, f);
+    if (chance(pHit)) return baseHit(m, b, kind, pos, f, true);
 
     // アウト性の打球 → エラーの可能性（捕球・守備力・肩力）
     var pErr = 0.022 + (50 - f.catch) * 0.0011 + (50 - f.field) * 0.0004;
@@ -844,9 +850,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     };
   }
 
-  function baseHit(m, b, kind, pos, f) {
+  function baseHit(m, b, kind, pos, f, through) {
     var outs = m.outs, bs = m.bases;
     var isOF = '左中右'.indexOf(pos) >= 0;
+    // ライナー・フライのヒットは内野の頭を越えて外野へ（内野安打にはしない）
+    if (!isOF && kind !== 'ground') { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中', '捕': '中' }[pos] || '中'; isOF = true; }
     var hitType = '1B';
     if (kind === 'line' || kind === 'fly') {
       var pTriple = clamp(0.025 + (b.speed - 50) * 0.0025 - (f.arm - 50) * 0.0008, 0.003, 0.12);
@@ -856,7 +864,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (r < pTriple) hitType = '3B'; else if (r < pTriple + pDouble) hitType = '2B';
     } else if (kind === 'ground') {
       if ((pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
-      else if (chance(0.55)) { pos = { '三': '左', '遊': '中', '二': '中', '一': '右', '投': '中' }[pos] || pos; isOF = true; }
+      else if (through) { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos; isOF = true; } // 内野を抜けて外野へ
     }
     var ofArm = isOF ? f.arm : 50;
     var scored = [], nb = [null, null, null], outRunners = [];
@@ -899,6 +907,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (isOF) {
         text = DIR[pos] + '前' + (scored.length ? 'タイムリーヒット!' : 'ヒット');
         if (kind === 'line' && chance(0.3)) text = DIR[pos] + 'へ痛烈なライナー、' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
+        if (kind === 'fly') text = DIR[pos] + 'の前にポトリと落ちる' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
       } else {
         text = DIR[pos] + 'への内野安打' + (scored.length ? '、ランナー生還!' : '');
       }
@@ -906,7 +915,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     var res = {
       text: text, short: short, kind: kind, hitType: hitType, fielder: pos,
-      ball: { to: isOF ? gapPoint(pos, hitType !== '1B') : jitter(SPOT[pos], 30), arc: kind === 'ground' ? 0 : (kind === 'line' ? 0.4 : 1), kind: kind },
+      ball: { to: isOF ? gapPoint(pos, hitType !== '1B', kind === 'fly' && hitType === '1B') : jitter(SPOT[pos], 30), arc: kind === 'ground' ? 0 : (kind === 'line' ? 0.4 : 1), kind: kind, hit: true },
       newBases: nb, scored: scored, outsAdd: outRunners.length, outRunners: outRunners.map(function (r) { return r.pid; }), batterTo: hitType === '1B' ? 1 : hitType === '2B' ? 2 : 3,
       runsCountOnThirdOut: true
     };
@@ -2504,6 +2513,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   BB.tween = tween;
   BB.wait = function (ms) { return new Promise(function (r) { setTimeout(r, Math.max(0, ms)); }); };
+  // タップで飛ばせる待ち時間（結果表示・チェンジなど）。BB.skipNow() で待っているものをすべて終わらせる
+  var skippers = [];
+  BB.swait = function (ms) { return new Promise(function (r) { var done = false; function f() { if (done) return; done = true; skippers = skippers.filter(function (x) { return x !== f; }); r(); } skippers.push(f); setTimeout(f, Math.max(0, ms)); }); };
+  BB.skipNow = function () { var l = skippers.slice(); skippers = []; l.forEach(function (f) { f(); }); BB.lastSkip = performance.now(); };
 
   FV.animPitch = function (mul) {
     var self = this;
@@ -3619,7 +3632,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (hr) dur = Math.max(dur, 3400);
     dur = Math.max(650, dur) * mul;
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
-    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) : (kind === 'pop' ? 110 : 35 + dist * 0.12 + 25 * (1 - q)) * (hr ? 1.3 : 1));
+    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) : (kind === 'pop' ? 110 : 20 + dist * 0.13 + 15 * (1 - q)) * (hr ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
@@ -3635,7 +3648,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var tA = 430 * mul;
     var t0 = performance.now();
     var hitPt = this.lastPitchPt || null, off = null;
-    return tween(dur + HOLD, function () {
+    // ヒット：ボールは落ちた（抜けた）あと弾んで転がり、野手は少し遅れて追いつく（捕ったように見せない）
+    var isHit = !!ball.hit && !hr && kind !== 'pop';
+    var ROLL = isHit ? 700 * mul : 0, dl = Math.hypot(to[0], to[1]) || 1;
+    var rollD = kind === 'ground' ? 28 : 34, end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
+    return tween(dur + HOLD + ROLL, function () {
       var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
       var el0 = now - t0;
       if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
@@ -3649,6 +3666,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
       var kz = air ? Math.pow(kr, 0.82) : kr;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
+      var rk = ROLL ? Math.max(0, Math.min(1, (el1 - dur) / ROLL)) : 0;
+      if (rk > 0) { // 落ちたあと：弾んで転がり、だんだん止まる
+        var e = 1 - (1 - rk) * (1 - rk);
+        x = to[0] + (end[0] - to[0]) * e; y = to[1] + (end[1] - to[1]) * e;
+        z = kind === 'ground' ? 0.3 : 0.3 + Math.abs(Math.sin(Math.min(1, rk * 1.6) * Math.PI * 2)) * 5 * (1 - rk);
+      }
       var nb = { x: x, y: y, z: z, front: false };
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
       if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
@@ -3660,18 +3683,20 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var dy = yb - yaw0, mY = halfH * 0.45;
         var tYaw = yaw0 + (Math.abs(dy) > mY ? (dy - Math.sign(dy) * mY) : 0);
         tYaw = yaw0 + Math.max(-0.45, Math.min(0.45, tYaw - yaw0));
-        var tPit = kind === 'ground' ? pit0 : pit0 + Math.max(0, pb - pit0 - halfV * 0.45); // ゴロでは上下に動かさない
-        tPit = Math.min(pit0 + 0.5, tPit);
+        var tPit = kind === 'ground' ? pit0 : pit0 + Math.max(0, pb - pit0 - halfV * 0.8); // ゴロでは上下に動かさない。打球が画面の上端近くに来たときだけ上を向く
+        tPit = Math.min(pit0 + 0.38, tPit);
         var a = 1 - Math.exp(-dt / 0.6);
         yaw += (tYaw - yaw) * a; pit += (tPit - pit) * a;
         var d = [Math.sin(yaw) * Math.cos(pit), Math.cos(yaw) * Math.cos(pit), Math.sin(pit)];
         self.camPos = pos; self.camTgt = [pos[0] + d[0] * 100, pos[1] + d[1] * 100, pos[2] + d[2] * 100]; self.camF = F0;
       }
-      if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
+      if (fieldGo && isHit) { // ヒット：打球が落ちる時点では届かず、転がるボールに追いつく
+        var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
+      } else if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f) f.moving = false;
       if (text) self.text = text;
-      return BB.wait(1100 * mul);
+      return BB.swait(1100 * mul);
     }).then(function () {
       self.ball = null; self.text = null;
       self.mode = 'bat'; self.camPos = BAT_POS.slice(); self.camTgt = BAT_TGT.slice(); self.camF = BAT_F;
@@ -3680,7 +3705,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   V.flash = function (text, ms) {
     var self = this; this.text = text;
-    return BB.wait(ms).then(function () { if (self.text === text) self.text = null; });
+    return BB.swait(ms).then(function () { if (self.text === text) self.text = null; });
   };
 
   // タイトル等で使う静止画
@@ -4247,7 +4272,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var slot = document.getElementById('banner-slot'); if (!slot) return Promise.resolve();
     var el = document.createElement('div'); el.className = 'banner ' + (cls || ''); el.textContent = text;
     slot.innerHTML = ''; slot.appendChild(el);
-    return BB.wait(ms).then(function () { if (el.parentNode) el.remove(); });
+    return BB.swait(ms).then(function () { if (el.parentNode) el.remove(); });
   }
   function seForPitch(p) { BB.Audio.se(p === 'ball' ? 'ball' : (p === 'foul' ? 'foul' : 'strike')); }
 
@@ -4258,7 +4283,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
     var pause = 900 * speedMul();
     (function waitReady() {
-      BB.wait(pause).then(function () {
+      BB.swait(pause).then(function () {
         if (!alive(tok)) return;
         if (UI.modalStack.length || document.hidden) { pause = 300; return waitReady(); }
         doPitch(tok);
@@ -4386,7 +4411,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (inp.pre.r === 'inplay' || inp.pre.r === 'foul') UI.fv.contact();
         updateButtons();
       }
-      else if (mc.state === 'windup' || mc.state === 'idle') { mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons(); }
+      else if (mc.state === 'windup' || mc.state === 'idle') {
+        if (performance.now() - (BB.lastSkip || -1e9) < 700) return; // 連打で待ち時間を飛ばした直後の押しっぱなしは空振りにしない
+        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons();
+      }
     }
   }
   BB.matchInput = matchInput;
@@ -4813,6 +4841,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     document.addEventListener('click', onClick);
     document.addEventListener('pointerdown', function (e) {
       var el = e.target.closest && e.target.closest('[data-act="m-swing"],[data-act="m-bunt"],[data-act="m-steal"]');
+      // 試合中、打席の画面や押せないボタンをタッチしたら、結果表示・チェンジなどの待ち時間を飛ばす
+      if (UI.screen === 'match' && UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup' && (!el || el.disabled) && e.target.closest && e.target.closest('#fieldbox,#actions,.banner,#banner-slot')) BB.skipNow();
       if (!el || el.disabled) return;
       e.preventDefault();
       matchInput(el.getAttribute('data-act').slice(2));
@@ -4822,7 +4852,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (UI.screen === 'match' && !UI.modalStack.length && !e.repeat) {
         var tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); matchInput('swing'); }
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup') BB.skipNow(); matchInput('swing'); }
         else if (e.key === 'b' || e.key === 'B') matchInput('bunt');
         else if (e.key === 's' || e.key === 'S') matchInput('steal');
       }

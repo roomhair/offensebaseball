@@ -552,7 +552,7 @@
     var slot = document.getElementById('banner-slot'); if (!slot) return Promise.resolve();
     var el = document.createElement('div'); el.className = 'banner ' + (cls || ''); el.textContent = text;
     slot.innerHTML = ''; slot.appendChild(el);
-    return BB.wait(ms).then(function () { if (el.parentNode) el.remove(); });
+    return BB.swait(ms).then(function () { if (el.parentNode) el.remove(); });
   }
   function seForPitch(p) { BB.Audio.se(p === 'ball' ? 'ball' : (p === 'foul' ? 'foul' : 'strike')); }
 
@@ -563,7 +563,7 @@
     mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
     var pause = 900 * speedMul();
     (function waitReady() {
-      BB.wait(pause).then(function () {
+      BB.swait(pause).then(function () {
         if (!alive(tok)) return;
         if (UI.modalStack.length || document.hidden) { pause = 300; return waitReady(); }
         doPitch(tok);
@@ -691,7 +691,10 @@
         if (inp.pre.r === 'inplay' || inp.pre.r === 'foul') UI.fv.contact();
         updateButtons();
       }
-      else if (mc.state === 'windup' || mc.state === 'idle') { mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons(); }
+      else if (mc.state === 'windup' || mc.state === 'idle') {
+        if (performance.now() - (BB.lastSkip || -1e9) < 700) return; // 連打で待ち時間を飛ばした直後の押しっぱなしは空振りにしない
+        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons();
+      }
     }
   }
   BB.matchInput = matchInput;
@@ -1118,6 +1121,8 @@
     document.addEventListener('click', onClick);
     document.addEventListener('pointerdown', function (e) {
       var el = e.target.closest && e.target.closest('[data-act="m-swing"],[data-act="m-bunt"],[data-act="m-steal"]');
+      // 試合中、打席の画面や押せないボタンをタッチしたら、結果表示・チェンジなどの待ち時間を飛ばす
+      if (UI.screen === 'match' && UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup' && (!el || el.disabled) && e.target.closest && e.target.closest('#fieldbox,#actions,.banner,#banner-slot')) BB.skipNow();
       if (!el || el.disabled) return;
       e.preventDefault();
       matchInput(el.getAttribute('data-act').slice(2));
@@ -1127,7 +1132,7 @@
       if (UI.screen === 'match' && !UI.modalStack.length && !e.repeat) {
         var tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); matchInput('swing'); }
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup') BB.skipNow(); matchInput('swing'); }
         else if (e.key === 'b' || e.key === 'B') matchInput('bunt');
         else if (e.key === 's' || e.key === 'S') matchInput('steal');
       }

@@ -143,7 +143,7 @@
   function pickFielder(kind, bats, pull) {
     var w;
     if (kind === 'ground') w = [['三', 24], ['遊', 30], ['二', 22], ['一', 14], ['投', 10]];
-    else if (kind === 'line') w = [['左', 24], ['中', 26], ['右', 20], ['三', 10], ['遊', 10], ['二', 10]];
+    else if (kind === 'line') w = [['左', 18], ['中', 18], ['右', 14], ['三', 14], ['遊', 14], ['二', 14], ['一', 8]];
     else if (kind === 'pop') w = [['三', 22], ['遊', 22], ['二', 22], ['一', 20], ['捕', 14]];
     else w = [['左', 38], ['中', 36], ['右', 26]];
     if (pull) w = w.map(function (x) {
@@ -382,12 +382,12 @@
   function inPlay(m, b, weak, perfect, pull) {
     var d = defense(m), pq = d.pitcherQ;
     var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1];
-    var ln = clamp(0.20 + (b.meet - 50) * 0.0015, 0.12, 0.28);
-    if (weak) { gb += 0.12; ln -= 0.08; }
+    var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
+    if (weak) { gb += 0.12; ln -= 0.05; }
     var r = rnd(), kind;
     if (r < gb) kind = 'ground';
     else if (r < gb + ln) kind = 'line';
-    else kind = chance(weak ? 0.38 : clamp(0.22 - (b.power - 50) * 0.002, 0.08, 0.32)) ? 'pop' : 'fly';
+    else kind = chance(weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) ? 'pop' : 'fly';
     var pos = pickFielder(kind, b.bats, pull || 0);
     var f = d.byPos[pos] || { arm: 40, field: 40, catch: 40, name: '' };
     var bases = m.bases, outs = m.outs;
@@ -408,11 +408,11 @@
     }
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
-      pHit = 0.20 + (b.meet - 50) * 0.002 + (b.speed - 50) * 0.001 - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008;
+      pHit = 0.25 + (b.meet - 50) * 0.002 + (b.speed - 50) * 0.001 - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008;
     } else if (kind === 'line') {
       pHit = 0.71 + (b.meet - 50) * 0.003 + (b.power - 50) * 0.001 - (f.field - 50) * 0.002 - (pq - 50) * 0.001;
     } else if (kind === 'fly') {
-      pHit = 0.27 + (b.power - 50) * 0.002 - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001; // 外野の前に落ちるヒットを含む
+      pHit = 0.33 + (b.power - 50) * 0.002 - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001; // 外野の前に落ちるヒットを含む
     } else pHit = 0.01;
     if (weak) pHit *= 0.6;
     if (perfect) pHit += 0.05;
@@ -890,7 +890,7 @@
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
-    var pc = clamp((perfect ? 0.94 : 0.74) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
+    var pc = clamp((perfect ? 0.97 : 0.82) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
     if (chance(pFoul)) return { r: 'foul' };

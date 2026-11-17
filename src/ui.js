@@ -259,7 +259,7 @@
   AFTER.title = function () {
     var cv = document.getElementById('title-cv'); if (!cv) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = 480 * dpr; cv.height = 360 * dpr;
+    cv.width = BB.VIEW_W * dpr; cv.height = BB.VIEW_H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
     BB.drawBatterAt(ctx, BB.BAT_CAM, 'stance');

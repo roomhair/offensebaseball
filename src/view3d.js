@@ -266,7 +266,6 @@
     var front = b && b.front;
     if (b && !ballDrawn && !front) { drawBall(); ballDrawn = true; }
     if (!this.hideBatter) this.drawBatter(ctx, c);
-    this.drawImpact(ctx);
     if (b && !ballDrawn) drawBall();
     // 結果テキスト
     if (this.text) {
@@ -448,7 +447,7 @@
     return tween(dur + HOLD, function (k0) {
       var el0 = performance.now() - t0;
       if (el0 >= HOLD) self.releaseSwing();
-      if (el0 < HOLD) { if (hitPt) self.ball = hitPt; self.impact = { x: hitPt ? hitPt.sx : W / 2, y: hitPt ? hitPt.sy : H / 2, t: el0 / HOLD }; self.shake = 3 * (1 - el0 / HOLD); return; }
+      if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
       self.shake = 0;
       var kr = Math.min(1, (el0 - HOLD) / dur);
       // はじかれた瞬間がいちばん速く、だんだん遅くなる（最初の0.08秒で大きく進む）
@@ -462,9 +461,6 @@
       // 残像（直前の位置）
       var trail = self.ball && (self.ball.sx != null ? [self.ball.sx, self.ball.sy] : null);
       var cur = nb.sx != null ? [nb.sx, nb.sy] : (function () { var pp = proj(self.camera(), [x, y, z]); return pp ? [pp[0], pp[1]] : null; })();
-      self.trail = (self.trail || []).concat(cur ? [cur] : []).slice(-6);
-      if (el1 > 260) self.trail = [];
-      self.impact = el1 < 160 ? { x: hitPt ? hitPt.sx : W / 2, y: hitPt ? hitPt.sy : H / 2, t: 1 + el1 / 160 } : null;
       self.ball = nb;
       var el = performance.now() - t0;
       var cb = Math.max(0, Math.min(1, (el - tA) / tB)); cb = cb * cb * (3 - 2 * cb);

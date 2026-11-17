@@ -130,7 +130,7 @@
     var key;
     if (pose === 'stride') key = 'g1';
     else if (pose === 'follow') key = 'g5';
-    else { var t = typeof pose === 'object' ? pose.t : 0.5; key = t < 0.25 ? 'g2' : (t < 0.6 ? 'g3' : (t < 1 ? 'g4' : 'g5')); }
+    else { var t = typeof pose === 'object' ? pose.t : 0.5; key = t < 0.6 ? 'g3' : (t < 1 ? 'g4' : 'g5'); } // 振り出し（g2）はバットが体の奥に見えるので使わない
     var M = (BB.BATTER_GEN || {})[key], img = IM[key];
     if (!M || !img || !img.complete || !img.naturalWidth) { g.drawImage(st, -49, -182, 96, 190); return true; }
     // 生成画像の座標 → 構えのイラストの座標（踏み込みの絵を構えに重ねて合わせた値）。

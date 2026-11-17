@@ -262,8 +262,7 @@
     cv.width = 480 * dpr; cv.height = 360 * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
-    var bp = BB.projStadium(BB.BAT_CAM, [-10.6, -5, 0]);
-    if (bp) BB.drawFigure(ctx, 'batter', 'us', 'stance', bp[0], bp[1], 0.78, false);
+    BB.drawBatterAt(ctx, BB.BAT_CAM, 'stance');
   };
 
   // ---------- 優勝 ----------
@@ -469,6 +468,7 @@
     v.resetFielders(); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
     v.hideBatter = m.finished;
     if (!m.finished) v.batHand = BB.currentBatter(m).bats === '左' ? '左' : (BB.currentBatter(m).bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : '右');
+    var fb = document.getElementById('fieldbox'); if (fb) fb.classList.toggle('lefty', v.batHand === '左' && !m.finished);
   }
   function abbr(name, other) { var a = name.charAt(0); return a === other.charAt(0) ? name.slice(0, 2) : a; }
   function lineScoreHtml(m) {

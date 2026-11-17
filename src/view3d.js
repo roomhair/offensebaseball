@@ -157,20 +157,22 @@
     line3(ctx, c, [0, 0, 0], [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
     line3(ctx, c, [0, 0, 0], [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
     // バッターボックス
-    [[-16.7, -5.1], [5.1, 16.7]].forEach(function (b) {
-      var y0 = -7.5, y1 = 6.5;
+    [[-14.5, -4.4], [4.4, 14.5]].forEach(function (b) {
+      var y0 = -6.8, y1 = 6;
       [[[b[0], y0, 0], [b[1], y0, 0]], [[b[1], y0, 0], [b[1], y1, 0]], [[b[1], y1, 0], [b[0], y1, 0]], [[b[0], y1, 0], [b[0], y0, 0]]].forEach(function (sg) { line3(ctx, c, sg[0], sg[1], LINE, 3); });
     });
     // ホームベース・塁
-    fillPoly(ctx, c, [[-2.4, 1.5, 0], [2.4, 1.5, 0], [2.4, -1.0, 0], [0, -3.3, 0], [-2.4, -1.0, 0]], '#8f9ba8');
-    fillPoly(ctx, c, [[-2.2, 1.8, 0], [2.2, 1.8, 0], [2.2, -0.7, 0], [0, -2.9, 0], [-2.2, -0.7, 0]], LINE);
+    fillPoly(ctx, c, [[-2.7, 1.7, 0], [2.7, 1.7, 0], [2.7, -1.1, 0], [0, -3.7, 0], [-2.7, -1.1, 0]], '#8f9ba8');
+    fillPoly(ctx, c, [[-2.5, 2.0, 0], [2.5, 2.0, 0], [2.5, -0.8, 0], [0, -3.3, 0], [-2.5, -0.8, 0]], LINE);
     [[63.6, 63.6], [0, 127.3], [-63.6, 63.6]].forEach(function (b) {
       fillPoly(ctx, c, [[b[0], b[1] - 1.7, 0], [b[0] + 1.7, b[1], 0], [b[0], b[1] + 1.7, 0], [b[0] - 1.7, b[1], 0]], LINE);
     });
   }
 
   // ---------- ビュー ----------
-  var BAT_POS = [0, -40, 120], BAT_TGT = [0, 95, -40], BAT_F = 330;
+  var BAT_POS = [0, -15, 21], BAT_TGT = [0, 64, -19], BAT_F = 280;
+  // 選手の身長（全員同じ。遠近法だけで大きさが変わる）
+  var PLAYER_FT = 8;
   BB.View3D = function (canvas) {
     this.cv = canvas;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -201,9 +203,9 @@
     // 人物・ボールを奥から描く
     var items = [];
     var runPh = Math.floor(performance.now() / 110) % 2 ? 'run1' : 'run2';
-    for (var k in this.fielders) { var fd = this.fielders[k]; items.push({ q: [fd.x, fd.y, 0], kind: 'fielder', team: this.fieldTeam, pose: fd.moving ? runPh : 'crouch', flip: fd.x > 0, k: 0.4 }); }
-    items.push({ q: [0, 60.5, 0.8], kind: 'pitcher', team: this.fieldTeam, pose: this.pitcherPoseNow(), flip: !!this.pitcherLefty, k: 0.4 });
-    this.runners.forEach(function (r) { items.push({ q: [r.x, r.y, 0], kind: 'fielder', team: self.batTeam, pose: runPh, k: 0.26 }); });
+    for (var k in this.fielders) { var fd = this.fielders[k]; items.push({ q: [fd.x, fd.y, 0], kind: 'fielder', team: this.fieldTeam, pose: fd.moving ? runPh : 'crouch', flip: fd.x > 0, k: PLAYER_FT * 0.92 / 22 }); }
+    items.push({ q: [0, 60.5, 0.8], kind: 'pitcher', team: this.fieldTeam, pose: this.pitcherPoseNow(), flip: !!this.pitcherLefty, k: PLAYER_FT / 37 });
+    this.runners.forEach(function (r) { items.push({ q: [r.x, r.y, 0], kind: 'fielder', team: self.batTeam, pose: runPh, k: PLAYER_FT / 24 }); });
     items.forEach(function (it) { it.v = toCam(c, it.q); });
     items.sort(function (a, b) { return b.v[2] - a.v[2]; });
     var b = this.ball;
@@ -226,7 +228,7 @@
       if (b && !ballDrawn && ballDepth > it.v[2]) { drawBall(); ballDrawn = true; }
       if (it.v[2] < NEAR) return;
       var p = projC(c, it.v);
-      var sc = Math.max(0.5, Math.min(3, it.k * p[2]));
+      var sc = Math.max(0.3, it.k * p[2]);
       BB.drawFigure(ctx, it.kind, it.team, it.pose, p[0], p[1] + sc, sc, it.flip);
     });
     // ストライクゾーン（設定で表示）
@@ -257,8 +259,7 @@
   };
   // 打者：打席のカメラでは大きく、カメラが引くと同じ絵のまま連続して小さくなる
   V.batterScale = function (c) {
-    if (this._k0 == null) { var p0 = proj(cam(BAT_POS, BAT_TGT, BAT_F), [0, 0, 0]); this._k0 = p0 ? p0[2] : 1; }
-    var p = proj(c, [0, 0, 0]); return p ? BAT_SCALE * Math.min(1, p[2] / this._k0) : BAT_SCALE;
+    var b = this.batterBase(c, this.batHand === '左'); return b ? PLAYER_FT / 150 * b[2] : 1; // 絵の体の高さは約150単位
   };
   V.drawBatter = function (ctx, c) {
     var lefty = this.batHand === '左';
@@ -302,13 +303,14 @@
   // 到達点：本塁の真上、打者の肩の高さ（本家の比率）。ゾーンの大きさは打者の大きさに比例
   // 打者の立ち位置：いただいたイラストの比率（本塁から横に画面幅の約2割、足元は本塁よりわずかに上）
   V.batterBase = function (c, lefty) {
-    var b = proj(c || this.camera(), [lefty ? 10.6 : -10.6, -5, 0]); if (!b) return null;
-    return [b[0], b[1]];
+    var BX = BB.BAT_X || 6.5, BY = BB.BAT_Y || 0; var b = proj(c || this.camera(), [lefty ? BX : -BX, BY, 0]); if (!b) return null;
+    return [b[0], b[1], b[2]];
   };
   V.arrival = function () {
     var c = this.camera(), pl = proj(c, [0, 0, 0]), bb = this.batterBase(c, false);
     if (!pl || !bb) return { x: W * 0.49, y: H * 0.57, zw: 15, zh: 17 };
-    return { x: pl[0], y: bb[1] - 100 * BAT_SCALE, zw: 17 * BAT_SCALE, zh: 19 * BAT_SCALE };
+    var sc = this.batterScale(c);
+    return { x: pl[0], y: bb[1] - 105 * sc, zw: 17 * sc, zh: 19 * sc };
   };
   function pitchFrac(t) { return 0.45 * t + 0.55 * Math.pow(t, 4); }
   V.throwPitch = function (pitch, onRelease, windupMs) {
@@ -336,8 +338,9 @@
         var ez = pitch.ease || 1.2;
         var f = t <= 1 ? Math.pow(t, ez) : 1 + (t - 1) * ez; // 到達後は捕手の方へ抜けていく
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;
-        var r = 3 + 3.6 * Math.min(1.4, f);
+        var r = 3.2 + 1.8 * Math.min(1.3, f);
         self.ball = { sx: x, sy: y, sr: r, shy: y + SH_OFF, front: t > 0.97 };
+        if (t <= 1.02) self.lastPitchPt = self.ball;
         if (t > 0.3) self.pitcherPose = 'follow';
       }).then(function () { self.ball = null; self.pitcherPose = 'set'; return tArr; });
     });
@@ -346,7 +349,7 @@
   // スイング：野球部物語のように一瞬で振り抜き、残像を残してフォロースルーで止まる
   V.swing = function () {
     var self = this; this.batPose = 'swing'; this.swingAt = performance.now();
-    setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, 90);
+    setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, 130);
   };
   V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stance'; };
 
@@ -368,8 +371,9 @@
     }
     // 本家の計測：打ってから約0.5秒は打席のカメラのまま（打球は画面上へ抜け、影がグラウンドを進む）→
     //            約0.5秒かけてカメラが上を向きながら引いて球場全体へ → 打球と野手をゆっくり追う
-    var dur = ({ ground: 1300, line: 1300, fly: 2000, pop: 1800 }[kind] || 1500) * mul;
-    if (ball.arc >= 1.3) dur = 2600 * mul;
+    var dur = ({ ground: 2000, line: 1900, fly: 3000, pop: 2600 }[kind] || 2200) * mul;
+    if (ball.arc >= 1.3) dur = 3800 * mul;
+    var HOLD = 110 * mul; // 当たった瞬間、ボールは打点に一瞬とどまる
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 16 : (kind === 'pop' ? 120 : 70 + dist * 0.2) * (ball.arc >= 1.3 ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
@@ -377,9 +381,13 @@
     this.mode = 'follow';
     var startPos = this.camPos.slice(), startTgt = this.camTgt.slice(), startF = this.camF;
     var lookX = to[0] * 0.3, lookY = 150;
-    var tA = 500 * mul, tB = 500 * mul;
+    var tA = 560 * mul, tB = 560 * mul;
     var t0 = performance.now();
-    return tween(dur, function (k) {
+    var hitPt = this.lastPitchPt || null;
+    return tween(dur + HOLD, function (k0) {
+      var el0 = performance.now() - t0;
+      if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
+      var k = Math.min(1, (el0 - HOLD) / dur);
       var x = to[0] * k, y = to[1] * k;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * k * (1 - k);
       self.ball = { x: x, y: y, z: z, front: false };
@@ -387,9 +395,9 @@
       var cb = Math.max(0, Math.min(1, (el - tA) / tB)); cb = cb * cb * (3 - 2 * cb);
       lookX = lerp(lookX, x * 0.7, 0.05); lookY = lerp(lookY, Math.max(140, y * 0.9), 0.05);
       // 追うカメラも野球盤のように高い位置から。打球の方向へ向きを変えつつ、少し引いて全体を映す
-      var fPos = [lookX * 0.2, -95 + lookY * 0.05, 175];
+      var fPos = [lookX * 0.2, -80 + lookY * 0.05, 120];
       var fTgt = [lookX * 0.8, Math.min(lookY, 230) * 0.75 + 40, 0];
-      self.camPos = lerp3(startPos, fPos, cb); self.camTgt = lerp3(startTgt, fTgt, cb); self.camF = lerp(startF, 330, cb);
+      self.camPos = lerp3(startPos, fPos, cb); self.camTgt = lerp3(startTgt, fTgt, cb); self.camF = lerp(startF, 320, cb);
       if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f) f.moving = false;
@@ -409,5 +417,7 @@
   // タイトル等で使う静止画
   BB.drawStadium = function (ctx, pos, tgt, focal) { drawPark(ctx, cam(pos || BAT_POS, tgt || BAT_TGT, focal || BAT_F)); };
   BB.BAT_CAM = { pos: BAT_POS, tgt: BAT_TGT, F: BAT_F };
+  BB.drawBatterAt = function (ctx, cm, pose) { var v = { batHand: '右', batTeam: 'us', batPose: pose || 'stance', batterBase: V.batterBase, batterScale: V.batterScale, camera: function () { return cam(cm.pos, cm.tgt, cm.F); } }; V.drawBatter.call(v, ctx, v.camera()); };
   BB.projStadium = function (cm, q) { return proj(cam(cm.pos, cm.tgt, cm.F), q); };
 })(globalThis.BB = globalThis.BB || {});
+

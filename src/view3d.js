@@ -406,37 +406,60 @@
     // 本家のコマ割り：当たった瞬間はボールが打点に約2コマ（0.07秒）残る → 打球が飛び出す。
     //   約0.43秒はカメラが打席のまま動かず、打球は画面の上へ抜けて影がグラウンドを進む →
     //   その後カメラは本塁の後ろの同じ位置から、打球を追って向きだけ変える（外野フライなら上を向いてスタンドと空が映る）
-    var dur = ({ ground: 2000, line: 1900, fly: 3000, pop: 2600 }[kind] || 2200) * mul;
-    if (ball.arc >= 1.3) dur = 3800 * mul;
+    // 打球の強さ q（0.3=打ち損じ 〜 1=芯で強打）。強いほど速く、打ち損じはゆっくり飛ぶ
+    var q = ball.q != null ? ball.q : 0.6, hr = ball.arc >= 1.3;
+    if (hr) q = Math.max(q, 0.95);
+    var dur;
+    if (kind === 'ground') dur = dist / (55 + 95 * q) * 1000;                 // ゴロ：強い打球は内野を一気に抜ける
+    else if (kind === 'line') dur = dist / (75 + 105 * q) * 1000;             // ライナー
+    else if (kind === 'pop') dur = 2300 + 500 * (1 - q);                       // ポップフライ：高く上がってゆっくり
+    else dur = (1300 + dist * 5.5) * (1.3 - 0.4 * q);                          // フライ：強いほど速く遠くへ
+    if (hr) dur = Math.max(dur, 3400);
+    dur = Math.max(650, dur) * mul;
     var HOLD = 50; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：約2コマ）
-    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 16 : (kind === 'pop' ? 120 : 70 + dist * 0.2) * (ball.arc >= 1.3 ? 1.3 : 1));
+    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) : (kind === 'pop' ? 110 : 35 + dist * 0.12 + 25 * (1 - q)) * (hr ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
     this.mode = 'follow';
     var pos = this.camPos.slice(), F0 = this.camF;
-    var dir0 = norm(sub(this.camTgt, pos)), look = dir0.slice();
-    var tA = 430 * mul, tB = 500 * mul;
+    // カメラ：本家のように約0.43秒は動かず、その後は位置を変えずに向きだけを変える。
+    //   酔わないように、打球が画面の端に近づいたときだけ、ゆっくり（時定数0.6秒）なめらかに追う。
+    //   ゴロでは下を向かず、左右も控えめ
+    var dir0 = norm(sub(this.camTgt, pos));
+    var yaw0 = Math.atan2(dir0[0], dir0[1]), pit0 = Math.asin(dir0[2]);
+    var yaw = yaw0, pit = pit0, lastT = performance.now();
+    var halfV = Math.atan(H / 2 / F0), halfH = Math.atan(W / 2 / F0);
+    var tA = 430 * mul;
     var t0 = performance.now();
     var hitPt = this.lastPitchPt || null;
     return tween(dur + HOLD, function () {
-      var el0 = performance.now() - t0;
+      var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      var el0 = now - t0;
       if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
       var el1 = el0 - HOLD, kr = Math.min(1, el1 / dur);
       // 水平方向：はじかれた直後が速く、空気抵抗で少しずつ遅くなる。高さ：時間に対して放物線
-      var k = 1 - Math.pow(1 - kr, 1.6);
+      var k = 1 - Math.pow(1 - kr, 1.2 + 0.6 * q);
       var x = to[0] * k, y = to[1] * k;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kr * (1 - kr);
       var nb = { x: x, y: y, z: z, front: false };
       // 打点から飛び出す最初の一瞬は画面上で打点とつなぐ
-      if (hitPt && el1 < 60) { var pp = proj(self.camera(), [x, y, z]); if (pp) { var q = el1 / 60; nb.sx = hitPt.sx + (pp[0] - hitPt.sx) * q; nb.sy = hitPt.sy + (pp[1] - hitPt.sy) * q; nb.sr = hitPt.sr; nb.shy = nb.sy + (hitPt.shy - hitPt.sy) * (1 - q); } }
+      if (hitPt && el1 < 60) { var pp = proj(self.camera(), [x, y, z]); if (pp) { var qq = el1 / 60; nb.sx = hitPt.sx + (pp[0] - hitPt.sx) * qq; nb.sy = hitPt.sy + (pp[1] - hitPt.sy) * qq; nb.sr = hitPt.sr; nb.shy = nb.sy + (hitPt.shy - hitPt.sy) * (1 - qq); } }
       self.ball = nb;
-      // カメラ：位置は動かさず、打球の方向へ遅れてついていくように向きを変える
-      var cb = Math.max(0, Math.min(1, (el0 - tA) / tB)); cb = cb * cb * (3 - 2 * cb);
-      var want = norm(sub([x, y, z], pos));
-      look = norm(lerp3(look, want, 0.08));
-      var d = norm(lerp3(dir0, look, cb * 0.82));
-      self.camPos = pos; self.camTgt = [pos[0] + d[0] * 100, pos[1] + d[1] * 100, pos[2] + d[2] * 100]; self.camF = F0;
+      if (el0 >= tA) {
+        var w = norm(sub([x, y, Math.max(z, 0)], pos));
+        var yb = Math.atan2(w[0], w[1]), pb = Math.asin(w[2]);
+        // 打球が画面の中央から一定以上離れた分だけ向きを変える（上は上1/4、左右は外側1/4）
+        var dy = yb - yaw0, mY = halfH * 0.45;
+        var tYaw = yaw0 + (Math.abs(dy) > mY ? (dy - Math.sign(dy) * mY) : 0);
+        tYaw = yaw0 + Math.max(-0.45, Math.min(0.45, tYaw - yaw0));
+        var tPit = kind === 'ground' ? pit0 : pit0 + Math.max(0, pb - pit0 - halfV * 0.45); // ゴロでは上下に動かさない
+        tPit = Math.min(pit0 + 0.5, tPit);
+        var a = 1 - Math.exp(-dt / 0.6);
+        yaw += (tYaw - yaw) * a; pit += (tPit - pit) * a;
+        var d = [Math.sin(yaw) * Math.cos(pit), Math.cos(yaw) * Math.cos(pit), Math.sin(pit)];
+        self.camPos = pos; self.camTgt = [pos[0] + d[0] * 100, pos[1] + d[1] * 100, pos[2] + d[2] * 100]; self.camF = F0;
+      }
       if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f) f.moving = false;

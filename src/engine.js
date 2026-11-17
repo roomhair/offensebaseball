@@ -881,6 +881,14 @@
     if (dist > 1.6 && chance(0.12)) return { r: 'hbp' };
     return { r: 'ball' };
   };
+  // 打球の強さ（画面上の打球の速さに使う）：芯で捉えると強く、打ち損じは弱い。パワーでも少し変わる。ヒットは強め
+  function tagQ(ev, r, b) {
+    if (!ev || !ev.ball || r.r !== 'inplay') return;
+    var q = r.perfect ? 0.95 : (r.weak ? 0.35 : 0.65);
+    q += ((b.power || 50) - 50) * 0.004;
+    if (ev.hitType) q = Math.max(q, ev.hitType === '1B' ? 0.6 : 0.8);
+    ev.ball.q = Math.max(0.25, Math.min(1, q));
+  }
   // ユーザーの1球：input = {act:'take'|'swing'|'bunt', err}
   BB.userPitch = function (m, pitch, input) {
     if (m.finished || BB.battingSide(m) !== 'us') return [];
@@ -905,10 +913,10 @@
         var out = [sev]; if (sev.follow) out.push(sev.follow);
         return out;
       }
-      if (r.r === 'inplay') { m.hitRun = true; var e2 = resolvePitch(m, b, r); m.hitRun = false; e2.hitRun = true; return [e2]; }
+      if (r.r === 'inplay') { m.hitRun = true; var e2 = resolvePitch(m, b, r); tagQ(e2, r, b); m.hitRun = false; e2.hitRun = true; return [e2]; }
       // ファウル・死球は盗塁取り消し
     }
-    var e = resolvePitch(m, b, r);
+    var e = resolvePitch(m, b, r); tagQ(e, r, b);
     if (r.timing) e.timing = r.timing;
     if (e.type === 'pitch' && r.r === 'swing') e.text = '空振り' + (r.timing ? '（' + r.timing + '）' : '');
     return [e];

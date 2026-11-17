@@ -1266,7 +1266,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   function ri(a, b) { return BB.ri(a, b); }
   // タイミングの許容幅（ミートが高いほど広い）
-  BB.timingWindow = function (b) { var w1 = 30 + b.meet * 0.5; return { perfect: w1, ok: w1 * 2.6 }; };
+  BB.timingWindow = function (b) { var w1 = 45 + b.meet * 0.6; return { perfect: w1, ok: w1 * 2.5 }; }; // ミート50で芯±75ms・当たる範囲±190ms
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   BB.swingOutcome = function (m, b, pitch, err) {
     var w = BB.timingWindow(b), a = Math.abs(err);
@@ -3419,9 +3419,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   var PLAYER_FT = 8;
   BB.View3D = function (canvas) {
     this.cv = canvas;
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    this.ctx = canvas.getContext('2d'); this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx = canvas.getContext('2d'); this.resize();
     this.fieldPal = BB.PAL_THEM; this.batPal = BB.PAL_US; this.fieldTeam = 'them'; this.batTeam = 'us';
     this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F;
     this.mode = 'bat';
@@ -3435,6 +3433,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     requestAnimationFrame(loop);
   };
   var V = BB.View3D.prototype;
+  // 画質（描画の解像度）。低はキャンバスを半分の解像度で描き、拡大時にぼかさずドット感を出す
+  V.resize = function () {
+    var cv = this.cv, sc = BB.renderScale ? BB.renderScale() : Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+    cv.style.imageRendering = sc < 1 ? 'pixelated' : '';
+    this.ctx.setTransform(sc, 0, 0, sc, 0, 0); this.ctx.imageSmoothingEnabled = sc >= 1;
+  };
   V.destroy = function () { this.running = false; };
   V.resetFielders = function () {
     this.fielders = {};
@@ -3722,7 +3727,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 (function (BB) {
   'use strict';
   var S = null;
-  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2 } };
+  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2, quality: 0 } };
+  // 画質：0=低（半分の解像度でドット感のある表示）、1=標準、2=高（高精細画面）
+  BB.renderScale = function () { var q = UI.settings.quality; return q === 2 ? Math.min(2, window.devicePixelRatio || 1) : (q === 1 ? 1 : 0.5); };
   BB.UI = UI;
   var $app, $modal;
   var SETTINGS_KEY = 'yakyubu_story_settings_v1';
@@ -3920,6 +3927,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         '<label class="row"><span style="width:7em">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
         '<label class="row"><span style="width:7em">効果音の音量</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
         '<div class="row"><span style="width:7em">試合の演出速度</span>' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div>' +
+        '<div class="row"><span style="width:7em">画質</span>' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<div class="row"><span style="width:7em">ストライクゾーン</span>' + [[0, '表示しない'], [1, '表示する']].map(function (o) { return '<button class="btn small' + ((st.zone ? 1 : 0) === o[0] ? ' primary' : '') + '" data-act="set-zone" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted" style="font-size:12px">ブラウザの仕様上、音は画面を一度クリックした後に鳴ります。</span></div>' +
         '</div>' +
@@ -3979,6 +3987,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   AFTER.title = function () {
     var cv = document.getElementById('title-cv'); if (!cv) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = BB.renderScale(); cv.style.imageRendering = dpr < 1 ? 'pixelated' : '';
     cv.width = BB.VIEW_W * dpr; cv.height = BB.VIEW_H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
@@ -4744,6 +4753,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'open-pros': openModal(prosModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
+      case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'set-zone': UI.settings.zone = +d.v; saveSettings(); if (UI.fv) UI.fv.showZone = !!UI.settings.zone; renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;

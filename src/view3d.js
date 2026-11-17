@@ -204,9 +204,7 @@
   var PLAYER_FT = 8;
   BB.View3D = function (canvas) {
     this.cv = canvas;
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    this.ctx = canvas.getContext('2d'); this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx = canvas.getContext('2d'); this.resize();
     this.fieldPal = BB.PAL_THEM; this.batPal = BB.PAL_US; this.fieldTeam = 'them'; this.batTeam = 'us';
     this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F;
     this.mode = 'bat';
@@ -220,6 +218,13 @@
     requestAnimationFrame(loop);
   };
   var V = BB.View3D.prototype;
+  // 画質（描画の解像度）。低はキャンバスを半分の解像度で描き、拡大時にぼかさずドット感を出す
+  V.resize = function () {
+    var cv = this.cv, sc = BB.renderScale ? BB.renderScale() : Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+    cv.style.imageRendering = sc < 1 ? 'pixelated' : '';
+    this.ctx.setTransform(sc, 0, 0, sc, 0, 0); this.ctx.imageSmoothingEnabled = sc >= 1;
+  };
   V.destroy = function () { this.running = false; };
   V.resetFielders = function () {
     this.fielders = {};

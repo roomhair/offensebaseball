@@ -2,7 +2,9 @@
 (function (BB) {
   'use strict';
   var S = null;
-  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2 } };
+  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2, quality: 0 } };
+  // 画質：0=低（半分の解像度でドット感のある表示）、1=標準、2=高（高精細画面）
+  BB.renderScale = function () { var q = UI.settings.quality; return q === 2 ? Math.min(2, window.devicePixelRatio || 1) : (q === 1 ? 1 : 0.5); };
   BB.UI = UI;
   var $app, $modal;
   var SETTINGS_KEY = 'yakyubu_story_settings_v1';
@@ -200,6 +202,7 @@
         '<label class="row"><span style="width:7em">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
         '<label class="row"><span style="width:7em">効果音の音量</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
         '<div class="row"><span style="width:7em">試合の演出速度</span>' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div>' +
+        '<div class="row"><span style="width:7em">画質</span>' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<div class="row"><span style="width:7em">ストライクゾーン</span>' + [[0, '表示しない'], [1, '表示する']].map(function (o) { return '<button class="btn small' + ((st.zone ? 1 : 0) === o[0] ? ' primary' : '') + '" data-act="set-zone" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted" style="font-size:12px">ブラウザの仕様上、音は画面を一度クリックした後に鳴ります。</span></div>' +
         '</div>' +
@@ -259,6 +262,7 @@
   AFTER.title = function () {
     var cv = document.getElementById('title-cv'); if (!cv) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = BB.renderScale(); cv.style.imageRendering = dpr < 1 ? 'pixelated' : '';
     cv.width = BB.VIEW_W * dpr; cv.height = BB.VIEW_H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
@@ -1024,6 +1028,7 @@
       case 'open-pros': openModal(prosModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
+      case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'set-zone': UI.settings.zone = +d.v; saveSettings(); if (UI.fv) UI.fv.showZone = !!UI.settings.zone; renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;

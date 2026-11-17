@@ -192,7 +192,7 @@
   }
 
   // ---------- ビュー ----------
-  var BAT_POS = [0, -15, 21], BAT_TGT = [0, 64, -19], BAT_F = 280;
+  var BAT_POS = [0, -14, 29], BAT_TGT = [0, 50, -22], BAT_F = 300;
   // 選手の身長（全員同じ。遠近法だけで大きさが変わる）
   var PLAYER_FT = 8;
   BB.View3D = function (canvas) {
@@ -331,7 +331,6 @@
   V.throwPitch = function (pitch, onRelease, windupMs) {
     var self = this;
     this.mode = 'bat'; this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F; this.text = null;
-    if (this.batPose !== 'bunt') this.batPose = 'stance';
     var wu = windupMs || 900;
     this.pitcherLefty = pitch.hand === 'L';
     this.pAnim = { t0: performance.now(), wu: wu, dur: pitch.dur };

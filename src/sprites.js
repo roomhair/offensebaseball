@@ -125,14 +125,12 @@
     if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
     if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
     if (pose === 'bunt') { g.save(); g.rotate(0.03); batI(g, [112, 190], [170, 190]); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], [170, 190]); g.restore(); return true; }
-    // 本家のコマ割り：構え → 踏み込み（タメ、投手が足を上げた時から）→ 振り抜き（バットが左肩の上へ）。途中のコマは挟まない
-    var key = pose === 'stride' ? 'g1' : 'g4';
+    // 本家のコマ割り：構え → タメ（足を上げる。投手が足を上げた時から）→ 振り抜き。途中のコマは挟まない
+    //   いただいた3コマのうち、タメと振り抜きの絵（tools/cut_swing3.py で切り抜いて構えの座標に合わせたもの）
+    var key = pose === 'stride' ? 'load' : 'swing';
     var M = (BB.BATTER_GEN || {})[key], img = IM[key];
     if (!M || !img || !img.complete || !img.naturalWidth) { g.drawImage(st, -49, -182, 96, 190); return true; }
-    // 生成画像の座標 → 構えのイラストの座標（踏み込みの絵を構えに重ねて合わせた値）。
-    // 生成画像はやや捕手側（右斜め前）を向いて描かれているので、横幅を縮めて投手側を向くように補正する
-    var K = 0.4633, SQ = 0.9, FX = 77.4, FY = 563.25;
-    g.drawImage(img, (M.x0 - FX) * K * SQ + 0.6, (M.y0 - FY) * K + 3, M.w * K * SQ, M.h * K);
+    g.drawImage(img, M.x, M.y, M.w, M.h);
     return true;
   }
   function batter(g, P, pose, flip) {

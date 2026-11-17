@@ -535,7 +535,7 @@
     var mine = !m.finished && BB.battingSide(m) === 'us' && mc.state !== 'defense';
     var acts = document.querySelectorAll('#actions .btn'); if (!acts.length) return;
     var st = mc.state;
-    acts[0].disabled = !mine || !(st === 'windup' || st === 'flight' || st === 'idle');
+    acts[0].disabled = !mine || !(st === 'windup' || st === 'flight' || st === 'idle') || !!mc.input;
     acts[1].disabled = !mine || !(st === 'idle' || st === 'windup' || st === 'flight') || (mc.input && mc.input.act === 'bunt');
     var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup');
     acts[2].disabled = !canSteal;
@@ -560,7 +560,7 @@
   function pitchLoop() {
     var mc = UI.mc, tok = mc.token, m = S.match;
     if (!alive(tok) || m.finished || BB.battingSide(m) !== 'us') return;
-    mc.state = 'idle'; mc.input = null; updateMatchUI();
+    mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
     var pause = 900 * speedMul();
     (function waitReady() {
       BB.wait(pause).then(function () {
@@ -682,12 +682,9 @@
       return;
     }
     if (act === 'swing') {
-      if (mc.state === 'flight') {
-        mc.input = { act: 'swing', err: now - mc.tArrive };
-        UI.fv.swing();
-      } else if (mc.state === 'windup' || mc.state === 'idle') {
-        // 投球前のスイングは無効（誤操作防止）
-      }
+      // スイングはいつでもできる。1球につき1回で、振ったらその球が終わるまで振り終わりの形で止まる
+      if (mc.state === 'flight') { mc.input = { act: 'swing', err: now - mc.tArrive }; UI.fv.swing(); updateButtons(); }
+      else if (mc.state === 'windup' || mc.state === 'idle') { mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons(); }
     }
   }
   BB.matchInput = matchInput;

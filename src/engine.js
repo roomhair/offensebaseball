@@ -854,7 +854,7 @@
   };
   function ri(a, b) { return BB.ri(a, b); }
   // タイミングの許容幅（ミートが高いほど広い）
-  BB.timingWindow = function (b) { var w1 = 18 + b.meet * 0.4; return { perfect: w1, ok: w1 * 2.5 }; };
+  BB.timingWindow = function (b) { var w1 = 30 + b.meet * 0.5; return { perfect: w1, ok: w1 * 2.6 }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   BB.swingOutcome = function (m, b, pitch, err) {
     var w = BB.timingWindow(b), a = Math.abs(err);
@@ -867,7 +867,7 @@
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
-    var pc = clamp((perfect ? 0.9 : 0.66) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
+    var pc = clamp((perfect ? 0.94 : 0.74) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.15 : 0);
     if (chance(pFoul)) return { r: 'foul' };

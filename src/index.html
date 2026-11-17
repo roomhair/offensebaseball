@@ -13,7 +13,7 @@
   --lamp: #ffcf33; --lamp-l: #fff6d4;
   --red: #d33340; --red-l: #fde7e9; --blue: #2059c9; --blue-l: #e6eefc;
   --gold: #a87400;
-  --r-s: #c58a00; --r-a: #d1287f; --r-b: #d33340; --r-c: #dd7517; --r-d: #a88a00; --r-e: #2a8a48; --r-f: #2d86b8; --r-g: #808b93;
+  --r-s: #c58a00; --r-a: #cf1487; --r-b: #d11f1f; --r-c: #dd7517; --r-d: #a88a00; --r-e: #2a8a48; --r-f: #2d86b8; --r-g: #808b93;
   --font-body: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
   --font-head: "Zen Kaku Gothic New", "Noto Sans JP", "Hiragino Sans", sans-serif;
   --font-num: "Archivo", "Roboto Condensed", "Arial Narrow", sans-serif;
@@ -87,10 +87,10 @@ table.t tr.click { cursor: pointer; }
 table.t tr.click:hover td { background: var(--green-l); }
 
 /* ---------- 能力の評価（色付きのタイル＋数値） ---------- */
-.rk { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-family: var(--font-num); font-weight: 800; font-size: 12.5px; color: #fff; vertical-align: middle; margin-right: 4px; }
-.rk-S { background: linear-gradient(160deg, #ffd65a, #e09a00); color: #4a3000; }
-.rk-SS { width: 26px; background: linear-gradient(90deg, #ff4d4d, #ffa31a, #f2d600, #35c25a, #2aa7ff, #8a5cff); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.4); }
-.rk-A { background: var(--r-a); } .rk-B { background: var(--r-b); } .rk-C { background: var(--r-c); } .rk-D { background: var(--r-d); } .rk-E { background: var(--r-e); } .rk-F { background: var(--r-f); } .rk-G { background: var(--r-g); }
+.rk { display: inline-block; min-width: 1.15em; text-align: center; font-weight: 900; font-size: 15px; font-family: var(--font-num); background: none; padding: 0; margin: 0 3px 0 0; vertical-align: middle; line-height: 1; }
+.rk-S { background: linear-gradient(180deg, #ffe680 0%, #f7bd00 48%, #d18a00 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #e0a400; filter: drop-shadow(0 0 .5px rgba(190,125,0,.8)); }
+.rk-SS { background: linear-gradient(90deg, #ff3b3b, #ff9d00, #f2d600, #2fc24a, #1ea7ff, #7a4dff, #e23bd1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; min-width: 1.6em; }
+.rk-A { color: var(--r-a); } .rk-B { color: var(--r-b); } .rk-C { color: var(--r-c); } .rk-D { color: var(--r-d); } .rk-E { color: var(--r-e); } .rk-F { color: var(--r-f); } .rk-G { color: var(--r-g); }
 .rankval { font-family: var(--font-num); font-weight: 600; font-size: 13px; color: var(--ink-2); vertical-align: middle; }
 .rankval.ss { color: #b8002e; font-weight: 800; }
 .traj { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; white-space: nowrap; color: var(--clay-d); }
@@ -106,7 +106,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 /* ---------- 能力（詳細） ---------- */
 .stat { display: grid; grid-template-columns: 4.8em 28px minmax(2.6em, max-content) 1fr; align-items: center; gap: 8px; font-size: 13.5px; padding: 4px 0; }
 .stat .pixel { font-weight: 700; color: var(--ink-2); }
-.stat .rk { width: 26px; height: 26px; font-size: 15px; }
+.stat .rk { font-size: 26px; min-width: 1.1em; }
 .stat .num { white-space: nowrap; font-family: var(--font-num); font-weight: 700; font-size: 16px; }
 .stat .bar { height: 10px; background: var(--bg-2); border-radius: 99px; position: relative; overflow: hidden; }
 .stat .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--green), #2fa86a); border-radius: 99px; }

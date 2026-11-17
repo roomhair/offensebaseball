@@ -64,7 +64,21 @@
     follow: { hands: [89, 180], tip: [45, 158] },
     bunt: { hands: [118, 204], tip: [168, 196] }
   };
+  // 画像版の打者：構えはイラストそのまま。振った後は同じ絵の体にバットだけ描き足す
+  function batterImg(g, pose) {
+    var IM = BB.BATTER_IMG || {}, st = IM.stance, nb = IM.nobat;
+    if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
+    if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
+    var rot = pose === 'follow' ? 0.1 : (pose === 'swing' ? 0.06 : 0.03);
+    g.save(); g.rotate(rot);
+    var tip = pose === 'swing' ? [182, 199] : (pose === 'follow' ? [52, 150] : [170, 190]);
+    if (pose === 'follow') { batI(g, [112, 186], tip); g.drawImage(nb, -49, -182, 96, 190); }
+    else { batI(g, [112, 190], tip); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], tip); }
+    g.restore();
+    return true;
+  }
   function batter(g, P, pose, flip) {
+    if (P === BB.TEAM_PAL.us && batterImg(g, pose)) return;
     var G = BB.BATTER_GEOM[pose] || BB.BATTER_GEOM.stance;
     var turn = pose === 'swing' ? 3 : (pose === 'follow' ? 5 : 0); // 振ると腰と肩が投手側へ回る
     // --- 前足（投手側・奥）---

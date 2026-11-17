@@ -298,7 +298,7 @@
   function plateXZ(zx, zy) { return [zx * 0.85, 2.55 + zy * 0.95]; }
   // 投球：本家の画面上の動きを計測して再現（出だしはゆっくり、打者の手前で一気に迫る。
   //       影はボールの真下に一定の距離で付いてくる。到達点は画面の横49%・縦57%）
-  var SH_OFF = H * 0.075, BAT_SCALE = 0.78;
+  var SH_OFF = H * 0.14, BAT_SCALE = 0.78;
   // 到達点：本塁の真上、打者の肩の高さ（本家の比率）。ゾーンの大きさは打者の大きさに比例
   // 打者の立ち位置：いただいたイラストの比率（本塁から横に画面幅の約2割、足元は本塁よりわずかに上）
   V.batterBase = function (c, lefty) {
@@ -331,8 +331,10 @@
         var t = (performance.now() - t0) / pitch.dur;
         if (t > 1.3) { self.ball = null; return; }
         var g = t <= mv.start ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow);
-        var tx = ARR[0] + (ax0 + mv.dx * g) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
-        var f = t <= 1 ? pitchFrac(t) : 1 + (t - 1) * 4.5; // 到達後は捕手の方へ抜けていく
+        var gx = mv.curve === 'slider' ? Math.pow(Math.min(1.2, t), 3) - 0.29 * Math.sin(Math.PI * Math.min(1, t)) : g;
+        var tx = ARR[0] + (ax0 + mv.dx * gx) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
+        var ez = pitch.ease || 1.2;
+        var f = t <= 1 ? Math.pow(t, ez) : 1 + (t - 1) * ez; // 到達後は捕手の方へ抜けていく
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;
         var r = 3 + 3.6 * Math.min(1.4, f);
         self.ball = { sx: x, sy: y, sr: r, shy: y + SH_OFF, front: t > 0.97 };

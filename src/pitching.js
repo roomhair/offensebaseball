@@ -76,7 +76,8 @@
   function movement(t, k, hand) {
     var s = hand === 'L' ? -1 : 1, q = k / 100;
     switch (t) {
-      case 'スライダー': return { dx: s * (0.45 + q * 0.6), dy: -0.15, start: 0.5, pow: 2.2 };
+      // 本家の計測：いったん逆方向へ少し流れてから、後半に大きく横へ曲がる（横の変化は画面幅の約7%）
+      case 'スライダー': return { dx: s * (3.2 + q * 1.6), dy: -0.15, start: 0, pow: 3, curve: 'slider' };
       case 'カーブ': return { dx: s * (0.3 + q * 0.4), dy: -(0.7 + q * 0.7), start: 0.25, pow: 1.6 };
       case 'シュート': return { dx: -s * (0.3 + q * 0.4), dy: -0.15, start: 0.55, pow: 2.2 };
       case 'チェンジアップ': return { dx: -s * 0.15, dy: -(0.35 + q * 0.45), start: 0.45, pow: 2 };
@@ -110,9 +111,13 @@
       else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
     }
     // 投球の到達時間：18.44m を実際の球速で進む時間（高校生の120km/h台で約0.5秒）
-    var dur = Math.round(clamp(66400 / kmh, 380, 900));
+    // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
+    var base = 53000 / pit.v;
+    var slow = { 'ストレート': 1, 'スライダー': 2.2, 'カーブ': 2.5, 'チェンジアップ': 1.9, 'フォーク': 1.3, 'シュート': 1.2 }[t] || 1.5;
+    var dur = Math.round(clamp(base * slow * (t === 'ストレート' ? pit.v / kmh : 1), 330, 1250));
+    var ease = t === 'ストレート' ? 1.2 : 1.25; // 画面上の進み方（ほぼ等速で、わずかに加速）
     return {
-      type: t, kmh: kmh, k: k, dur: dur, zx: zx, zy: zy, mv: mv, hand: hand,
+      type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       inZone: Math.abs(zx) <= 1 && Math.abs(zy) <= 1,
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy

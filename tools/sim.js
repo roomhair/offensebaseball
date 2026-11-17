@@ -77,7 +77,7 @@ if (mode === 'human') {
       // フォークは見かけの軌道（ストライク）に釣られやすい。変化球は球速差でタイミングがずれやすい
       const fooled = p.type === 'フォーク' && Math.random() < 0.6;
       let swing = (p.inZone || fooled) ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dist < 1.3 ? 0.35 : 0.1);
-      const extra = p.type === 'ストレート' ? 0 : (Math.random() < 0.5 ? (p.dur - 66400 / BB.pitOf(BB.defense(m).pitcher).v) * 0.5 : 0);
+      const extra = p.type === 'ストレート' ? 0 : (Math.random() < 0.5 ? (p.dur - 53000 / BB.pitOf(BB.defense(m).pitcher).v) * 0.25 : 0);
       BB.userPitch(m, p, swing ? { act: 'swing', err: BB.gauss() * sd - extra } : { act: 'take' });
     }
   }

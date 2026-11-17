@@ -683,7 +683,14 @@
     }
     if (act === 'swing') {
       // スイングはいつでもできる。1球につき1回で、振ったらその球が終わるまで振り終わりの形で止まる
-      if (mc.state === 'flight') { mc.input = { act: 'swing', err: now - mc.tArrive }; UI.fv.swing(); updateButtons(); }
+      if (mc.state === 'flight') {
+        // 振った瞬間に当たったかを決める。当たれば打者が振り抜きの形になるのと同時に、ボールはその場所から飛び出す
+        var inp = { act: 'swing', err: now - mc.tArrive };
+        inp.pre = BB.swingOutcome(m, BB.currentBatter(m), mc.pitch, inp.err);
+        mc.input = inp; UI.fv.swing();
+        if (inp.pre.r === 'inplay' || inp.pre.r === 'foul') UI.fv.contact();
+        updateButtons();
+      }
       else if (mc.state === 'windup' || mc.state === 'idle') { mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons(); }
     }
   }

@@ -307,11 +307,11 @@
     BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1], sc, lefty);
   };
 
-  function tween(dur, fn) {
+  function tween(dur, fn, stop) {
     return new Promise(function (res) {
       if (dur <= 0) { fn(1); res(); return; }
       var t0 = performance.now();
-      function step(t) { var k = Math.min(1, (t - t0) / dur); fn(k); if (k < 1) requestAnimationFrame(step); else res(); }
+      function step(t) { if (stop && stop()) { res(); return; } var k = Math.min(1, (t - t0) / dur); fn(k); if (k < 1) requestAnimationFrame(step); else res(); }
       requestAnimationFrame(step);
     });
   }
@@ -354,6 +354,8 @@
       var cc = self.camera(), pa = proj(cc, [-PH, PH, 0]), pb = proj(cc, [PH, PH, 0]), PW = pa && pb ? pb[0] - pa[0] : 45;
       var t0 = performance.now(), tArr = t0 + pitch.dur;
       if (onRelease) onRelease(tArr);
+      self.hitNow = false;
+      // バットに当たったら（hitNow）その瞬間に投球を打ち切り、ボールはその場所から打球として飛び出す
       return tween(pitch.dur + 200, function () {
         var t = (performance.now() - t0) / pitch.dur;
         if (t > 1.3) { self.ball = null; return; }
@@ -366,13 +368,18 @@
         // ボール：直径はベース幅の約0.2→0.28倍。影はボールの真下、ベース幅の約1.47→1.2倍の距離（本家の計測）
         var ff = Math.min(1.3, f), r = PW * (0.1 + 0.04 * ff);
         self.ball = { sx: x, sy: y, sr: r, shy: y + PW * (1.47 - 0.26 * ff), front: t > 0.97 };
-        if (t <= 1.02) self.lastPitchPt = self.ball;
-      }).then(function () { self.ball = null; self.pitcherPose = 'set'; if (self.batPose === 'stride') self.batPose = 'stance'; return tArr; });
+        if (t <= 1.0) self.lastPitchPt = self.ball;
+      }, function () { return self.hitNow; }).then(function () {
+        if (self.hitNow) { self.ball = self.lastPitchPt; return tArr; }
+        self.ball = null; if (self.batPose === 'stride') self.batPose = 'stance'; return tArr;
+      });
     });
   };
   // スイング（本家のコマ割り）：踏み込みの形から途中のコマなしで一瞬で振り抜きの形になり、そのまま止まる
   V.swing = function () { this.batPose = 'follow'; this.swingAt = performance.now(); };
   V.releaseSwing = function () {};
+  // スイングがボールに当たった：投球をその場で止める（打者は振り抜きの形、ボールは打点に残り、次の打球の起点になる）
+  V.contact = function () { this.hitNow = true; };
   V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stance'; };
 
   // ---------- 打球（カメラが打球を追う） ----------
@@ -387,17 +394,21 @@
       self.releaseSwing();
       // ファウル・バントは打席カメラのまま
       var d0 = (kind === 'foul' ? 650 : 450) * mul;
+      var hp = this.lastPitchPt || null, tf0 = performance.now();
       return tween(d0, function (k) {
         var h = kind === 'foul' ? 40 * 4 * k * (1 - k) : Math.abs(Math.sin(k * 9)) * 1.5 * (1 - k);
-        self.ball = { x: to[0] * k, y: to[1] * k, z: 3 * (1 - k) + h, front: false };
-      }).then(function () { self.ball = null; });
+        var nb = { x: to[0] * k, y: to[1] * k, z: 3 * (1 - k) + h, front: false };
+        var el = performance.now() - tf0;
+        if (hp && el < 80) { var pp = proj(self.camera(), [nb.x, nb.y, nb.z]); if (pp) { var q = el / 80; nb.sx = hp.sx + (pp[0] - hp.sx) * q; nb.sy = hp.sy + (pp[1] - hp.sy) * q; nb.sr = hp.sr; nb.shy = hp.shy + ((proj(self.camera(), [nb.x, nb.y, 0]) || [0, nb.sy])[1] - hp.shy) * q; } }
+        self.ball = nb;
+      }).then(function () { self.ball = null; self.lastPitchPt = null; });
     }
     // 本家のコマ割り：当たった瞬間はボールが打点に約2コマ（0.07秒）残る → 打球が飛び出す。
     //   約0.43秒はカメラが打席のまま動かず、打球は画面の上へ抜けて影がグラウンドを進む →
     //   その後カメラは本塁の後ろの同じ位置から、打球を追って向きだけ変える（外野フライなら上を向いてスタンドと空が映る）
     var dur = ({ ground: 2000, line: 1900, fly: 3000, pop: 2600 }[kind] || 2200) * mul;
     if (ball.arc >= 1.3) dur = 3800 * mul;
-    var HOLD = 70;
+    var HOLD = 50; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：約2コマ）
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 16 : (kind === 'pop' ? 120 : 70 + dist * 0.2) * (ball.arc >= 1.3 ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;

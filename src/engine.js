@@ -897,7 +897,7 @@
       }
       return [ev];
     }
-    r = input.act === 'swing' ? BB.swingOutcome(m, b, pitch, input.err) : BB.takeOutcome(pitch);
+    r = input.act === 'swing' ? (input.pre || BB.swingOutcome(m, b, pitch, input.err)) : BB.takeOutcome(pitch);
     if (steal) {
       if (r.r === 'ball' || r.r === 'called' || r.r === 'swing') {
         var sev = doSteal(m, { r: r.r === 'ball' ? 'ball' : 'called' });

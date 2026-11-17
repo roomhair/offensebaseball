@@ -10,7 +10,7 @@ D = 'assets/ref/swing3/'
 FR = {
   # 名前: (ファイル, 縮尺, 元画像の足の位置, 1_stance.png 上の対応する足の位置, 胸の穴を埋める)
   'load':  ('2_load.jpg',   870 / 637 * 1.06, (320, 885), (470, 2050), True),
-  'swing': ('3_follow.png', 1.06, (725, 1043), (565, 1865), False),
+  'swing': ('3_follow_v2.png', 1.06 * 886 / 960, (705, 1060), (565, 1865), False),
 }
 def cut(fn, fill_upper):
     im = Image.open(D + fn).convert('RGB'); a = np.asarray(im).astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]

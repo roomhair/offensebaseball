@@ -3727,7 +3727,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 (function (BB) {
   'use strict';
   var S = null;
-  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2, quality: 0 } };
+  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2, quality: 2, qv: 1 } };
   // 画質：0=低（半分の解像度でドット感のある表示）、1=標準、2=高（高精細画面）
   BB.renderScale = function () { var q = UI.settings.quality; return q === 2 ? Math.min(2, window.devicePixelRatio || 1) : (q === 1 ? 1 : 0.5); };
   BB.UI = UI;
@@ -3763,6 +3763,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   function loadSettings() {
     try { var t = localStorage.getItem(SETTINGS_KEY); if (t) Object.assign(UI.settings, JSON.parse(t)); } catch (e) { }
+    if (UI.settings.qv !== 1) { UI.settings.quality = 2; UI.settings.qv = 1; } // 画質の既定を元（高）に戻す
     BB.Audio.settings = UI.settings;
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(UI.settings)); } catch (e) { } BB.Audio.apply(); }

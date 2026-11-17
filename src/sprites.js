@@ -125,18 +125,11 @@
     if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
     if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
     if (pose === 'bunt') { g.save(); g.rotate(0.03); batI(g, [112, 190], [170, 190]); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], [170, 190]); g.restore(); return true; }
-    // 振った瞬間から振り終わりの姿（本家と同じく途中のコマはなし）
-    var P = BB.TEAM_PAL.us, hands = [68, 160], tip = [-12, 123];
-    var cx = I(102, 0)[0];
-    g.save(); g.translate(cx, 0); g.scale(1.14, 1.02); g.translate(-cx, 0);
-    batI(g, hands, tip);              // バットは頭の後ろ
-    backBody(g, P);
-    // 腕：両肩から頭の左の手へ
-    armI(g, [F(109, 186), F(96, 170), [hands[0] + 3, hands[1] + 2]], 6, P.sleeve);
-    armI(g, [F(80, 186), F(70, 176), [hands[0] + 1, hands[1] + 4]], 6.4, P.sleeve);
-    var hh = I(hands[0], hands[1]);
-    ell(g, hh[0] + 2, hh[1] + 1, 3.6, 3.3, P.acc, 1.3); ell(g, hh[0] - 1, hh[1] - 1, 3.8, 3.4, P.acc, 1.3);
-    g.restore();
+    // 振った瞬間から振り終わりの姿（本家と同じく途中のコマはなし）。
+    // 体はイラストそのまま、イラストのバットを握りを中心に頭の後ろへ寝かせた絵
+    var fo = IM.follow;
+    if (fo && fo.complete && fo.naturalWidth) { g.drawImage(fo, -103, -182, 150, 190); return true; }
+    g.drawImage(st, -49, -182, 96, 190);
     return true;
   }
   function batter(g, P, pose, flip) {

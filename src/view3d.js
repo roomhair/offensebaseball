@@ -145,7 +145,6 @@
     fillPoly(ctx, c, [[0, -8, 0]].concat(circ(0, 0, 153, 30, -0.87, 0.87)), DIRT_D);
     fillPoly(ctx, c, [[0, -5, 0]].concat(circ(0, 0, 150, 30, -0.86, 0.86)), DIRT);
     // 本塁周りの土（ダートサークル）：白い円の線つき
-    fillPoly(ctx, c, circ(0, 0, 18.6, 40), LINE);
     fillPoly(ctx, c, circ(0, 0, 18.0, 40), DIRT);
     // 内野の芝
     fillPoly(ctx, c, [[0, 13, 0], [54, 64, 0], [0, 115, 0], [-54, 64, 0]], GREEN_IN);
@@ -398,7 +397,7 @@
     //            約0.5秒かけてカメラが上を向きながら引いて球場全体へ → 打球と野手をゆっくり追う
     var dur = ({ ground: 2000, line: 1900, fly: 3000, pop: 2600 }[kind] || 2200) * mul;
     if (ball.arc >= 1.3) dur = 3800 * mul;
-    var HOLD = 110 * mul; // 当たった瞬間、ボールは打点に一瞬とどまる
+    var HOLD = 100 * mul; // 本家：当たってから6コマ（0.1秒）ボールは打点にとどまる
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 16 : (kind === 'pop' ? 120 : 70 + dist * 0.2) * (ball.arc >= 1.3 ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
@@ -406,13 +405,15 @@
     this.mode = 'follow';
     var startPos = this.camPos.slice(), startTgt = this.camTgt.slice(), startF = this.camF;
     var lookX = to[0] * 0.3, lookY = 150;
-    var tA = 560 * mul, tB = 560 * mul;
+    var tA = 400 * mul, tB = 330 * mul; // 本家：約0.4秒は打席のカメラのまま → 約0.33秒で引く
     var t0 = performance.now();
     var hitPt = this.lastPitchPt || null;
     return tween(dur + HOLD, function (k0) {
       var el0 = performance.now() - t0;
       if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
-      var k = Math.min(1, (el0 - HOLD) / dur);
+      var kr = Math.min(1, (el0 - HOLD) / dur);
+      // 本家：とどまった後、2コマ（約0.035秒）で一気に内野の端あたりまで飛び出し、その後はゆっくり進む
+      var JUMP = 35 * mul / dur, k = kr < JUMP ? 0.22 * kr / JUMP : 0.22 + 0.78 * (1 - Math.pow(1 - (kr - JUMP) / (1 - JUMP), 1.7));
       var x = to[0] * k, y = to[1] * k;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * k * (1 - k);
       self.ball = { x: x, y: y, z: z, front: false };

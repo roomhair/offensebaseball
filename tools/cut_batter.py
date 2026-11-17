@@ -47,12 +47,24 @@ ma=lab==best
 alpha=Image.fromarray((ma*255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.2))
 out=c.convert('RGBA'); out.putalpha(alpha)
 out.resize((288,570),Image.LANCZOS).save('assets/batter_stance.png',optimize=True)
+out.save('assets/full_bat.png')
 # バットなし版：バット（ヘルメットより左上）を消し、ヘルメットに重なる部分は青で塗る
 arr=np.asarray(out).copy()
 yy,xx=np.mgrid[0:H,0:W]; ix=xx/S+X0; iy=yy/S+Y0
-arr[(ix<94)&(iy<178),3]=0
 R,G,B=arr[...,0].astype(int),arr[...,1].astype(int),arr[...,2].astype(int)
-tan=(R>170)&(G>135)&(B<175)&(R-B>45)&(ix>=94)&(ix<113)&(iy>160)&(iy<190)
-arr[tan,0]=45; arr[tan,1]=79; arr[tan,2]=168
+tx,ty,gx,gy=55,131,106,184
+L=np.hypot(gx-tx,gy-ty); ux,uy=(gx-tx)/L,(gy-ty)/L
+along=(ix-tx)*ux+(iy-ty)*uy; perp=np.abs(-(ix-tx)*uy+(iy-ty)*ux)
+batband=(along>-9)&(along<L-2)&(perp<9.5-3.5*np.clip(along/L,0,1))
+helm=(((ix-108.5)/17)**2+((iy-165)/16.5)**2)<1
+neck=batband&~helm&(ix>91)&(iy>168)
+arr[batband&~helm&~neck,3]=0
+import cv2
+bgr=cv2.cvtColor(arr[...,:3].astype(np.uint8),cv2.COLOR_RGB2BGR)
+bgr=cv2.inpaint(bgr,(neck.astype(np.uint8)*255),9,cv2.INPAINT_TELEA)
+arr[...,:3]=cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB); arr[neck,3]=255
+tan=(R>150)&(G>115)&(B<200)&(R-B>30)
+arr[tan&helm&batband,0]=45; arr[tan&helm&batband,1]=79; arr[tan&helm&batband,2]=168
 Image.fromarray(arr).resize((288,570),Image.LANCZOS).save('assets/batter_nobat.png',optimize=True)
+Image.fromarray(arr).save('assets/full_nobat.png')
 print(out.size,bestn)

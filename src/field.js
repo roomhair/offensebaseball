@@ -317,7 +317,8 @@
       case 'ball': tone(330, 0.07, 'triangle', 0.25); break;
       case 'strike': tone(660, 0.09, 'square', 0.18); break;
       case 'foul': noise(0.06, 0.25, 2500); tone(500, 0.06, 'triangle', 0.15); break;
-      case 'hit': noise(0.07, 0.6, 3000); tone(1400, 0.08, 'square', 0.15, 0, null, 700); break;
+      case 'hit': // 金属バットの「カキーン」：短いアタック＋高い倍音が少し残る
+        noise(0.03, 0.9, 4200); tone(2350, 0.32, 'triangle', 0.28); tone(3520, 0.22, 'sine', 0.16); tone(1180, 0.12, 'square', 0.12, 0, null, 900); break;
       case 'out': tone(300, 0.18, 'sawtooth', 0.15, 0, null, 150); break;
       case 'cheer': noise(1.4, 0.35, 900, 0, 0.25); break;
       case 'hr':

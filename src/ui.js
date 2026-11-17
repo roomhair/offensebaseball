@@ -584,6 +584,8 @@
       var batterId = BB.currentBatter(m).id;
       var evs = BB.userPitch(m, pitch, input);
       if (input.act === 'bunt') v.bunt(false);
+      var e0x = evs[0] || {};
+      if (!(e0x.type === 'play' && e0x.ball) && !(e0x.type === 'pitch' && e0x.ball)) v.releaseSwing();
       // 球種・球速は投球後に確定表示
       document.getElementById('pitchinfo').textContent = pitch.type + ' ' + pitch.kmh + 'km/h';
       if (mc.histBatter !== batterId) { mc.hist = []; mc.histBatter = batterId; mc.histName = (BB.playerById(m, 'us', batterId) || {}).name || ''; }

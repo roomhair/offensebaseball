@@ -221,6 +221,11 @@
   V.camera = function () { return cam(this.camPos, this.camTgt, this.camF); };
   V.draw = function () {
     var ctx = this.ctx, c = this.camera(), self = this;
+    var sh = this.shake || 0; ctx.save(); if (sh) ctx.translate((Math.random() - 0.5) * 2 * sh, (Math.random() - 0.5) * 2 * sh);
+    this._drawInner(ctx, c, self);
+    ctx.restore();
+  };
+  V._drawInner = function (ctx, c, self) {
     drawPark(ctx, c);
     // 人物・ボールを奥から描く
     var items = [];
@@ -261,6 +266,7 @@
     var front = b && b.front;
     if (b && !ballDrawn && !front) { drawBall(); ballDrawn = true; }
     if (!this.hideBatter) this.drawBatter(ctx, c);
+    this.drawImpact(ctx);
     if (b && !ballDrawn) drawBall();
     // 結果テキスト
     if (this.text) {
@@ -283,6 +289,32 @@
   V.batterScale = function (c) {
     var b = this.batterBase(c, this.batHand === '左'); return b ? PLAYER_FT / 150 * b[2] : 1; // 絵の体の高さは約150単位
   };
+  V.drawImpact = function (ctx) {
+    var tr = this.trail;
+    if (tr && tr.length > 1) {
+      ctx.save(); ctx.lineCap = 'round';
+      for (var i = 1; i < tr.length; i++) { if (Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]) > 60) continue; ctx.strokeStyle = 'rgba(255,255,255,' + (0.15 + 0.6 * i / tr.length).toFixed(2) + ')'; ctx.lineWidth = 1 + 4 * i / tr.length; ctx.beginPath(); ctx.moveTo(tr[i - 1][0], tr[i - 1][1]); ctx.lineTo(tr[i][0], tr[i][1]); ctx.stroke(); }
+      ctx.restore();
+    }
+    var im = this.impact; if (!im) return;
+    var t = im.t; // 0〜1：ヒットストップ中、1〜2：はじいた後
+    ctx.save(); ctx.translate(im.x, im.y);
+    var a = t < 1 ? 1 : Math.max(0, 2 - t);
+    // 白い閃光
+    var R0 = t < 1 ? 10 + 8 * t : 18 + 30 * (t - 1);
+    var gr = ctx.createRadialGradient(0, 0, 0, 0, 0, R0);
+    gr.addColorStop(0, 'rgba(255,255,255,' + (0.95 * a).toFixed(2) + ')'); gr.addColorStop(0.5, 'rgba(255,245,180,' + (0.6 * a).toFixed(2) + ')'); gr.addColorStop(1, 'rgba(255,220,120,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R0, 0, Math.PI * 2); ctx.fill();
+    // 放射状の線（パチン）
+    ctx.strokeStyle = 'rgba(255,250,210,' + a.toFixed(2) + ')'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    for (var k = 0; k < 10; k++) {
+      var ang = k / 10 * Math.PI * 2 + 0.2, r1 = 8 + 10 * Math.min(1, t), r2 = r1 + 9 + 14 * Math.min(1, t);
+      ctx.beginPath(); ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1); ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2); ctx.stroke();
+    }
+    // 広がる輪
+    if (t >= 1) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * a).toFixed(2) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 14 + 40 * (t - 1), 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
+  };
   V.drawBatter = function (ctx, c) {
     var lefty = this.batHand === '左';
     var base = this.batterBase(c, lefty); if (!base) return;
@@ -304,7 +336,7 @@
       ctx.strokeStyle = 'rgba(255,244,210,' + (0.95 * a).toFixed(2) + ')'; ctx.lineWidth = 3 * sc; ctx.beginPath(); ctx.arc(0, 0, R0 - 2, angS + 0.25, angF - 0.1, false); ctx.stroke();
       ctx.restore();
     }
-    if (pose === 'swing') pose = { t: Math.min(1, (performance.now() - (this.swingAt || 0)) / SWING_MS) };
+    if (pose === 'swing') { var tt = (performance.now() - (this.swingAt || 0)) / SWING_MS; pose = { t: Math.min(this.swingHold ? 0.45 : 1, tt) }; }
     BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1], sc, lefty);
   };
 
@@ -365,15 +397,19 @@
         self.ball = { sx: x, sy: y, sr: r, shy: y + SH_OFF, front: t > 0.97 };
         if (t <= 1.02) self.lastPitchPt = self.ball;
         if (t > 0.3) self.pitcherPose = 'follow';
-      }).then(function () { self.ball = null; self.pitcherPose = 'set'; return tArr; });
+        if (t > 0.45 && self.batPose === 'stance') self.batPose = 'stride';
+      }).then(function () { self.ball = null; self.pitcherPose = 'set'; if (self.batPose === 'stride') self.batPose = 'stance'; return tArr; });
     });
   };
   // スイング：一瞬で振り抜き、フォロースルーを保つ
   // スイング：野球部物語のように一瞬で振り抜き、残像を残してフォロースルーで止まる
-  var SWING_MS = 150; // 振り出し0.045秒 → ミート0.1秒 → フォロースルー
-  V.swing = function () {
-    var self = this; this.batPose = 'swing'; this.swingAt = performance.now();
-    setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, SWING_MS);
+  var SWING_MS = 200; // 振り出し → ミート → 振り抜き → フォロースルー
+  // スイング：振り出し→ミートの形で止まって待つ。当たれば打球と同時に、空振りなら球が通り過ぎてから振り抜く
+  V.swing = function () { this.batPose = 'swing'; this.swingAt = performance.now(); this.swingHold = true; };
+  V.releaseSwing = function () {
+    if (this.batPose !== 'swing' || !this.swingHold) return;
+    this.swingHold = false; this.swingAt = performance.now() - SWING_MS * 0.45;
+    var self = this; setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, SWING_MS * 0.55);
   };
   V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stance'; };
 
@@ -386,6 +422,7 @@
     var to = ball.to;
     var dist = Math.hypot(to[0], to[1]);
     if (kind === 'foul' || kind === 'bunt') {
+      self.releaseSwing();
       // ファウル・バントは打席カメラのまま
       var d0 = (kind === 'foul' ? 650 : 450) * mul;
       return tween(d0, function (k) {
@@ -397,7 +434,7 @@
     //            約0.5秒かけてカメラが上を向きながら引いて球場全体へ → 打球と野手をゆっくり追う
     var dur = ({ ground: 2000, line: 1900, fly: 3000, pop: 2600 }[kind] || 2200) * mul;
     if (ball.arc >= 1.3) dur = 3800 * mul;
-    var HOLD = 100 * mul; // 本家：当たってから6コマ（0.1秒）ボールは打点にとどまる
+    var HOLD = 70; // 当たった瞬間の「タメ」（ヒットストップ）。速度設定に関係なく一定
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 16 : (kind === 'pop' ? 120 : 70 + dist * 0.2) * (ball.arc >= 1.3 ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
@@ -410,13 +447,25 @@
     var hitPt = this.lastPitchPt || null;
     return tween(dur + HOLD, function (k0) {
       var el0 = performance.now() - t0;
-      if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
+      if (el0 >= HOLD) self.releaseSwing();
+      if (el0 < HOLD) { if (hitPt) self.ball = hitPt; self.impact = { x: hitPt ? hitPt.sx : W / 2, y: hitPt ? hitPt.sy : H / 2, t: el0 / HOLD }; self.shake = 3 * (1 - el0 / HOLD); return; }
+      self.shake = 0;
       var kr = Math.min(1, (el0 - HOLD) / dur);
-      // 本家：とどまった後、2コマ（約0.035秒）で一気に内野の端あたりまで飛び出し、その後はゆっくり進む
-      var JUMP = 35 * mul / dur, k = kr < JUMP ? 0.22 * kr / JUMP : 0.22 + 0.78 * (1 - Math.pow(1 - (kr - JUMP) / (1 - JUMP), 1.7));
+      // はじかれた瞬間がいちばん速く、だんだん遅くなる（最初の0.08秒で大きく進む）
+      var k = 1 - Math.pow(1 - kr, 3.2);
       var x = to[0] * k, y = to[1] * k;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * k * (1 - k);
-      self.ball = { x: x, y: y, z: z, front: false };
+      var nb = { x: x, y: y, z: z, front: false };
+      // 打点から飛び出す最初の一瞬は画面上で打点とつなぐ（ボールが瞬間移動して見えないように）
+      var el1 = el0 - HOLD;
+      if (hitPt && el1 < 90) { var pp = proj(self.camera(), [x, y, z]); if (pp) { var q = el1 / 90; nb.sx = hitPt.sx + (pp[0] - hitPt.sx) * q; nb.sy = hitPt.sy + (pp[1] - hitPt.sy) * q; nb.sr = hitPt.sr; nb.shy = nb.sy + (hitPt.shy - hitPt.sy) * (1 - q); } }
+      // 残像（直前の位置）
+      var trail = self.ball && (self.ball.sx != null ? [self.ball.sx, self.ball.sy] : null);
+      var cur = nb.sx != null ? [nb.sx, nb.sy] : (function () { var pp = proj(self.camera(), [x, y, z]); return pp ? [pp[0], pp[1]] : null; })();
+      self.trail = (self.trail || []).concat(cur ? [cur] : []).slice(-6);
+      if (el1 > 260) self.trail = [];
+      self.impact = el1 < 160 ? { x: hitPt ? hitPt.sx : W / 2, y: hitPt ? hitPt.sy : H / 2, t: 1 + el1 / 160 } : null;
+      self.ball = nb;
       var el = performance.now() - t0;
       var cb = Math.max(0, Math.min(1, (el - tA) / tB)); cb = cb * cb * (3 - 2 * cb);
       lookX = lerp(lookX, x * 0.7, 0.05); lookY = lerp(lookY, Math.max(140, y * 0.9), 0.05);
@@ -426,6 +475,7 @@
       self.camPos = lerp3(startPos, fPos, cb); self.camTgt = lerp3(startTgt, fTgt, cb); self.camF = lerp(startF, 320, cb);
       if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
+      self.impact = null; self.trail = []; self.shake = 0;
       if (f) f.moving = false;
       if (text) self.text = text;
       return BB.wait(1100 * mul);

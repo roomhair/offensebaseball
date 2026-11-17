@@ -125,11 +125,24 @@
     if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
     if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
     if (pose === 'bunt') { g.save(); g.rotate(0.03); batI(g, [112, 190], [170, 190]); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], [170, 190]); g.restore(); return true; }
-    // 振った瞬間から振り終わりの姿（本家と同じく途中のコマはなし）。
-    // 体はイラストそのまま、イラストのバットを握りを中心に頭の後ろへ寝かせた絵
-    var fo = IM.follow;
-    if (fo && fo.complete && fo.naturalWidth) { g.drawImage(fo, -103, -182, 150, 190); return true; }
-    g.drawImage(st, -49, -182, 96, 190);
+    // スイング：いただいた参考画像（外角の球の打ち方）を順に表示する
+    //  振り出し（c5）→ ミート（c1）→ フォロースルー（fo）
+    var t = typeof pose === 'object' ? pose.t : (pose === 'swing' ? 0.5 : 1);
+    var key = pose === 'follow' || t >= 1 ? 'fo' : (t < 0.31 ? 'c5' : 'c1');
+    // 構えの身長を150として、姿勢ごとの身長（立ち上がるほど高い）
+    var TARGET = { c5: 152, c1: 166, fo: 172 };
+    var M = (BB.BATTER_META || {})[key], img = IM[key];
+    if (!M || !img || !img.complete || !img.naturalWidth) { g.drawImage(st, -49, -182, 96, 190); return true; }
+    var sc = TARGET[key] / M.height;
+    if (key === 'fo') { // 振り上げた手から、頭の後ろへ巻きついたバット（体の奥に描く）
+      var hx = (112 - 78) * sc, hy = (16 - 214) * sc, ang = 2.75, L = 74;
+      var tx = hx + Math.cos(ang) * L, ty = hy + Math.sin(ang) * L;
+      g.save(); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(hx, hy); g.lineTo(tx, ty); g.strokeStyle = OUT; g.lineWidth = 6.2; g.stroke();
+      var gr = g.createLinearGradient(hx, hy, tx, ty); gr.addColorStop(0, '#b98f4a'); gr.addColorStop(1, '#ead08f');
+      g.strokeStyle = gr; g.lineWidth = 3.8; g.stroke(); g.restore();
+    }
+    g.drawImage(img, M.x0 * sc, M.y0 * sc, M.w * sc, M.h * sc);
     return true;
   }
   function batter(g, P, pose, flip) {

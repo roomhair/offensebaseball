@@ -768,7 +768,8 @@
         return banner('攻守交代　' + m.inning + '回' + (m.half === 'top' ? '表' : '裏') + '　攻撃', '', 1000 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
       });
     }
-    BB.wait(600 * speedMul()).then(step);
+    // 相手の攻撃の始まりも自動では進めず、タッチで1人目の結果を出す
+    (mc.skip ? BB.wait(100) : waitTap(tok)).then(step);
   }
 
   function matchEnded() {

@@ -1417,7 +1417,6 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   var PITCH_DEF = {
     'スライダー': { r: [0.82, 0.90], w: 30 },
     'カーブ': { r: [0.72, 0.82], w: 28 },
-    'フォーク': { r: [0.85, 0.92], w: 16 },
     'チェンジアップ': { r: [0.80, 0.88], w: 13 },
     'シュート': { r: [0.88, 0.94], w: 13 }
   };
@@ -1447,7 +1446,18 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     return { v: v, c: c, ps: ps };
   };
-  BB.pitOf = function (p) { if (!p.pit) p.pit = BB.genPitching(p); return p.pit; };
+  // フォークは投げない（以前のセーブの投手はフォークを持っていない別の変化球に置き換える）
+  function noFork(pit) {
+    pit.ps.forEach(function (x) {
+      if (x.t !== 'フォーク') return;
+      var used = pit.ps.map(function (y) { return y.t; });
+      var alt = ['チェンジアップ', 'シュート', 'スライダー', 'カーブ'].filter(function (t) { return used.indexOf(t) < 0; })[0] || 'チェンジアップ';
+      x.t = alt; x.r = Math.round(between(PITCH_DEF[alt].r) * 1000) / 1000; if (/フォーク/.test(x.note || '')) x.note = '';
+    });
+    return pit;
+  }
+  BB.noFork = noFork;
+  BB.pitOf = function (p) { if (!p.pit) p.pit = BB.genPitching(p); return noFork(p.pit); };
   BB.pitcherRating = function (pit) {
     var ks = pit.ps.map(function (x) { return x.k; }).sort(function (a, b) { return b - a; });
     var k = ks.length ? (ks[0] + (ks[1] || ks[0] - 15)) / 2 : 35;
@@ -2125,7 +2135,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // 古いセーブデータの補正
   BB.migrate = function (S) {
     if (!S) return S;
-    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p && !p.pit) p.pit = BB.genPitching(p); if (p && !p.ht) BB.genBody(p); }
+    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
     (S.players || []).forEach(fix);
     if (S.match) {
       var by = BB.byId(S);
@@ -2134,6 +2144,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (!S.match.dbox) S.match.dbox = {};
     }
     if (S.season && !S.season.aces) BB.makeAces(S);
+    if (S.season && S.season.aces) for (var ah in S.season.aces) { var ac = S.season.aces[ah]; if (ac && ac.pit) BB.noFork(ac.pit); }
     return S;
   };
   // ---------- セーブ ----------

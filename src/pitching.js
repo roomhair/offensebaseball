@@ -20,7 +20,6 @@
   var PITCH_DEF = {
     'スライダー': { r: [0.82, 0.90], w: 30 },
     'カーブ': { r: [0.72, 0.82], w: 28 },
-    'フォーク': { r: [0.85, 0.92], w: 16 },
     'チェンジアップ': { r: [0.80, 0.88], w: 13 },
     'シュート': { r: [0.88, 0.94], w: 13 }
   };
@@ -50,7 +49,18 @@
     }
     return { v: v, c: c, ps: ps };
   };
-  BB.pitOf = function (p) { if (!p.pit) p.pit = BB.genPitching(p); return p.pit; };
+  // フォークは投げない（以前のセーブの投手はフォークを持っていない別の変化球に置き換える）
+  function noFork(pit) {
+    pit.ps.forEach(function (x) {
+      if (x.t !== 'フォーク') return;
+      var used = pit.ps.map(function (y) { return y.t; });
+      var alt = ['チェンジアップ', 'シュート', 'スライダー', 'カーブ'].filter(function (t) { return used.indexOf(t) < 0; })[0] || 'チェンジアップ';
+      x.t = alt; x.r = Math.round(between(PITCH_DEF[alt].r) * 1000) / 1000; if (/フォーク/.test(x.note || '')) x.note = '';
+    });
+    return pit;
+  }
+  BB.noFork = noFork;
+  BB.pitOf = function (p) { if (!p.pit) p.pit = BB.genPitching(p); return noFork(p.pit); };
   BB.pitcherRating = function (pit) {
     var ks = pit.ps.map(function (x) { return x.k; }).sort(function (a, b) { return b - a; });
     var k = ks.length ? (ks[0] + (ks[1] || ks[0] - 15)) / 2 : 35;

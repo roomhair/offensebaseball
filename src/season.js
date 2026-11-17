@@ -558,7 +558,7 @@
   // 古いセーブデータの補正
   BB.migrate = function (S) {
     if (!S) return S;
-    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p && !p.pit) p.pit = BB.genPitching(p); if (p && !p.ht) BB.genBody(p); }
+    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
     (S.players || []).forEach(fix);
     if (S.match) {
       var by = BB.byId(S);
@@ -567,6 +567,7 @@
       if (!S.match.dbox) S.match.dbox = {};
     }
     if (S.season && !S.season.aces) BB.makeAces(S);
+    if (S.season && S.season.aces) for (var ah in S.season.aces) { var ac = S.season.aces[ah]; if (ac && ac.pit) BB.noFork(ac.pit); }
     return S;
   };
   // ---------- セーブ ----------

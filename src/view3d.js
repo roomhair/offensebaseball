@@ -399,7 +399,7 @@
         var h = kind === 'foul' ? 40 * 4 * k * (1 - k) : Math.abs(Math.sin(k * 9)) * 1.5 * (1 - k);
         var nb = { x: to[0] * k, y: to[1] * k, z: 3 * (1 - k) + h, front: false };
         var el = performance.now() - tf0;
-        if (hp && el < 80) { var pp = proj(self.camera(), [nb.x, nb.y, nb.z]); if (pp) { var q = el / 80; nb.sx = hp.sx + (pp[0] - hp.sx) * q; nb.sy = hp.sy + (pp[1] - hp.sy) * q; nb.sr = hp.sr; nb.shy = hp.shy + ((proj(self.camera(), [nb.x, nb.y, 0]) || [0, nb.sy])[1] - hp.shy) * q; } }
+        if (hp && el < 120) { var c0 = self.camera(), pp = proj(c0, [nb.x, nb.y, nb.z]), ps = proj(c0, [nb.x, nb.y, 0]), p0 = proj(c0, [0, 0, 3]); if (pp && ps && p0) { var q = 1 - el / 120; q *= q; nb.sx = pp[0] + (hp.sx - p0[0]) * q; nb.sy = pp[1] + (hp.sy - p0[1]) * q; nb.sr = Math.max(2.8, hp.sr * q + 0.55 * pp[2] * (1 - q)); nb.shy = ps[1]; } }
         self.ball = nb;
       }).then(function () { self.ball = null; self.lastPitchPt = null; });
     }
@@ -416,7 +416,7 @@
     else dur = (1300 + dist * 5.5) * (1.3 - 0.4 * q);                          // フライ：強いほど速く遠くへ
     if (hr) dur = Math.max(dur, 3400);
     dur = Math.max(650, dur) * mul;
-    var HOLD = 50; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：約2コマ）
+    var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) : (kind === 'pop' ? 110 : 35 + dist * 0.12 + 25 * (1 - q)) * (hr ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
@@ -432,7 +432,7 @@
     var halfV = Math.atan(H / 2 / F0), halfH = Math.atan(W / 2 / F0);
     var tA = 430 * mul;
     var t0 = performance.now();
-    var hitPt = this.lastPitchPt || null;
+    var hitPt = this.lastPitchPt || null, off = null;
     return tween(dur + HOLD, function () {
       var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
       var el0 = now - t0;
@@ -443,8 +443,8 @@
       var x = to[0] * k, y = to[1] * k;
       var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kr * (1 - kr);
       var nb = { x: x, y: y, z: z, front: false };
-      // 打点から飛び出す最初の一瞬は画面上で打点とつなぐ
-      if (hitPt && el1 < 60) { var pp = proj(self.camera(), [x, y, z]); if (pp) { var qq = el1 / 60; nb.sx = hitPt.sx + (pp[0] - hitPt.sx) * qq; nb.sy = hitPt.sy + (pp[1] - hitPt.sy) * qq; nb.sr = hitPt.sr; nb.shy = nb.sy + (hitPt.shy - hitPt.sy) * (1 - qq); } }
+      // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
+      if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
       self.ball = nb;
       if (el0 >= tA) {
         var w = norm(sub([x, y, Math.max(z, 0)], pos));

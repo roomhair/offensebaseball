@@ -443,7 +443,7 @@
       '<button class="btn" data-act="m-bunt">バント<small>投球前〜投球中（B）</small></button>' +
       '<button class="btn" data-act="m-steal">盗塁<small id="steal-p">走者なし</small></button></div></div>' +
       '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div class="panel batter-card" id="batter"></div><div class="panel"><h3 id="pitch-hist-h">投球履歴</h3><div class="log" id="pitch-hist"></div></div><div class="panel"><h3>実況</h3><div class="log" id="log"></div></div>' +
-      '<div class="row"><button class="btn small" data-act="m-skip" id="skip-btn" hidden>守備を早送り</button><button class="btn small" data-act="m-lineup">オーダー表</button></div>' +
+      '<div class="row"><button class="btn small" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button><button class="btn small" data-act="m-lineup">オーダー表</button></div>' +
       '<p class="muted" style="font-size:12px;margin:0">投手が投げたボールがホームベース上に届く瞬間に「打つ」。ボールの影で高さが分かります（ストライクゾーンの枠はINFO→設定で表示できます）。振らなければ見送り。ミートが高いほどタイミングの許容幅が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></div></div>';
   };
   AFTER.match = function () {
@@ -543,7 +543,7 @@
     var sp = document.getElementById('steal-p');
     if (mine && BB.canSteal(m)) {
       var t = BB.stealTarget(m);
-      sp.textContent = m.stealDone ? 'この打席は実行済み' : (m.stealCall ? 'スタート予定（もう一度で取消）' : (t.to === 1 ? '二盗' : '三盗') + (t.double ? '（重盗）' : '') + ' 成功率 約' + Math.round(BB.stealProb(m) * 100) + '%');
+      sp.textContent = m.stealDone ? 'この打席は実行済み' : (m.stealCall ? 'スタート予定（もう一度で取消）' : (t.to === 1 ? '二盗' : '三盗') + (t.double ? '（重盗）' : '') + 'を狙う');
     } else sp.textContent = mine ? '盗塁できる走者なし' : '守備中';
     document.getElementById('steal-flag').hidden = !m.stealCall;
     document.getElementById('skip-btn').hidden = !(st === 'defense');
@@ -691,6 +691,27 @@
   BB.matchInput = matchInput;
 
   // 相手の攻撃：実況のみで進行
+  // 相手の攻撃：画面をタッチするごとに1局面ずつ進む
+  function waitTap(tok) {
+    return new Promise(function (res) {
+      var box = document.getElementById('jikkyo'), fb = document.getElementById('fieldbox');
+      var hint = document.getElementById('tap-hint');
+      if (!hint && box) { hint = document.createElement('div'); hint.id = 'tap-hint'; hint.className = 'tap-hint'; hint.textContent = '▼ タッチで次へ'; box.appendChild(hint); }
+      else if (hint && box) box.appendChild(hint);
+      if (hint) hint.hidden = false;
+      function done(e) {
+        if (e && e.target && e.target.closest && e.target.closest('button')) return;
+        if (e) e.preventDefault();
+        cleanup(); res();
+      }
+      function key(e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); cleanup(); res(); } }
+      function poll() { if (!alive(tok) || UI.mc.skip) { cleanup(); res(); } }
+      var iv = setInterval(poll, 100);
+      function cleanup() { clearInterval(iv); if (fb) fb.removeEventListener('pointerdown', done); document.removeEventListener('keydown', key); if (hint) hint.hidden = true; }
+      if (fb) fb.addEventListener('pointerdown', done);
+      document.addEventListener('keydown', key);
+    });
+  }
   function runDefense() {
     var m = S.match, mc = UI.mc, tok = mc.token;
     if (!m || m.finished || BB.battingSide(m) !== 'them') return;
@@ -719,14 +740,14 @@
           line(p.t, p.cls);
           if (!mc.skip) BB.Audio.se(p.hr ? 'hr' : (p.runs ? 'out' : 'click'));
           updateMatchUI();
-          return BB.wait(900 * mul);
+          return mc.skip ? BB.wait(900 * mul) : waitTap(tok);
         });
       });
       return chain.then(function () { save(); return step(); });
     }
     function finishDefense() {
       if (!alive(tok)) return;
-      return BB.wait(500 * (mc.skip ? 0.2 : speedMul())).then(function () {
+      return (mc.skip ? BB.wait(100) : waitTap(tok)).then(function () {
         if (!alive(tok)) return;
         box.hidden = true; mc.state = 'idle';
         setupView(); updateMatchUI();

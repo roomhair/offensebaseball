@@ -40,6 +40,7 @@ const shotDir = process.argv[2] || '/tmp';
     (function tick() {
       const S = BB.getState(), m = S && S.match, mc = BB.UI.mc;
       if (!m || m.finished || pitches >= 30 || performance.now() - t0 > 150000) return res({ pitches, log, R: m && m.R, finished: m && m.finished, inning: m && m.inning, mlog: m && m.log.map(l => l.t) });
+      if (mc && mc.state === 'defense' && Math.random() < 0.3) { const fb = document.getElementById('fieldbox'); fb && fb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }
       if (BB.battingSide(m) === 'us' && mc && mc.state === 'idle') {
         if (BB.canSteal(m) && !m.stealDone && !m.stealCall) { BB.matchInput('steal'); log.push('steal-call'); }
       }

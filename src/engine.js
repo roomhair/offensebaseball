@@ -150,6 +150,21 @@
     return lefty ? mirrorPos(pos) : pos;
   }
   function jitter(pt, r) { return [pt[0] + (rnd() - 0.5) * r, pt[1] + (rnd() - 0.5) * r]; }
+  // フェア地域：本塁から見て一塁線・三塁線（45°）の内側。線上はフェア
+  function fairPoint(p) {
+    var x = p[0], y = p[1];
+    if (y < 4) y = 4;
+    var lim = y * 0.94 - 1.5;
+    if (Math.abs(x) > lim) x = (x < 0 ? -1 : 1) * Math.max(0, lim);
+    return [x, y];
+  }
+  BB.fairPoint = fairPoint;
+  // ファウル地域：線の外側（本塁の後ろも含む）
+  function foulPoint(dMin, dMax) {
+    var sgn = chance(0.5) ? -1 : 1, th = (52 + rnd() * 58) * Math.PI / 180, d = dMin + rnd() * (dMax - dMin);
+    return [sgn * Math.sin(th) * d, Math.cos(th) * d];
+  }
+  BB.foulPoint = foulPoint;
   function gapPoint(pos, deep) {
     var a = { '左': -32, '中': 0, '右': 32, '三': -40, '遊': -14, '二': 14, '一': 40, '投': 0, '捕': 0 }[pos] || 0;
     a += (rnd() - 0.5) * 22;
@@ -334,6 +349,7 @@
       if (!res.noRbi) st.RBI += counted.length;
       st.seq.push(res.short);
     }
+    if (res.ball && res.ball.to && res.ball.kind !== 'foul') res.ball.to = fairPoint(res.ball.to);
     var ev = {
       type: 'play', side: bs, text: res.text, short: res.short, kind: res.kind || 'none', ball: res.ball || null,
       fielder: res.fielder || null, hitType: res.hitType || null, basesBefore: before,
@@ -633,8 +649,15 @@
       return { type: 'pitch', pitch: r.r === 'called' ? 'called' : 'swing', text: r.r === 'called' ? 'ストライク（見逃し）' : '空振り' };
     }
     if (r.r === 'foul') {
+      // ファウルチップ（バットをかすめて捕手が直接捕球）はストライク。2ストライク後なら三振
+      if (chance(0.09)) {
+        m.strikes++;
+        if (m.strikes >= 3) return applyPA(m, { text: 'ファウルチップ、三振', short: '三振', kind: 'k', newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0, stat: { SO: 1 } });
+        return { type: 'pitch', pitch: 'swing', text: 'ファウルチップ' };
+      }
+      // 2ストライク未満のファウルはストライク。2ストライク後はカウントそのまま
       if (m.strikes < 2) m.strikes++;
-      return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: { to: [(chance(0.5) ? -1 : 1) * (130 + rnd() * 80), 60 + rnd() * 120], arc: 0.8, kind: 'foul' } };
+      return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: { to: foulPoint(60, 210), arc: 0.8, kind: 'foul' } };
     }
     // インプレー
     return applyPA(m, inPlay(m, b, r.weak, r.perfect));
@@ -672,7 +695,7 @@
     if (chance(0.26)) {
       if (m.strikes >= 2) return applyPA(m, { text: 'スリーバント失敗、三振', short: '三振', kind: 'k', newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0, stat: { SO: 1 } });
       m.strikes++;
-      return { type: 'pitch', pitch: 'foul', text: 'バントはファウル', ball: { to: [(chance(0.5) ? -1 : 1) * 70, 20], arc: 0.2, kind: 'foul' } };
+      return { type: 'pitch', pitch: 'foul', text: 'バントはファウル', ball: { to: foulPoint(14, 32), arc: 0.2, kind: 'foul' } };
     }
     return applyPA(m, buntInPlay(m, b, d));
   }
@@ -850,6 +873,8 @@
     if (chance(pFoul)) return { r: 'foul' };
     return { r: 'inplay', weak: dist > 1.15 || (!perfect && chance(0.5)) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05 };
   };
+  // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
+  // ゾーン外で振らずに当たれば死球
   BB.takeOutcome = function (pitch) {
     if (pitch.inZone) return { r: 'called' };
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));

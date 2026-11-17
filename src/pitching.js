@@ -11,6 +11,8 @@
   BB.AWAKEN_PER_GAME = 1 / 15;  // チーム全体で1試合あたりの覚醒人数の期待値
   BB.OFFICIAL_GROWTH = 0.4;    // 公式戦の成長判定（練習試合の成長量に対する発生確率）
 
+  // ボールの半径（ゾーンの半幅・半高さに対する比）：本塁の半幅21.6cm・ボール半径3.7cm、ゾーン半高さ約30cm
+  BB.BALL_R_X = 0.17; BB.BALL_R_Y = 0.12;
   BB.GENIUS_LABEL = { meet: 'ミートの天才', power: 'パワーの天才', speed: '走力の天才' };
 
   // ---------- 投手の生成 ----------
@@ -118,7 +120,8 @@
     var ease = 1.08; // 画面上の進み方（本家の計測：ほぼ等速）
     return {
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
-      inZone: Math.abs(zx) <= 1 && Math.abs(zy) <= 1,
+      // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
+      inZone: Math.abs(zx) <= 1 + BB.BALL_R_X && Math.abs(zy) <= 1 + BB.BALL_R_Y,
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy
     };

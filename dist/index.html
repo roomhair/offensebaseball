@@ -2948,28 +2948,91 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return { h: [hx, hy], tip: [hx + Math.cos(ang) * L, hy + Math.sin(ang) * L], ang: ang, rot: 0.11 * e };
   }
   BB.swingAt = swingAt;
+  // 振り終わりの体（本家の分析：体が投手側へ回りきり、背中が捕手側を向く。脚は伸び、
+  //  前足の膝がまっすぐ、後ろ足はかかとが上がってつま先立ち。腕は左肩の上に巻きつき、
+  //  バットは頭の後ろで横向き（捕手から見て左向き）に寝る）
+  function backBody(g, P, k) {
+    var U = P.uni, UD = P.uniD;
+    // 後ろ足（捕手側から見て左）：膝を内側へ折り、かかとを上げてつま先で回る
+    blob(g, [[78, 234], [92, 234], [96, 248], [100, 262], [97, 270], [90, 268], [84, 256], [77, 244]], P.pantsD);
+    blob(g, [[90, 262], [99, 263], [102, 282], [96, 285], [91, 280]], P.sock);
+    blob(g, [[92, 280], [103, 279], [107, 289], [101, 293], [91, 291]], SHOE);
+    // 前足（右）：やや外へ開いて伸び、体重を受け止める
+    blob(g, [[95, 234], [110, 233], [114, 250], [117, 270], [108, 272], [103, 252], [97, 244]], P.pants);
+    blob(g, [[108, 266], [117, 266], [119, 289], [110, 290]], P.sock);
+    blob(g, [[106, 288], [121, 288], [126, 296], [107, 299], [104, 294]], SHOE);
+    // 腰（だぼっとしたズボン）・ベルト
+    blob(g, [[77, 218], [112, 218], [114, 230], [111, 239], [93, 241], [78, 239], [75, 229]], P.pants);
+    blob(g, [[77, 220], [84, 220], [82, 238], [78, 238], [75, 229]], P.pantsD, 0);
+    blob(g, [[77, 218], [112, 218], [114, 230], [111, 239], [93, 241], [78, 239], [75, 229]], null);
+    shape(g, [I(76.5, 217), I(112.5, 217), I(112.5, 221.5), I(76.5, 221.5)], P.belt, 1.2);
+    // 背中：投手側（右）へ少しひねり、肩は丸く、腰に向かって細く
+    var T = [[80, 181], [93, 177], [108, 181], [114, 190], [112, 205], [110, 218], [80, 218], [77, 204], [75, 190]];
+    blob(g, T, U);
+    blob(g, [[80, 182], [87, 180], [85, 200], [84, 217], [80, 217], [77, 204], [75, 190]], UD, 0);
+    blob(g, [[100, 182], [108, 182], [113, 191], [111, 206], [108, 214], [104, 200]], 'rgba(255,255,255,.35)', 0);
+    blob(g, T, null);
+    // 背番号（小さめ）
+    var n = I(96, 207); g.save(); g.translate(n[0], n[1]); g.fillStyle = P.main; g.font = 'bold 13px "Archivo", sans-serif'; g.textAlign = 'center'; g.fillText('7', 0, 0); g.restore();
+    // 首・後頭部（ヘルメットの背面、ひさしは投手側）
+    blob(g, [[90, 172], [101, 171], [102, 181], [89, 181]], P.skinD, 1.4);
+    var hc = I(96, 162); ell(g, hc[0], hc[1], 11.5, 11, P.main);
+    g.save(); g.beginPath(); g.ellipse(hc[0], hc[1], 11.5, 11, 0, 0, Math.PI * 2); g.clip();
+    g.fillStyle = P.mainD; g.beginPath(); g.ellipse(hc[0] - 6, hc[1] + 6, 12, 9, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    blob(g, [[104, 162], [111, 160], [113, 167], [106, 169]], P.mainD); // 耳あて（投手側）
+    g.beginPath(); g.ellipse(hc[0] - 3, hc[1] - 5.5, 4.4, 2.1, -0.5, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.75)'; g.fill();
+    ell(g, hc[0], hc[1], 11.5, 11, 'rgba(0,0,0,0)');
+  }
+  // 両腕：肩から左肩の上の手へ（振り終わり）
+  function backArms(g, P, h) {
+    var mid = [(112 + h[0]) / 2 + 4, Math.min(186, h[1]) - 4];
+    armI(g, [[109, 186], mid, [h[0] + 3, h[1] + 2]], 5.2, P.sleeve);
+    armI(g, [[80, 186], [h[0] < 90 ? 74 : 86, (186 + h[1]) / 2 + 3], [h[0] + 1, h[1] + 4]], 5.6, P.sleeve);
+    var hh = I(h[0], h[1]);
+    ell(g, hh[0] + 2, hh[1] + 1, 3.6, 3.3, P.acc, 1.3); ell(g, hh[0] - 1, hh[1] - 1, 3.8, 3.4, P.acc, 1.3);
+  }
+  // スイング：体全体で振る。本家の分析に合わせた4段階
+  //  0〜0.35 踏み込み：前足を踏み出し、腰が沈み、上体が少し捕手側へひねられる（バットはまだ立ったまま後ろへ）
+  //  0.35〜0.6 回転：腰→肩の順に投手側へ回り、バットが寝て体の前を横切る（ミート）
+  //  0.6〜1 振り抜き：背中が捕手側を向き、脚が伸び、バットは左肩の上で横向きに
   function batterImg(g, pose) {
     var IM = BB.BATTER_IMG || {}, st = IM.stance, nb = IM.nobat;
     if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
     if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
-    var t = typeof pose === 'object' ? pose.t : (pose === 'swing' ? BB.SWING_CONTACT : (pose === 'follow' ? 1 : 0));
     if (pose === 'bunt') { g.save(); g.rotate(0.03); batI(g, [112, 190], [170, 190]); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], [170, 190]); g.restore(); return true; }
-    var S = swingAt(t);
-    g.save(); g.rotate(S.rot);
-    // 残像（直前のバットの位置をうすく）
-    if (typeof pose === 'object' && t > 0.04 && t < 1) {
-      for (var k = 3; k >= 1; k--) {
-        var P0 = swingAt(t - k * 0.07); var a = I(P0.h[0], P0.h[1]), b = I(P0.tip[0], P0.tip[1]);
-        g.save(); g.globalAlpha = 0.16 * (4 - k); g.lineCap = 'round'; g.strokeStyle = '#fff6dc'; g.lineWidth = 6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore();
-      }
+    var t = typeof pose === 'object' ? pose.t : (pose === 'swing' ? 0.5 : 1);
+    var P = BB.TEAM_PAL.us;
+    function ease(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+    if (t < 0.48) {
+      // 踏み込み〜回転の始まり：イラストの体をひねる（横に縮めて回転して見せ、沈み込む）
+      var a = ease(t / 0.48);
+      var sq = 1 - 0.16 * Math.max(0, (t - 0.25) / 0.23); // 回り始めると横幅が少し細く見える
+      var sink = 4 * Math.sin(a * Math.PI);
+      var hands = [112 - 2 * a, 190 + 16 * a]; // 手は肩口から胸の前（低め）へ
+      var ang = -2.31 - a * 1.9;               // バットは後ろへ倒れて寝ていく
+      var L = 74 - 26 * Math.max(0, Math.sin(-ang)) * a;
+      var tip = [hands[0] + Math.cos(ang) * L, hands[1] + Math.sin(ang) * L];
+      g.save(); g.translate(0, sink); g.translate(4 * a, 0); g.rotate(0.07 * a); g.scale(sq, 1);
+      batI(g, hands, tip);
+      g.drawImage(nb, -49, -182, 96, 190);
+      var hh = I(hands[0], hands[1]); ell(g, hh[0], hh[1], 3.6, 3.3, P.acc, 1.3);
+      g.restore();
+      return true;
     }
-    var front = Math.sin(S.ang) > 0.15; // 先が下（捕手側）を向くときは体の手前
-    if (!front) batI(g, S.h, S.tip);
-    g.drawImage(nb, -49, -182, 96, 190);
-    if (front) batI(g, S.h, S.tip);
-    // 手袋をバットの上に重ねる
-    var hh = I(S.h[0], S.h[1]); ell(g, hh[0], hh[1], 3.6, 3.3, BB.TEAM_PAL.us.acc, 1.3);
+    // ミート〜振り抜き：背中側の体（回りきった姿）
+    var b = ease((t - 0.48) / 0.52);
+    var hx = 118 - 40 * b, hy = 196 - 20 * b;           // 手：体の前（投手側）→ 左肩の上
+    var ang2 = Math.PI * (0.02 + 1.0 * b);               // バット：投手側へ水平 → 頭の後ろで左向き
+    var L2 = 78 - 30 * Math.sin(Math.min(Math.PI, ang2)) ; // 捕手側を通る間は奥行きで短く
+    var tip2 = [hx + Math.cos(ang2) * L2, hy - Math.sin(ang2) * L2 * 0.35];
+    g.save(); g.translate(0, 3 * (1 - b));
+    var behind = b > 0.35;
+    if (behind) batI(g, [hx, hy], tip2);
+    backBody(g, P, b);
+    if (!behind) batI(g, [hx, hy], tip2);
+    backArms(g, P, [hx, hy]);
     g.restore();
+    // 残像（振り抜く途中だけ）
     return true;
   }
   function batter(g, P, pose, flip) {
@@ -3269,8 +3332,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // 内野の土（ふちを濃く）
     fillPoly(ctx, c, [[0, -8, 0]].concat(circ(0, 0, 153, 30, -0.87, 0.87)), DIRT_D);
     fillPoly(ctx, c, [[0, -5, 0]].concat(circ(0, 0, 150, 30, -0.86, 0.86)), DIRT);
-    fillPoly(ctx, c, circ(0, 0, 38, 24), DIRT_D);
-    fillPoly(ctx, c, circ(0, 0, 36.5, 24), DIRT);
+    // 本塁周りの土（ダートサークル）：白い円の線つき
+    fillPoly(ctx, c, circ(0, 0, 18.6, 40), LINE);
+    fillPoly(ctx, c, circ(0, 0, 18.0, 40), DIRT);
     // 内野の芝
     fillPoly(ctx, c, [[0, 13, 0], [54, 64, 0], [0, 115, 0], [-54, 64, 0]], GREEN_IN);
     fillPoly(ctx, c, [[0, 30, 0], [37, 64, 0], [0, 98, 0], [-37, 64, 0]], GREEN2);
@@ -3279,8 +3343,28 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     fillPoly(ctx, c, circ(0, 60.5, 9.5, 20), DIRT);
     fillPoly(ctx, c, [[-1.2, 60, 0], [1.2, 60, 0], [1.2, 60.6, 0], [-1.2, 60.6, 0]], LINE);
     // ファウルライン
-    line3(ctx, c, [0, 0, 0], [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
-    line3(ctx, c, [0, 0, 0], [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
+    // ファウルラインはバッターボックスの前の角から外野へ（ボックスの中には引かない）
+    var FL = function (sx) { return [sx * 4.2, 4.2, 0]; };
+    line3(ctx, c, FL(-1), [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
+    line3(ctx, c, FL(1), [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
+    // スリーフットライン（一塁線の後半、外側に平行）
+    var e3 = function (d, off) { return [d * 0.707 + off * 0.707, d * 0.707 - off * 0.707, 0]; };
+    line3(ctx, c, e3(45, 0), e3(45, 4), LINE, 2); line3(ctx, c, e3(45, 4), e3(88, 4), LINE, 2);
+    // コーチャーズボックス（一塁・三塁の外側）
+    [[1, 1], [-1, 1]].forEach(function (sd) {
+      var bx = sd[0] * 86, by = 50, w = 9, h = 14;
+      line3(ctx, c, [bx, by, 0], [bx + sd[0] * w, by, 0], LINE, 2);
+      line3(ctx, c, [bx, by, 0], [bx, by + h, 0], LINE, 2);
+    });
+    // ネクストバッターズサークル
+    [[-26, -10], [26, -10]].forEach(function (cc) {
+      var pts = circ(cc[0], cc[1], 3.4, 20);
+      for (var q = 0; q < pts.length - 1; q++) line3(ctx, c, pts[q], pts[q + 1], LINE, 2);
+    });
+    // キャッチャーボックス（バッターボックスの後ろの内側の角から、捕手側へ）
+    line3(ctx, c, [-1.68, -4.2, 0], [-1.68, -12, 0], LINE, 2);
+    line3(ctx, c, [1.68, -4.2, 0], [1.68, -12, 0], LINE, 2);
+    line3(ctx, c, [-1.68, -12, 0], [1.68, -12, 0], LINE, 2);
     // バッターボックス
     // バッターボックス：幅122cm×長さ183cm、本塁の端から15cm（選手の身長175cmに対する比率）
     [[-7.25, -1.68], [1.68, 7.25]].forEach(function (b) {

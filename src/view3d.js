@@ -144,8 +144,9 @@
     // 内野の土（ふちを濃く）
     fillPoly(ctx, c, [[0, -8, 0]].concat(circ(0, 0, 153, 30, -0.87, 0.87)), DIRT_D);
     fillPoly(ctx, c, [[0, -5, 0]].concat(circ(0, 0, 150, 30, -0.86, 0.86)), DIRT);
-    fillPoly(ctx, c, circ(0, 0, 38, 24), DIRT_D);
-    fillPoly(ctx, c, circ(0, 0, 36.5, 24), DIRT);
+    // 本塁周りの土（ダートサークル）：白い円の線つき
+    fillPoly(ctx, c, circ(0, 0, 18.6, 40), LINE);
+    fillPoly(ctx, c, circ(0, 0, 18.0, 40), DIRT);
     // 内野の芝
     fillPoly(ctx, c, [[0, 13, 0], [54, 64, 0], [0, 115, 0], [-54, 64, 0]], GREEN_IN);
     fillPoly(ctx, c, [[0, 30, 0], [37, 64, 0], [0, 98, 0], [-37, 64, 0]], GREEN2);
@@ -154,8 +155,28 @@
     fillPoly(ctx, c, circ(0, 60.5, 9.5, 20), DIRT);
     fillPoly(ctx, c, [[-1.2, 60, 0], [1.2, 60, 0], [1.2, 60.6, 0], [-1.2, 60.6, 0]], LINE);
     // ファウルライン
-    line3(ctx, c, [0, 0, 0], [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
-    line3(ctx, c, [0, 0, 0], [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
+    // ファウルラインはバッターボックスの前の角から外野へ（ボックスの中には引かない）
+    var FL = function (sx) { return [sx * 4.2, 4.2, 0]; };
+    line3(ctx, c, FL(-1), [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
+    line3(ctx, c, FL(1), [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
+    // スリーフットライン（一塁線の後半、外側に平行）
+    var e3 = function (d, off) { return [d * 0.707 + off * 0.707, d * 0.707 - off * 0.707, 0]; };
+    line3(ctx, c, e3(45, 0), e3(45, 4), LINE, 2); line3(ctx, c, e3(45, 4), e3(88, 4), LINE, 2);
+    // コーチャーズボックス（一塁・三塁の外側）
+    [[1, 1], [-1, 1]].forEach(function (sd) {
+      var bx = sd[0] * 86, by = 50, w = 9, h = 14;
+      line3(ctx, c, [bx, by, 0], [bx + sd[0] * w, by, 0], LINE, 2);
+      line3(ctx, c, [bx, by, 0], [bx, by + h, 0], LINE, 2);
+    });
+    // ネクストバッターズサークル
+    [[-26, -10], [26, -10]].forEach(function (cc) {
+      var pts = circ(cc[0], cc[1], 3.4, 20);
+      for (var q = 0; q < pts.length - 1; q++) line3(ctx, c, pts[q], pts[q + 1], LINE, 2);
+    });
+    // キャッチャーボックス（バッターボックスの後ろの内側の角から、捕手側へ）
+    line3(ctx, c, [-1.68, -4.2, 0], [-1.68, -12, 0], LINE, 2);
+    line3(ctx, c, [1.68, -4.2, 0], [1.68, -12, 0], LINE, 2);
+    line3(ctx, c, [-1.68, -12, 0], [1.68, -12, 0], LINE, 2);
     // バッターボックス
     // バッターボックス：幅122cm×長さ183cm、本塁の端から15cm（選手の身長175cmに対する比率）
     [[-7.25, -1.68], [1.68, 7.25]].forEach(function (b) {

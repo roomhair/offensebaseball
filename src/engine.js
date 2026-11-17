@@ -876,7 +876,10 @@
   BB.swingOutcome = function (m, b, pitch, err) {
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
     var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.6 : 1);
-    var pull = Math.max(-1, Math.min(1, -err / w.ok));
+    // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち
+    var pull = Math.max(-1, Math.min(1, -err / (w.perfect * 1.5)));
+    // 引っ張りのタイミング（早め）：芯の外側でも、早めの範囲はバットに当たりやすい
+    var pullZone = early && Math.abs(err) <= w.ok * 1.3;
     if (a > w.ok) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
     var perfect = Math.abs(err) <= w.perfect;
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
@@ -890,11 +893,11 @@
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
-    var pc = clamp((perfect ? 0.97 : 0.82) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
+    var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
     if (chance(pFoul)) return { r: 'foul' };
-    return { r: 'inplay', weak: dist > 1.08 || (!perfect && chance(early ? 0.35 : 0.5)) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
+    return { r: 'inplay', weak: dist > 1.08 || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
   // ゾーン外で振らずに当たれば死球

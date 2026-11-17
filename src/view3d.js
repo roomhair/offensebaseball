@@ -422,7 +422,7 @@
     if (hr) dur = Math.max(dur, 3400);
     dur = Math.max(650, dur) * mul;
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
-    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) : (kind === 'pop' ? 110 : 20 + dist * 0.13 + 15 * (1 - q)) * (hr ? 1.3 : 1));
+    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) + Math.max(0, dist - 170) * 0.38 : (kind === 'pop' ? 110 : 20 + dist * 0.13 + 15 * (1 - q)) * (hr ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;

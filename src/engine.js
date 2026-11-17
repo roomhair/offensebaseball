@@ -135,7 +135,7 @@
   // ---------- 打球方向 ----------
   var SPOT = {
     '投': [0, 60], '捕': [0, -6], '一': [72, 82], '二': [36, 132], '三': [-72, 82], '遊': [-38, 132],
-    '左': [-150, 250], '中': [0, 300], '右': [150, 250]
+    '左': [-122, 208], '中': [0, 252], '右': [122, 208] // 外野は高校野球らしくやや前（本塁から約74〜77m）
   };
   BB.SPOT = SPOT;
   function mirrorPos(pos) { return { '一': '三', '三': '一', '二': '遊', '遊': '二', '左': '右', '右': '左' }[pos] || pos; }
@@ -174,7 +174,7 @@
   function gapPoint(pos, deep, shallow) {
     var a = { '左': -32, '中': 0, '右': 32, '三': -40, '遊': -14, '二': 14, '一': 40, '投': 0, '捕': 0 }[pos] || 0;
     a += (rnd() - 0.5) * 22;
-    var d = deep ? 280 + rnd() * 70 : (shallow ? 150 + rnd() * 45 : 175 + rnd() * 50); // shallow：外野手の前に落ちる
+    var d = deep ? 270 + rnd() * 70 : (shallow ? 140 + rnd() * 45 : 170 + rnd() * 45); // shallow：外野手の前に落ちる。deep：外野の頭を越える
     var r = a * Math.PI / 180;
     return [Math.sin(r) * d, Math.cos(r) * d];
   }
@@ -412,7 +412,7 @@
     } else if (kind === 'line') {
       pHit = 0.71 + (b.meet - 50) * 0.003 + (b.power - 50) * 0.001 - (f.field - 50) * 0.002 - (pq - 50) * 0.001;
     } else if (kind === 'fly') {
-      pHit = 0.20 + (b.power - 50) * 0.002 - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001;
+      pHit = 0.27 + (b.power - 50) * 0.002 - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001; // 外野の前に落ちるヒットを含む
     } else pHit = 0.01;
     if (weak) pHit *= 0.6;
     if (perfect) pHit += 0.05;
@@ -462,7 +462,7 @@
     if (kind === 'line' || kind === 'fly') {
       var pTriple = clamp(0.025 + (b.speed - 50) * 0.0025 - (f.arm - 50) * 0.0008, 0.003, 0.12);
       var pDouble = clamp(0.20 + (b.power - 50) * 0.004 + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002, 0.06, 0.5);
-      if (kind === 'fly') { pDouble += 0.15; pTriple += 0.02; }
+      if (kind === 'fly') { pDouble += 0.02; pTriple += 0.01; }
       var r = rnd();
       if (r < pTriple) hitType = '3B'; else if (r < pTriple + pDouble) hitType = '2B';
     } else if (kind === 'ground') {
@@ -470,6 +470,7 @@
       else if (through) { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos; isOF = true; } // 内野を抜けて外野へ
     }
     var ofArm = isOF ? f.arm : 50;
+    var shallowLine = chance(0.6); // ライナーの単打も多くは外野手の前に落ちる
     var scored = [], nb = [null, null, null], outRunners = [];
     var batR = runnerObj(b);
     var two = outs === 2 ? 0.25 : 0;
@@ -509,7 +510,8 @@
       nb[0] = batR;
       if (isOF) {
         text = DIR[pos] + '前' + (scored.length ? 'タイムリーヒット!' : 'ヒット');
-        if (kind === 'line' && chance(0.3)) text = DIR[pos] + 'へ痛烈なライナー、' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
+        if (kind === 'line' && shallowLine) text = DIR[pos] + '前に落ちる' + (scored.length ? 'タイムリーヒット!' : 'ヒット');
+        else if (kind === 'line' && chance(0.3)) text = DIR[pos] + 'へ痛烈なライナー、' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
         if (kind === 'fly') text = DIR[pos] + 'の前にポトリと落ちる' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
       } else {
         text = DIR[pos] + 'への内野安打' + (scored.length ? '、ランナー生還!' : '');
@@ -518,7 +520,7 @@
     }
     var res = {
       text: text, short: short, kind: kind, hitType: hitType, fielder: pos,
-      ball: { to: isOF ? gapPoint(pos, hitType !== '1B', kind === 'fly' && hitType === '1B') : jitter(SPOT[pos], 30), arc: kind === 'ground' ? 0 : (kind === 'line' ? 0.4 : 1), kind: kind, hit: true },
+      ball: { to: isOF ? gapPoint(pos, hitType !== '1B', hitType === '1B' && (kind === 'fly' || (kind === 'line' && shallowLine))) : jitter(SPOT[pos], 30), arc: kind === 'ground' ? 0 : (kind === 'line' ? 0.4 : 1), kind: kind, hit: true },
       newBases: nb, scored: scored, outsAdd: outRunners.length, outRunners: outRunners.map(function (r) { return r.pid; }), batterTo: hitType === '1B' ? 1 : hitType === '2B' ? 2 : 3,
       runsCountOnThirdOut: true
     };

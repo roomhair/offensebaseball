@@ -879,16 +879,20 @@
     var perfect = Math.abs(err) <= w.perfect;
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     var fork = pitch.type === 'フォーク';
-    var locF = dist <= 1 ? 1 : clamp(1 - (dist - 1) * (fork ? 0.6 : 1.1), fork ? 0.35 : 0.15, 1);
+    // バットが届く範囲：横（外・内）はゾーンの外へボール半個〜1個分ほど、縦は少しだけ当たりやすい。
+    // ゾーン外の球は当たっても打ち損じ（凡打・ファウル）になりやすい
+    var ox = Math.max(0, Math.abs(pitch.zx) - 1), oy = Math.max(0, Math.abs(pitch.zy) - 1);
+    var locF = clamp(1 - Math.max(0, ox - 0.12) * 0.75 - Math.max(0, oy - 0.05) * 1.0, 0.15, 1);
+    if (fork && pitch.zy < -1) locF = Math.min(locF, clamp(1 - oy * 0.6, 0.35, 1));
     var pq = defense(m).pitcherQ;
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
     var pc = clamp((perfect ? 0.94 : 0.74) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
-    var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.15 : 0);
+    var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
     if (chance(pFoul)) return { r: 'foul' };
-    return { r: 'inplay', weak: dist > 1.15 || (!perfect && chance(early ? 0.35 : 0.5)) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
+    return { r: 'inplay', weak: dist > 1.08 || (!perfect && chance(early ? 0.35 : 0.5)) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
   // ゾーン外で振らずに当たれば死球

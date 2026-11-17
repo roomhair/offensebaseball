@@ -139,12 +139,18 @@
   };
   BB.SPOT = SPOT;
   function mirrorPos(pos) { return { '一': '三', '三': '一', '二': '遊', '遊': '二', '左': '右', '右': '左' }[pos] || pos; }
-  function pickFielder(kind, bats) {
+  // pull：打つタイミング（+1=早め＝引っ張り、-1=遅め＝流し打ち）。右打者なら引っ張りは三塁・遊撃・レフト側
+  function pickFielder(kind, bats, pull) {
     var w;
     if (kind === 'ground') w = [['三', 24], ['遊', 30], ['二', 22], ['一', 14], ['投', 10]];
     else if (kind === 'line') w = [['左', 24], ['中', 26], ['右', 20], ['三', 10], ['遊', 10], ['二', 10]];
     else if (kind === 'pop') w = [['三', 22], ['遊', 22], ['二', 22], ['一', 20], ['捕', 14]];
     else w = [['左', 38], ['中', 36], ['右', 26]];
+    if (pull) w = w.map(function (x) {
+      var side = '三遊左'.indexOf(x[0]) >= 0 ? 1 : ('一二右'.indexOf(x[0]) >= 0 ? -1 : 0);
+      var f = side * pull > 0 ? 1 + 2 * Math.abs(pull) : (side * pull < 0 ? Math.max(0.15, 1 - 0.8 * Math.abs(pull)) : 1);
+      return [x[0], x[1] * f];
+    });
     var pos = BB.weighted(w);
     var lefty = bats === '左' || (bats === '両' && chance(0.6));
     return lefty ? mirrorPos(pos) : pos;
@@ -373,7 +379,7 @@
   var DIR = { '左': 'レフト', '中': 'センター', '右': 'ライト', '三': 'サード', '遊': 'ショート', '二': 'セカンド', '一': 'ファースト', '投': 'ピッチャー', '捕': 'キャッチャー' };
   var DIR1 = { '左': '左', '中': '中', '右': '右', '三': '三', '遊': '遊', '二': '二', '一': '一', '投': '投', '捕': '捕' };
 
-  function inPlay(m, b, weak, perfect) {
+  function inPlay(m, b, weak, perfect, pull) {
     var d = defense(m), pq = d.pitcherQ;
     var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1];
     var ln = clamp(0.20 + (b.meet - 50) * 0.0015, 0.12, 0.28);
@@ -382,7 +388,7 @@
     if (r < gb) kind = 'ground';
     else if (r < gb + ln) kind = 'line';
     else kind = chance(weak ? 0.38 : clamp(0.22 - (b.power - 50) * 0.002, 0.08, 0.32)) ? 'pop' : 'fly';
-    var pos = pickFielder(kind, b.bats);
+    var pos = pickFielder(kind, b.bats, pull || 0);
     var f = d.byPos[pos] || { arm: 40, field: 40, catch: 40, name: '' };
     var bases = m.bases, outs = m.outs;
 
@@ -669,7 +675,7 @@
       return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: { to: foulPoint(60, 210), arc: 0.8, kind: 'foul' } };
     }
     // インプレー
-    return applyPA(m, inPlay(m, b, r.weak, r.perfect));
+    return applyPA(m, inPlay(m, b, r.weak, r.perfect, r.pull));
   }
 
   function walk(m, b, hbp) {
@@ -866,9 +872,11 @@
   BB.timingWindow = function (b) { var w1 = 45 + b.meet * 0.6; return { perfect: w1, ok: w1 * 2.5 }; }; // ミート50で芯±75ms・当たる範囲±190ms
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   BB.swingOutcome = function (m, b, pitch, err) {
-    var w = BB.timingWindow(b), a = Math.abs(err);
+    // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
+    var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.6 : 1);
+    var pull = Math.max(-1, Math.min(1, -err / w.ok));
     if (a > w.ok) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
-    var perfect = a <= w.perfect;
+    var perfect = Math.abs(err) <= w.perfect;
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     var fork = pitch.type === 'フォーク';
     var locF = dist <= 1 ? 1 : clamp(1 - (dist - 1) * (fork ? 0.6 : 1.1), fork ? 0.35 : 0.15, 1);
@@ -880,7 +888,7 @@
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.15 : 0);
     if (chance(pFoul)) return { r: 'foul' };
-    return { r: 'inplay', weak: dist > 1.15 || (!perfect && chance(0.5)) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05 };
+    return { r: 'inplay', weak: dist > 1.15 || (!perfect && chance(early ? 0.35 : 0.5)) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
   // ゾーン外で振らずに当たれば死球

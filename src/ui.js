@@ -636,7 +636,7 @@
       BB.Audio.se(ev.success ? 'up' : 'out');
       updateMatchUI();
       v.flash(ev.success ? 'セーフ' : 'アウト', 900 * mul);
-      return banner((ev.swing ? '空振り　' : '') + ev.text, ev.success ? '' : 'out', 1300 * mul);
+      return BB.swait(900 * mul);
     }
     if (ev.type === 'play') {
       var pre;
@@ -649,8 +649,8 @@
         else if (ev.hitType && ev.side === 'us') BB.Audio.se('cheer');
         else if (ev.outsAfter > ev.outsBefore) BB.Audio.se('out');
         updateMatchUI();
-        var cls = ev.hr ? 'hr' : (ev.outsAfter > ev.outsBefore && !ev.hitType ? 'out' : '');
-        return banner(ev.text + (ev.runs ? '（' + ev.runs + '点）' : ''), cls, (ev.hr ? 1500 : 1100) * mul);
+        // 打球の説明文（帯）は出さない。結果は画面の文字（ヒット・アウトなど）と記録で分かる
+        return BB.swait((ev.hr ? 700 : 350) * mul);
       });
     }
     return Promise.resolve();

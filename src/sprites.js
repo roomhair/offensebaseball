@@ -65,20 +65,49 @@
     bunt: { hands: [118, 204], tip: [168, 196] }
   };
   // 画像版の打者：構えはイラストそのまま。振った後は同じ絵の体にバットだけ描き足す
+  // スイングの軌道：捕手側から見て、バットの先は「頭の後ろ → 背中側へ落ちる → 本塁の前を横切る（ミート）
+  //  → 投手側へ抜ける → 前の肩の上へ巻きつく」の順に、画面上で反時計回りに一回転する
+  //  t=0 構え、t≈0.62 ミート（バットが本塁側へ水平）、t=1 フォロースルー
+  var SW_A0 = -2.31, SW_SPAN = 2 * Math.PI + 0.45, BAT_L = 78;
+  BB.SWING_CONTACT = (SW_A0 - (-2 * Math.PI)) / SW_SPAN;
+  function swingAt(t) {
+    t = Math.max(0, Math.min(1, t));
+    var e = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t); // 振り出しと終わりはゆっくり
+    var ang = SW_A0 - e * SW_SPAN;
+    // 手：肩口 → 体の前（低め）→ 前の肩の上
+    var hx = 112 + Math.sin(e * Math.PI) * 9 - e * 20, hy = 190 + Math.sin(e * Math.PI) * 14 - e * 10;
+    // 投手方向（画面の上）・捕手方向（画面の下）を向くときは奥行きで短く見える
+    var L = BAT_L * (Math.sin(ang) < 0 ? 1 - 0.42 * Math.pow(-Math.sin(ang), 2) * (e > 0.3 ? 1 : 0.2) : 1 - 0.25 * Math.pow(Math.sin(ang), 2));
+    return { h: [hx, hy], tip: [hx + Math.cos(ang) * L, hy + Math.sin(ang) * L], ang: ang, rot: 0.11 * e };
+  }
+  BB.swingAt = swingAt;
   function batterImg(g, pose) {
     var IM = BB.BATTER_IMG || {}, st = IM.stance, nb = IM.nobat;
     if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
     if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
-    var rot = pose === 'follow' ? 0.1 : (pose === 'swing' ? 0.06 : 0.03);
-    g.save(); g.rotate(rot);
-    var tip = pose === 'swing' ? [182, 199] : (pose === 'follow' ? [52, 150] : [170, 190]);
-    if (pose === 'follow') { batI(g, [112, 186], tip); g.drawImage(nb, -49, -182, 96, 190); }
-    else { batI(g, [112, 190], tip); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], tip); }
+    var t = typeof pose === 'object' ? pose.t : (pose === 'swing' ? BB.SWING_CONTACT : (pose === 'follow' ? 1 : 0));
+    if (pose === 'bunt') { g.save(); g.rotate(0.03); batI(g, [112, 190], [170, 190]); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], [170, 190]); g.restore(); return true; }
+    var S = swingAt(t);
+    g.save(); g.rotate(S.rot);
+    // 残像（直前のバットの位置をうすく）
+    if (typeof pose === 'object' && t > 0.04 && t < 1) {
+      for (var k = 3; k >= 1; k--) {
+        var P0 = swingAt(t - k * 0.07); var a = I(P0.h[0], P0.h[1]), b = I(P0.tip[0], P0.tip[1]);
+        g.save(); g.globalAlpha = 0.16 * (4 - k); g.lineCap = 'round'; g.strokeStyle = '#fff6dc'; g.lineWidth = 6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore();
+      }
+    }
+    var front = Math.sin(S.ang) > 0.15; // 先が下（捕手側）を向くときは体の手前
+    if (!front) batI(g, S.h, S.tip);
+    g.drawImage(nb, -49, -182, 96, 190);
+    if (front) batI(g, S.h, S.tip);
+    // 手袋をバットの上に重ねる
+    var hh = I(S.h[0], S.h[1]); ell(g, hh[0], hh[1], 3.6, 3.3, BB.TEAM_PAL.us.acc, 1.3);
     g.restore();
     return true;
   }
   function batter(g, P, pose, flip) {
     if (P === BB.TEAM_PAL.us && batterImg(g, pose)) return;
+    if (typeof pose === 'object') pose = pose.t < 0.45 ? 'stance' : (pose.t < 0.8 ? 'swing' : 'follow');
     var G = BB.BATTER_GEOM[pose] || BB.BATTER_GEOM.stance;
     var turn = pose === 'swing' ? 3 : (pose === 'follow' ? 5 : 0); // 振ると腰と肩が投手側へ回る
     // --- 前足（投手側・奥）---

@@ -157,13 +157,15 @@
     line3(ctx, c, [0, 0, 0], [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
     line3(ctx, c, [0, 0, 0], [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
     // バッターボックス
-    [[-14.5, -4.4], [4.4, 14.5]].forEach(function (b) {
-      var y0 = -6.8, y1 = 6;
+    // バッターボックス：幅122cm×長さ183cm、本塁の端から15cm（選手の身長175cmに対する比率）
+    [[-7.25, -1.68], [1.68, 7.25]].forEach(function (b) {
+      var y0 = -4.2, y1 = 4.2;
       [[[b[0], y0, 0], [b[1], y0, 0]], [[b[1], y0, 0], [b[1], y1, 0]], [[b[1], y1, 0], [b[0], y1, 0]], [[b[0], y1, 0], [b[0], y0, 0]]].forEach(function (sg) { line3(ctx, c, sg[0], sg[1], LINE, 3); });
     });
     // ホームベース・塁
-    fillPoly(ctx, c, [[-2.7, 1.7, 0], [2.7, 1.7, 0], [2.7, -1.1, 0], [0, -3.7, 0], [-2.7, -1.1, 0]], '#8f9ba8');
-    fillPoly(ctx, c, [[-2.5, 2.0, 0], [2.5, 2.0, 0], [2.5, -0.8, 0], [0, -3.3, 0], [-2.5, -0.8, 0]], LINE);
+    // ホームベース：幅43.2cm（身長の約0.25倍）
+    fillPoly(ctx, c, [[-1.06, 1.06, 0], [1.06, 1.06, 0], [1.06, 0.05, 0], [0, -1.06, 0], [-1.06, 0.05, 0]], '#8f9ba8');
+    fillPoly(ctx, c, [[-0.99, 0.99, 0], [0.99, 0.99, 0], [0.99, 0, 0], [0, -0.99, 0], [-0.99, 0, 0]], LINE);
     [[63.6, 63.6], [0, 127.3], [-63.6, 63.6]].forEach(function (b) {
       fillPoly(ctx, c, [[b[0], b[1] - 1.7, 0], [b[0] + 1.7, b[1], 0], [b[0], b[1] + 1.7, 0], [b[0] - 1.7, b[1], 0]], LINE);
     });
@@ -271,7 +273,7 @@
     var pose = this.batPose;
     // 振った直後の残像（バットの通り道）
     var since = performance.now() - (this.swingAt || -1e9);
-    if (since < 280 && (pose === 'swing' || pose === 'follow')) {
+    if (false) {
       var a = 1 - since / 280;
       var hx = base[0] + sx * 17 * sc, hy = base[1] - 104 * sc, R0 = 66 * sc, R1 = 22 * sc;
       var angS = -2.25, angF = pose === 'swing' ? 0.25 : 3.6;
@@ -282,6 +284,7 @@
       ctx.strokeStyle = 'rgba(255,244,210,' + (0.95 * a).toFixed(2) + ')'; ctx.lineWidth = 3 * sc; ctx.beginPath(); ctx.arc(0, 0, R0 - 2, angS + 0.25, angF - 0.1, false); ctx.stroke();
       ctx.restore();
     }
+    if (pose === 'swing') pose = { t: Math.min(1, (performance.now() - (this.swingAt || 0)) / SWING_MS) };
     BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1], sc, lefty);
   };
 
@@ -303,7 +306,7 @@
   // 到達点：本塁の真上、打者の肩の高さ（本家の比率）。ゾーンの大きさは打者の大きさに比例
   // 打者の立ち位置：いただいたイラストの比率（本塁から横に画面幅の約2割、足元は本塁よりわずかに上）
   V.batterBase = function (c, lefty) {
-    var BX = BB.BAT_X || 6.5, BY = BB.BAT_Y || 0; var b = proj(c || this.camera(), [lefty ? BX : -BX, BY, 0]); if (!b) return null;
+    var BX = BB.BAT_X || 4.6, BY = BB.BAT_Y || -0.4; var b = proj(c || this.camera(), [lefty ? BX : -BX, BY, 0]); if (!b) return null;
     return [b[0], b[1], b[2]];
   };
   V.arrival = function () {
@@ -347,9 +350,10 @@
   };
   // スイング：一瞬で振り抜き、フォロースルーを保つ
   // スイング：野球部物語のように一瞬で振り抜き、残像を残してフォロースルーで止まる
+  var SWING_MS = 300; // 本家より少しゆっくり、軌道が見えるように
   V.swing = function () {
     var self = this; this.batPose = 'swing'; this.swingAt = performance.now();
-    setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, 130);
+    setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, SWING_MS);
   };
   V.bunt = function (on) { this.batPose = on ? 'bunt' : 'stance'; };
 

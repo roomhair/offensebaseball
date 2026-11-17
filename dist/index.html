@@ -3641,9 +3641,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
       var el1 = el0 - HOLD, kr = Math.min(1, el1 / dur);
       // 水平方向：はじかれた直後が速く、空気抵抗で少しずつ遅くなる。高さ：時間に対して放物線
-      var k = 1 - Math.pow(1 - kr, 1.2 + 0.6 * q);
+      // フライ・ホームランは高く打ち上がるので、水平方向はほぼ一定の速さ（最初に前へ急いで進まない）。
+      // ゴロ・ライナーは打球が速く、はじかれた直後がいちばん速い
+      var air = kind === 'fly' || kind === 'pop';
+      var k = air ? 1 - Math.pow(1 - kr, 1.12) : 1 - Math.pow(1 - kr, 1.2 + 0.6 * q);
       var x = to[0] * k, y = to[1] * k;
-      var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kr * (1 - kr);
+      // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
+      var kz = air ? Math.pow(kr, 0.82) : kr;
+      var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
       var nb = { x: x, y: y, z: z, front: false };
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
       if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }

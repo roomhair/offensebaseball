@@ -2951,88 +2951,59 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // 振り終わりの体（本家の分析：体が投手側へ回りきり、背中が捕手側を向く。脚は伸び、
   //  前足の膝がまっすぐ、後ろ足はかかとが上がってつま先立ち。腕は左肩の上に巻きつき、
   //  バットは頭の後ろで横向き（捕手から見て左向き）に寝る）
-  function backBody(g, P, k) {
+  // 振り終わりの姿（本家の全コマ分析：構えの次のコマでいきなりこの姿になり、以後まったく動かない）
+  //  ・立ち上がって構えより頭が少し高く、本塁側へ寄る　・背中が完全に捕手側を向く
+  //  ・脚はまっすぐで両足は近い　・手は頭の左、頭と同じ高さ　・バットは頭の後ろを通って左上へ長く（約25°）
+  var FX = 14, FY = -6; // 構えに対する体の移動（本塁側へ・上へ）
+  function F(x, y) { return [x + FX, y + FY]; }
+  function blobF(g, pts, fill, ol) { blob(g, pts.map(function (p) { return F(p[0], p[1]); }), fill, ol); }
+  function backBody(g, P) {
     var U = P.uni, UD = P.uniD;
-    // 後ろ足（捕手側から見て左）：膝を内側へ折り、かかとを上げてつま先で回る
-    blob(g, [[78, 234], [92, 234], [96, 248], [100, 262], [97, 270], [90, 268], [84, 256], [77, 244]], P.pantsD);
-    blob(g, [[90, 262], [99, 263], [102, 282], [96, 285], [91, 280]], P.sock);
-    blob(g, [[92, 280], [103, 279], [107, 289], [101, 293], [91, 291]], SHOE);
-    // 前足（右）：やや外へ開いて伸び、体重を受け止める
-    blob(g, [[95, 234], [110, 233], [114, 250], [117, 270], [108, 272], [103, 252], [97, 244]], P.pants);
-    blob(g, [[108, 266], [117, 266], [119, 289], [110, 290]], P.sock);
-    blob(g, [[106, 288], [121, 288], [126, 296], [107, 299], [104, 294]], SHOE);
-    // 腰（だぼっとしたズボン）・ベルト
-    blob(g, [[77, 218], [112, 218], [114, 230], [111, 239], [93, 241], [78, 239], [75, 229]], P.pants);
-    blob(g, [[77, 220], [84, 220], [82, 238], [78, 238], [75, 229]], P.pantsD, 0);
-    blob(g, [[77, 218], [112, 218], [114, 230], [111, 239], [93, 241], [78, 239], [75, 229]], null);
-    shape(g, [I(76.5, 217), I(112.5, 217), I(112.5, 221.5), I(76.5, 221.5)], P.belt, 1.2);
-    // 背中：投手側（右）へ少しひねり、肩は丸く、腰に向かって細く
+    // 脚：まっすぐ、両足を近づけて立つ（足元は動かさない）
+    blob(g, [[86, 232], [99, 232], [100, 262], [98, 284], [89, 285], [87, 262]], P.pantsD);
+    blob(g, [[90, 272], [99, 272], [99, 292], [90, 292]], P.sock);
+    blob(g, [[86, 290], [101, 290], [104, 298], [85, 299]], SHOE);
+    blob(g, [[100, 232], [114, 232], [114, 262], [113, 284], [104, 285], [102, 262]], P.pants);
+    blob(g, [[104, 272], [113, 272], [114, 292], [105, 292]], P.sock);
+    blob(g, [[102, 290], [118, 290], [122, 298], [101, 299]], SHOE);
+    // 腰・ベルト
+    blob(g, [[84, 214], [116, 214], [118, 226], [115, 236], [100, 238], [86, 236], [83, 226]], P.pants);
+    blob(g, [[84, 216], [91, 216], [89, 234], [85, 234], [83, 226]], P.pantsD, 0);
+    blob(g, [[84, 214], [116, 214], [118, 226], [115, 236], [100, 238], [86, 236], [83, 226]], null);
+    shape(g, [I(83.5, 213), I(116.5, 213), I(116.5, 217.5), I(83.5, 217.5)], P.belt, 1.2);
+    // 背中
     var T = [[80, 181], [93, 177], [108, 181], [114, 190], [112, 205], [110, 218], [80, 218], [77, 204], [75, 190]];
-    blob(g, T, U);
-    blob(g, [[80, 182], [87, 180], [85, 200], [84, 217], [80, 217], [77, 204], [75, 190]], UD, 0);
-    blob(g, [[100, 182], [108, 182], [113, 191], [111, 206], [108, 214], [104, 200]], 'rgba(255,255,255,.35)', 0);
-    blob(g, T, null);
-    // 背番号（小さめ）
-    var n = I(96, 207); g.save(); g.translate(n[0], n[1]); g.fillStyle = P.main; g.font = 'bold 13px "Archivo", sans-serif'; g.textAlign = 'center'; g.fillText('7', 0, 0); g.restore();
-    // 首・後頭部（ヘルメットの背面、ひさしは投手側）
-    blob(g, [[90, 172], [101, 171], [102, 181], [89, 181]], P.skinD, 1.4);
-    var hc = I(96, 162); ell(g, hc[0], hc[1], 11.5, 11, P.main);
-    g.save(); g.beginPath(); g.ellipse(hc[0], hc[1], 11.5, 11, 0, 0, Math.PI * 2); g.clip();
+    blobF(g, T, U);
+    blobF(g, [[80, 182], [87, 180], [85, 200], [84, 217], [80, 217], [77, 204], [75, 190]], UD, 0);
+    blobF(g, [[100, 182], [108, 182], [113, 191], [111, 206], [108, 214], [104, 200]], 'rgba(255,255,255,.35)', 0);
+    blobF(g, T, null);
+    var n = I(96 + FX, 207 + FY); g.save(); g.translate(n[0], n[1]); g.fillStyle = P.main; g.font = 'bold 13px "Archivo", sans-serif'; g.textAlign = 'center'; g.fillText('7', 0, 0); g.restore();
+    // 首・後頭部
+    blobF(g, [[90, 172], [101, 171], [102, 181], [89, 181]], P.skinD, 1.4);
+    var hc = I(96 + FX, 160 + FY); ell(g, hc[0], hc[1], 13, 12.5, P.main);
+    g.save(); g.beginPath(); g.ellipse(hc[0], hc[1], 13, 12.5, 0, 0, Math.PI * 2); g.clip();
     g.fillStyle = P.mainD; g.beginPath(); g.ellipse(hc[0] - 6, hc[1] + 6, 12, 9, 0, 0, Math.PI * 2); g.fill(); g.restore();
-    blob(g, [[104, 162], [111, 160], [113, 167], [106, 169]], P.mainD); // 耳あて（投手側）
+    blobF(g, [[104, 162], [111, 160], [113, 167], [106, 169]], P.mainD);
     g.beginPath(); g.ellipse(hc[0] - 3, hc[1] - 5.5, 4.4, 2.1, -0.5, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,.75)'; g.fill();
-    ell(g, hc[0], hc[1], 11.5, 11, 'rgba(0,0,0,0)');
+    ell(g, hc[0], hc[1], 13, 12.5, 'rgba(0,0,0,0)');
   }
-  // 両腕：肩から左肩の上の手へ（振り終わり）
-  function backArms(g, P, h) {
-    var mid = [(112 + h[0]) / 2 + 4, Math.min(186, h[1]) - 4];
-    armI(g, [[109, 186], mid, [h[0] + 3, h[1] + 2]], 5.2, P.sleeve);
-    armI(g, [[80, 186], [h[0] < 90 ? 74 : 86, (186 + h[1]) / 2 + 3], [h[0] + 1, h[1] + 4]], 5.6, P.sleeve);
-    var hh = I(h[0], h[1]);
-    ell(g, hh[0] + 2, hh[1] + 1, 3.6, 3.3, P.acc, 1.3); ell(g, hh[0] - 1, hh[1] - 1, 3.8, 3.4, P.acc, 1.3);
-  }
-  // スイング：体全体で振る。本家の分析に合わせた4段階
-  //  0〜0.35 踏み込み：前足を踏み出し、腰が沈み、上体が少し捕手側へひねられる（バットはまだ立ったまま後ろへ）
-  //  0.35〜0.6 回転：腰→肩の順に投手側へ回り、バットが寝て体の前を横切る（ミート）
-  //  0.6〜1 振り抜き：背中が捕手側を向き、脚が伸び、バットは左肩の上で横向きに
   function batterImg(g, pose) {
     var IM = BB.BATTER_IMG || {}, st = IM.stance, nb = IM.nobat;
     if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
     if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
     if (pose === 'bunt') { g.save(); g.rotate(0.03); batI(g, [112, 190], [170, 190]); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], [170, 190]); g.restore(); return true; }
-    var t = typeof pose === 'object' ? pose.t : (pose === 'swing' ? 0.5 : 1);
-    var P = BB.TEAM_PAL.us;
-    function ease(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
-    if (t < 0.48) {
-      // 踏み込み〜回転の始まり：イラストの体をひねる（横に縮めて回転して見せ、沈み込む）
-      var a = ease(t / 0.48);
-      var sq = 1 - 0.16 * Math.max(0, (t - 0.25) / 0.23); // 回り始めると横幅が少し細く見える
-      var sink = 4 * Math.sin(a * Math.PI);
-      var hands = [112 - 2 * a, 190 + 16 * a]; // 手は肩口から胸の前（低め）へ
-      var ang = -2.31 - a * 1.9;               // バットは後ろへ倒れて寝ていく
-      var L = 74 - 26 * Math.max(0, Math.sin(-ang)) * a;
-      var tip = [hands[0] + Math.cos(ang) * L, hands[1] + Math.sin(ang) * L];
-      g.save(); g.translate(0, sink); g.translate(4 * a, 0); g.rotate(0.07 * a); g.scale(sq, 1);
-      batI(g, hands, tip);
-      g.drawImage(nb, -49, -182, 96, 190);
-      var hh = I(hands[0], hands[1]); ell(g, hh[0], hh[1], 3.6, 3.3, P.acc, 1.3);
-      g.restore();
-      return true;
-    }
-    // ミート〜振り抜き：背中側の体（回りきった姿）
-    var b = ease((t - 0.48) / 0.52);
-    var hx = 118 - 40 * b, hy = 196 - 20 * b;           // 手：体の前（投手側）→ 左肩の上
-    var ang2 = Math.PI * (0.02 + 1.0 * b);               // バット：投手側へ水平 → 頭の後ろで左向き
-    var L2 = 78 - 30 * Math.sin(Math.min(Math.PI, ang2)) ; // 捕手側を通る間は奥行きで短く
-    var tip2 = [hx + Math.cos(ang2) * L2, hy - Math.sin(ang2) * L2 * 0.35];
-    g.save(); g.translate(0, 3 * (1 - b));
-    var behind = b > 0.35;
-    if (behind) batI(g, [hx, hy], tip2);
-    backBody(g, P, b);
-    if (!behind) batI(g, [hx, hy], tip2);
-    backArms(g, P, [hx, hy]);
+    // 振った瞬間から振り終わりの姿（本家と同じく途中のコマはなし）
+    var P = BB.TEAM_PAL.us, hands = [68, 160], tip = [-12, 123];
+    var cx = I(102, 0)[0];
+    g.save(); g.translate(cx, 0); g.scale(1.14, 1.02); g.translate(-cx, 0);
+    batI(g, hands, tip);              // バットは頭の後ろ
+    backBody(g, P);
+    // 腕：両肩から頭の左の手へ
+    armI(g, [F(109, 186), F(96, 170), [hands[0] + 3, hands[1] + 2]], 6, P.sleeve);
+    armI(g, [F(80, 186), F(70, 176), [hands[0] + 1, hands[1] + 4]], 6.4, P.sleeve);
+    var hh = I(hands[0], hands[1]);
+    ell(g, hh[0] + 2, hh[1] + 1, 3.6, 3.3, P.acc, 1.3); ell(g, hh[0] - 1, hh[1] - 1, 3.8, 3.4, P.acc, 1.3);
     g.restore();
-    // 残像（振り抜く途中だけ）
     return true;
   }
   function batter(g, P, pose, flip) {
@@ -3559,7 +3530,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // スイング：一瞬で振り抜き、フォロースルーを保つ
   // スイング：野球部物語のように一瞬で振り抜き、残像を残してフォロースルーで止まる
-  var SWING_MS = 300; // 本家より少しゆっくり、軌道が見えるように
+  var SWING_MS = 60; // 本家：構えの次のコマで振り終わりの姿になる
   V.swing = function () {
     var self = this; this.batPose = 'swing'; this.swingAt = performance.now();
     setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, SWING_MS);

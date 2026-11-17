@@ -371,7 +371,7 @@
   };
   // スイング：一瞬で振り抜き、フォロースルーを保つ
   // スイング：野球部物語のように一瞬で振り抜き、残像を残してフォロースルーで止まる
-  var SWING_MS = 300; // 本家より少しゆっくり、軌道が見えるように
+  var SWING_MS = 60; // 本家：構えの次のコマで振り終わりの姿になる
   V.swing = function () {
     var self = this; this.batPose = 'swing'; this.swingAt = performance.now();
     setTimeout(function () { if (self.batPose === 'swing') self.batPose = 'follow'; }, SWING_MS);

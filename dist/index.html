@@ -3465,9 +3465,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     this.runners = [];
     this.running = true;
     var self = this;
-    function loop() { if (!self.running) return; self.draw(); requestAnimationFrame(loop); }
+    // 本家のコマ数に合わせて、画面は約0.1秒ごと（毎秒10コマ）に描き替える。
+    // 動きの計算はすべて経過時間で行うので、コマが少なくても速さやタイミングは変わらない（入力の判定も時刻で行う）
+    var nextAt = 0;
+    function loop(t) { if (!self.running) return; if (t >= nextAt) { self.draw(); nextAt = (nextAt && t - nextAt < BB.FRAME_MS) ? nextAt + BB.FRAME_MS : t + BB.FRAME_MS; } requestAnimationFrame(loop); }
     requestAnimationFrame(loop);
   };
+  BB.FRAME_MS = 100; // 試合画面の1コマの長さ（ms）。本家の画面を計測すると6〜8フレーム（60fps）ごとに更新されていた
   var V = BB.View3D.prototype;
   // 画質（描画の解像度）。低はキャンバスを半分の解像度で描き、拡大時にぼかさずドット感を出す
   V.resize = function () {

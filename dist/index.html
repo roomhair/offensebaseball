@@ -1318,7 +1318,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
-    var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
+    // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
+    var pFoul = perfect ? 0 : 0.52 + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
     if (chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull };
     return { r: 'inplay', weak: dist > 1.08 || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
   };

@@ -166,9 +166,21 @@
   }
   BB.fairPoint = fairPoint;
   // ファウル地域：線の外側（本塁の後ろも含む）
-  function foulPoint(dMin, dMax) {
-    var sgn = chance(0.5) ? -1 : 1, th = (52 + rnd() * 58) * Math.PI / 180, d = dMin + rnd() * (dMax - dMin);
+  // sgn：-1=三塁側、+1=一塁側（省略時はどちらか）。th：本塁から見た角度（0=センター方向、45=ファウルライン、90=真横、180=真後ろ）
+  function foulPoint(dMin, dMax, sgn, thMin, thMax) {
+    sgn = sgn || (chance(0.5) ? -1 : 1);
+    var th = ((thMin != null ? thMin : 52) + rnd() * ((thMax != null ? thMax : 110) - (thMin != null ? thMin : 52))) * Math.PI / 180, d = dMin + rnd() * (dMax - dMin);
     return [sgn * Math.sin(th) * d, Math.cos(th) * d];
+  }
+  // 打ったファウルの行き先：早すぎ（引っ張り）は引っ張り側、遅すぎ（流し）は流し側のファウルゾーンへ切れていく。
+  //   タイミングが合っていて当たりそこね（ボールの上下をこする）は後ろへのファウル（バックネット方向）
+  function battedFoul(b, pull) {
+    var pullSide = b.bats === '左' ? 1 : -1; // 右打者の引っ張り＝三塁側
+    if (pull == null) pull = (rnd() * 2 - 1);
+    if (Math.abs(pull) < 0.25 && chance(0.6)) return { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true }; // 真上〜後ろ（バックネット）へ
+    var side = pull >= 0 ? pullSide : -pullSide, a = Math.min(1, Math.abs(pull));
+    // 大きくずれるほどファウルラインから大きく切れる。引っ張りは強く遠く、流しは弱く近い
+    return { to: foulPoint(pull >= 0 ? 110 : 70, pull >= 0 ? 220 : 160, side, 48 + 25 * a, 60 + 40 * a), arc: pull >= 0 ? 0.6 : 0.9, kind: 'foul' };
   }
   BB.foulPoint = foulPoint;
   function gapPoint(pos, deep, shallow) {
@@ -679,7 +691,7 @@
       }
       // 2ストライク未満のファウルはストライク。2ストライク後はカウントそのまま
       if (m.strikes < 2) m.strikes++;
-      return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: { to: foulPoint(60, 210), arc: 0.8, kind: 'foul' } };
+      return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: battedFoul(b, r.pull) };
     }
     // インプレー
     return applyPA(m, inPlay(m, b, r.weak, r.perfect, r.pull));
@@ -904,7 +916,7 @@
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * 0.003 - (pq - 50) * 0.002, 0.04, 0.99);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     var pFoul = (perfect ? 0.25 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
-    if (chance(pFoul)) return { r: 'foul' };
+    if (chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull };
     return { r: 'inplay', weak: dist > 1.08 || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
@@ -912,7 +924,7 @@
   BB.takeOutcome = function (pitch) {
     if (pitch.inZone) return { r: 'called' };
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
-    if (dist > 1.6 && chance(0.12)) return { r: 'hbp' };
+    if (pitch.hbp) return { r: 'hbp' }; // 打者の体に当たる球（内角）だけが死球
     return { r: 'ball' };
   };
   // 打球の強さ（画面上の打球の速さに使う）：芯で捉えると強く、打ち損じは弱い。パワーでも少し変わる。ヒットは強め

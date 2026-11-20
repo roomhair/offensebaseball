@@ -362,7 +362,7 @@
       var bz = b.z; // 高さは縮めずにそのまま（カメラが上を向いて追う）
       if (sh) { ctx.fillStyle = 'rgba(14,26,6,.78)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], Math.max(2.6, 0.6 * sh[2]), Math.max(1.5, 0.32 * sh[2]), 0, 0, Math.PI * 2); ctx.fill(); }
       var p = proj(c, [b.x, b.y, bz]);
-      if (p) { var br = Math.max(2.8, 0.55 * p[2]); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0], p[1], br, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1d2433'; ctx.lineWidth = 1.2; ctx.stroke(); }
+      if (p) { var br = Math.min(9, Math.max(2.8, 0.55 * p[2])); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0], p[1], br, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1d2433'; ctx.lineWidth = 1.2; ctx.stroke(); }
     }
     var ballDepth = b ? (b.sx != null ? 30 : toCam(c, [b.x, b.y, b.z])[2]) : -1;
     var ballDrawn = false;
@@ -474,6 +474,11 @@
       var mv = pitch.mv || { dx: 0, dy: 0, start: 1, pow: 1 };
       var ax0 = pitch.ax != null ? pitch.ax : pitch.zx, ay0 = pitch.ay != null ? pitch.ay : pitch.zy;
       var A = self.arrival(), ARR = [A.x, A.y], PZW = A.zw, PZH = A.zh;
+      // 死球：打者の腰〜太もものあたりに当たる位置へ向かい、当たったところで止まる（右打者は左、左打者は右）
+      if (pitch.hbp) {
+        var cb = self.camera(), bb2 = self.batterBase(cb, self.batHand === '左'), sc2 = self.batterScale(cb);
+        if (bb2) { ax0 = (bb2[0] - ARR[0]) / PZW - mv.dx; ay0 = (ARR[1] - (bb2[1] - (70 + 40 * Math.random()) * sc2)) / PZH - mv.dy; }
+      }
       // 画面上のホームベースの幅（ボールの大きさ・影の距離の基準）
       var cc = self.camera(), pa = proj(cc, [-PH, PH, 0]), pb = proj(cc, [PH, PH, 0]), PW = pa && pb ? pb[0] - pa[0] : 45;
       var t0 = performance.now(), tArr = t0 + pitch.dur;
@@ -482,6 +487,7 @@
       // バットに当たったら（hitNow）その瞬間に投球を打ち切り、ボールはその場所から打球として飛び出す
       return tween(pitch.dur + 200, function () {
         var t = (performance.now() - t0) / pitch.dur;
+        if (pitch.hbp && t > 1) t = 1; // 体に当たったボールは抜けていかない
         if (t > 1.3) { self.ball = null; return; }
         var g = t <= mv.start ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow);
         var gx = mv.curve === 'slider' ? Math.pow(Math.min(1.2, t), 3) - 0.29 * Math.sin(Math.PI * Math.min(1, t)) : g;
@@ -518,15 +524,20 @@
     if (kind === 'foul' || kind === 'bunt') {
       self.releaseSwing();
       // ファウル・バントは打席カメラのまま
-      var d0 = (kind === 'foul' ? 650 : 450) * mul;
+      // ファウル：切れていく方向へ、後ろへのファウルは高く上がって短く（距離に応じた時間）
+      //   画面の手前（打席のすぐ横）を一瞬で横切らないよう、打ち上がりながら斜め上へ抜けていく
+      //   一定の速さで切れていき、画面の外へ出たところで終わる
+      var d0 = (kind === 'foul' ? (ball.back ? 1400 : 2000) : 450) * mul, gone = false;
       var hp = this.lastPitchPt || null, tf0 = performance.now();
       return tween(d0, function (k) {
-        var h = kind === 'foul' ? 40 * 4 * k * (1 - k) : Math.abs(Math.sin(k * 9)) * 1.5 * (1 - k);
-        var nb = { x: to[0] * k, y: to[1] * k, z: 3 * (1 - k) + h, front: false };
+        var kk = k;
+        var h = kind === 'foul' ? (ball.back ? 90 : 10 + dist * 0.05 * (ball.arc || 0.8)) * 4 * k * (1 - k) : Math.abs(Math.sin(k * 9)) * 1.5 * (1 - k);
+        var nb = { x: to[0] * kk, y: to[1] * kk, z: 3 * (1 - k) + h, front: false };
         var el = performance.now() - tf0;
         if (hp && el < 120) { var c0 = self.camera(), pp = proj(c0, [nb.x, nb.y, nb.z]), ps = proj(c0, [nb.x, nb.y, 0]), p0 = proj(c0, [0, 0, 3]); if (pp && ps && p0) { var q = 1 - el / 120; q *= q; nb.sx = pp[0] + (hp.sx - p0[0]) * q; nb.sy = pp[1] + (hp.sy - p0[1]) * q; nb.sr = Math.max(2.8, hp.sr * q + 0.55 * pp[2] * (1 - q)); nb.shy = ps[1]; } }
         self.ball = nb;
-      }).then(function () { self.ball = null; self.lastPitchPt = null; });
+        if (kind === 'foul' && k > 0.04) { var pq = proj(self.camera(), [nb.x, nb.y, nb.z]); if (!pq || pq[0] < -30 || pq[0] > W + 30 || pq[1] < -30 || pq[1] > H + 30) gone = true; }
+      }, function () { return gone; }).then(function () { self.ball = null; self.lastPitchPt = null; });
     }
     // 本家のコマ割り：当たった瞬間はボールが打点に約2コマ（0.07秒）残る → 打球が飛び出す。
     //   約0.43秒はカメラが打席のまま動かず、打球は画面の上へ抜けて影がグラウンドを進む →

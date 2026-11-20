@@ -129,7 +129,14 @@
     var slow = { 'ストレート': 1, 'スライダー': 1.55, 'カーブ': 1.8, 'チェンジアップ': 1.45, 'フォーク': 1.15, 'シュート': 1.1 }[t] || 1.3;
     var dur = Math.round(clamp(base * slow * (t === 'ストレート' ? pit.v / kmh : 1), 330, 1250) * BB.PITCH_SLOW);
     var ease = 1.08; // 画面上の進み方（本家の計測：ほぼ等速）
+    // 死球：打者の側（内角）へ大きく外れた球だけ。右打者は三塁側（画面の左＝zxがマイナス）、左打者は一塁側に立つ
+    var bt = BB.currentBatter ? BB.currentBatter(m) : null;
+    var inSide = bt && bt.bats === '左' ? 1 : -1;
+    if (bt && bt.bats === '両') inSide = hand === 'L' ? -1 : 1; // 両打ちは投手と反対の打席
+    var hbp = zx * inSide > 1.55 && chance(0.08);
+    if (hbp) { zx = inSide * 2.6; zy = -0.2 + rnd() * 0.9; }
     return {
+      hbp: hbp, inSide: inSide,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
       inZone: Math.abs(zx) <= 1 + BB.BALL_R_X && Math.abs(zy) <= 1 + BB.BALL_R_Y,

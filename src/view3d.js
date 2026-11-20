@@ -199,7 +199,8 @@
   }
 
   // ---------- ビュー ----------
-  var BAT_POS = [0, -14, 29], BAT_TGT = [0, 50, -22], BAT_F = 300;
+  // 本塁からの距離・画角を変えずに、見下ろす角度だけを約6度深くした位置（ホームベース・打者の大きさは同じ）
+  var BAT_POS = [0, -10.89, 30.3], BAT_TGT = [0, 50.35, -23.97], BAT_F = 300;
   // ---------- カメラワークの設定（ここでまとめて調整） ----------
   // カメラは打席の位置（BAT_POS）から動かさず、ズームもしない。向き（上下・左右）だけを変えて打球を追う（本家と同じ）。
   // 動かし方：目標の向きに対して「ばね」で近づき、角速度と角加速度に上限を設けて、急発進・急停止・急な切り返しをしない。
@@ -214,7 +215,7 @@
     retFast: { vMax: 1.1, aMax: 3.0 },// 次の投球が始まるまでに戻りきっていないとき
     ground: { start: 430, yawMax: 0.16, pitMax: 0, deadY: 0.30, deadP: 9, vMax: 0.35, aMax: 1.2, lead: 0.25 },   // ゴロ：左右に少しだけ
     line:   { start: 430, yawMax: 0.32, pitMax: 0.22, deadY: 0.26, deadP: 0.30, vMax: 0.55, aMax: 1.8, lead: 0.2 },
-    fly:    { start: 430, yawMax: 0.40, pitMax: 0.50, deadY: 0.24, deadP: 0.26, vMax: 0.65, aMax: 2.0, lead: 0.2 },  // 外野フライ：本家のように上を向きながら打球の方向へ
+    fly:    { start: 430, yawMax: 0.40, pitMax: 0.62, deadY: 0.24, deadP: 0.26, vMax: 0.65, aMax: 2.0, lead: 0.2 },  // 外野フライ：本家のように上を向きながら打球の方向へ
     pop:    { start: 430, yawMax: 0.12, pitMax: 0.30, deadY: 0.30, deadP: 0.26, vMax: 0.5, aMax: 1.6, lead: 0.2 },
     foul:   null, bunt: null          // ファウル・バントはカメラを動かさない
   };
@@ -329,12 +330,12 @@
         return;
       }
       var sh = proj(c, [b.x, b.y, 0]);
-      var bz = visZ(c, b.x, b.y, b.z);
+      var bz = b.z; // 高さは縮めずにそのまま（カメラが上を向いて追う）
       if (sh) { ctx.fillStyle = 'rgba(14,26,6,.78)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], Math.max(2.6, 0.6 * sh[2]), Math.max(1.5, 0.32 * sh[2]), 0, 0, Math.PI * 2); ctx.fill(); }
       var p = proj(c, [b.x, b.y, bz]);
       if (p) { var br = Math.max(2.8, 0.55 * p[2]); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0], p[1], br, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1d2433'; ctx.lineWidth = 1.2; ctx.stroke(); }
     }
-    var ballDepth = b ? (b.sx != null ? 30 : toCam(c, [b.x, b.y, visZ(c, b.x, b.y, b.z)])[2]) : -1;
+    var ballDepth = b ? (b.sx != null ? 30 : toCam(c, [b.x, b.y, b.z])[2]) : -1;
     var ballDrawn = false;
     items.forEach(function (it) {
       if (b && !ballDrawn && ballDepth > it.v[2]) { drawBall(); ballDrawn = true; }
@@ -511,7 +512,7 @@
     if (hr) dur = Math.max(dur, 3400);
     dur = Math.max(650, dur) * mul;
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
-    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) + Math.max(0, dist - 170) * 0.38 : (kind === 'pop' ? 110 : 20 + dist * 0.13 + 15 * (1 - q)) * (hr ? 1.3 : 1));
+    var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) + Math.max(0, dist - 170) * 0.38 : (kind === 'pop' ? 110 : 25 + dist * 0.30 + 10 * (1 - q)) * (hr ? 1.15 : 1));
     var f = fielderPos && this.fielders[fielderPos];
     if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
@@ -530,10 +531,10 @@
         // フライ・ホームランは高く打ち上がるので、水平方向はほぼ一定の速さ（最初に前へ急いで進まない）。
         // ゴロ・ライナーは打球が速く、はじかれた直後がいちばん速い
         var air = kind === 'fly' || kind === 'pop';
-        var k = air ? 1 - Math.pow(1 - kr, 1.12) : 1 - Math.pow(1 - kr, 1.2 + 0.6 * q);
+        var k = air ? 1 - Math.pow(1 - kr, 1.08) : 1 - Math.pow(1 - kr, 1.2 + 0.6 * q); // フライは水平方向ほぼ等速（きれいな放物線）
         var x = to[0] * k, y = to[1] * k;
         // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
-        var kz = air ? Math.pow(kr, 0.82) : kr;
+        var kz = air ? Math.pow(kr, 0.9) : kr; // 頂点はわずかに手前（空気抵抗）、落下点は影の位置にぴったり
         var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
         var rk = ROLL ? Math.max(0, Math.min(1, (el1 - dur) / ROLL)) : 0;
         if (rk > 0) { // 落ちたあと：弾んで転がり、だんだん止まる

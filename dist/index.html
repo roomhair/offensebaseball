@@ -3452,6 +3452,20 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     pop:    { start: 430, yawMax: 0.12, pitMax: 0.30, deadY: 0.30, deadP: 0.26, vMax: 0.5, aMax: 1.6, lead: 0.2 },
     foul:   null, bunt: null          // ファウル・バントはカメラを動かさない
   };
+  // 本家の外野フライ（右打者のレフトフライ）の映像を1/60秒ごとに計測したカメラの向き。
+  //   [打ってからの秒, 上向きの角度(度), 打球方向への振り(度)]。地平線とマウンドの画面上の位置から算出
+  //   0.43秒までは動かない → 約1.1秒で31度・1.6秒で45度まで一気に上を向き、打球方向へも振る →
+  //   2.0秒で上向き48度の頂点 → 打球が落ちてくるのに合わせてゆっくり下を向く（3.4秒で41度）。振りは31度で止まる
+  var FLY_SCRIPT = [[0, 0, 0], [0.43, 0, 0], [0.54, 5.8, 4.3], [0.97, 28.1, 16.4], [1.2, 34.3, 19.4], [1.44, 41.7, 23.6],
+    [1.74, 46.8, 27.6], [2.07, 48.2, 29.4], [2.4, 46.3, 30.2], [2.74, 43.8, 31.2], [3.07, 42.0, 31.6], [3.4, 40.8, 31.6], [9, 40.8, 31.6]];
+  var FLY_REF = { dur: 3.35, maxH: 97, yaw: 31 }; // 計測した打球：滞空約3.35秒、頂点の高さ、落下点の方向の大きさ（約31度）
+  function flyScript(t) {
+    var S = FLY_SCRIPT, i = 1;
+    while (i < S.length - 1 && S[i][0] < t) i++;
+    var a = S[i - 1], b = S[i], k = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])));
+    k = k * k * (3 - 2 * k);
+    return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  }
   // 選手の身長（全員同じ。遠近法だけで大きさが変わる）
   var PLAYER_FT = 8;
   BB.View3D = function (canvas) {
@@ -3516,6 +3530,15 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   V.updateCam = function (dt) {
     var w = this.cw; if (!w) return;
     var tY = YAW0, tP = PIT0, lim = null, f = w.follow;
+    if (f && f.script) {
+      // 外野への打球：本家の計測どおりの向きの変化（打球の高さ・方向・滞空時間に合わせて拡大縮小）
+      var sc = f.script, ts = (performance.now() - f.t0) / 1000;
+      var tt = ts <= 0.43 ? ts : 0.43 + (ts - 0.43) / sc.tk;
+      var pr = flyScript(tt);
+      var ny = YAW0 + pr[1] / 57.2958 * sc.ky, /* ky<0：左へ振る */ np = PIT0 + pr[0] / 57.2958 * sc.kp;
+      w.vy = dt > 0 ? (ny - w.yaw) / dt : 0; w.vp = dt > 0 ? (np - w.pit) / dt : 0;
+      w.yaw = ny; w.pit = np; this.applyCam(); return;
+    }
     if (f) {
       var el = performance.now() - f.t0;
       lim = f.cfg;
@@ -3785,7 +3808,18 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         return [x, y, z, rk, k];
     }
     // カメラ：打球の種類ごとの設定で、打球の少し先を狙ってなめらかに向きを変える
-    if (this.cw) { var cfg = CAMWORK[kind === 'bunt' || kind === 'foul' ? kind : (hr ? 'fly' : kind)]; this.cw.back = null; this.cw.follow = cfg ? { t0: t0, cfg: cfg, posAt: posAt } : null; }
+    if (this.cw) {
+      var cfg = CAMWORK[kind === 'bunt' || kind === 'foul' ? kind : (hr ? 'fly' : kind)]; this.cw.back = null; this.cw.follow = cfg ? { t0: t0, cfg: cfg, posAt: posAt } : null;
+      // 外野へのフライ・本塁打・外野の頭を越えるライナー：本家の計測したカメラの動きで
+      if (kind === 'fly' || hr || (kind === 'line' && maxH > 30)) {
+        var az = Math.atan2(to[0], to[1]) * 57.2958; // 落下点の方向（左がマイナス）
+        this.cw.follow.script = {
+          tk: Math.max(0.7, Math.min(1.5, dur / 1000 / FLY_REF.dur)),
+          kp: Math.max(0.55, Math.min(1.12, maxH / FLY_REF.maxH)),
+          ky: Math.max(-1.15, Math.min(1.15, az / FLY_REF.yaw)) * 0.65 // 本家のスクリーンショット（最後のコマでマウンドが画面の横74%）に合わせた振りの大きさ
+        };
+      }
+    }
     return tween(dur + HOLD + ROLL, function () {
       var now = performance.now(); lastT = now;
       var el0 = now - t0;

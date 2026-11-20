@@ -888,7 +888,7 @@
   };
   function ri(a, b) { return BB.ri(a, b); }
   // タイミングの許容幅（ミートが高いほど広い）
-  BB.timingWindow = function (b) { var w1 = 45 + b.meet * 0.6; return { perfect: w1, ok: w1 * 2.5 }; }; // ミート50で芯±75ms・当たる範囲±190ms
+  BB.timingWindow = function (b) { var w1 = 37 + b.meet * 0.52; return { perfect: w1, ok: w1 * 2.5 }; }; // ミート50で芯±63ms・当たる範囲±158ms
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.TIMING_SHIFT = 30;

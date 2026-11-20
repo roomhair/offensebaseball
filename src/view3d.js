@@ -552,10 +552,10 @@
       self.ball = nb;
       if (fieldGo && isHit) { // ヒット：打球が落ちる時点では届かず、転がるボールに追いつく
         var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
-      } else if (hrChase) { var kc = Math.min(1, k * 1.25); kc = kc * (2 - kc); f.x = fx0 + (wallPt[0] - fx0) * kc; f.y = fy0 + (wallPt[1] - fy0) * kc; f.moving = kc < 0.995;
+      } else if (hrChase) { var kc = Math.min(1, k * 1.25); kc = kc * (2 - kc); f.x = fx0 + (wallPt[0] - fx0) * kc; f.y = fy0 + (wallPt[1] - fy0) * kc; f.moving = true; // フェンスに着いても、その場で足を動かし続ける
       } else if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
-      if (f) f.moving = false;
+      if (f && !hrChase) f.moving = false; // 本塁打を見送る外野手は、フェンス際で動き続ける
       if (text) self.text = text;
       // 結果表示の間に、カメラはなめらかに打席の構図へ戻り始める
       // 結果表示の間はカメラをその場に止めておき、終わったら一瞬で打席の構図へ切り替える（動いて戻らない）

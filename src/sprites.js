@@ -237,15 +237,12 @@
     var w = J.ws[0], tl = J.ws[1], sT = [J.sh[0] - w, J.sh[1] - tl], sG = [J.sh[0] + w, J.sh[1] + tl], hw = 2.6 + w * 0.3;
     limb(g, [[J.sh[0], J.sh[1] - 0.5], [J.head[0], J.head[1] + 2.5]], 1.9, P.skin, ol); // 首
     shape(g, [sT, sG, [J.hip[0] + hw, J.hip[1] + 1.2], [J.hip[0] - hw, J.hip[1] + 1.2]], P.uni, ol);
-    g.fillStyle = P.uniD; g.beginPath(); g.moveTo(J.sh[0] + w * 0.5, J.sh[1] + tl * 0.5 + 0.6); g.lineTo(sG[0] - 0.5, sG[1] + 0.6); g.lineTo(J.hip[0] + hw - 0.4, J.hip[1] + 0.6); g.lineTo(J.hip[0] + hw * 0.45, J.hip[1] + 0.6); g.closePath(); g.fill();
-    g.strokeStyle = P.belt || P.mainD; g.lineWidth = 1.4; g.beginPath(); g.moveTo(J.hip[0] - hw + 0.1, J.hip[1] + 0.4); g.lineTo(J.hip[0] + hw - 0.1, J.hip[1] + 0.4); g.stroke();
     // グラブの腕
     limb(g, [[sG[0] - 0.4, sG[1] + 1], J.gE, J.gH], 2.5, P.uni, ol);
     ell(g, J.gH[0], J.gH[1], 2.5, 2.5, GLOVE, ol);
     // 頭・帽子
     ell(g, J.head[0], J.head[1], 3.4, 3.6, P.skin, ol);
     shape(g, [[J.head[0] - 3.7, J.head[1] - 1.3], [J.head[0] + 3.7, J.head[1] - 1.3], [J.head[0] + 3, J.head[1] - 4.8], [J.head[0] - 3, J.head[1] - 4.8]], P.main, ol);
-    g.fillStyle = P.mainD; g.fillRect(J.head[0] - 4.2, J.head[1] - 1.7, 8.4, 1.2);
     // 投げる腕（いちばん手前）
     limb(g, [[sT[0] + 0.4, sT[1] + 1], J.tE, J.tH], 2.5, P.uni, ol);
     ell(g, J.tH[0], J.tH[1], 1.6, 1.6, P.skin, 0.7);

@@ -401,7 +401,7 @@
         if (nv !== p[k]) g[k] = nv - p[k];
         p[k] = nv;
       });
-      if (p.ht) { p.ht += BB.ri(0, 2); p.wt += BB.ri(1, 4); }
+      if (p.ht) BB.growBody(p, p.grade - 1); // 進級時（学年はすでに上がっている）
       growth.push({ id: p.id, name: p.name, g: g });
     });
     // 新入生（ポジションの不足を補う）

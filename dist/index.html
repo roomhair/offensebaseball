@@ -449,11 +449,37 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return p;
   };
 
-  // 身長・体重（パワーが高いほど大柄になりやすい）
+  // ---------- 身長・体重：強奪高校野球（highbaseball-game/highschool/js/body.js）と同じ確率・分散 ----------
+  //   学年の平均（日本の高校男子の平均×1.02）＋守備位置ごとの差＋ばらつき。
+  //   身長は高い側の幅4.8cm（6.5%の確率で10.5cm）、低い側の幅4.8cm、下限155cm。体重はBMI（学年の標準＋位置の差＋ばらつき2.0/1.02）から
+  var BODY_SCALE = 1.02;
+  var JP_HT = { 1: 168.0, 2: 169.8, 3: 170.6, 4: 170.9 }, JP_WT = { 1: 58.2, 2: 61.8, 3: 63.5, 4: 64.0 };
+  var HT_UP_SD = 4.8, HT_UP_WIDE_SD = 10.5, HT_UP_WIDE_P = 0.065, HT_DOWN_SD = 4.8, HT_MIN = 155;
+  var HT_SHIFT = 0.3989 * ((HT_UP_WIDE_P * HT_UP_WIDE_SD + (1 - HT_UP_WIDE_P) * HT_UP_SD) - HT_DOWN_SD);
+  var POS_KEY = { '投': 'P', '捕': 'C', '一': '1B', '二': '2B', '三': '3B', '遊': 'SS', '左': 'LF', '中': 'CF', '右': 'RF', '指': 'DH' };
+  var POS_BMI = { C: 1.0, '1B': 1.2, DH: 0.8, '3B': 0.4, SS: -0.5, '2B': -0.4, CF: -0.6, LF: 0.1, RF: 0.3, P: 0.2 };
+  var POS_HT = { C: 0.5, '1B': 2.0, DH: 1.0, '3B': 0.8, SS: -1.5, '2B': -1.5, CF: -0.5, LF: 0.4, RF: 0.8, P: 0 };
+  function bmiRef(g) { return JP_WT[g] * BODY_SCALE / Math.pow(JP_HT[g] * BODY_SCALE / 100, 2); }
   BB.genBody = function (p) {
-    var ht = Math.round(clamp(171 + BB.gauss() * 5.5 + (p.power - 50) * 0.06 + (p.grade - 2) * 1.2, 158, 192));
-    var wt = Math.round(clamp(ht - 106 + BB.gauss() * 5 + (p.power - 50) * 0.12, 48, 98));
-    p.ht = ht; p.wt = wt; return p;
+    var g = Math.min(3, Math.max(1, p.grade || 1)), key = POS_KEY[p.pos] || 'LF';
+    var refH = JP_HT[g] * BODY_SCALE + (key === 'P' ? 2.0 * BODY_SCALE : 0);
+    var zt = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    var ht = Math.max(HT_MIN, refH + (POS_HT[key] || 0) * BODY_SCALE - HT_SHIFT + zt * (zt > 0 ? (Math.random() < HT_UP_WIDE_P ? HT_UP_WIDE_SD : HT_UP_SD) : HT_DOWN_SD));
+    var bmi = bmiRef(g) + (POS_BMI[key] || 0) / BODY_SCALE + BB.gauss() * 2.0 / BODY_SCALE;
+    var r = Math.random();
+    p.ht = Math.round(ht * 10) / 10; p.wt = Math.round(bmi * Math.pow(ht / 100, 2) * 10) / 10;
+    p.htType = r < 0.25 ? -1 : (r < 0.75 ? 0 : 1); // 早熟・普通・晩成（身長の伸び方）
+    return p;
+  };
+  // 1年の体の変化（強奪高校野球の1→2年、2→3年の平均の伸びと、学年の標準体格の変化に合わせる）
+  var HT_GROW = { 1: 2.6 * BODY_SCALE, 2: 1.3 * BODY_SCALE, 3: 0.4 * BODY_SCALE }, HT_TYPE_F = { '-1': 0.5, '0': 1.0, '1': 1.6 };
+  BB.growBody = function (p, fromGrade) {
+    if (!p.ht) return;
+    var g = Math.min(3, Math.max(1, fromGrade)), h0 = p.ht / 100, bmi = p.wt / (h0 * h0);
+    var dh = Math.max(0, HT_GROW[g] * (HT_TYPE_F[String(p.htType || 0)] || 1) + BB.gauss() * 0.6);
+    var nb = bmi + (bmiRef(Math.min(4, g + 1)) - bmiRef(g)) + BB.gauss() * 0.5;
+    p.ht = Math.round((p.ht + dh) * 10) / 10; var h1 = p.ht / 100;
+    p.wt = Math.round(nb * h1 * h1 * 10) / 10;
   };
   BB.potLetter = function (v) { return v >= 1.3 ? 'S' : v >= 0.5 ? 'A' : v >= -0.3 ? 'B' : v >= -1.0 ? 'C' : 'D'; };
   BB.POT_MULT = { S: 1.5, A: 1.25, B: 1, C: 0.8, D: 0.6 };
@@ -2058,7 +2084,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (nv !== p[k]) g[k] = nv - p[k];
         p[k] = nv;
       });
-      if (p.ht) { p.ht += BB.ri(0, 2); p.wt += BB.ri(1, 4); }
+      if (p.ht) BB.growBody(p, p.grade - 1); // 進級時（学年はすでに上がっている）
       growth.push({ id: p.id, name: p.name, g: g });
     });
     // 新入生（ポジションの不足を補う）

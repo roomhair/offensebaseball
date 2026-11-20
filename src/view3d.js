@@ -61,13 +61,15 @@
   var crowdPat = null;
   function crowdPattern(ctx) {
     if (crowdPat) return crowdPat;
-    var c = document.createElement('canvas'); c.width = 96; c.height = 48;
+    // 観客：本家のように、頭と服の2色だけの小さなかたまりを並べる（一人ひとりは描き込まない）
+    var c = document.createElement('canvas'); c.width = 60; c.height = 20;
     var g = c.getContext('2d');
-    g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, 96, 48);
-    var cols = ['#f2e6cf', '#e2604c', '#f0a040', '#6fb4e6', '#ffffff', '#3a3a3a', '#d94f8a', '#7ac86a', '#f2c14e'];
-    for (var y = 0; y < 48; y += 4) for (var x = (y / 4) % 2 ? 2 : 0; x < 96; x += 4) {
-      g.fillStyle = cols[Math.floor(Math.random() * cols.length)]; g.fillRect(x, y, 3, 3);
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y + 3, 3, 1);
+    g.fillStyle = '#1e1e22'; g.fillRect(0, 0, 60, 20);
+    var shirt = ['#e8c06a', '#d9653d', '#f0e6d2', '#c9a05a', '#6f9fd0', '#e8c06a', '#d9653d'], head = ['#e9c39b', '#c98f62', '#3a2a22'];
+    var r = function (n) { return Math.floor(Math.random() * n); };
+    for (var y = 0; y < 20; y += 10) for (var x = (y / 10) % 2 ? 3 : 0; x < 60; x += 6) {
+      g.fillStyle = shirt[r(shirt.length)]; g.fillRect(x, y + 4, 5, 5);
+      g.fillStyle = head[r(head.length)]; g.fillRect(x + 1, y + 1, 3, 3);
     }
     crowdPat = ctx.createPattern(c, 'repeat');
     return crowdPat;
@@ -75,72 +77,27 @@
 
   // ---------- 球場の描画 ----------
   // セルルックの配色
-  var GREEN = '#80cf42', GREEN2 = '#94d543', GREEN_IN = '#8fd443', DIRT = '#e79242', DIRT_D = '#cf7a32', LINE = '#ffffff', WALL = '#395b5c', WALL_TOP = '#2c4748';
-  var BILL = ['#e44853', '#eac05a', '#6dc588', '#4a8fd8', '#9a6cd6', '#e44853', '#3fb6c4', '#eac05a', '#6dc588', '#f08a3c'];
-  var seatPat = null;
-  function seatPattern(ctx) {
-    if (seatPat) return seatPat;
-    var c = document.createElement('canvas'); c.width = 64; c.height = 24;
-    var g = c.getContext('2d');
-    g.fillStyle = '#3f6c83'; g.fillRect(0, 0, 64, 24);
-    for (var y = 0; y < 24; y += 6) { g.fillStyle = '#3b78a5'; g.fillRect(0, y, 64, 3); g.fillStyle = '#2f5a70'; g.fillRect(0, y + 5, 64, 1); }
-    var cols = ['#ffffff', '#f6c531', '#e8463c', '#ffffff', '#1d2c5e'];
-    for (var i = 0; i < 26; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(Math.floor(Math.random() * 62), Math.floor(Math.random() * 4) * 6, 2, 2); }
-    seatPat = ctx.createPattern(c, 'repeat');
-    return seatPat;
-  }
+  // 本家のように平らな色面：芝は1色、土は1色（ふちの濃い線なし）、外野の壁は青
+  var GREEN = '#78a23a', GREEN2 = '#78a23a', GREEN_IN = '#78a23a', DIRT = '#d27838', DIRT_D = '#d27838', LINE = '#ffffff', WALL = '#3d63b0', WALL_TOP = '#33539a';
   function drawPark(ctx, c) {
     ctx.imageSmoothingEnabled = true;
-    // 空
-    var sky = ctx.createLinearGradient(0, 0, 0, H * 0.4);
-    sky.addColorStop(0, '#6cc4ef'); sky.addColorStop(1, '#c4ecfb');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ffffff';
-    [[70, 22, 34], [380, 30, 40], [230, 12, 26]].forEach(function (cl) {
-      ctx.beginPath(); ctx.ellipse(cl[0], cl[1], cl[2], cl[2] * 0.32, 0, 0, Math.PI * 2); ctx.ellipse(cl[0] + cl[2] * 0.4, cl[1] - 5, cl[2] * 0.5, cl[2] * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-    });
+    // 空：平らな水色（雲・照明塔は描かない）
+    ctx.fillStyle = '#7cc4ec'; ctx.fillRect(0, 0, W, H);
     var seg = 36, a0 = -1.05, a1 = 1.05;
     var p = function (r, a, z) { return [Math.sin(a) * r, Math.cos(a) * r, z]; };
-    var pat = seatPattern(ctx);
-    // 照明塔
-    [-0.85, 0.85].forEach(function (a) {
-      var base = p(FENCE + 95, a, 50), top = p(FENCE + 95, a, 120);
-      var b1 = proj(c, base), t1 = proj(c, top);
-      if (b1 && t1) {
-        ctx.strokeStyle = '#8a97a6'; ctx.lineWidth = Math.max(2, 3 * t1[2] / 3); ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(t1[0], t1[1]); ctx.stroke();
-        var w = Math.max(10, 26 * t1[2] / 3), h = w * 0.55;
-        ctx.fillStyle = '#5b6878'; ctx.fillRect(t1[0] - w / 2, t1[1] - h, w, h);
-        ctx.fillStyle = '#fff6c8'; for (var q = 0; q < 3; q++) ctx.fillRect(t1[0] - w / 2 + 2 + q * (w - 4) / 3, t1[1] - h + 2, (w - 4) / 3 - 1.5, h - 4);
-      }
-    });
+    var pat = crowdPattern(ctx);
     // スタンド（座席）と上段の看板
     for (var i = 0; i < seg; i++) {
       var aa = a0 + (a1 - a0) * i / seg, ab = a0 + (a1 - a0) * (i + 1) / seg;
-      fillPoly(ctx, c, [p(FENCE + 4, aa, 9), p(FENCE + 4, ab, 9), p(FENCE + 80, ab, 44), p(FENCE + 80, aa, 44)], pat);
-      fillPoly(ctx, c, [p(FENCE + 80, aa, 44), p(FENCE + 80, ab, 44), p(FENCE + 80, ab, 58), p(FENCE + 80, aa, 58)], BILL[Math.floor(i / 3) % BILL.length]);
-      fillPoly(ctx, c, [p(FENCE + 80, aa, 58), p(FENCE + 80, ab, 58), p(FENCE + 80, ab, 59.5), p(FENCE + 80, aa, 59.5)], '#1b2a3a');
+      fillPoly(ctx, c, [p(FENCE + 4, aa, 9), p(FENCE + 4, ab, 9), p(FENCE + 80, ab, 64), p(FENCE + 80, aa, 64)], pat);
+      fillPoly(ctx, c, [p(FENCE + 80, aa, 64), p(FENCE + 80, ab, 64), p(FENCE + 80, ab, 74), p(FENCE + 80, aa, 74)], '#1e1e22');
     }
-    // スコアボード（中央）
-    fillPoly(ctx, c, [[-62, FENCE + 86, 30], [62, FENCE + 86, 30], [62, FENCE + 86, 92], [-62, FENCE + 86, 92]], '#225448');
-    fillPoly(ctx, c, [[-54, FENCE + 85, 40], [54, FENCE + 85, 40], [54, FENCE + 85, 84], [-54, FENCE + 85, 84]], '#24393e');
-    fillPoly(ctx, c, [[-20, FENCE + 85, 92], [20, FENCE + 85, 92], [20, FENCE + 85, 104], [-20, FENCE + 85, 104]], '#225448');
-    for (var row = 0; row < 3; row++) for (var col = 0; col < 9; col++) {
-      var x0 = -46 + col * 10.5, z0 = 76 - row * 11;
-      fillPoly(ctx, c, [[x0, FENCE + 84.5, z0], [x0 + 6, FENCE + 84.5, z0], [x0 + 6, FENCE + 84.5, z0 - 6], [x0, FENCE + 84.5, z0 - 6]], row === 0 ? '#f6c531' : '#e9f4ee');
-    }
+    // スコアボード：黒い板だけ（本家と同じく細部は描かない）
+    fillPoly(ctx, c, [[-58, FENCE + 86, 40], [58, FENCE + 86, 40], [58, FENCE + 86, 100], [-58, FENCE + 86, 100]], '#141418');
     // 芝生（フェンス内）
     var gr = circ(0, 0, FENCE, 40, -1.05, 1.05);
     gr.push([400, -90, 0], [-400, -90, 0]);
     fillPoly(ctx, c, gr, GREEN);
-    // 芝目（明るい帯を交互に）
-    for (var r = 40; r < FENCE; r += 36) fillPoly(ctx, c, circ(0, 0, r, 30, -1.0, 1.0).concat(circ(0, 0, r + 18, 30, 1.0, -1.0)), GREEN2);
-    // 光の筋（中央上から放射状に、うっすら明るく）
-    var fc = proj(c, [0, FENCE, 0]);
-    if (fc) {
-      ctx.save(); ctx.globalAlpha = 0.09; ctx.fillStyle = '#ffffff';
-      for (var k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(fc[0], fc[1]); ctx.lineTo(fc[0] + k * 150 - 25, H); ctx.lineTo(fc[0] + k * 150 + 25, H); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
-    }
     // フェンス（壁）と黄色い上端
     for (var j = 0; j < seg; j++) {
       var ba = a0 + (a1 - a0) * j / seg, bb = a0 + (a1 - a0) * (j + 1) / seg;
@@ -154,7 +111,6 @@
     fillPoly(ctx, c, circ(0, 0, 18.0, 40), DIRT);
     // 内野の芝
     fillPoly(ctx, c, [[0, 13, 0], [54, 64, 0], [0, 115, 0], [-54, 64, 0]], GREEN_IN);
-    fillPoly(ctx, c, [[0, 30, 0], [37, 64, 0], [0, 98, 0], [-37, 64, 0]], GREEN2);
     // マウンド
     fillPoly(ctx, c, circ(0, 60.5, MOUND_R + 1, 24), DIRT_D);
     fillPoly(ctx, c, circ(0, 60.5, MOUND_R, 24), DIRT);
@@ -164,24 +120,6 @@
     var FL = function (sx) { return [sx * BOX_Y, BOX_Y, 0]; };
     line3(ctx, c, FL(-1), [-FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
     line3(ctx, c, FL(1), [FENCE * 0.707, FENCE * 0.707, 0], LINE, 3);
-    // スリーフットライン（一塁線の後半、外側に平行）
-    var e3 = function (d, off) { return [d * 0.707 + off * 0.707, d * 0.707 - off * 0.707, 0]; };
-    line3(ctx, c, e3(45, 0), e3(45, 4), LINE, 2); line3(ctx, c, e3(45, 4), e3(88, 4), LINE, 2);
-    // コーチャーズボックス（一塁・三塁の外側）
-    [[1, 1], [-1, 1]].forEach(function (sd) {
-      var bx = sd[0] * 86, by = 50, w = 9, h = 14;
-      line3(ctx, c, [bx, by, 0], [bx + sd[0] * w, by, 0], LINE, 2);
-      line3(ctx, c, [bx, by, 0], [bx, by + h, 0], LINE, 2);
-    });
-    // ネクストバッターズサークル
-    [[-26, -10], [26, -10]].forEach(function (cc) {
-      var pts = circ(cc[0], cc[1], 3.4, 20);
-      for (var q = 0; q < pts.length - 1; q++) line3(ctx, c, pts[q], pts[q + 1], LINE, 2);
-    });
-    // キャッチャーボックス（バッターボックスの後ろの内側の角から、捕手側へ）
-    line3(ctx, c, [-BOX_IN, -BOX_Y, 0], [-BOX_IN, -16, 0], LINE, 2);
-    line3(ctx, c, [BOX_IN, -BOX_Y, 0], [BOX_IN, -16, 0], LINE, 2);
-    line3(ctx, c, [-BOX_IN, -16, 0], [BOX_IN, -16, 0], LINE, 2);
     // バッターボックス
     // バッターボックス：幅122cm×長さ183cm、本塁の端から15cm（選手の身長175cmに対する比率）
     [[-BOX_OUT, -BOX_IN], [BOX_IN, BOX_OUT]].forEach(function (b) {

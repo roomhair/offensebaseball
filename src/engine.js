@@ -486,8 +486,8 @@
       var pTriple = 0.025;
       var pDouble = clamp(0.20 + (b.power - 50) * 0.004 + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002 + 0.12 * pull, 0.04, 0.55); // 引っ張りは長打になりやすい
       if (kind === 'fly') { pDouble += 0.02; pTriple += 0.01; }
-      // 長打（二塁打）のうち、足が速いほど三塁まで行ける（走力50で約1割、80で約4割、30でほぼ無し）
-      if (rnd() < pTriple + pDouble) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.011 - (f.arm - 50) * 0.003, 0.01, 0.6) ? '3B' : '2B';
+      // 長打（二塁打）のうち、足が速いほど三塁まで行ける（走力30で約0、50で約1割、80で約25%、100で約35%）
+      if (rnd() < pTriple + pDouble) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002, 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
       if ((pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
       else if (through) { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos; isOF = true; } // 内野を抜けて外野へ

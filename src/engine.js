@@ -76,10 +76,11 @@
   BB.posFactor = posFactor;
 
   // ---------- 打順自動編成 ----------
+  // 打順の自動編成（DH制）：投手は打順に入れず、守備の8人＋指名打者の9人
   BB.autoLineup = function (players) {
-    var avail = players.slice();
+    var avail = players.filter(function (p) { return p.pos !== '投'; });
     var lineup = [];
-    var order = ['捕', '遊', '投', '中', '二', '三', '右', '左', '一'];
+    var order = ['捕', '遊', '中', '二', '三', '右', '左', '一'];
     order.forEach(function (pos) {
       var best = null, bs = -1;
       avail.forEach(function (p) {
@@ -88,6 +89,9 @@
       });
       if (best) { lineup.push({ pid: best.id, pos: pos }); avail.splice(avail.indexOf(best), 1); }
     });
+    // 指名打者：残りでいちばん打てる選手
+    var dh = null; avail.forEach(function (p) { if (!dh || BB.batScore(p) > BB.batScore(dh)) dh = p; });
+    if (dh) lineup.push({ pid: dh.id, pos: '指' });
     return BB.autoOrder(lineup, players);
   };
   BB.autoOrder = function (lineup, players) {
@@ -110,21 +114,24 @@
   };
 
   // ---------- 守備陣の構築 ----------
-  BB.buildDefense = function (lineup, byId) {
+  // pitcherId：投手（打順の外）。自軍は投手がいないので、チーム全体の投手力（一定）で投げる
+  BB.TEAM_PITCHER_Q = 50;
+  BB.buildDefense = function (lineup, byId, pitcherId) {
     var d = { byPos: {} };
     lineup.forEach(function (e) {
-      var p = byId[e.pid]; if (!p) return;
+      var p = byId[e.pid]; if (!p || e.pos === '指') return;
       var f = posFactor(p, e.pos);
       d.byPos[e.pos] = {
         id: p.id, name: p.name,
         arm: p.arm * (f < 1 ? (f + 1) / 2 : 1), field: p.field * f, catch: p.catch * (f < 1 ? (f + 1) / 2 : 1), speed: p.speed
       };
     });
-    var pit = d.byPos['投'] || { arm: 40, field: 40, catch: 40 };
-    var pp = byId[(lineup.filter(function (e) { return e.pos === '投'; })[0] || {}).pid];
+    var pp = pitcherId ? byId[pitcherId] : byId[(lineup.filter(function (e) { return e.pos === '投'; })[0] || {}).pid];
+    if (pp && !d.byPos['投']) d.byPos['投'] = { id: pp.id, name: pp.name, arm: pp.arm, field: pp.field, catch: pp.catch, speed: pp.speed };
+    if (!d.byPos['投']) d.byPos['投'] = { arm: 50, field: 50, catch: 50, speed: 50, name: '' }; // 投手のいないチーム：投手前の打球は標準的に処理
     // 投手力：肩力を球威として最重視
     d.pitcher = pp || null;
-    d.pitcherQ = pp ? BB.pitcherRating(BB.pitOf(pp)) - (pp.pos === '投' ? 0 : 8) : 40;
+    d.pitcherQ = pp ? BB.pitcherRating(BB.pitOf(pp)) - (pp.pos === '投' ? 0 : 8) : BB.TEAM_PITCHER_Q;
     d.catcherArm = (d.byPos['捕'] || { arm: 40 }).arm;
     var sum = 0, n = 0;
     for (var k in d.byPos) { sum += d.byPos[k].field; n++; }
@@ -268,7 +275,7 @@
     if (!m._def) m._def = {};
     if (!m._def[s]) {
       var by = {}; m[s].players.forEach(function (p) { by[p.id] = p; });
-      m._def[s] = BB.buildDefense(m[s].lineup, by);
+      m._def[s] = BB.buildDefense(m[s].lineup, by, m[s].pitcher);
     }
     return m._def[s];
   }

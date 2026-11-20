@@ -17,10 +17,11 @@
       season: null, match: null, pending: null, usedNames: {},
       settings: { bgm: 40, se: 70, speed: 2 }, created: Date.now()
     };
+    // 部員は野手10人（投手はいない）。学年は3人・3人・4人
     var plan = {
-      3: ['投', '捕', '遊', '中'],
+      3: ['捕', '遊', '中'],
       2: ['二', '三', '左'],
-      1: ['一', '右', '投']
+      1: ['一', '右', '捕', '遊']
     };
     var bases = { 3: 52, 2: 47, 1: 42 };
     [3, 2, 1].forEach(function (g) {
@@ -52,16 +53,18 @@
   // ---------- 対戦校の生成 ----------
   BB.genTeam = function (name, pref, str) {
     var used = {};
-    var players = BB.POSITIONS.map(function (pos) {
+    // 対戦校：投手1人（打順の外）＋野手9人（守備8人と指名打者）
+    var pos9 = BB.FIELD_POS.concat([BB.pick(BB.FIELD_POS)]);
+    var players = ['投'].concat(pos9).map(function (pos) {
       var base = str + (pos === '投' ? 6 : 0);
       return BB.genPlayer({ grade: BB.pick([2, 3, 3]), pos: pos, base: base, spread: 8, year: 0, school: name, used: used });
     });
     var lineup = BB.autoLineup(players);
-    return { name: name, pref: pref, players: players, lineup: lineup, str: str };
+    return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, str: str };
   };
 
   BB.ourSide = function (S) {
-    return { name: S.school, players: S.players, lineup: S.lineup.slice(), isUser: true };
+    return { name: S.school, players: S.players, lineup: S.lineup.slice(), pitcher: null, isUser: true };
   };
 
   // ---------- トーナメント ----------
@@ -165,7 +168,7 @@
     }
     var m = BB.createMatch({
       kind: kind, label: label, round: round, year: S.year,
-      us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, str: opp.str }
+      us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, str: opp.str }
     });
     S.match = m;
     return m;
@@ -402,11 +405,12 @@
       growth.push({ id: p.id, name: p.name, g: g });
     });
     // 新入生（ポジションの不足を補う）
-    var need = BB.POSITIONS.slice();
+    // 引退した人数だけ1年生が入る（部員は常に10人）。不足している守備位置から埋める
+    var need = BB.FIELD_POS.slice();
     S.players.forEach(function (p) { var i = need.indexOf(p.pos); if (i >= 0) need.splice(i, 1); });
-    var count = Math.max(3, BB.ROSTER - S.players.length, need.length);
+    var count = Math.max(0, BB.ROSTER - S.players.length);
     var picks = need.slice(0, count);
-    var pool = ['投', '捕', '遊', '中', '二', '三', '左', '右', '一', '投'];
+    var pool = BB.FIELD_POS.concat(BB.FIELD_POS);
     BB.shuffle(pool);
     while (picks.length < count) picks.push(pool.pop());
     var nc = picks.map(function (pos) {
@@ -556,8 +560,39 @@
   };
 
   // 古いセーブデータの補正
+  // 以前の形式（投手が打順に入っている）のチームを、DH制（投手は打順の外＋指名打者）に直す
+  BB.normalizeTeam = function (T) {
+    if (!T || !T.lineup || T.pitcher !== undefined && !T.lineup.some(function (e) { return e.pos === '投'; })) return T;
+    var pe = T.lineup.filter(function (e) { return e.pos === '投'; })[0];
+    if (!pe) { if (T.pitcher === undefined) T.pitcher = null; return T; }
+    T.pitcher = pe.pid;
+    var inLu = {}; T.lineup.forEach(function (e) { inLu[e.pid] = 1; });
+    var bench = T.players.filter(function (p) { return !inLu[p.id] && p.pos !== '投'; });
+    var dh = bench.sort(function (a, b) { return BB.batScore(b) - BB.batScore(a); })[0];
+    if (!dh) { dh = BB.genPlayer({ grade: 3, pos: BB.pick(BB.FIELD_POS), base: T.str || 50, spread: 8, year: 0, school: T.name, used: {} }); T.players.push(dh); }
+    pe.pid = dh.id; pe.pos = '指';
+    return T;
+  };
+  // 自軍：投手という区分をなくす（以前の投手は守備位置のある野手に）、打順はDH制で組み直す
+  function ourNoPitcher(S) {
+    var changed = false;
+    S.players.forEach(function (p) {
+      if (p.pos !== '投') return;
+      var best = null, bs = -1;
+      BB.FIELD_POS.forEach(function (pos) { var v = BB.defScore(p, pos); if (v > bs) { bs = v; best = pos; } });
+      p.pos = best; changed = true;
+    });
+    if (changed || S.lineup.some(function (e) { return e.pos === '投'; }) || !S.lineup.some(function (e) { return e.pos === '指'; })) S.lineup = BB.autoLineup(S.players);
+  }
   BB.migrate = function (S) {
     if (!S) return S;
+    if (S.players) ourNoPitcher(S);
+    if (S.match) {
+      S.match.us.lineup.forEach(function (e) { if (e.pos === '投') e.pos = '指'; });
+      S.match.us.pitcher = null; S.match._def = null;
+      BB.normalizeTeam(S.match.them);
+    }
+    if (S.season) for (var key in S.season) { var T0 = S.season[key]; if (T0 && T0.teams) T0.teams.forEach(function (t) { if (t.roster) BB.normalizeTeam(t.roster); }); }
     function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
     (S.players || []).forEach(fix);
     if (S.match) {

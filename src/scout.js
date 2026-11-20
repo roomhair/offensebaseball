@@ -46,12 +46,12 @@
   BB.attachAce = function (S, t) {
     if (!t.aceKey || !t.roster) return;
     var a = (S.season.aces || {})[t.aceKey]; if (!a || !a.player) return;
-    var R = t.roster;
-    var le = R.lineup.filter(function (e) { return e.pos === '投'; })[0];
-    if (!le) return;
-    R.players = R.players.filter(function (p) { return p.id !== le.pid; });
+    var R = t.roster; BB.normalizeTeam(R);
+    if (!R.pitcher) return;
+    var old = R.pitcher;
+    R.players = R.players.filter(function (p) { return p.id !== old; });
     R.players.push(a.player);
-    le.pid = a.player.id;
+    R.pitcher = a.player.id;
   };
 
   // ---------- 紹介文 ----------
@@ -67,8 +67,7 @@
     var pow = avg(lu, function (x) { return x.p.power; });
     var spd = avg(lu, function (x) { return x.p.speed; });
     var def = avg(lu, function (x) { return BB.defScore(x.p, x.pos); });
-    var pe = lu.filter(function (x) { return x.pos === '投'; })[0];
-    var pitcher = pe.p, pit = BB.pitOf(pitcher);
+    var pitcher = by[T.pitcher] || (lu.filter(function (x) { return x.pos === '投'; })[0] || lu[0]).p, pit = BB.pitOf(pitcher);
     var hand = pitcher.throws === 'L' ? '左腕' : '右腕';
     var best = pit.ps.slice().sort(function (a, b) { return b.k - a.k; })[0];
     var hitters = lu.filter(function (x) { return x.pos !== '投'; }).sort(function (a, b) { return BB.batScore(b.p) - BB.batScore(a.p); });

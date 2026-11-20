@@ -406,7 +406,7 @@
     function cells(p) { return '<td>' + trajTxt(p.traj) + '</td>' + BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '<td>' + (p.bats === '右' ? '' : p.bats) + '</td><td>' + potTxt(p.pot) + '</td>'; }
     var rows = S.lineup.map(function (e, i) {
       var p = by[e.pid];
-      var off = p.pos !== e.pos ? ' <span class="redt" title="本職以外のため守備力が下がります">※</span>' : '';
+      var off = p.pos !== e.pos && e.pos !== '指' ? ' <span class="redt" title="本職以外のため守備力が下がります">※</span>' : '';
       return '<tr class="click' + (sel === 'L' + i ? ' sel' : '') + '" data-act="order-pick" data-k="L' + i + '"><td class="gold">' + (i + 1) + '</td><td>' + e.pos + off + '</td><td class="l">' + esc(p.name) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
     }).join('');
     var brows = bench.map(function (p) {

@@ -200,16 +200,31 @@
 
   // ---------- ビュー ----------
   var BAT_POS = [0, -14, 29], BAT_TGT = [0, 50, -22], BAT_F = 300;
-  // 外野への打球用の固定カメラ（野球盤のように本塁の後ろ上空から球場全体を見下ろす）。
-  // 打席のカメラから動かしてつなぐのではなく、0.25秒のディゾルブで切り替える（画面が流れないので酔いにくい）
-  var FIELD_POS = [0, -70, 150], FIELD_TGT = [0, 190, -40], FIELD_F = 330;
+  // ---------- カメラワークの設定（ここでまとめて調整） ----------
+  // カメラは打席の位置（BAT_POS）から動かさず、ズームもしない。向き（上下・左右）だけを変えて打球を追う（本家と同じ）。
+  // 動かし方：目標の向きに対して「ばね」で近づき、角速度と角加速度に上限を設けて、急発進・急停止・急な切り返しをしない。
+  //   start  : 打ってからカメラが動き始めるまで（ms）。本家の計測は約0.43秒
+  //   yawMax / pitMax : 左右・上方向に向ける最大の角度（rad）
+  //   deadY / deadP   : 画面中央の「動かない範囲」。打球がこの外に出た分だけ向きを変える（rad）
+  //   vMax / aMax     : 角速度（rad/秒）・角加速度（rad/秒²）の上限
+  //   lead   : 打球の何秒先の位置を狙うか（追いかけ遅れを防ぐ）
+  var CAMWORK = {
+    spring: 14,                       // ばねの強さ（減衰は臨界減衰 2√k）
+    ret: { vMax: 0.6, aMax: 1.6 },    // プレー後に打席の構図へ戻るとき
+    retFast: { vMax: 1.1, aMax: 3.0 },// 次の投球が始まるまでに戻りきっていないとき
+    ground: { start: 430, yawMax: 0.16, pitMax: 0, deadY: 0.30, deadP: 9, vMax: 0.35, aMax: 1.2, lead: 0.25 },   // ゴロ：左右に少しだけ
+    line:   { start: 430, yawMax: 0.32, pitMax: 0.22, deadY: 0.26, deadP: 0.30, vMax: 0.55, aMax: 1.8, lead: 0.2 },
+    fly:    { start: 430, yawMax: 0.40, pitMax: 0.50, deadY: 0.24, deadP: 0.26, vMax: 0.65, aMax: 2.0, lead: 0.2 },  // 外野フライ：本家のように上を向きながら打球の方向へ
+    pop:    { start: 430, yawMax: 0.12, pitMax: 0.30, deadY: 0.30, deadP: 0.26, vMax: 0.5, aMax: 1.6, lead: 0.2 },
+    foul:   null, bunt: null          // ファウル・バントはカメラを動かさない
+  };
   // 選手の身長（全員同じ。遠近法だけで大きさが変わる）
   var PLAYER_FT = 8;
   BB.View3D = function (canvas) {
     this.cv = canvas;
     this.ctx = canvas.getContext('2d'); this.resize();
     this.fieldPal = BB.PAL_THEM; this.batPal = BB.PAL_US; this.fieldTeam = 'them'; this.batTeam = 'us';
-    this.camName = 'bat'; this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F;
+    this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F; this.resetCam();
     this.mode = 'bat';
     this.fielders = {}; this.resetFielders();
     this.pitcherPose = 'set'; this.batPose = 'stance'; this.batHand = '右';
@@ -247,27 +262,51 @@
     }
   };
   V.camera = function () { return cam(this.camPos, this.camTgt, this.camF); };
-  // 固定カメラの切り替え（which: 'bat' | 'field'）。直前の画面を残して重ね、徐々に消す
-  V.useCam = function (which, fadeMs) {
-    var P = which === 'field' ? [FIELD_POS, FIELD_TGT, FIELD_F] : [BAT_POS, BAT_TGT, BAT_F];
-    if (this.camName === which) return;
-    if (fadeMs && this.cv.width) {
-      if (!this.fadeCv) this.fadeCv = document.createElement('canvas');
-      this.fadeCv.width = this.cv.width; this.fadeCv.height = this.cv.height;
-      this.fadeCv.getContext('2d').drawImage(this.cv, 0, 0);
-      this.fade = { t0: performance.now(), ms: fadeMs };
-    }
-    this.camName = which; this.camPos = P[0].slice(); this.camTgt = P[1].slice(); this.camF = P[2];
-    this.mode = which === 'field' ? 'follow' : 'bat';
+  // ---------- カメラの向きの制御 ----------
+  var BASE_DIR = norm(sub(BAT_TGT, BAT_POS)), YAW0 = Math.atan2(BASE_DIR[0], BASE_DIR[1]), PIT0 = Math.asin(BASE_DIR[2]);
+  function softDead(d, dz) { var a = Math.abs(d); return a <= dz ? 0 : Math.sign(d) * (a - dz); }
+  V.resetCam = function () { this.cw = { yaw: YAW0, pit: PIT0, vy: 0, vp: 0, follow: null, back: null }; this.applyCam(); };
+  V.applyCam = function () {
+    var w = this.cw, d = [Math.sin(w.yaw) * Math.cos(w.pit), Math.cos(w.yaw) * Math.cos(w.pit), Math.sin(w.pit)];
+    this.camPos = BAT_POS.slice(); this.camF = BAT_F;
+    this.camTgt = [BAT_POS[0] + d[0] * 100, BAT_POS[1] + d[1] * 100, BAT_POS[2] + d[2] * 100];
+  };
+  V.camSettled = function () { var w = this.cw; return Math.abs(w.yaw - YAW0) < 1e-3 && Math.abs(w.pit - PIT0) < 1e-3 && Math.abs(w.vy) < 1e-3 && Math.abs(w.vp) < 1e-3; };
+  // 毎フレーム：経過時間 dt（秒）で更新するので、画面の更新頻度が違っても同じ速さで動く
+  V.updateCam = function (dt) {
+    var w = this.cw; if (!w) return;
+    var tY = YAW0, tP = PIT0, lim = null, f = w.follow;
+    if (f) {
+      var el = performance.now() - f.t0;
+      lim = f.cfg;
+      if (el >= f.cfg.start) {
+        var q = f.posAt(el + f.cfg.lead * 1000);
+        var v = norm(sub([q[0], q[1], Math.max(0, q[2])], BAT_POS));
+        var yb = Math.atan2(v[0], v[1]), pb = Math.asin(v[2]);
+        tY = YAW0 + Math.max(-f.cfg.yawMax, Math.min(f.cfg.yawMax, softDead(yb - YAW0, f.cfg.deadY)));
+        tP = PIT0 + Math.max(0, Math.min(f.cfg.pitMax, softDead(pb - PIT0, f.cfg.deadP)));
+        if (pb - PIT0 < 0) tP = PIT0; // 下は向かない
+      } else { tY = w.yaw; tP = w.pit; }
+    } else if (w.back) lim = w.back;
+    if (!lim) { if (this.camSettled()) return; lim = CAMWORK.ret; }
+    var k = CAMWORK.spring, c = 2 * Math.sqrt(k);
+    var step = function (cur, vel, tgt) {
+      var acc = k * (tgt - cur) - c * vel;
+      acc = Math.max(-lim.aMax, Math.min(lim.aMax, acc));
+      vel = Math.max(-lim.vMax, Math.min(lim.vMax, vel + acc * dt));
+      return [cur + vel * dt, vel];
+    };
+    // 長いフレーム落ちでも飛ばないように、細かく分けて進める
+    var n = Math.max(1, Math.ceil(dt / 0.017)); dt = dt / n;
+    for (var i = 0; i < n; i++) { var r1 = step(w.yaw, w.vy, tY); w.yaw = r1[0]; w.vy = r1[1]; var r2 = step(w.pit, w.vp, tP); w.pit = r2[0]; w.vp = r2[1]; }
+    if (!f && Math.abs(w.yaw - YAW0) < 2e-4 && Math.abs(w.pit - PIT0) < 2e-4 && Math.abs(w.vy) < 2e-3 && Math.abs(w.vp) < 2e-3) { w.yaw = YAW0; w.pit = PIT0; w.vy = 0; w.vp = 0; w.back = null; }
+    this.applyCam();
   };
   V.draw = function () {
+    var now = performance.now(), dt = Math.min(0.1, (now - (this.lastCamT || now)) / 1000); this.lastCamT = now;
+    this.updateCam(dt);
     var ctx = this.ctx, c = this.camera(), self = this;
     this._drawInner(ctx, c, self);
-    if (this.fade) {
-      var k = (performance.now() - this.fade.t0) / this.fade.ms;
-      if (k >= 1) this.fade = null;
-      else { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - k; ctx.drawImage(this.fadeCv, 0, 0); ctx.restore(); }
-    }
   };
   V._drawInner = function (ctx, c, self) {
     var now = performance.now(); this.stepFielders(Math.min(0.05, (now - (this.lastDraw || now)) / 1000)); this.lastDraw = now;
@@ -389,7 +428,9 @@
   function pitchFrac(t) { return 0.45 * t + 0.55 * Math.pow(t, 4); }
   V.throwPitch = function (pitch, onRelease, windupMs) {
     var self = this;
-    this.useCam('bat', 0); this.text = null;
+    // 前のプレーのカメラが戻りきっていなければ、投球までに速めに戻す（構図は毎回同じ）
+    if (this.cw && !this.camSettled()) { this.cw.follow = null; this.cw.back = CAMWORK.retFast; }
+    this.text = null;
     var wu = windupMs || 900;
     this.pitcherLefty = pitch.hand === 'L';
     this.pAnim = { t0: performance.now(), wu: wu, dur: pitch.dur };
@@ -475,38 +516,40 @@
     if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
-    // カメラは試合中ずっと固定（位置・向き・画角を変えない）。打球と野手だけが動く。
-    //   高く上がった打球は、画面の上端を越えないように見かけの高さを縮める（影は実際の位置）
     var t0 = performance.now();
     var hitPt = this.lastPitchPt || null, off = null, lastT = performance.now();
-    // 外野へ飛ぶ打球（フライ・ライナー・外野へ抜けるゴロ・本塁打）は、打った直後（約0.35秒）に球場全体の固定カメラへ切り替える
-    var toOF = hr || (kind !== 'pop' && dist > 150);
-    var camSw = false;
+
     // ヒット：ボールは落ちた（抜けた）あと弾んで転がり、野手は少し遅れて追いつく（捕ったように見せない）
     var isHit = !!ball.hit && !hr && kind !== 'pop';
     var ROLL = isHit ? 700 * mul : 0, dl = Math.hypot(to[0], to[1]) || 1;
     var rollD = kind === 'ground' ? 28 : 34, end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
+    // 打ってから el0 ms 後の打球の位置 [x, y, z, 転がり進行度, 水平進行度]（カメラの先読みにも使う）
+    function posAt(el0) {
+      var el1 = Math.max(0, el0 - HOLD), kr = Math.min(1, el1 / dur);
+        // 水平方向：はじかれた直後が速く、空気抵抗で少しずつ遅くなる。高さ：時間に対して放物線
+        // フライ・ホームランは高く打ち上がるので、水平方向はほぼ一定の速さ（最初に前へ急いで進まない）。
+        // ゴロ・ライナーは打球が速く、はじかれた直後がいちばん速い
+        var air = kind === 'fly' || kind === 'pop';
+        var k = air ? 1 - Math.pow(1 - kr, 1.12) : 1 - Math.pow(1 - kr, 1.2 + 0.6 * q);
+        var x = to[0] * k, y = to[1] * k;
+        // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
+        var kz = air ? Math.pow(kr, 0.82) : kr;
+        var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
+        var rk = ROLL ? Math.max(0, Math.min(1, (el1 - dur) / ROLL)) : 0;
+        if (rk > 0) { // 落ちたあと：弾んで転がり、だんだん止まる
+          var e = 1 - (1 - rk) * (1 - rk);
+          x = to[0] + (end[0] - to[0]) * e; y = to[1] + (end[1] - to[1]) * e;
+          z = kind === 'ground' ? 0.3 : 0.3 + Math.abs(Math.sin(Math.min(1, rk * 1.6) * Math.PI * 2)) * 5 * (1 - rk);
+        }
+        return [x, y, z, rk, k];
+    }
+    // カメラ：打球の種類ごとの設定で、打球の少し先を狙ってなめらかに向きを変える
+    if (this.cw) { var cfg = CAMWORK[kind === 'bunt' || kind === 'foul' ? kind : (hr ? 'fly' : kind)]; this.cw.back = null; this.cw.follow = cfg ? { t0: t0, cfg: cfg, posAt: posAt } : null; }
     return tween(dur + HOLD + ROLL, function () {
       var now = performance.now(); lastT = now;
       var el0 = now - t0;
-      if (toOF && !camSw && el0 > HOLD + 350 * mul) { camSw = true; self.useCam('field', 250); }
       if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
-      var el1 = el0 - HOLD, kr = Math.min(1, el1 / dur);
-      // 水平方向：はじかれた直後が速く、空気抵抗で少しずつ遅くなる。高さ：時間に対して放物線
-      // フライ・ホームランは高く打ち上がるので、水平方向はほぼ一定の速さ（最初に前へ急いで進まない）。
-      // ゴロ・ライナーは打球が速く、はじかれた直後がいちばん速い
-      var air = kind === 'fly' || kind === 'pop';
-      var k = air ? 1 - Math.pow(1 - kr, 1.12) : 1 - Math.pow(1 - kr, 1.2 + 0.6 * q);
-      var x = to[0] * k, y = to[1] * k;
-      // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
-      var kz = air ? Math.pow(kr, 0.82) : kr;
-      var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
-      var rk = ROLL ? Math.max(0, Math.min(1, (el1 - dur) / ROLL)) : 0;
-      if (rk > 0) { // 落ちたあと：弾んで転がり、だんだん止まる
-        var e = 1 - (1 - rk) * (1 - rk);
-        x = to[0] + (end[0] - to[0]) * e; y = to[1] + (end[1] - to[1]) * e;
-        z = kind === 'ground' ? 0.3 : 0.3 + Math.abs(Math.sin(Math.min(1, rk * 1.6) * Math.PI * 2)) * 5 * (1 - rk);
-      }
+      var el1 = el0 - HOLD, P = posAt(el0), x = P[0], y = P[1], z = P[2], rk = P[3], k = P[4];
       var nb = { x: x, y: y, z: z, front: false };
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
       if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
@@ -517,10 +560,11 @@
     }).then(function () {
       if (f) f.moving = false;
       if (text) self.text = text;
+      // 結果表示の間に、カメラはなめらかに打席の構図へ戻り始める
+      if (self.cw) { self.cw.follow = null; self.cw.back = CAMWORK.ret; }
       return BB.swait(1100 * mul);
     }).then(function () {
       self.ball = null; self.text = null;
-      self.useCam('bat', camSw ? 250 : 0);
       self.resetFielders(true); self.batPose = 'stance';
     });
   };

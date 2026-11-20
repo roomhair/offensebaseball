@@ -3432,13 +3432,16 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 
   // ---------- ビュー ----------
   var BAT_POS = [0, -14, 29], BAT_TGT = [0, 50, -22], BAT_F = 300;
+  // 外野への打球用の固定カメラ（野球盤のように本塁の後ろ上空から球場全体を見下ろす）。
+  // 打席のカメラから動かしてつなぐのではなく、0.25秒のディゾルブで切り替える（画面が流れないので酔いにくい）
+  var FIELD_POS = [0, -70, 150], FIELD_TGT = [0, 190, -40], FIELD_F = 330;
   // 選手の身長（全員同じ。遠近法だけで大きさが変わる）
   var PLAYER_FT = 8;
   BB.View3D = function (canvas) {
     this.cv = canvas;
     this.ctx = canvas.getContext('2d'); this.resize();
     this.fieldPal = BB.PAL_THEM; this.batPal = BB.PAL_US; this.fieldTeam = 'them'; this.batTeam = 'us';
-    this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F;
+    this.camName = 'bat'; this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F;
     this.mode = 'bat';
     this.fielders = {}; this.resetFielders();
     this.pitcherPose = 'set'; this.batPose = 'stance'; this.batHand = '右';
@@ -3458,16 +3461,48 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     this.ctx.setTransform(sc, 0, 0, sc, 0, 0); this.ctx.imageSmoothingEnabled = sc >= 1;
   };
   V.destroy = function () { this.running = false; };
-  V.resetFielders = function () {
-    this.fielders = {};
-    for (var k in BB.SPOT) { if (k === '投' || k === '捕') continue; var s = BB.SPOT[k]; this.fielders[k] = { x: s[0], y: s[1] }; }
+  // 野手の定位置。smooth=true のときは瞬間移動せず、定位置まで走って戻る（drawで時間に応じて動かす）
+  V.resetFielders = function (smooth) {
+    if (!smooth || !this.fielders || !Object.keys(this.fielders).length) {
+      this.fielders = {};
+      for (var k in BB.SPOT) { if (k === '投' || k === '捕') continue; var s = BB.SPOT[k]; this.fielders[k] = { x: s[0], y: s[1] }; }
+      return;
+    }
+    for (var k2 in this.fielders) { var f = this.fielders[k2], h = BB.SPOT[k2]; f.moving = false; if (Math.hypot(f.x - h[0], f.y - h[1]) > 0.5) f.ret = [h[0], h[1]]; }
+  };
+  V.stepFielders = function (dt) {
+    for (var k in this.fielders) {
+      var f = this.fielders[k]; if (!f.ret) continue;
+      var dx = f.ret[0] - f.x, dy = f.ret[1] - f.y, d = Math.hypot(dx, dy), st = 75 * dt; // 約23m/秒で戻る
+      if (d <= st) { f.x = f.ret[0]; f.y = f.ret[1]; f.ret = null; f.moving = false; }
+      else { f.x += dx / d * st; f.y += dy / d * st; f.moving = true; }
+    }
   };
   V.camera = function () { return cam(this.camPos, this.camTgt, this.camF); };
+  // 固定カメラの切り替え（which: 'bat' | 'field'）。直前の画面を残して重ね、徐々に消す
+  V.useCam = function (which, fadeMs) {
+    var P = which === 'field' ? [FIELD_POS, FIELD_TGT, FIELD_F] : [BAT_POS, BAT_TGT, BAT_F];
+    if (this.camName === which) return;
+    if (fadeMs && this.cv.width) {
+      if (!this.fadeCv) this.fadeCv = document.createElement('canvas');
+      this.fadeCv.width = this.cv.width; this.fadeCv.height = this.cv.height;
+      this.fadeCv.getContext('2d').drawImage(this.cv, 0, 0);
+      this.fade = { t0: performance.now(), ms: fadeMs };
+    }
+    this.camName = which; this.camPos = P[0].slice(); this.camTgt = P[1].slice(); this.camF = P[2];
+    this.mode = which === 'field' ? 'follow' : 'bat';
+  };
   V.draw = function () {
     var ctx = this.ctx, c = this.camera(), self = this;
     this._drawInner(ctx, c, self);
+    if (this.fade) {
+      var k = (performance.now() - this.fade.t0) / this.fade.ms;
+      if (k >= 1) this.fade = null;
+      else { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - k; ctx.drawImage(this.fadeCv, 0, 0); ctx.restore(); }
+    }
   };
   V._drawInner = function (ctx, c, self) {
+    var now = performance.now(); this.stepFielders(Math.min(0.05, (now - (this.lastDraw || now)) / 1000)); this.lastDraw = now;
     drawPark(ctx, c);
     // 人物・ボールを奥から描く
     var items = [];
@@ -3487,11 +3522,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         return;
       }
       var sh = proj(c, [b.x, b.y, 0]);
+      var bz = visZ(c, b.x, b.y, b.z);
       if (sh) { ctx.fillStyle = 'rgba(14,26,6,.78)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], Math.max(2.6, 0.6 * sh[2]), Math.max(1.5, 0.32 * sh[2]), 0, 0, Math.PI * 2); ctx.fill(); }
-      var p = proj(c, [b.x, b.y, b.z]);
+      var p = proj(c, [b.x, b.y, bz]);
       if (p) { var br = Math.max(2.8, 0.55 * p[2]); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(p[0], p[1], br, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#1d2433'; ctx.lineWidth = 1.2; ctx.stroke(); }
     }
-    var ballDepth = b ? (b.sx != null ? 30 : toCam(c, [b.x, b.y, b.z])[2]) : -1;
+    var ballDepth = b ? (b.sx != null ? 30 : toCam(c, [b.x, b.y, visZ(c, b.x, b.y, b.z)])[2]) : -1;
     var ballDrawn = false;
     items.forEach(function (it) {
       if (b && !ballDrawn && ballDepth > it.v[2]) { drawBall(); ballDrawn = true; }
@@ -3544,6 +3580,18 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1], sc, lefty);
   };
 
+  // 固定カメラで高い打球を画面内に収める：その地点で画面の上端（上から7%）に届く高さを上限に、
+  // 上限の6割を超えた分はなめらかに縮める（低い打球・ゴロはそのまま）
+  function visZ(c, x, y, z) {
+    if (z <= 8) return z;
+    var top = H * 0.07, g = proj(c, [x, y, 0]);
+    if (!g || g[1] <= top) return Math.min(z, 8);
+    var lo = 0, hi = 600;
+    for (var i = 0; i < 14; i++) { var mid = (lo + hi) / 2, pm = proj(c, [x, y, mid]); if (pm && pm[1] > top) lo = mid; else hi = mid; }
+    var zm = lo, a = zm * 0.6;
+    if (z <= a) return z;
+    return a + (zm - a) * (1 - Math.exp(-(z - a) / Math.max(1, zm - a)));
+  }
   function tween(dur, fn, stop) {
     return new Promise(function (res) {
       if (dur <= 0) { fn(1); res(); return; }
@@ -3573,7 +3621,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function pitchFrac(t) { return 0.45 * t + 0.55 * Math.pow(t, 4); }
   V.throwPitch = function (pitch, onRelease, windupMs) {
     var self = this;
-    this.mode = 'bat'; this.camPos = BAT_POS.slice(); this.camTgt = BAT_TGT.slice(); this.camF = BAT_F; this.text = null;
+    this.useCam('bat', 0); this.text = null;
     var wu = windupMs || 900;
     this.pitcherLefty = pitch.hand === 'L';
     this.pAnim = { t0: performance.now(), wu: wu, dur: pitch.dur };
@@ -3656,27 +3704,24 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) + Math.max(0, dist - 170) * 0.38 : (kind === 'pop' ? 110 : 20 + dist * 0.13 + 15 * (1 - q)) * (hr ? 1.3 : 1));
     var f = fielderPos && this.fielders[fielderPos];
+    if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
-    this.mode = 'follow';
-    var pos = this.camPos.slice(), F0 = this.camF;
-    // カメラ：本家のように約0.43秒は動かず、その後は位置を変えずに向きだけを変える。
-    //   酔わないように、打球が画面の端に近づいたときだけ、ゆっくり（時定数0.6秒）なめらかに追う。
-    //   ゴロでは下を向かず、左右も控えめ
-    var dir0 = norm(sub(this.camTgt, pos));
-    var yaw0 = Math.atan2(dir0[0], dir0[1]), pit0 = Math.asin(dir0[2]);
-    var yaw = yaw0, pit = pit0, lastT = performance.now();
-    var halfV = Math.atan(H / 2 / F0), halfH = Math.atan(W / 2 / F0);
-    var tA = 430 * mul;
+    // カメラは試合中ずっと固定（位置・向き・画角を変えない）。打球と野手だけが動く。
+    //   高く上がった打球は、画面の上端を越えないように見かけの高さを縮める（影は実際の位置）
     var t0 = performance.now();
-    var hitPt = this.lastPitchPt || null, off = null;
+    var hitPt = this.lastPitchPt || null, off = null, lastT = performance.now();
+    // 外野へ飛ぶ打球（フライ・ライナー・外野へ抜けるゴロ・本塁打）は、打った直後（約0.35秒）に球場全体の固定カメラへ切り替える
+    var toOF = hr || (kind !== 'pop' && dist > 150);
+    var camSw = false;
     // ヒット：ボールは落ちた（抜けた）あと弾んで転がり、野手は少し遅れて追いつく（捕ったように見せない）
     var isHit = !!ball.hit && !hr && kind !== 'pop';
     var ROLL = isHit ? 700 * mul : 0, dl = Math.hypot(to[0], to[1]) || 1;
     var rollD = kind === 'ground' ? 28 : 34, end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
     return tween(dur + HOLD + ROLL, function () {
-      var now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      var now = performance.now(); lastT = now;
       var el0 = now - t0;
+      if (toOF && !camSw && el0 > HOLD + 350 * mul) { camSw = true; self.useCam('field', 250); }
       if (el0 < HOLD) { if (hitPt) self.ball = hitPt; return; }
       var el1 = el0 - HOLD, kr = Math.min(1, el1 / dur);
       // 水平方向：はじかれた直後が速く、空気抵抗で少しずつ遅くなる。高さ：時間に対して放物線
@@ -3698,20 +3743,6 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
       if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
       self.ball = nb;
-      if (el0 >= tA) {
-        var w = norm(sub([x, y, Math.max(z, 0)], pos));
-        var yb = Math.atan2(w[0], w[1]), pb = Math.asin(w[2]);
-        // 打球が画面の中央から一定以上離れた分だけ向きを変える（上は上1/4、左右は外側1/4）
-        var dy = yb - yaw0, mY = halfH * 0.45;
-        var tYaw = yaw0 + (Math.abs(dy) > mY ? (dy - Math.sign(dy) * mY) : 0);
-        tYaw = yaw0 + Math.max(-0.45, Math.min(0.45, tYaw - yaw0));
-        var tPit = kind === 'ground' ? pit0 : pit0 + Math.max(0, pb - pit0 - halfV * 0.8); // ゴロでは上下に動かさない。打球が画面の上端近くに来たときだけ上を向く
-        tPit = Math.min(pit0 + 0.38, tPit);
-        var a = 1 - Math.exp(-dt / 0.6);
-        yaw += (tYaw - yaw) * a; pit += (tPit - pit) * a;
-        var d = [Math.sin(yaw) * Math.cos(pit), Math.cos(yaw) * Math.cos(pit), Math.sin(pit)];
-        self.camPos = pos; self.camTgt = [pos[0] + d[0] * 100, pos[1] + d[1] * 100, pos[2] + d[2] * 100]; self.camF = F0;
-      }
       if (fieldGo && isHit) { // ヒット：打球が落ちる時点では届かず、転がるボールに追いつく
         var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
       } else if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
@@ -3721,8 +3752,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       return BB.swait(1100 * mul);
     }).then(function () {
       self.ball = null; self.text = null;
-      self.mode = 'bat'; self.camPos = BAT_POS.slice(); self.camTgt = BAT_TGT.slice(); self.camF = BAT_F;
-      self.resetFielders(); self.batPose = 'stance';
+      self.useCam('bat', camSw ? 250 : 0);
+      self.resetFielders(true); self.batPose = 'stance';
     });
   };
   V.flash = function (text, ms) {
@@ -4212,7 +4243,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var mine = BB.battingSide(m) === 'us';
     v.fieldPal = mine ? BB.PAL_THEM : BB.PAL_US; v.batPal = mine ? BB.PAL_US : BB.PAL_THEM;
     v.fieldTeam = mine ? 'them' : 'us'; v.batTeam = mine ? 'us' : 'them';
-    v.resetFielders(); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
+    v.resetFielders(true); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
     v.hideBatter = m.finished;
     if (!m.finished) v.batHand = BB.currentBatter(m).bats === '左' ? '左' : (BB.currentBatter(m).bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : '右');
     var fb = document.getElementById('fieldbox'); if (fb) fb.classList.toggle('lefty', v.batHand === '左' && !m.finished);
@@ -4401,7 +4432,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var m = S.match; if (!m || !alive(tok)) return;
     save();
     var v = UI.fv;
-    v.resetFielders(); v.ball = null;
+    v.resetFielders(true); v.ball = null;
     if (m.finished) { updateMatchUI(); return matchEnded(); }
     var changed = evs.some(function (e) { return e && e.change; });
     setupView(); updateMatchUI();

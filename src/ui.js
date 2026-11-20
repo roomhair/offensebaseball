@@ -470,7 +470,7 @@
     var mine = BB.battingSide(m) === 'us';
     v.fieldPal = mine ? BB.PAL_THEM : BB.PAL_US; v.batPal = mine ? BB.PAL_US : BB.PAL_THEM;
     v.fieldTeam = mine ? 'them' : 'us'; v.batTeam = mine ? 'us' : 'them';
-    v.resetFielders(); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
+    v.resetFielders(true); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
     v.hideBatter = m.finished;
     if (!m.finished) v.batHand = BB.currentBatter(m).bats === '左' ? '左' : (BB.currentBatter(m).bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : '右');
     var fb = document.getElementById('fieldbox'); if (fb) fb.classList.toggle('lefty', v.batHand === '左' && !m.finished);
@@ -659,7 +659,7 @@
     var m = S.match; if (!m || !alive(tok)) return;
     save();
     var v = UI.fv;
-    v.resetFielders(); v.ball = null;
+    v.resetFielders(true); v.ball = null;
     if (m.finished) { updateMatchUI(); return matchEnded(); }
     var changed = evs.some(function (e) { return e && e.change; });
     setupView(); updateMatchUI();

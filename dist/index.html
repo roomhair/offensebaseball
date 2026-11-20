@@ -820,12 +820,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var pHit;
     // 内野安打：ボテボテ（打ち損じ）のショートゴロ・サードゴロで、足が速いときだけ
     if (kind === 'ground' && weak && (pos === '遊' || pos === '三')) {
-      var pInf = clamp(0.10 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.001, 0.02, 0.32);
+      var pInf = clamp(0.10 + (b.speed - 50) * 0.009 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.001, 0.01, 0.55); // 走力が高いほど内野安打になりやすい
       if (chance(pInf)) { var ih = baseHit(m, b, kind, pos, f); ih.infield = true; return ih; }
     }
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
-      pHit = 0.25 + (b.meet - 50) * 0.002 + (b.speed - 50) * 0.001 - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008;
+      pHit = 0.25 + (b.meet - 50) * 0.001 + (b.speed - 50) * 0.003 - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
     } else if (kind === 'line') {
       pHit = 0.71 + (b.meet - 50) * 0.003 + (b.power - 50) * 0.001 - (f.field - 50) * 0.002 - (pq - 50) * 0.001;
     } else if (kind === 'fly') {
@@ -852,7 +852,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     else if (kind === 'pop') res = popOut(m, b, pos);
     else res = flyOut(m, b, pos, f);
     // 打球の飛距離（画面上）：引っ張りは遠くへ、流しは手前に
-    if (res.ball && pull && (kind === 'fly' || kind === 'line')) { var fk = 1 + (pull > 0 ? 0.1 : 0.08) * pull; res.ball.to = [res.ball.to[0] * fk, res.ball.to[1] * fk]; }
+    if (res.ball && (kind === 'fly' || kind === 'line')) {
+      // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2割遠く、20で約1割手前）。引っ張りは遠く、流しは手前
+      var fk = (1 + (b.power - 50) * 0.004) * (pull ? 1 + (pull > 0 ? 0.1 : 0.08) * pull : 1);
+      var nt = [res.ball.to[0] * fk, res.ball.to[1] * fk], nd = Math.hypot(nt[0], nt[1]);
+      if (nd > 360) { nt = [nt[0] * 360 / nd, nt[1] * 360 / nd]; } // フェンス手前まで
+      res.ball.to = nt;
+    }
     if (good) { res.text = DIR[pos] + 'の好守備! ' + res.text; res.goodPlay = true; }
     return res;
   }
@@ -880,11 +886,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (!isOF && kind !== 'ground') { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中', '捕': '中' }[pos] || '中'; isOF = true; }
     var hitType = '1B';
     if (kind === 'line' || kind === 'fly') {
-      var pTriple = clamp(0.025 + (b.speed - 50) * 0.0025 - (f.arm - 50) * 0.0008, 0.003, 0.12);
+      var pTriple = 0.025;
       var pDouble = clamp(0.20 + (b.power - 50) * 0.004 + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002 + 0.12 * pull, 0.04, 0.55); // 引っ張りは長打になりやすい
       if (kind === 'fly') { pDouble += 0.02; pTriple += 0.01; }
-      var r = rnd();
-      if (r < pTriple) hitType = '3B'; else if (r < pTriple + pDouble) hitType = '2B';
+      // 長打（二塁打）のうち、足が速いほど三塁まで行ける（走力50で約1割、80で約4割、30でほぼ無し）
+      if (rnd() < pTriple + pDouble) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.011 - (f.arm - 50) * 0.003, 0.01, 0.6) ? '3B' : '2B';
     } else if (kind === 'ground') {
       if ((pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
       else if (through) { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos; isOF = true; } // 内野を抜けて外野へ
@@ -1291,7 +1297,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   function ri(a, b) { return BB.ri(a, b); }
   // タイミングの許容幅（ミートが高いほど広い）
-  BB.timingWindow = function (b) { var w1 = 37 + b.meet * 0.52; return { perfect: w1, ok: w1 * 2.5 }; }; // ミート50で芯±63ms・当たる範囲±158ms
+  // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
+  BB.timingWindow = function (b) { var w1 = 25 + b.meet * 0.76; return { perfect: w1, ok: w1 * 2.5 }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.TIMING_SHIFT = 30;

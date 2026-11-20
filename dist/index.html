@@ -800,6 +800,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var pHR = clamp(0.035 + (b.power - 50) * 0.0058 + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015, 0.003, 0.55);
       if (weak) pHR *= 0.3;
       if (perfect) pHR = Math.min(0.7, pHR * 1.3);
+      // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
+      if (pull) pHR *= pull > 0 ? 1 + 0.8 * pull : 1 + 0.45 * pull;
       if (chance(pHR)) return homeRun(m, b, pos);
     }
     // エラー判定（アウトになりうる打球）
@@ -821,7 +823,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (perfect) pHit += 0.05;
     pHit = clamp(pHit, 0.005, 0.85);
 
-    if (chance(pHit)) return baseHit(m, b, kind, pos, f, true);
+    if (chance(pHit)) return baseHit(m, b, kind, pos, f, true, pull);
 
     // アウト性の打球 → エラーの可能性（捕球・守備力・肩力）
     var pErr = 0.022 + (50 - f.catch) * 0.0011 + (50 - f.field) * 0.0004;
@@ -837,6 +839,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     else if (kind === 'line') res = lineOut(m, b, pos, f);
     else if (kind === 'pop') res = popOut(m, b, pos);
     else res = flyOut(m, b, pos, f);
+    // 打球の飛距離（画面上）：引っ張りは遠くへ、流しは手前に
+    if (res.ball && pull && (kind === 'fly' || kind === 'line')) { var fk = 1 + (pull > 0 ? 0.1 : 0.08) * pull; res.ball.to = [res.ball.to[0] * fk, res.ball.to[1] * fk]; }
     if (good) { res.text = DIR[pos] + 'の好守備! ' + res.text; res.goodPlay = true; }
     return res;
   }
@@ -856,7 +860,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     };
   }
 
-  function baseHit(m, b, kind, pos, f, through) {
+  function baseHit(m, b, kind, pos, f, through, pull) {
+    pull = pull || 0;
     var outs = m.outs, bs = m.bases;
     var isOF = '左中右'.indexOf(pos) >= 0;
     // ライナー・フライのヒットは内野の頭を越えて外野へ（内野安打にはしない）
@@ -864,7 +869,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var hitType = '1B';
     if (kind === 'line' || kind === 'fly') {
       var pTriple = clamp(0.025 + (b.speed - 50) * 0.0025 - (f.arm - 50) * 0.0008, 0.003, 0.12);
-      var pDouble = clamp(0.20 + (b.power - 50) * 0.004 + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002, 0.06, 0.5);
+      var pDouble = clamp(0.20 + (b.power - 50) * 0.004 + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002 + 0.12 * pull, 0.04, 0.55); // 引っ張りは長打になりやすい
       if (kind === 'fly') { pDouble += 0.02; pTriple += 0.01; }
       var r = rnd();
       if (r < pTriple) hitType = '3B'; else if (r < pTriple + pDouble) hitType = '2B';
@@ -1276,7 +1281,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // タイミングの許容幅（ミートが高いほど広い）
   BB.timingWindow = function (b) { var w1 = 45 + b.meet * 0.6; return { perfect: w1, ok: w1 * 2.5 }; }; // ミート50で芯±75ms・当たる範囲±190ms
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
+  // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
+  BB.TIMING_SHIFT = 30;
   BB.swingOutcome = function (m, b, pitch, err) {
+    err = err + BB.TIMING_SHIFT;
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
     var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.6 : 1);
     // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち

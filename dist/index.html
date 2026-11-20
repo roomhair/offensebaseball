@@ -3524,7 +3524,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (pb - PIT0 < 0) tP = PIT0; // 下は向かない
       } else { tY = w.yaw; tP = w.pit; }
     } else if (w.back) lim = w.back;
-    if (!lim) { if (this.camSettled()) return; lim = CAMWORK.ret; }
+    if (!lim) { if (w.hold || this.camSettled()) return; lim = CAMWORK.ret; }
     var k = CAMWORK.spring, c = 2 * Math.sqrt(k);
     var step = function (cur, vel, tgt) {
       var acc = k * (tgt - cur) - c * vel;
@@ -3665,7 +3665,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   V.throwPitch = function (pitch, onRelease, windupMs) {
     var self = this;
     // 前のプレーのカメラが戻りきっていなければ、投球までに速めに戻す（構図は毎回同じ）
-    if (this.cw && !this.camSettled()) { this.cw.follow = null; this.cw.back = CAMWORK.retFast; }
+    if (this.cw && !this.camSettled()) this.resetCam(); // 戻りきっていなければ一瞬で打席の構図へ
     this.text = null;
     var wu = windupMs || 900;
     this.pitcherLefty = pitch.hand === 'L';
@@ -3764,6 +3764,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
+    // 本塁打：外野手は打球を追ってフェンスまで走り、スタンドに入るのを見送る
+    var hrChase = hr && f && '左中右'.indexOf(fielderPos) >= 0, wallPt = null;
+    if (hrChase) { var dl0 = Math.hypot(to[0], to[1]) || 1; wallPt = [to[0] / dl0 * (FENCE - 6), to[1] / dl0 * (FENCE - 6)]; fieldGo = false; }
     var t0 = performance.now();
     var hitPt = this.lastPitchPt || null, off = null, lastT = performance.now();
 
@@ -3815,16 +3818,19 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       self.ball = nb;
       if (fieldGo && isHit) { // ヒット：打球が落ちる時点では届かず、転がるボールに追いつく
         var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
+      } else if (hrChase) { var kc = Math.min(1, k * 1.25); kc = kc * (2 - kc); f.x = fx0 + (wallPt[0] - fx0) * kc; f.y = fy0 + (wallPt[1] - fy0) * kc; f.moving = kc < 0.995;
       } else if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f) f.moving = false;
       if (text) self.text = text;
       // 結果表示の間に、カメラはなめらかに打席の構図へ戻り始める
-      if (self.cw) { self.cw.follow = null; self.cw.back = CAMWORK.ret; }
+      // 結果表示の間はカメラをその場に止めておき、終わったら一瞬で打席の構図へ切り替える（動いて戻らない）
+      if (self.cw) { self.cw.follow = null; self.cw.back = null; self.cw.hold = true; }
       return BB.swait(1100 * mul);
     }).then(function () {
       self.ball = null; self.text = null;
-      self.resetFielders(true); self.batPose = 'stance';
+      if (self.cw) { self.cw.hold = false; self.resetCam(); }
+      self.resetFielders(); self.batPose = 'stance';
     });
   };
   V.flash = function (text, ms) {

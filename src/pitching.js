@@ -12,6 +12,7 @@
   BB.OFFICIAL_GROWTH = 0.4;    // 公式戦の成長判定（練習試合の成長量に対する発生確率）
 
   // ボールの半径（ゾーンの半幅・半高さに対する比）：本塁の半幅21.6cm・ボール半径3.7cm、ゾーン半高さ約30cm
+  BB.PITCH_SLOW = 1.3; // 投球の到達時間の倍率（大きいほど遅い）
   BB.BALL_R_X = 0.17; BB.BALL_R_Y = 0.12;
   BB.GENIUS_LABEL = { meet: 'ミートの天才', power: 'パワーの天才', speed: '走力の天才' };
 
@@ -126,7 +127,7 @@
     // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
     var base = 53000 / pit.v;
     var slow = { 'ストレート': 1, 'スライダー': 1.55, 'カーブ': 1.8, 'チェンジアップ': 1.45, 'フォーク': 1.15, 'シュート': 1.1 }[t] || 1.3;
-    var dur = Math.round(clamp(base * slow * (t === 'ストレート' ? pit.v / kmh : 1), 330, 1250));
+    var dur = Math.round(clamp(base * slow * (t === 'ストレート' ? pit.v / kmh : 1), 330, 1250) * BB.PITCH_SLOW);
     var ease = 1.08; // 画面上の進み方（本家の計測：ほぼ等速）
     return {
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,

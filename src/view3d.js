@@ -199,8 +199,8 @@
   }
 
   // ---------- ビュー ----------
-  // 本塁からの距離・画角を変えずに、見下ろす角度だけを約6度深くした位置（ホームベース・打者の大きさは同じ）
-  var BAT_POS = [0, -10.89, 30.3], BAT_TGT = [0, 50.35, -23.97], BAT_F = 300;
+  // 本塁からの距離・画角を変えずに、見下ろす角度だけを約11度深くした位置（ホームベース・打者の大きさは同じ）
+  var BAT_POS = [0, -8.21, 31.14], BAT_TGT = [0, 50.61, -25.76], BAT_F = 300;
   // ---------- カメラワークの設定（ここでまとめて調整） ----------
   // カメラは打席の位置（BAT_POS）から動かさず、ズームもしない。向き（上下・左右）だけを変えて打球を追う（本家と同じ）。
   // 動かし方：目標の向きに対して「ばね」で近づき、角速度と角加速度に上限を設けて、急発進・急停止・急な切り返しをしない。
@@ -236,9 +236,11 @@
     // 本家のコマ数に合わせて、画面は約0.1秒ごと（毎秒10コマ）に描き替える。
     // 動きの計算はすべて経過時間で行うので、コマが少なくても速さやタイミングは変わらない（入力の判定も時刻で行う）
     var nextAt = 0;
-    function loop(t) { if (!self.running) return; if (t >= nextAt) { self.draw(); nextAt = (nextAt && t - nextAt < BB.FRAME_MS) ? nextAt + BB.FRAME_MS : t + BB.FRAME_MS; } requestAnimationFrame(loop); }
+    function loop(t) { if (!self.running) return; if (t >= nextAt) { self.draw(); var fm = self.pitching ? BB.PITCH_FRAME_MS : BB.FRAME_MS; nextAt = (nextAt && t - nextAt < fm) ? nextAt + fm : t + fm; } requestAnimationFrame(loop); }
     requestAnimationFrame(loop);
   };
+  BB.HIT_SLOW = 1.3;   // 打球の飛ぶ時間の倍率（大きいほど遅い）
+  BB.PITCH_FRAME_MS = 50; // 投球中（投手の手を離れてから捕手まで）のコマの長さ：毎秒20コマ
   BB.FRAME_MS = 100; // 試合画面の1コマの長さ（ms）。本家の画面を計測すると6〜8フレーム（60fps）ごとに更新されていた
   var V = BB.View3D.prototype;
   // 画質（描画の解像度）。低はキャンバスを半分の解像度で描き、拡大時にぼかさずドット感を出す
@@ -453,7 +455,7 @@
       var cc = self.camera(), pa = proj(cc, [-PH, PH, 0]), pb = proj(cc, [PH, PH, 0]), PW = pa && pb ? pb[0] - pa[0] : 45;
       var t0 = performance.now(), tArr = t0 + pitch.dur;
       if (onRelease) onRelease(tArr);
-      self.hitNow = false;
+      self.hitNow = false; self.pitching = true;
       // バットに当たったら（hitNow）その瞬間に投球を打ち切り、ボールはその場所から打球として飛び出す
       return tween(pitch.dur + 200, function () {
         var t = (performance.now() - t0) / pitch.dur;
@@ -469,6 +471,7 @@
         self.ball = { sx: x, sy: y, sr: r, shy: y + PW * (1.47 - 0.26 * ff), front: t > 0.97 };
         if (t <= 1.0) self.lastPitchPt = self.ball;
       }, function () { return self.hitNow; }).then(function () {
+        self.pitching = false;
         if (self.hitNow) { self.ball = self.lastPitchPt; return tArr; }
         self.ball = null; if (self.batPose === 'stride') self.batPose = 'stance'; return tArr;
       });
@@ -514,7 +517,7 @@
     else if (kind === 'pop') dur = 2300 + 500 * (1 - q);                       // ポップフライ：高く上がってゆっくり
     else dur = (1300 + dist * 5.5) * (1.3 - 0.4 * q);                          // フライ：強いほど速く遠くへ
     if (hr) dur = Math.max(dur, 3400);
-    dur = Math.max(650, dur) * mul;
+    dur = Math.max(650, dur) * mul * BB.HIT_SLOW;
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) + Math.max(0, dist - 170) * 0.38 : (kind === 'pop' ? 110 : 25 + dist * 0.30 + 10 * (1 - q)) * (hr ? 1.15 : 1));
     var f = fielderPos && this.fielders[fielderPos];

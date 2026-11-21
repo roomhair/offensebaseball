@@ -379,7 +379,7 @@
       '<div class="sc-list">' + list + '</div>' +
       '<div class="row"><button class="btn primary" data-act="start-yes">はい</button><button class="btn" data-act="modal-back">いいえ</button></div></div>' };
   }
-  function ngNew() { UI.ngRosters = [0, 1, 2].map(function () { return BB.genStartRoster('青葉高校'); }); UI.ngPick = 0; }
+  function ngNew() { UI.ngRosters = [0, 1, 2].map(function () { return BB.genStartRoster('青葉高校'); }); UI.ngPick = null; } // はじめは何も選ばない
   SCREENS.newgame = function () {
     if (!UI.ngRosters) ngNew();
     return topbar() + '<div class="panel" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px">' +
@@ -388,7 +388,7 @@
       '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (UI.ngPref || '神奈川') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
       '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：特訓（成長）→ 夏の県予選（4勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
       '<h3>はじめの部員を選ぶ（3組から1つ）</h3><div id="ng-cards" style="display:flex;flex-direction:column;gap:10px">' + ngCards() + '</div>' +
-      '<div class="row"><button class="btn primary" data-act="start-new">この学校で始める</button><button class="btn" data-act="ng-redo">部員を引き直す</button><button class="btn" data-act="go-title">戻る</button></div></div>';
+      '<div class="row"><button class="btn primary" data-act="start-new" id="ng-start"' + (UI.ngPick == null ? ' disabled' : '') + '>この学校で始める</button><button class="btn" data-act="ng-redo">部員を引き直す</button><button class="btn" data-act="go-title">戻る</button></div></div>';
   };
 
   // ---------- ホーム ----------
@@ -1226,7 +1226,7 @@
       case 'go-title': if (S) save(); closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
       case 'new': UI.ngRosters = null; UI.ngSchool = null; UI.ngPref = null; go('newgame'); break;
       case 'ng-pick':
-        UI.ngPick = +d.v;
+        UI.ngPick = +d.v; var sb = document.getElementById('ng-start'); if (sb) sb.disabled = false;
         [].forEach.call(document.querySelectorAll('.ng-card'), function (el, i) { el.style.borderColor = i === UI.ngPick ? 'var(--lamp, #e8702a)' : 'transparent'; el.querySelector('.ng-mark').textContent = i === UI.ngPick ? '選択中' : 'タップで選ぶ'; });
         break;
       case 'ng-redo':
@@ -1235,6 +1235,7 @@
       case 'set-school':
         BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); UI.schoolMsg = true; save(); render(); renderModal(); break;
       case 'start-new':
+        if (UI.ngPick == null) break;
         UI.ngSchool = (document.getElementById('ng-school').value || '').trim() || '青葉高校';
         UI.ngPref = document.getElementById('ng-pref').value;
         openModal(startConfirmModal); break;

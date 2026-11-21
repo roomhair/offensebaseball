@@ -3407,6 +3407,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     g.gain.setValueAtTime(vol || 0.3, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(dest || AU.seGain); o.start(t); o.stop(t + dur + 0.02);
+    if (dest === AU.bgmGain) { (AU.bgmNodes = AU.bgmNodes || []).push(o); o.onended = function () { var i = AU.bgmNodes.indexOf(o); if (i >= 0) AU.bgmNodes.splice(i, 1); }; }
   }
   function noise(dur, vol, freq, when, attack) {
     var c = AU.ctx; if (!c) return;
@@ -3467,17 +3468,26 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var melLen = mel.reduce(function (a, x) { return a + x[1]; }, 0);
     var bassLen = bass.reduce(function (a, x) { return a + x[1]; }, 0);
     var loopLen = Math.max(melLen, bassLen) * beat;
+    // 音の時刻は音声側の時計で決める（setIntervalのずれで曲が重なったり欠けたりしないように）。先に少しだけ予約していく
+    var nextStart = AU.ctx.currentTime + 0.08;
     function schedule() {
       if (AU.track !== name || !AU.ctx) return;
-      var t = 0;
-      mel.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.9, 'square', 0.22, t, AU.bgmGain); t += n[1] * beat; });
-      t = 0;
-      bass.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.85, 'triangle', 0.35, t, AU.bgmGain); t += n[1] * beat; });
+      while (nextStart < AU.ctx.currentTime + 1.2) {
+        var base = nextStart - AU.ctx.currentTime, t = base;
+        mel.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.9, 'square', 0.22, t, AU.bgmGain); t += n[1] * beat; });
+        t = base;
+        bass.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.85, 'triangle', 0.35, t, AU.bgmGain); t += n[1] * beat; });
+        nextStart += loopLen;
+      }
     }
     schedule();
-    AU.bgmTimer = setInterval(schedule, loopLen * 1000);
+    AU.bgmTimer = setInterval(schedule, 250);
   };
-  AU.stopBgm = function () { if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null; };
+  // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
+  AU.stopBgm = function () {
+    if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null;
+    (AU.bgmNodes || []).splice(0).forEach(function (o) { try { o.onended = null; o.stop(); o.disconnect(); } catch (e) { } });
+  };
 })(globalThis.BB = globalThis.BB || {});
 
 </script>

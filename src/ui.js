@@ -803,7 +803,7 @@
     if (ev.type === 'steal') {
       BB.Audio.se(ev.success ? 'up' : 'out');
       updateMatchUI();
-      v.flash(ev.success ? 'セーフ' : 'アウト', 900 * mul);
+      v.flash(ev.success ? '盗塁成功' : '盗塁失敗', 900 * mul);
       return BB.swait(900 * mul);
     }
     if (ev.type === 'play') {

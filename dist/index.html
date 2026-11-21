@@ -973,6 +973,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var scored = res.scored || [];
     var counted = scored;
     if (m.outs >= 3 && !res.runsCountOnThirdOut) counted = [];
+    // サヨナラ：決勝点が入った時点で試合終了。本塁打以外は、勝ち越しに必要な点数までしか数えない（打者に与えられるのも必要な塁まで）
+    if (m.half === 'bottom' && m.inning >= 9 && res.hitType !== 'HR' && counted.length) {
+      var need = m.R[awaySide(m)] - m.R[bs] + 1;
+      if (need >= 1 && counted.length > need) counted = counted.slice(0, need);
+    }
     scoreRuns(m, bs, counted);
     if (res.hitType) m.H[bs]++;
     if (res.error) m.E[BB.fieldingSide(m)]++;
@@ -1094,7 +1099,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (kind === 'pop') pErr *= 0.4;
     pErr = clamp(pErr, 0.004, 0.13);
     var usField = BB.fieldingSide(m) === 'us' && f.id;
-    if (chance(pErr)) { if (usField) dboxOf(m, f.id).E++; return reachOnError(m, b, kind, pos, f); }
+    if (chance(pErr)) {
+      // インフィールドフライ：無死・一死で走者一・二塁か満塁のとき、内野フライは落球しても打者はアウト
+      if (kind === 'pop' && outs < 2 && bases[0] && bases[1]) return popOut(m, b, pos);
+      if (usField) dboxOf(m, f.id).E++; return reachOnError(m, b, kind, pos, f);
+    }
     var good = false;
     if (usField) { var db = dboxOf(m, f.id); db.PO++; if (pHit >= 0.3 && chance(0.6)) { db.GP++; good = true; } }
     var res;
@@ -1288,6 +1297,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function popOut(m, b, pos) {
     var ball = { to: jitter(SPOT[pos], 16), arc: 1.2, kind: 'pop' };
     var label = pos === '捕' ? 'キャッチャーファウルフライ' : DIR[pos] + 'フライ';
+    if (pos !== '捕' && m.outs < 2 && m.bases[0] && m.bases[1]) label = 'インフィールドフライ! ' + label; // 走者一・二塁か満塁（一死以下）
     return { text: label, short: DIR1[pos] + '飛', kind: 'pop', fielder: pos, ball: ball, newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0 };
   }
 
@@ -5409,7 +5419,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (ev.type === 'steal') {
       BB.Audio.se(ev.success ? 'up' : 'out');
       updateMatchUI();
-      v.flash(ev.success ? 'セーフ' : 'アウト', 900 * mul);
+      v.flash(ev.success ? '盗塁成功' : '盗塁失敗', 900 * mul);
       return BB.swait(900 * mul);
     }
     if (ev.type === 'play') {

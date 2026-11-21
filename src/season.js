@@ -27,7 +27,8 @@
       2: ['二', '三', '左'],
       1: ['一', '右', '捕', '遊']
     };
-    var bases = { 3: 52, 2: 47, 1: 42 };
+    // ゲーム開始時の部員だけの基準（新入生は newYear の base 44 のまま）。以前は 3年52・2年47・1年42
+    var bases = BB.START_BASES || { 3: 47, 2: 43, 1: 39 };
     [3, 2, 1].forEach(function (g) {
       plan[g].forEach(function (pos) {
         var p = BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), year: S.year, school: S.school, used: S.usedNames });
@@ -55,12 +56,14 @@
   };
 
   // ---------- 対戦校の生成 ----------
+  // 対戦校の野手の能力のずらし（こちらの初期能力・成長を抑えた分の釣り合い。投手＝球速は変えない）
+  BB.OPP_FIELDER_SHIFT = -3;
   BB.genTeam = function (name, pref, str) {
     var used = {};
     // 対戦校：投手1人（打順の外）＋野手9人（守備8人と指名打者）
     var pos9 = BB.FIELD_POS.concat([BB.pick(BB.FIELD_POS)]);
     var players = ['投'].concat(pos9).map(function (pos) {
-      var base = str + (pos === '投' ? 6 : 0);
+      var base = str + (pos === '投' ? 6 : BB.OPP_FIELDER_SHIFT);
       return BB.genPlayer({ grade: BB.pick([2, 3, 3]), pos: pos, base: base, spread: 8, year: 0, school: name, used: used });
     });
     var lineup = BB.autoLineup(players);
@@ -306,7 +309,9 @@
         var parts = [];
         for (var k in rule.gain) {
           var g = rule.gain[k] * n; if (!g) continue;
-          if (official) { var gg = 0; for (var i = 0; i < g; i++) if (chance(BB.OFFICIAL_GROWTH)) gg++; g = gg; if (!g) continue; }
+          // 成長ポイントは1つずつ確率で身につく（公式戦 OFFICIAL_GROWTH、特訓 TOKKUN_GROWTH）
+          var pr = official ? BB.OFFICIAL_GROWTH : BB.TOKKUN_GROWTH;
+          if (pr < 1) { var gg = 0; for (var i = 0; i < g; i++) if (chance(pr)) gg++; g = gg; if (!g) continue; }
           if (k === 'traj' && official && !chance(0.5)) continue; // 公式戦の弾道は判定
           // 伸びやすさ（体格と個体差）を掛けて、その能力の上限まで
           var up = BB.grow(p, k, g);
@@ -423,7 +428,7 @@
       var g = {};
       // 進級：1年分の練習の伸び（伸びやすさを掛け、上限まで）と、体の変化（身長・体重）による能力の変化
       var h0 = p.ht, w0 = p.wt;
-      BB.STAT_KEYS.forEach(function (k) { var up = BB.grow(p, k, ri(1, 3)); if (up) g[k] = up; });
+      BB.STAT_KEYS.forEach(function (k) { var base = BB.YEAR_GROWTH(); if (!base) return; var up = BB.grow(p, k, base); if (up) g[k] = up; });
       if (p.ht) {
         BB.growBody(p, p.grade - 1); // 学年はすでに上がっている
         var bc = BB.applyBodyChange(p);

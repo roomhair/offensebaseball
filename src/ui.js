@@ -90,12 +90,13 @@
 
   // ---------- 能力表示 ----------
   function abilityBlock(a, cmp) {
-    var html = '<div class="stat"><span class="pixel">弾道</span><span>' + trajTxt(a.traj) + '</span><span class="num">' + (cmp ? diffTxt(a.traj - cmp.traj) : '') + '</span><div class="bar"><i style="width:' + (a.traj * 25) + '%"></i></div></div>';
+    function dif(d) { return cmp && d ? ' <small>' + diffTxt(d) + '</small>' : ''; }
+    var html = '<div class="ab"><div class="abt"><span class="abl">弾道</span><span class="abr traj">' + trajTxt(a.traj) + '</span><b class="num">' + dif(a.traj - (cmp ? cmp.traj : 0)) + '</b></div><div class="bar"><i style="width:' + (a.traj * 25) + '%"></i></div></div>';
     BB.STAT_KEYS.forEach(function (k) {
       var v = a[k], r = BB.rank(v);
-      html += '<div class="stat"><span class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="rk rk-' + r + '">' + r + '</span><span class="num">' + v + (cmp ? ' ' + diffTxt(v - cmp[k]) : '') + '</span><div class="bar' + (v > 100 ? ' over' : '') + '"><i style="width:' + Math.min(100, v) + '%"></i></div></div>';
+      html += '<div class="ab"><div class="abt"><span class="abl">' + BB.STAT_LABEL[k] + '</span><span class="rk rk-' + r + '">' + r + '</span><b class="num">' + v + dif(cmp ? v - cmp[k] : 0) + '</b></div><div class="bar' + (v > 100 ? ' over' : '') + '"><i style="width:' + Math.min(100, v) + '%"></i></div></div>';
     });
-    return '<div style="display:flex;flex-direction:column;gap:5px">' + html + '</div>';
+    return '<div class="abg">' + html + '</div>';
   }
   function pitchCard(pit) {
     return '<dl class="kv"><dt>最速</dt><dd><b class="num">' + pit.v + 'km/h</b>（' + BB.velocityClass(pit.v) + '）</dd><dt>制球</dt><dd>' + rk(pit.c) + '</dd>' +
@@ -130,17 +131,21 @@
 
   function playerDetail(f) {
     var p = f.p;
-    var a, stats, sub;
+    var a, stats, chips = [], spray = '';
+    var hand = (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打');
     if (f.type === 'player') {
       a = p; stats = p.stats;
       var inLine = S ? S.lineup.filter(function (e) { return e.pid === p.id; })[0] : null;
-      sub = (S ? S.school : esc((document.getElementById('ng-school') || {}).value || '')) + '　' + p.grade + '年　' + (p.ht ? '身長' + Math.round(p.ht) + 'cm　体重' + Math.round(p.wt) + 'kg　' : '') + '打球方向 ' + sprayTxt(p) + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + (S ? (inLine ? '　（' + (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos + '）' : '　（控え）') : '');
+      chips = [S ? S.school : ((document.getElementById('ng-school') || {}).value || ''), p.grade + '年', BB.POS_FULL[p.pos], hand];
+      if (p.ht) chips.push(Math.round(p.ht) + 'cm・' + Math.round(p.wt) + 'kg');
+      if (S) chips.push(inLine ? (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos : '控え');
+      spray = sprayTxt(p);
     } else if (f.type === 'alumni') {
       a = p.hsAbility; stats = p.hsStats;
-      sub = p.school + '　' + p.gradYear + '年卒業　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '　評価：' + p.evalLabel;
+      chips = [p.school, p.gradYear + '年卒業', BB.POS_FULL[p.pos], hand, '評価 ' + p.evalLabel];
     } else {
       a = p; stats = null;
-      sub = esc(p.school) + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '　（対戦校の選手）';
+      chips = [p.school, BB.POS_FULL[p.pos], hand, '対戦校の選手'];
     }
     var logHtml = '';
     if (f.type === 'player' && p.log && p.log.length) {
@@ -155,9 +160,10 @@
     var pit = (f.type !== 'alumni') ? (p.pit || null) : null;
     if (pit && (p.pos === '投' || f.type === 'opp')) pitHtml = '<div class="panel"><h3>投手能力</h3>' + pitchCard(pit) + '</div>';
     // 守備適性（A〜G）と成長履歴（部員のみ）
-    var aptHtml = (f.type === 'player' || f.type === 'opp') && p.apt ? '<div class="apt-row">守備適性　' + BB.FIELD_POS.map(function (pos) { var l = p.apt[pos] || 'G'; return '<span class="apt"><span class="muted">' + pos + '</span><b class="rk rk-' + (l === 'A' ? 'A' : l === 'B' ? 'B' : l === 'C' ? 'C' : l === 'D' ? 'D' : l === 'E' ? 'E' : l === 'F' ? 'F' : 'G') + '">' + l + '</b></span>'; }).join('') + '</div>' : '';
+    var aptHtml = (f.type === 'player' || f.type === 'opp') && p.apt ? '<div class="aptg"><span class="aptt">守備適性</span>' + BB.FIELD_POS.map(function (pos) { var l = p.apt[pos] || 'G'; return '<span class="apt1"><span>' + pos + '</span><b class="rk rk-' + l + '">' + l + '</b></span>'; }).join('') + '</div>' : '';
     var glog = f.type === 'player' && S ? '<button class="btn small" data-act="growth-log" data-id="' + p.id + '">成長履歴</button>' : '';
-    var body = '<div class="muted">' + sub + '</div>' + (badges ? '<div class="row" style="gap:6px">' + badges + '</div>' : '') +
+    var body = '<div class="pchips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' +
+      (spray ? '<div class="muted" style="font-size:12.5px">打球方向　' + esc(spray) + '</div>' : '') + (badges ? '<div class="row" style="gap:6px">' + badges + '</div>' : '') +
       '<div class="panel"><div class="row" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
       (stats ? '<div class="panel"><h3>' + (f.type === 'alumni' ? '高校通算成績' : '通算成績') + '</h3>' + statsTable(stats) + '</div>' : '') +
       pitHtml + logHtml;

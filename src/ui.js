@@ -99,8 +99,8 @@
     return '<div class="abg">' + html + '</div>';
   }
   function pitchCard(pit) {
-    return '<dl class="kv"><dt>最速</dt><dd><b class="num">' + pit.v + 'km/h</b>（' + BB.velocityClass(pit.v) + '）</dd><dt>制球</dt><dd>' + rk(pit.c) + '</dd>' +
-      '<dt>変化球</dt><dd>' + (pit.ps.length ? pit.ps.map(function (x) { return '<span class="luball">' + esc(x.note || x.t) + ' <b>' + brkLevel(x.k) + '</b></span> <span class="muted" style="font-size:12px">' + Math.round(pit.v * x.r) + 'km/h前後</span>'; }).join('<br>') : 'ストレートのみ') + '</dd></dl>';
+    return '<dl class="kv"><dt>最速</dt><dd><b class="num">' + pit.v + 'km/h</b></dd><dt>制球</dt><dd>' + rk(pit.c) + '</dd>' +
+      '<dt>変化球</dt><dd>' + (pit.ps.length ? pit.ps.map(function (x) { return '<span class="luball">' + esc(x.note || x.t) + ' <b>' + brkLevel(x.k) + '</b></span>'; }).join(' ') : 'ストレートのみ') + '</dd></dl>';
   }
   function diffTxt(d) { if (!d) return ''; return d > 0 ? '<span class="up">+' + d + '</span>' : '<span class="redt">' + d + '</span>'; }
 

@@ -419,9 +419,25 @@
   };
 
   // ---------- 新年度 ----------
+  // 設定から学校名・都道府県を変える。学校名はすぐ（組み合わせ表の自校の名前も）。
+  // 都道府県は大会前（春の特訓〜大会直前）ならすぐ、大会中・大会後なら次の年度（次の特訓）から
+  BB.setSchoolInfo = function (S, name, pref) {
+    name = (name || '').trim();
+    if (name && name !== S.school) {
+      var old = S.school; S.school = name;
+      ['pref', 'nat'].forEach(function (k) { var T = S.season && S.season[k]; if (T && T.teams) T.teams.forEach(function (t) { if (t.us) t.name = name; }); });
+      if (S.match && S.match.us) S.match.us.name = name;
+      S.players.forEach(function (p) { if (p.school === old) p.school = name; });
+    }
+    if (pref && BB.PREFS.indexOf(pref) >= 0) {
+      if (S.phase === 'preseason' || S.phase === 'summer') { S.pref = pref; S.prefNext = null; }
+      else S.prefNext = pref === S.pref ? null : pref;
+    }
+  };
   BB.newYear = function (S) {
     if (S.phase !== 'retire') return null;
     S.year++;
+    if (S.prefNext) { S.pref = S.prefNext; S.prefNext = null; }
     var growth = [];
     S.players.forEach(function (p) {
       p.grade++;

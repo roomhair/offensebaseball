@@ -212,6 +212,11 @@
         '<div class="row"><span style="width:7em">ストライクゾーン</span>' + [[0, '表示しない'], [1, '表示する']].map(function (o) { return '<button class="btn small' + ((st.zone ? 1 : 0) === o[0] ? ' primary' : '') + '" data-act="set-zone" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<div class="row"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted" style="font-size:12px">ブラウザの仕様上、音は画面を一度クリックした後に鳴ります。</span></div>' +
         '</div>' +
+        (S ? '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>学校</h3>' +
+          '<label class="row"><span style="width:6em">学校名</span><input type="text" id="set-school" maxlength="12" value="' + esc(S.school) + '"></label>' +
+          '<label class="row"><span style="width:6em">都道府県</span><select id="set-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+          '<div class="row"><button class="btn small primary" data-act="set-school">変更する</button><span id="set-school-msg" class="muted" style="font-size:12px">' + (S.prefNext ? '来年度から ' + esc(S.prefNext) + ' に変わります（今年の夏は ' + esc(S.pref) + '）' : '') + '</span></div>' +
+          '<p class="muted" style="font-size:12px;margin:0">都道府県は、大会中や大会後に変えると、その夏はそのままで、次の年度（次の特訓）から変わります。</p></div>' : '') +
         (S ? '<div class="panel"><h3>データの削除</h3><p class="muted" style="font-size:12px;margin:0 0 6px">自動セーブのデータを消してタイトルに戻ります。スロットに保存したデータは残ります。</p><div class="row" id="del-area"><button class="btn small red" data-act="del-ask">自動セーブを削除</button></div></div>' : ''),
       after: function () {
         ['bgm', 'se'].forEach(function (k) {
@@ -1092,6 +1097,8 @@
       case 'go-title': closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
       case 'new': go('newgame'); break;
       case 'continue': S = BB.loadAuto(); if (S) { BB.Audio.playBgm('main'); go(S.match ? 'match' : 'home'); } break;
+      case 'set-school':
+        BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); save(); render(); renderModal(); break;
       case 'start-new':
         var nm = (document.getElementById('ng-school').value || '').trim() || '青葉高校';
         S = BB.newGame(nm, document.getElementById('ng-pref').value); save();

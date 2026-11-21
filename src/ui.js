@@ -602,7 +602,8 @@
   function lamps(n, max, cls) { var s = '<span class="lamp ' + cls + '">'; for (var i = 0; i < max; i++) s += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return s + '</span>'; }
   function diamondSvg(bases) {
     // 走者がいる塁には、走力のランクと数値を小さく添える
-    function spd(x, y, r, anchor) { if (!r) return ''; var v = r.speed || 0, k = BB.rank(v); return '<text x="' + x + '" y="' + y + '" font-size="7" font-weight="700" text-anchor="' + anchor + '" fill="#fff">' + k + v + '</text>'; }
+    function spd() { return ''; } // 塁上の走者の走力は、この小さな塁表示には書かない（投球前に各塁のあたりに大きく出す）
+    function spdOld(x, y, r, anchor) { if (!r) return ''; var v = r.speed || 0, k = BB.rank(v); return '<text x="' + x + '" y="' + y + '" font-size="7" font-weight="700" text-anchor="' + anchor + '" fill="#fff">' + k + v + '</text>'; }
     function sq(x, y, on) { return '<rect x="' + (x - 6) + '" y="' + (y - 6) + '" width="12" height="12" rx="1.5" transform="rotate(45 ' + x + ' ' + y + ')" fill="' + (on ? '#ffd23a' : 'rgba(255,255,255,.08)') + '" stroke="' + (on ? '#ffd23a' : 'rgba(255,255,255,.6)') + '" stroke-width="1.5"/>'; }
     return '<svg width="58" height="44" viewBox="0 0 58 44" aria-label="塁状況"><path d="M29 40 L49 22 L29 4 L9 22 Z" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"/>' + sq(47, 22, !!bases[0]) + sq(29, 7, !!bases[1]) + sq(11, 22, !!bases[2]) + '<rect x="25.5" y="35.5" width="7" height="7" transform="rotate(45 29 39)" fill="#fff"/>' + spd(56, 34, bases[0], 'end') + spd(39, 9, bases[1], 'start') + spd(2, 34, bases[2], 'start') + '</svg>';
   }

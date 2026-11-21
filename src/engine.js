@@ -1057,6 +1057,25 @@
     return [ev];
   }
 
+  // 代打：いまの打者に代えて控えの選手を打たせる（守備位置はそのまま引き継ぐ）。代えられた選手はこの試合に戻れない
+  BB.pinchHit = function (m, pid) {
+    var idx = m.order.us % 9, old = m.us.lineup[idx];
+    var p = BB.playerById(m, 'us', pid); if (!p || !old) return false;
+    if (m.us.lineup.some(function (e) { return e.pid === pid; }) || (m.us.usedOut || []).indexOf(pid) >= 0) return false;
+    m.us.usedOut = (m.us.usedOut || []).concat([old.pid]);
+    m.us.lineup[idx] = { pid: pid, pos: old.pos };
+    if (!m.box[pid]) { m.box[pid] = BB.emptyStats(); m.box[pid].seq = []; }
+    m._def = null;
+    var oldP = BB.playerById(m, 'us', old.pid);
+    m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' 代打：' + (oldP ? oldP.name : '') + ' → ' + p.name, side: 'us' });
+    return true;
+  };
+  BB.pinchCandidates = function (m) {
+    var inLu = {}; m.us.lineup.forEach(function (e) { inLu[e.pid] = 1; });
+    var out = m.us.usedOut || [];
+    return m.us.players.filter(function (p) { return !inLu[p.id] && out.indexOf(p.id) < 0; });
+  };
+
   // ---------- 公開API：ユーザー操作 ----------
   BB.userAction = function (m, act) {
     if (m.finished || BB.battingSide(m) !== 'us') return null;

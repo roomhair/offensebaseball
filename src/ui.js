@@ -602,7 +602,7 @@
   }
   function updateMatchUI() {
     var m = S.match; if (!m || !document.getElementById('sb')) return;
-    document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">特訓　選んだ選手が、アウトになるまで何打席でも打ち続けます</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
+    document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">アウトになるまで打ち続けます</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
     var half = m.inning + (m.half === 'top' ? '表' : '裏');
     var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them';
     var nameOf = function (s) { return s === 'us' ? m.us.name : m.them.name; };

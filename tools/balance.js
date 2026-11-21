@@ -23,7 +23,7 @@ for (let r = 0; r < RUNS; r++) {
   const S = BB.newGame('テスト高校', '神奈川');
   for (let y = 0; y < YEARS; y++) {
     (byYear[y] = byYear[y] || []).push(meanStats(S.players));
-    BB.startMatch(S, 'practice'); humanPlay(S.match); BB.finishMatch(S);
+    while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); humanPlay(S.match); BB.finishMatch(S); }
     BB.enterTournament(S);
     let g = 0;
     while (S.phase === 'pref' || S.phase === 'nat') {

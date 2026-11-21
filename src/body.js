@@ -40,7 +40,9 @@
   }
   function heightPhysOffset(p, k) {
     var h = hz(p), h0 = p.hz0 == null ? h : p.hz0;
-    return OFF_K * (h0 * (DIR_H[k] || 0) + (h - h0) * (DIR_G[k] || 0) + (p.phys || 0) / PHYS_SD);
+    // 肩力・守備力・捕球は、入部時の能力が身長の高い低いに関係なく同じ確率・同じ分散で決まる（身長による入部時の補正をしない）
+    var base0 = (k === 'arm' || k === 'field' || k === 'catch') ? 0 : h0;
+    return OFF_K * (base0 * (DIR_H[k] || 0) + (h - h0) * (DIR_G[k] || 0) + (p.phys || 0) / PHYS_SD);
   }
   function offset(p, k) {
     return clampAbs((heightPhysOffset(p, k) + weightOffset(p, k)) * indF(p, k), OFF_CAP) + ((p.tilt && p.tilt[k]) || 0);

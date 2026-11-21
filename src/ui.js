@@ -384,13 +384,27 @@
   };
 
   // ---------- ホーム ----------
+  // 特訓：野手の中から1人を選び、アウトになるまで打ち続ける（春に5回）
+  function tokkunPickHtml() {
+    var left = BB.tokkunLeft(S), ab = { meet: 'ミ', power: 'パ', speed: '走', arm: '肩', field: '守', catch: '捕' };
+    if (!S.players.some(function (p) { return p.id === UI.tkSel; })) UI.tkSel = null;
+    var rows = S.players.map(function (p) {
+      return '<tr class="click' + (UI.tkSel === p.id ? ' sel' : '') + '" data-act="tk-pick" data-id="' + p.id + '"><td>' + p.grade + '</td><td>' + p.pos + '</td><td class="l ngn">' + pn(p) + '<div class="nmb">' + bodyTxt(p) + '</div></td><td>' + p.traj + '</td>' +
+        BB.STAT_KEYS.map(function (k) { return '<td class="ngs">' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    var done = (S.season.tokkunLog || []).map(function (l, i) { return '<div class="tk-row"><span class="tk-n">' + (i + 1) + '</span><span class="tk-nm">' + esc(l.name) + '</span><span class="tk-rs">' + (tkChips(l.seq) || '<span class="muted">―</span>') + '</span></div>'; }).join('');
+    return '<div class="big">特訓　残り ' + left + '回</div><div class="muted" style="font-size:13px">野手の中から1人を選んで、アウトになるまで何打席でも打ち続けます（春に' + BB.TOKKUN_COUNT + '回、同じ選手を何度選んでもかまいません）。打撃の結果に応じて、その選手が成長します。</div>' +
+      '<div class="tk-pick"><table class="t ngt"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:28%"><col style="width:6%">' + BB.STAT_KEYS.map(function () { return '<col style="width:8.8%">'; }).join('') + '</colgroup>' +
+      '<tr><th>年</th><th>位</th><th class="l">選手</th><th>弾</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + ab[k] + '</th>'; }).join('') + '</tr>' + rows + '</table></div>' +
+      '<button class="btn primary" data-act="play-practice"' + (UI.tkSel ? '' : ' disabled') + ' id="tk-start">' + (UI.tkSel ? esc((BB.byId(S)[UI.tkSel] || {}).name) + 'で特訓を始める' : '選手を選んでください') + '</button>' +
+      (done ? '<h3 style="margin-top:6px;color:#fff">これまでの特訓</h3><div class="tk-pick"><div class="tk-list" style="max-height:none">' + done + '</div></div>' : '');
+  }
   function nextActionHtml() {
     var ph = S.phase, html = '';
     if (S.match) {
       html = '<div class="big">試合中</div><div class="muted">' + esc(S.match.label) + '　vs ' + esc(S.match.them.name) + '</div><button class="btn primary" data-act="resume-match">試合を再開する</button>';
     } else if (ph === 'preseason') {
-      html = '<div class="big">特訓</div><div class="muted" style="font-size:13px">夏の大会の前に特訓を行います。部員全員が打順の順に投手と対戦し、アウトになるまで何打席でも打てます。打撃の結果（ヒット・長打・本塁打・四球など）に応じて成長します。</div>' +
-        '<button class="btn primary" data-act="play-practice">特訓を始める</button>';
+      html = tokkunPickHtml();
     } else if (ph === 'summer') {
       html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">県予選（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">県予選の組み合わせを見る</button>';
     } else if (ph === 'pref' || ph === 'nat') {
@@ -444,7 +458,7 @@
     }).join('');
     return topbar() + '<div class="home-grid">' +
       '<div style="display:flex;flex-direction:column;gap:10px;min-width:0">' +
-      '<div class="panel"><div class="row" style="justify-content:space-between"><h2>部員一覧（' + S.players.length + '人）</h2><div class="tabs"><button data-act="tab" data-v="ability" class="' + (tab === 'ability' ? 'on' : '') + '">能力</button><button data-act="tab" data-v="stats" class="' + (tab === 'stats' ? 'on' : '') + '">通算成績</button></div></div>' +
+      '<div class="panel"><div class="row" style="justify-content:space-between"><h2>部員一覧</h2><div class="tabs"><button data-act="tab" data-v="ability" class="' + (tab === 'ability' ? 'on' : '') + '">能力</button><button data-act="tab" data-v="stats" class="' + (tab === 'stats' ? 'on' : '') + '">通算成績</button></div></div>' +
       '<div class="tbl-wrap">' + table + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">選手名を押すと詳細を表示します。</p></div></div>' +
       '<div class="home-side" style="display:flex;flex-direction:column;gap:10px">' +
       '<div class="panel next-card">' + nextActionHtml() + '</div>' +
@@ -589,7 +603,7 @@
   }
   function updateMatchUI() {
     var m = S.match; if (!m || !document.getElementById('sb')) return;
-    document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">特訓　部員全員が打順の順に投手と対戦（アウトになるまで何打席でも）</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
+    document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">特訓　選んだ選手が、アウトになるまで何打席でも打ち続けます</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
     var half = m.inning + (m.half === 'top' ? '表' : '裏');
     var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them';
     var nameOf = function (s) { return s === 'us' ? m.us.name : m.them.name; };
@@ -1223,7 +1237,8 @@
       case 'order-auto': S.lineup = BB.autoLineup(S.players); save(); render(); toast('おまかせで編成しました'); break;
       case 'go-records': go('records'); break;
       case 'rec-tab': UI.recTab = d.v; render(); break;
-      case 'play-practice': if (S.phase === 'preseason' && !S.match) { BB.startMatch(S, 'practice'); S.match.started = true; save(); go('match'); } break;
+      case 'tk-pick': UI.tkSel = d.id; render(); break;
+      case 'play-practice': if (S.phase === 'preseason' && !S.match && UI.tkSel) { BB.startMatch(S, 'practice', UI.tkSel); S.match.started = true; UI.tkSel = null; save(); go('match'); } break;
       case 'resume-match': go(S.match && S.match.started ? 'match' : 'preview'); break;
       case 'start-match':
         if (S.match) {

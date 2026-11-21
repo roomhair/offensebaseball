@@ -22,7 +22,7 @@ if (mode === 'career') {
   let S = BB.newGame('テスト高校', '神奈川');
   const years = +process.argv[3] || 10; const summary = [];
   for (let y = 0; y < years; y++) {
-    BB.startMatch(S, 'practice'); BB.simWhole(S.match, 'smart'); BB.finishMatch(S);
+    while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
     BB.enterTournament(S);
     let g = 0;
     while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) throw 'loop'; }

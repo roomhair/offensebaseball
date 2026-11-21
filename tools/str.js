@@ -6,7 +6,7 @@ const avg = (S) => { const by = BB.byId(S); let t = 0; for (const e of S.lineup)
 let reach = 0, champ = 0, N = +process.argv[2] || 20;
 for (let y = 0; y < N; y++) {
   const a0 = avg(S);
-  BB.startMatch(S, 'practice'); BB.simWhole(S.match, 'smart'); BB.finishMatch(S);
+  while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
   const a1 = avg(S);
   BB.enterTournament(S);
   while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }

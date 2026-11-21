@@ -45,8 +45,12 @@
     return S;
   };
 
+  // 特訓：春に、野手の中から1人を選んで「アウトになるまで打ち続ける」を、この回数だけ行う
+  BB.TOKKUN_COUNT = 5;
+  BB.tokkunLeft = function (S) { var n = S.season && S.season.tokkunLeft; return n == null ? BB.TOKKUN_COUNT : n; };
+
   BB.startSeason = function (S) {
-    S.season = { year: S.year, practice: null, games: [], pref: null, nat: null, result: null, growth: null, newcomers: null };
+    S.season = { year: S.year, practice: null, games: [], pref: null, nat: null, result: null, growth: null, newcomers: null, tokkunLeft: BB.TOKKUN_COUNT, tokkunLog: [] };
     BB.makeAces(S);
     S.phase = 'preseason';
   };
@@ -163,12 +167,12 @@
   };
 
   // ---------- 試合の開始 ----------
-  BB.startMatch = function (S, kind) {
+  BB.startMatch = function (S, kind, tokkunPid) {
     var opp, label, round = 0;
     if (kind === 'practice') {
-      // 特訓：部員全員が打順の順に、投手と対戦する（アウトになるまで何打席でも）
+      // 特訓：選んだ1人が、投手と対戦する（アウトになるまで何打席でも）
       opp = BB.genTeam('特訓', S.pref, 46);
-      label = '特訓';
+      label = '特訓 ' + (BB.TOKKUN_COUNT - BB.tokkunLeft(S) + 1) + '回目';
     } else {
       var T = S.season[kind];
       var t = BB.currentOpponent(T);
@@ -183,8 +187,9 @@
     });
     if (kind === 'practice') {
       m.tokkun = true; m.usHome = false; m.half = 'top';
-      var inLu = {}; m.us.lineup.forEach(function (e) { inLu[e.pid] = 1; });
-      S.players.forEach(function (p) { if (!inLu[p.id]) { m.us.lineup.push({ pid: p.id, pos: p.pos }); m.box[p.id] = BB.emptyStats(); m.box[p.id].seq = []; } });
+      var tp = BB.byId(S)[tokkunPid] || S.players[0];
+      m.us.lineup = [{ pid: tp.id, pos: tp.pos }]; m.tokkunPid = tp.id;
+      m.box = {}; m.box[tp.id] = BB.emptyStats(); m.box[tp.id].seq = [];
     }
     S.match = m;
     return m;
@@ -222,7 +227,10 @@
     if (m.kind === 'practice') {
       S.season.practice = rec;
       S.season.growth = out.growth;
-      S.phase = 'summer';
+      S.season.tokkunLog = S.season.tokkunLog || [];
+      S.season.tokkunLog.push({ pid: m.tokkunPid, name: (by[m.tokkunPid] || {}).name || '', seq: (m.box[m.tokkunPid] || { seq: [] }).seq.slice() });
+      S.season.tokkunLeft = Math.max(0, BB.tokkunLeft(S) - 1);
+      if (S.season.tokkunLeft <= 0) S.phase = 'summer';
     } else {
       var T = S.season[m.kind];
       // 引き分けは発生しない（タイブレーク）

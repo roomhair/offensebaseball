@@ -30,7 +30,8 @@ const shotDir = process.argv[2] || '/tmp';
   await click('[data-act="info"]'); await click('[data-act="open-settings"]'); await click('[data-act="set-speed"][data-v="3"]');
   await click('[data-act="modal-back"]'); await click('[data-act="modal-back"]');
   // 練習試合
-  await click('[data-act="play-practice"]'); // 特訓（試合紹介は無く、そのまま打席へ）
+  await click('[data-act="tk-pick"]'); // 特訓：選手を1人選んで開始
+  await click('[data-act="play-practice"]');
   await page.waitForTimeout(500);
   // ページ内で自動打撃：投球到達の瞬間に「打つ」、走者がいれば盗塁、時々バント
   const playLog = await page.evaluate(() => new Promise(res => {
@@ -66,6 +67,8 @@ const shotDir = process.argv[2] || '/tmp';
   await shot('07_growth');
   if (await page.$('[data-act="go-awaken"]')) { await click('[data-act="go-awaken"]'); await shot('07b_awaken'); }
   await click('[data-act="go-next"]');
+  // 残りの特訓はAPIで消化（5回行うと夏の大会へ）
+  await page.evaluate(() => { const S = BB.getState(); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); } BB.go('home'); });
   await click('[data-act="enter-tournament"]');
   await shot('08_bracket');
   // 大会をAPIで進める（UIの結果画面も経由）
@@ -101,7 +104,7 @@ const shotDir = process.argv[2] || '/tmp';
   await page.evaluate(() => {
     const S = BB.getState();
     for (let y = 0; y < 4; y++) {
-      BB.startMatch(S, 'practice'); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); BB.enterTournament(S);
+      while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); } BB.enterTournament(S);
       while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
       BB.retireSeniors(S); BB.newYear(S);
     }

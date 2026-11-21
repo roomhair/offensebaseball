@@ -82,12 +82,15 @@ table.t { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 
 table.t th, table.t td { padding: 7px 7px; border-bottom: 1px solid var(--line-2); white-space: nowrap; text-align: center; }
 table.t th { font-size: 11px; font-weight: 700; color: var(--ink-3); background: var(--card-2); border-bottom: 1px solid var(--line); position: sticky; top: 0; }
 table.t td.l, table.t th.l { text-align: left; }
-.ng-p { padding: 5px 0; border-top: 1px solid var(--line, #e3e8e4); }
-.ng-p1 { display: flex; align-items: center; gap: 6px; font-size: 13px; flex-wrap: wrap; }
-.ng-p2 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; font-size: 11px; margin-top: 2px; }
-.ng-p2 > span { white-space: nowrap; text-align: center; }
-.ng-lab { color: var(--muted, #6b7a70); font-size: 10px; margin-top: 6px; }
-.ng-p2 .rankval { margin-left: 1px; }
+.ngt { width: 100%; table-layout: fixed; font-size: 12px; border-collapse: collapse; }
+.ngt th { font-size: 10px; padding: 3px 0; text-align: center; white-space: nowrap; }
+.ngt td { padding: 4px 0; text-align: center; border-top: 1px solid rgba(0,0,0,.08); vertical-align: middle; }
+.ngt td.l, .ngt th.l { text-align: left; padding-left: 4px; }
+.ngt .ngn .pn { font-size: 13px; padding: 0; white-space: nowrap; }
+.ngt .ngn .nmb { display: block; margin: 0; font-size: 10px; color: var(--muted, #6b7a70); white-space: nowrap; }
+.ngt .ngs { white-space: nowrap; font-size: 11px; line-height: 1.1; }
+.ngt .ngs .rk { display: block; font-size: 13px; margin: 0 auto; }
+.ngt .ngs .rankval { display: block; font-size: 11px; margin: 0; }
 table.t tr.sel td { background: var(--lamp-l) !important; }
 table.t tr.click { cursor: pointer; }
 table.t tr.click:hover td { background: var(--green-l); }

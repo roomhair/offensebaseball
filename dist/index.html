@@ -82,12 +82,15 @@ table.t { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 
 table.t th, table.t td { padding: 7px 7px; border-bottom: 1px solid var(--line-2); white-space: nowrap; text-align: center; }
 table.t th { font-size: 11px; font-weight: 700; color: var(--ink-3); background: var(--card-2); border-bottom: 1px solid var(--line); position: sticky; top: 0; }
 table.t td.l, table.t th.l { text-align: left; }
-.ng-p { padding: 5px 0; border-top: 1px solid var(--line, #e3e8e4); }
-.ng-p1 { display: flex; align-items: center; gap: 6px; font-size: 13px; flex-wrap: wrap; }
-.ng-p2 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; font-size: 11px; margin-top: 2px; }
-.ng-p2 > span { white-space: nowrap; text-align: center; }
-.ng-lab { color: var(--muted, #6b7a70); font-size: 10px; margin-top: 6px; }
-.ng-p2 .rankval { margin-left: 1px; }
+.ngt { width: 100%; table-layout: fixed; font-size: 12px; border-collapse: collapse; }
+.ngt th { font-size: 10px; padding: 3px 0; text-align: center; white-space: nowrap; }
+.ngt td { padding: 4px 0; text-align: center; border-top: 1px solid rgba(0,0,0,.08); vertical-align: middle; }
+.ngt td.l, .ngt th.l { text-align: left; padding-left: 4px; }
+.ngt .ngn .pn { font-size: 13px; padding: 0; white-space: nowrap; }
+.ngt .ngn .nmb { display: block; margin: 0; font-size: 10px; color: var(--muted, #6b7a70); white-space: nowrap; }
+.ngt .ngs { white-space: nowrap; font-size: 11px; line-height: 1.1; }
+.ngt .ngs .rk { display: block; font-size: 13px; margin: 0 auto; }
+.ngt .ngs .rankval { display: block; font-size: 11px; margin: 0; }
 table.t tr.sel td { background: var(--lamp-l) !important; }
 table.t tr.click { cursor: pointer; }
 table.t tr.click:hover td { background: var(--green-l); }
@@ -4777,15 +4780,17 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 新規ゲーム ----------
   function ngCards() {
     var R = UI.ngRosters;
-    var labs = BB.STAT_KEYS.map(function (k) { return '<span>' + BB.STAT_LABEL[k].replace('守備力', '守備').replace('肩力', '肩') + '</span>'; }).join('');
+    var ab = { meet: 'ミ', power: 'パ', speed: '走', arm: '肩', field: '守', catch: '捕' };
     return R.map(function (r, i) {
       var rows = r.players.map(function (p) {
-        return '<div class="ng-p"><div class="ng-p1"><span class="muted">' + p.grade + '年</span><b>' + p.pos + '</b>' + pn(p) + '<span class="nmb">' + bodyTxt(p) + '</span><span class="muted" style="margin-left:auto">弾道' + p.traj + '</span></div>' +
-          '<div class="ng-p2">' + BB.STAT_KEYS.map(function (k) { return '<span>' + rk(p[k]) + '</span>'; }).join('') + '</div></div>';
+        return '<tr><td class="ngy">' + p.grade + '</td><td class="ngp">' + p.pos + '</td><td class="l ngn">' + pn(p) + '<div class="nmb">' + bodyTxt(p) + '</div></td><td>' + p.traj + '</td>' +
+          BB.STAT_KEYS.map(function (k) { return '<td class="ngs">' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
       }).join('');
-      return '<div class="panel ng-card' + (UI.ngPick === i ? ' sel' : '') + '" data-act="ng-pick" data-v="' + i + '" style="cursor:pointer;padding:10px;border:2px solid ' + (UI.ngPick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
-        '<div class="row" style="justify-content:space-between"><h3>部員 ' + 'ABC'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (UI.ngPick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
-        '<div class="ng-p2 ng-lab">' + labs + '</div>' + rows + '</div>';
+      return '<div class="panel ng-card' + (UI.ngPick === i ? ' sel' : '') + '" data-act="ng-pick" data-v="' + i + '" style="cursor:pointer;padding:8px 6px;border:2px solid ' + (UI.ngPick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
+        '<div class="row" style="justify-content:space-between;padding:0 4px"><h3>部員 ' + 'ABC'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (UI.ngPick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
+        '<table class="t ngt"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:26%"><col style="width:6%">' + BB.STAT_KEYS.map(function () { return '<col style="width:9%">'; }).join('') + '</colgroup>' +
+        '<tr><th>年</th><th>位</th><th class="l">選手</th><th>弾</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + ab[k] + '</th>'; }).join('') + '</tr>' + rows + '</table>' +
+        '<div class="muted" style="font-size:10px;padding:2px 4px 0">弾=弾道　ミ=ミート　パ=パワー　走=走力　肩=肩力　守=守備力　捕=捕球</div></div>';
     }).join('');
   }
   function ngNew() { UI.ngRosters = [0, 1, 2].map(function () { return BB.genStartRoster('青葉高校'); }); UI.ngPick = 0; }

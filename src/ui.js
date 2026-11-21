@@ -62,7 +62,7 @@
 
   function topbar() {
     return '<div class="topbar">' +
-      '<div class="tb-l">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
+      '<div class="tb-l" data-act="' + (UI.screen === 'match' ? '' : (S ? 'go-home' : 'go-title')) + '" style="' + (UI.screen === 'match' ? '' : 'cursor:pointer') + '">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
       '<button class="btn-info" data-act="info">INFO</button></div>';
   }
 
@@ -405,7 +405,7 @@
       '<div class="panel"><div class="row" style="justify-content:space-between"><h2>部員一覧（' + S.players.length + '人）</h2><div class="tabs"><button data-act="tab" data-v="ability" class="' + (tab === 'ability' ? 'on' : '') + '">能力</button><button data-act="tab" data-v="stats" class="' + (tab === 'stats' ? 'on' : '') + '">通算成績</button></div></div>' +
       '<div class="tbl-wrap">' + table + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">選手名を押すと詳細を表示します。</p></div></div>' +
       '<div class="home-side" style="display:flex;flex-direction:column;gap:10px">' +
-      '<div class="panel next-card">' + nextActionHtml() + '</div>' + acesPanel() +
+      '<div class="panel next-card">' + nextActionHtml() + '</div>' +
       '<div class="panel menu-btns"><button class="btn" data-act="go-order"' + (S.match ? ' disabled' : '') + '>オーダー</button><button class="btn" data-act="go-records">記録</button>' +
       '<button class="btn" data-act="open-pros">プロ入り選手</button><button class="btn" data-act="open-saveload">セーブ</button></div>' +
       (lastGames ? '<div class="panel"><h3>今年度の試合</h3>' + lastGames + '</div>' : '') +

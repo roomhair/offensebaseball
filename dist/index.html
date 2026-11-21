@@ -274,6 +274,15 @@ table.t tr.click:hover td { background: var(--green-l); }
 .actions .act-side .btn { flex: 1; min-height: 0; padding: 5px 8px; font-size: 15px; border-radius: 12px; }
 .actions .act-side .btn small { font-size: 10px; margin-top: 0; }
 .skip-bar { width: 100%; }
+#rtags { position: absolute; inset: 0; pointer-events: none; }
+.rtag { position: absolute; display: flex; flex-direction: column; align-items: center; gap: .3cqw; padding: 1.2cqw 2.4cqw; border-radius: 2cqw; background: rgba(12, 22, 34, .82); border: .35cqw solid #ffd23a; color: #fff; text-align: center; line-height: 1.15; box-shadow: 0 .6cqw 1.6cqw rgba(0,0,0,.35); }
+.rtag .rt-b { font-size: 2.6cqw; color: #ffd23a; font-weight: 700; }
+.rtag .rt-n { font-size: 4.6cqw; font-weight: 900; white-space: nowrap; }
+.rtag .rt-s { font-size: 3.4cqw; font-weight: 700; white-space: nowrap; color: #e8f1ea; }
+.rtag .rt-s .rk { font-size: 4cqw; font-style: normal; }
+.rtag1 { right: 2.5%; top: 30%; }
+.rtag2 { left: 68%; top: 3%; transform: translateX(-50%); }
+.rtag3 { left: 2.5%; top: 30%; }
 .howto summary { font-size: 12.5px; color: var(--ink-3); cursor: pointer; }
 .mg-main .sb { padding: 5px 8px; border-width: 2px; }
 .mg-main .sb td, .mg-main .sb th { font-size: 13px; padding: 1px 4px; min-width: 1.5em; }
@@ -5023,7 +5032,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       '<div class="bat-strip" id="bat-strip"><div class="bs-now" id="hud-batter"></div><div class="bs-side"><div class="bs-pitch pixel" id="pitchinfo"></div><div class="bs-next" id="hud-next"></div></div></div>' +
       '<div class="fieldbox" id="fieldbox"><canvas id="bat-cv" aria-label="打席"></canvas>' +
       '<div class="hud-br" id="hud-count"></div>' +
-      '<div class="steal-flag pixel" id="steal-flag" hidden>盗塁スタート予定</div><div id="banner-slot"></div><div class="jikkyo" id="jikkyo" hidden></div></div>' +
+      '<div class="steal-flag pixel" id="steal-flag" hidden>盗塁スタート予定</div><div id="banner-slot"></div><div id="rtags"></div><div class="jikkyo" id="jikkyo" hidden></div></div>' +
       '<button class="btn skip-bar" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button>' +
       // 操作：大きな「打つ」と、右に小さなバント・盗塁・タイム
       '<div class="actions" id="actions">' +
@@ -5129,8 +5138,21 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     var tk = document.getElementById('tk-panel'); if (tk) { tk.hidden = !m.tokkun; if (m.tokkun) tk.innerHTML = tokkunPanel(); }
     var log = document.getElementById('log');
+    runnerTags();
     log.innerHTML = m.log.slice(-40).reverse().map(function (l) { return '<div class="' + (l.side === 'them' ? 'them' : '') + (l.runs ? ' score' : '') + '">' + esc(l.t) + '</div>'; }).join('');
     updateButtons();
+  }
+  // 投球前だけ、塁上の走者の名前と走力を各塁のあたりに大きく出す（投手が投げ始めたら消える）
+  function runnerTags() {
+    var el = document.getElementById('rtags'); if (!el) return;
+    var m = S && S.match, mc = UI.mc;
+    if (!m || !mc || m.finished || m.tokkun || BB.battingSide(m) !== 'us' || mc.state !== 'idle') { el.innerHTML = ''; return; }
+    var names = ['一塁', '二塁', '三塁'];
+    el.innerHTML = [0, 1, 2].map(function (i) {
+      var r = m.bases[i]; if (!r) return '';
+      var v = r.speed || 0, k = BB.rank(v);
+      return '<div class="rtag rtag' + (i + 1) + '"><span class="rt-b">' + names[i] + '</span><b class="rt-n">' + esc(r.name) + '</b><span class="rt-s">走力 <i class="rk rk-' + k + '">' + k + '</i> ' + v + '</span></div>';
+    }).join('');
   }
   function updateButtons() {
     var m = S.match, mc = UI.mc; if (!m || !mc) return;
@@ -5207,7 +5229,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function doPitch(tok) {
     var mc = UI.mc, m = S.match, v = UI.fv;
     var pitch = BB.genPitch(m);
-    mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons();
+    mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons(); runnerTags();
     document.getElementById('pitchinfo').textContent = '';
     v.throwPitch(pitch, function (tArr) {
       mc.tArrive = tArr; mc.state = 'flight'; updateButtons();

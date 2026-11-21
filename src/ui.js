@@ -521,7 +521,7 @@
       '<div class="bat-strip" id="bat-strip"><div class="bs-now" id="hud-batter"></div><div class="bs-side"><div class="bs-pitch pixel" id="pitchinfo"></div><div class="bs-next" id="hud-next"></div></div></div>' +
       '<div class="fieldbox" id="fieldbox"><canvas id="bat-cv" aria-label="打席"></canvas>' +
       '<div class="hud-br" id="hud-count"></div>' +
-      '<div class="steal-flag pixel" id="steal-flag" hidden>盗塁スタート予定</div><div id="banner-slot"></div><div class="jikkyo" id="jikkyo" hidden></div></div>' +
+      '<div class="steal-flag pixel" id="steal-flag" hidden>盗塁スタート予定</div><div id="banner-slot"></div><div id="rtags"></div><div class="jikkyo" id="jikkyo" hidden></div></div>' +
       '<button class="btn skip-bar" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button>' +
       // 操作：大きな「打つ」と、右に小さなバント・盗塁・タイム
       '<div class="actions" id="actions">' +
@@ -627,8 +627,21 @@
     }
     var tk = document.getElementById('tk-panel'); if (tk) { tk.hidden = !m.tokkun; if (m.tokkun) tk.innerHTML = tokkunPanel(); }
     var log = document.getElementById('log');
+    runnerTags();
     log.innerHTML = m.log.slice(-40).reverse().map(function (l) { return '<div class="' + (l.side === 'them' ? 'them' : '') + (l.runs ? ' score' : '') + '">' + esc(l.t) + '</div>'; }).join('');
     updateButtons();
+  }
+  // 投球前だけ、塁上の走者の名前と走力を各塁のあたりに大きく出す（投手が投げ始めたら消える）
+  function runnerTags() {
+    var el = document.getElementById('rtags'); if (!el) return;
+    var m = S && S.match, mc = UI.mc;
+    if (!m || !mc || m.finished || m.tokkun || BB.battingSide(m) !== 'us' || mc.state !== 'idle') { el.innerHTML = ''; return; }
+    var names = ['一塁', '二塁', '三塁'];
+    el.innerHTML = [0, 1, 2].map(function (i) {
+      var r = m.bases[i]; if (!r) return '';
+      var v = r.speed || 0, k = BB.rank(v);
+      return '<div class="rtag rtag' + (i + 1) + '"><span class="rt-b">' + names[i] + '</span><b class="rt-n">' + esc(r.name) + '</b><span class="rt-s">走力 <i class="rk rk-' + k + '">' + k + '</i> ' + v + '</span></div>';
+    }).join('');
   }
   function updateButtons() {
     var m = S.match, mc = UI.mc; if (!m || !mc) return;
@@ -705,7 +718,7 @@
   function doPitch(tok) {
     var mc = UI.mc, m = S.match, v = UI.fv;
     var pitch = BB.genPitch(m);
-    mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons();
+    mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons(); runnerTags();
     document.getElementById('pitchinfo').textContent = '';
     v.throwPitch(pitch, function (tArr) {
       mc.tArrive = tArr; mc.state = 'flight'; updateButtons();

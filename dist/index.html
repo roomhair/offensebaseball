@@ -257,6 +257,9 @@ table.t tr.click:hover td { background: var(--green-l); }
 .hb-seq { display: inline-flex; flex-wrap: wrap; gap: 2px 4px; margin-left: 8px; font-weight: 700; }
 .hb-seq i { font-style: normal; font-size: 11.5px; padding: 0 5px; border-radius: 6px; background: rgba(255,255,255,.14); color: #cfd8d2; }
 .hb-seq .hs-h { background: #ffd23a; color: #3a2b00; } .hb-seq .hs-hr { background: #ff8a2b; color: #fff; } .hb-seq .hs-w { background: #5b8fd6; color: #fff; }
+.gc-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.gc-head .gc-no { font-size: 12px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+.gc-head .gc-info { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .hb-body { font-size: 12px; font-weight: 400; opacity: .8; margin-left: 8px; white-space: nowrap; }
 .tk-row.tk-big { grid-template-columns: 1.6em 7em 1fr; font-size: 14px; padding: 6px 4px; border-top: 1px solid rgba(0,0,0,.07); }
 .tk-r.tk-o { background: #eceeed; color: #6b7a70; } .tk-r.tk-w { background: #e1ecf8; color: #1d4f86; }
@@ -2581,7 +2584,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.tokkunPowerPts = function (d) { return d < 150 ? 0 : Math.min(3, Math.floor((d - 150) / 65) + 1); };
   BB.applyGrowth = function (S, m, official) {
     var by = BB.byId(S), res = [];
-    m.us.lineup.forEach(function (e) {
+    m.us.lineup.forEach(function (e, li) {
       var p = by[e.pid]; if (!p) return;
       var b = m.box[e.pid];
       var db = (m.dbox && m.dbox[e.pid]) || { PO: 0, GP: 0, E: 0, CSK: 0 };
@@ -2629,7 +2632,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);
-      res.push({ pid: p.id, name: p.name, pos: e.pos, seq: b.seq.slice(), before: before, after: after, reasons: reasons });
+      res.push({ pid: p.id, name: p.name, pos: e.pos, no: m.tokkun ? 0 : li + 1, seq: b.seq.slice(), before: before, after: after, reasons: reasons });
     });
     return res;
   };
@@ -5660,7 +5663,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="up">(+' + d + ')</span></div>');
       });
       var reasons = '';
-      return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="row" style="justify-content:space-between"><span>' + pn({ id: x.pid, name: x.name }) + '</span><span class="muted">' + x.pos + '</span></div>' +
+      var pl = by[x.pid] || {};
+      var info = [pl.grade ? pl.grade + '年' : '', pl.ht ? Math.round(pl.ht) + 'cm・' + Math.round(pl.wt) + 'kg' : '', pl.throws ? (pl.throws === 'L' ? '左' : '右') + (pl.bats === '両' ? '両' : pl.bats) : ''].filter(Boolean).join('　');
+      return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="gc-head"><span class="gc-no">' + (x.no ? x.no + '番　' : '') + x.pos + '</span>' + pn(pl.id ? pl : { id: x.pid, name: x.name }) + '<span class="gc-info">' + info + '</span></div>' +
         '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + '</div>' +
         (lines.length ? lines.join('') + reasons : '<div class="muted" style="font-size:13px">能力の変化なし</div>') + '</div>';
     }).join('');

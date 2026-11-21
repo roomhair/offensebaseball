@@ -321,7 +321,7 @@
   BB.tokkunPowerPts = function (d) { return d < 150 ? 0 : Math.min(3, Math.floor((d - 150) / 65) + 1); };
   BB.applyGrowth = function (S, m, official) {
     var by = BB.byId(S), res = [];
-    m.us.lineup.forEach(function (e) {
+    m.us.lineup.forEach(function (e, li) {
       var p = by[e.pid]; if (!p) return;
       var b = m.box[e.pid];
       var db = (m.dbox && m.dbox[e.pid]) || { PO: 0, GP: 0, E: 0, CSK: 0 };
@@ -369,7 +369,7 @@
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);
-      res.push({ pid: p.id, name: p.name, pos: e.pos, seq: b.seq.slice(), before: before, after: after, reasons: reasons });
+      res.push({ pid: p.id, name: p.name, pos: e.pos, no: m.tokkun ? 0 : li + 1, seq: b.seq.slice(), before: before, after: after, reasons: reasons });
     });
     return res;
   };

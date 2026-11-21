@@ -248,6 +248,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .tk-n { color: var(--ink-3); text-align: center; }
 .tk-rs { display: flex; flex-wrap: wrap; gap: 3px; }
 .tk-r { font-size: 11px; padding: 0 6px; border-radius: 99px; background: var(--bg-2); font-weight: 700; }
+.hb-body { font-size: 12px; font-weight: 400; opacity: .8; margin-left: 8px; white-space: nowrap; }
 .tk-row.tk-big { grid-template-columns: 1.6em 7em 1fr; font-size: 14px; padding: 6px 4px; border-top: 1px solid rgba(0,0,0,.07); }
 .tk-r.tk-o { background: #eceeed; color: #6b7a70; } .tk-r.tk-w { background: #e1ecf8; color: #1d4f86; }
 .tk-r.tk-h { background: #d9efe0; color: #1b6b3a; } .tk-r.tk-xb { background: #ffe5c2; color: #9a4b00; } .tk-r.tk-hr { background: #f2b400; color: #1a1200; }
@@ -5086,7 +5087,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var idx = m.order[bs] % m[bs].lineup.length, pos = m[bs].lineup[idx].pos;
       // 打者：打順・守備・学年・名前、弾道、ミート・パワー・走力（ランクと数値）。次の打者も
       var rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
-      hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + (b.grade ? '<span class="hb-gr">' + b.grade + '年</span>' : '') + pn(b) + '</div>' +
+      hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + (b.grade ? '<span class="hb-gr">' + b.grade + '年</span>' : '') + pn(b) + (b.ht ? '<span class="hb-body">' + bodyTxt(b) + '</span>' : '') + '</div>' +
         '<div class="hb-st"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span></div>';
       var rk1 = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       var hn = document.getElementById('hud-next');

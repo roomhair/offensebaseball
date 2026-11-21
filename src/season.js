@@ -7,7 +7,11 @@
   BB.ROSTER = 10;
   BB.SAVE_KEY = 'yakyubu_story_auto_v1';
   BB.SLOT_KEY = 'yakyubu_story_slot_v1_';
-  BB.ROUND_NAMES = ['1回戦', '2回戦', '準々決勝', '準決勝', '決勝'];
+  // トーナメントは16校（4試合で優勝）。以前の32校の大会（保存データ）にも対応するため、決勝からの数で名前を決める
+  BB.BRACKET_SIZE = 16;
+  BB.ROUND_NAMES = ['1回戦', '準々決勝', '準決勝', '決勝'];
+  BB.lastRound = function (T) { return Math.round(Math.log(T.teams.length) / Math.LN2) - 1; };
+  BB.roundName = function (T, r) { return ['決勝', '準決勝', '準々決勝', '2回戦', '1回戦'][BB.lastRound(T) - r] || ((r + 1) + '回戦'); };
 
   // ---------- 新規ゲーム ----------
   BB.newGame = function (school, pref) {
@@ -71,7 +75,7 @@
   BB.makeBracket = function (S, stage) {
     var used = {}; used[S.school] = 1;
     var teams = [];
-    for (var i = 0; i < 31; i++) {
+    for (var i = 0; i < BB.BRACKET_SIZE - 1; i++) {
       var str, pref;
       if (stage === 'pref') {
         str = clamp(Math.round(38 + BB.gauss() * 7), 24, 56);
@@ -86,13 +90,13 @@
       teams.push({ name: BB.schoolName(used), pref: pref, str: str });
     }
     BB.shuffle(teams);
-    var pos = ri(0, 31);
+    var pos = ri(0, BB.BRACKET_SIZE - 1);
     teams.splice(pos, 0, { name: S.school, pref: S.pref, str: 0, us: true });
     var rounds = [];
     var cur = teams.map(function (t, i) { return i; });
     // ラウンド0の組み合わせ
     var r0 = [];
-    for (var k = 0; k < 32; k += 2) r0.push({ a: k, b: k + 1, w: null, sa: null, sb: null });
+    for (var k = 0; k < BB.BRACKET_SIZE; k += 2) r0.push({ a: k, b: k + 1, w: null, sa: null, sb: null });
     rounds.push(r0);
     var T = { stage: stage, teams: teams, rounds: rounds, round: 0, alive: true, champion: false, usIdx: pos };
     BB.placeAces(S, T, stage);
@@ -131,7 +135,7 @@
     });
     var won = usScore > themScore;
     if (!won) { T.alive = false; T.finishedRound = T.round; return; }
-    if (T.round === 4) { T.champion = true; T.alive = false; T.finishedRound = 4; return; }
+    if (T.round === BB.lastRound(T)) { T.champion = true; T.alive = false; T.finishedRound = T.round; return; }
     var next = [];
     for (var k = 0; k < r.length; k += 2) next.push({ a: r[k].w, b: r[k + 1].w, w: null, sa: null, sb: null });
     T.rounds.push(next);
@@ -164,10 +168,10 @@
       if (!t.roster) { t.roster = BB.genTeam(t.name, t.pref, t.str); BB.attachAce(S, t); }
       opp = t.roster;
       round = T.round;
-      label = (kind === 'pref' ? '県予選 ' : '全国大会 ') + BB.ROUND_NAMES[T.round];
+      label = (kind === 'pref' ? '県予選 ' : '全国大会 ') + BB.roundName(T, T.round);
     }
     var m = BB.createMatch({
-      kind: kind, label: label, round: round, year: S.year,
+      kind: kind, label: label, round: round, year: S.year, noCold: kind === 'nat' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
       us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, str: opp.str }
     });
     S.match = m;
@@ -239,12 +243,12 @@
     if (season.nat) {
       var T = season.nat;
       if (T.champion) return '全国大会 優勝';
-      return '全国大会 ' + BB.ROUND_NAMES[T.finishedRound != null ? T.finishedRound : T.round] + '敗退';
+      return '全国大会 ' + BB.roundName(T, T.finishedRound != null ? T.finishedRound : T.round) + '敗退';
     }
     if (season.pref) {
       var P = season.pref;
-      if (P.alive) return '県予選 ' + BB.ROUND_NAMES[P.round] + '進出';
-      return '県予選 ' + BB.ROUND_NAMES[P.finishedRound] + '敗退';
+      if (P.alive) return '県予選 ' + BB.roundName(P, P.round) + '進出';
+      return '県予選 ' + BB.roundName(P, P.finishedRound) + '敗退';
     }
     return '大会前';
   };

@@ -319,7 +319,7 @@
       html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">県予選（5試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">県予選の組み合わせを見る</button>';
     } else if (ph === 'pref' || ph === 'nat') {
       var T = S.season[ph], op = BB.currentOpponent(T);
-      html = '<div class="big">' + (ph === 'pref' ? '県予選' : '全国大会') + ' ' + BB.ROUND_NAMES[T.round] + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
+      html = '<div class="big">' + (ph === 'pref' ? '県予選' : '全国大会') + ' ' + BB.roundName(T, T.round) + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
     } else if (ph === 'over') {
       html = '<div class="big">' + (S.season.result === 'champion' ? '全国制覇！' : '夏が終わりました') + '</div><div class="muted">' + esc(BB.seasonResultText(S)) + '</div><button class="btn primary" data-act="go-tourney-end">大会結果へ</button>';
     } else if (ph === 'retire') {
@@ -621,7 +621,7 @@
     if (ev.kind === 'k') return '三振';
     if (/失/.test(ev.short || '')) return 'エラー';
     if (/犠/.test(ev.short || '')) return /飛/.test(ev.short) ? '犠牲フライ' : '送りバント';
-    if ((ev.outsAfter - ev.outsBefore) >= 2) return 'ゲッツー';
+    if ((ev.outsAfter - ev.outsBefore) >= 2) return 'ダブルプレー';
     if (ev.outsAfter > ev.outsBefore) return 'アウト';
     return '';
   }
@@ -780,7 +780,7 @@
     UI.fv.hideBatter = true;
     updateMatchUI();
     BB.Audio.se(m.winner === 'us' ? 'win' : 'lose');
-    return banner('試合終了　' + m.R.us + ' - ' + m.R.them + '　' + (m.winner === 'us' ? S.school + 'の勝利！' : m.them.name + 'の勝利'), m.winner === 'us' ? 'hr' : '', 2200);
+    return banner('試合終了' + (m.cold ? '（コールド）' : '') + '　' + m.R.us + ' - ' + m.R.them + '　' + (m.winner === 'us' ? S.school + 'の勝利！' : m.them.name + 'の勝利'), m.winner === 'us' ? 'hr' : '', 2200);
   }
 
   // ---------- 試合前：対戦相手紹介 ----------
@@ -893,7 +893,8 @@
     var T = S.season[stage];
     if (!T) return topbar() + '<div class="panel">組み合わせがありません。<button class="btn" data-act="go-home">戻る</button></div>';
     var cols = '';
-    for (var r = 0; r < 5; r++) {
+    var LR = BB.lastRound(T);
+    for (var r = 0; r <= LR; r++) {
       var rd = T.rounds[r];
       var inner = '';
       if (rd) {
@@ -907,20 +908,20 @@
           return '<div class="bm">' + line(mt.a, mt.sa) + line(mt.b, mt.sb) + '</div>';
         }).join('');
       } else {
-        var cnt = 16 >> r; for (var k = 0; k < cnt; k++) inner += '<div class="bm"><div class="muted">　</div><div class="muted">　</div></div>';
+        var cnt = (T.teams.length / 2) >> r; for (var k = 0; k < cnt; k++) inner += '<div class="bm"><div class="muted">　</div><div class="muted">　</div></div>';
       }
-      cols += '<div class="bcol"><h4>' + BB.ROUND_NAMES[r] + '</h4><div class="bin">' + inner + '</div></div>';
+      cols += '<div class="bcol"><h4>' + BB.roundName(T, r) + '</h4><div class="bin">' + inner + '</div></div>';
     }
-    var champ = T.rounds[4] && T.rounds[4][0].w != null ? T.teams[T.rounds[4][0].w] : null;
+    var champ = T.rounds[LR] && T.rounds[LR][0].w != null ? T.teams[T.rounds[LR][0].w] : null;
     var status;
     var isCurrent = S.phase === stage && T.alive;
     if (isCurrent) {
       var op = BB.currentOpponent(T);
       var stars = Math.max(1, Math.min(5, Math.round((op.str - 25) / 9)));
-      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + BB.ROUND_NAMES[T.round] + '</span><span>vs <b>' + esc(op.name) + '</b>' + (stage === 'nat' ? '（' + esc(op.pref) + '代表）' : '') + '</span><span class="gold">' + '★★★★★'.slice(0, stars) + '<span class="muted">' + '★★★★★'.slice(stars) + '</span></span></div>' +
+      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + BB.roundName(T, T.round) + '</span><span>vs <b>' + esc(op.name) + '</b>' + (stage === 'nat' ? '（' + esc(op.pref) + '代表）' : '') + '</span><span class="gold">' + '★★★★★'.slice(0, stars) + '<span class="muted">' + '★★★★★'.slice(stars) + '</span></span></div>' +
         '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">試合開始</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
-      var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.ROUND_NAMES[T.finishedRound] + 'で敗退' : '');
+      var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row">' +
         (S.phase === 'nat' && stage === 'pref' ? '<button class="btn primary" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>' : '') +
         (S.phase === 'over' ? '<button class="btn primary" data-act="go-tourney-end">大会結果へ</button>' : '') +

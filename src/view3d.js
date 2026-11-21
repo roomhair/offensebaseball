@@ -393,7 +393,12 @@
     var c = this.camera(), pl = proj(c, [0, 0, 0]), bb = this.batterBase(c, false);
     if (!pl || !bb) return { x: W * 0.49, y: H * 0.57, zw: 15, zh: 17 };
     var sc = this.batterScale(c);
-    return { x: pl[0], y: bb[1] - 105 * sc, zw: 17 * sc, zh: 19 * sc };
+    // ストライクゾーンの幅＝画面に描いたホームベースの幅（以前はベースより狭く、ベースにかかった球がボールになっていた）。
+    // 高さは「ひざ頭の下〜肩とベルトの中間」（ベース幅の約1.39倍の半分）を、見下ろす角度のぶん縮めたもの
+    var pa = proj(c, [-PH, PH, 0]), pb = proj(c, [PH, PH, 0]);
+    var zw = pa && pb ? (pb[0] - pa[0]) / 2 : 17 * sc;
+    var dir = norm(sub(this.camTgt, this.camPos)), cosP = Math.sqrt(1 - dir[2] * dir[2]);
+    return { x: pl[0], y: bb[1] - 105 * sc, zw: zw, zh: zw * 1.39 * Math.max(0.6, cosP) };
   };
   function pitchFrac(t) { return 0.45 * t + 0.55 * Math.pow(t, 4); }
   V.throwPitch = function (pitch, onRelease, windupMs) {

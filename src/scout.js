@@ -38,7 +38,7 @@
       var inPref = a.pref === S.pref;
       if ((stage === 'pref') !== inPref) return;
       var idx = -1;
-      for (var k = 0; k < 40 && idx < 0; k++) { var i = BB.ri(0, 31); if (!T.teams[i].us && !T.teams[i].aceKey) idx = i; }
+      for (var k = 0; k < 40 && idx < 0; k++) { var i = BB.ri(0, T.teams.length - 1); if (!T.teams[i].us && !T.teams[i].aceKey) idx = i; }
       if (idx < 0) return;
       T.teams[idx] = { name: a.school, pref: a.pref, str: Math.max(a.str, stage === 'pref' ? 52 : 58), aceKey: h };
     });

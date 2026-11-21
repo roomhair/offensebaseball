@@ -262,7 +262,7 @@
   BB.createMatch = function (opts) {
     var m = {
       id: BB.uid(), kind: opts.kind, label: opts.label || '', round: opts.round || 0,
-      year: opts.year, usHome: opts.usHome != null ? opts.usHome : chance(0.5),
+      year: opts.year, usHome: opts.usHome != null ? opts.usHome : chance(0.5), noCold: !!opts.noCold,
       us: opts.us, them: opts.them,
       inning: 1, half: 'top', outs: 0, balls: 0, strikes: 0,
       bases: [null, null, null],
@@ -313,7 +313,7 @@
     m.outs = 0; m.balls = 0; m.strikes = 0; m.bases = [null, null, null]; m.stealDone = false;
     var s = BB.battingSide(m);
     var idx = m.inning - 1;
-    if (m.line[s][idx] == null) m.line[s][idx] = 0;
+    // スコアボード：その回の0はスリーアウトで確定したときに入れる（得点はその時点で入る）
     // タイブレーク（10回以降：無死一・二塁から）
     if (m.inning >= 10) {
       var lu = m[s].lineup, o = m.order[s];
@@ -332,16 +332,30 @@
     if (m.half === 'bottom' && m.inning >= 9 && m.R[homeSide(m)] > m.R[awaySide(m)]) {
       finish(m); return true;
     }
+    // 後攻の攻撃中にコールドの点差がついたら、その時点で終了
+    if (m.half === 'bottom' && coldNow(m) && m.R[homeSide(m)] > m.R[awaySide(m)]) { m.cold = true; finish(m); return true; }
     return false;
   }
 
+  // コールドゲーム（強奪高校野球と同じ：5回以降10点差、7回以降7点差。全国大会と決勝では行わない）
+  BB.COLD = [{ inning: 5, diff: 10 }, { inning: 7, diff: 7 }];
+  function coldNow(m) {
+    if (m.noCold) return false;
+    var diff = Math.abs(m.R.us - m.R.them);
+    return BB.COLD.some(function (r) { return m.inning >= r.inning && diff >= r.diff; });
+  }
   function endHalf(m) {
     var ev = { type: 'change' };
+    var bs = BB.battingSide(m), li = m.inning - 1;
+    if (m.line[bs][li] == null) m.line[bs][li] = 0; // スリーアウトでその回の0が確定
     if (m.half === 'top') {
       if (m.inning >= 9 && m.R[homeSide(m)] > m.R[awaySide(m)]) { finish(m); ev.end = true; return ev; }
+      // 表を終えて後攻がコールドの点差でリードしていれば終了（先攻のリードなら裏の攻撃を待つ）
+      if (coldNow(m) && m.R[homeSide(m)] > m.R[awaySide(m)]) { m.cold = true; finish(m); ev.end = true; ev.cold = true; return ev; }
       m.half = 'bottom';
     } else {
       if (m.inning >= 9 && m.R.us !== m.R.them) { finish(m); ev.end = true; return ev; }
+      if (coldNow(m)) { m.cold = true; finish(m); ev.end = true; ev.cold = true; return ev; }
       if (m.inning >= 30) { // 安全装置（実際にはほぼ到達しない）
         m.R[chance(0.5) ? 'us' : 'them'] += 1; finish(m); ev.end = true; return ev;
       }
@@ -414,7 +428,7 @@
     m.order[bs]++;
     m.log.push({ t: (m.inning + '回' + (m.half === 'top' ? '表' : '裏')) + ' ' + batter.name + '：' + res.text + (counted.length ? '（' + counted.length + '点）' : ''), side: bs, runs: counted.length });
     m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: counted.length, inning: m.inning });
-    if (checkWalkoff(m)) { ev.end = true; ev.walkoff = true; return ev; }
+    if (checkWalkoff(m)) { ev.end = true; if (m.cold) ev.cold = true; else ev.walkoff = true; return ev; }
     if (m.outs >= 3) { var ch = endHalf(m); ev.change = true; if (ch.end) ev.end = true; }
     return ev;
   }
@@ -615,7 +629,7 @@
         if (bs[1]) nb[2] = bs[1];
         if (bs[2]) { if (bs[1]) scored.push(bs[2]); else if (chance(0.6)) scored.push(bs[2]); else nb[2] = bs[2]; }
         return {
-          text: DIR[pos] + 'ゴロ、ゲッツー!', short: DIR1[pos] + '併', kind: 'ground', fielder: pos, ball: ball,
+          text: DIR[pos] + 'ゴロ、ダブルプレー!', short: DIR1[pos] + '併', kind: 'ground', fielder: pos, ball: ball,
           newBases: nb, scored: scored, outsAdd: 2, batterTo: 0, noRbi: true, outRunners: [bs[0].pid]
         };
       }
@@ -900,11 +914,11 @@
       // 三死目：打者は次の回の先頭（カウントリセット）
       ev.outsAfter = 3;
       ev.basesAfter = [null, null, null];
-      if (m.strikes >= 3) { // 三振ゲッツー
+      if (m.strikes >= 3) { // 三振ダブルプレー
         var st = bs === 'us' ? m.box[b.id] : null;
         if (st) { st.PA++; st.AB++; st.SO++; st.seq.push('三振'); }
         m.order[bs]++;
-        ev.text += '（打者は三振、三振ゲッツー）';
+        ev.text += '（打者は三振、ダブルプレー）';
       }
       m.balls = 0; m.strikes = 0;
       var ch = endHalf(m); ev.change = true; if (ch.end) ev.end = true;

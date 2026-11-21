@@ -6,7 +6,7 @@ function teamMatch(strUs, strThem, n) {
   const agg = BB.emptyStats(); let runsUs = 0, runsThem = 0, wins = 0, innings = 0, E = 0;
   for (let i = 0; i < n; i++) {
     const A = BB.genTeam('A', 'x', strUs), B = BB.genTeam('B', 'x', strThem);
-    const m = BB.createMatch({ kind: 'test', year: 2026, us: { name: 'A', players: A.players, lineup: A.lineup }, them: { name: 'B', players: B.players, lineup: B.lineup } });
+    const m = BB.createMatch({ kind: 'test', year: 2026, us: { name: 'A', players: A.players, lineup: A.lineup, pitcher: A.pitcher }, them: { name: 'B', players: B.players, lineup: B.lineup, pitcher: B.pitcher } });
     BB.simWhole(m, 'smart');
     for (const k in m.box) BB.addStats(agg, m.box[k]);
     runsUs += m.R.us; runsThem += m.R.them; if (m.winner === 'us') wins++; innings += m.inning; E += m.E.them;
@@ -86,7 +86,7 @@ if (mode === 'human') {
     const agg = BB.emptyStats(); let ru = 0, rt = 0, w = 0; const n = 300;
     for (let i = 0; i < n; i++) {
       const A = BB.genTeam('A', 'x', a), B = BB.genTeam('B', 'x', b);
-      const m = BB.createMatch({ kind: 'test', year: 2026, us: { name: 'A', players: A.players, lineup: A.lineup }, them: { name: 'B', players: B.players, lineup: B.lineup } });
+      const m = BB.createMatch({ kind: 'test', year: 2026, us: { name: 'A', players: A.players, lineup: A.lineup, pitcher: A.pitcher }, them: { name: 'B', players: B.players, lineup: B.lineup, pitcher: B.pitcher } });
       humanPlay(m); for (const k in m.box) BB.addStats(agg, m.box[k]); ru += m.R.us; rt += m.R.them; if (m.winner === 'us') w++;
     }
     const c = BB.calc(agg);

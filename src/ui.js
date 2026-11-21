@@ -625,8 +625,15 @@
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
     if (!m.finished) {
       var bs = BB.battingSide(m), b = BB.currentBatter(m), nb = BB.nextBatter(m, 1), nb2 = BB.nextBatter(m, 2);
+      // 相手の攻撃中は、いま出ている最新のメッセージの打者を上に出す（次の結果を出すまで、先に進んだ打者は出さない）
+      var ov = UI.mc && UI.mc.state === 'defense' && UI.mc.hudB ? UI.mc.hudB : null;
+      if (ov) {
+        bs = ov.side; // 3アウトで攻守が替わったあとも、メッセージを出している間は相手の打者のまま
+        var lu0 = m[bs].lineup, at = function (k) { return BB.playerById(m, bs, lu0[(ov.idx + k) % lu0.length].pid); };
+        b = ov.b; nb = at(1); nb2 = at(2);
+      }
       var left = m.tokkun ? m[bs].lineup.length - 1 - m.order[bs] : 99; // 特訓：残りの打者の数（最後の打者のあとには次がない）
-      var idx = m.order[bs] % m[bs].lineup.length, pos = m[bs].lineup[idx].pos;
+      var idx = ov ? ov.idx % m[bs].lineup.length : m.order[bs] % m[bs].lineup.length, pos = m[bs].lineup[idx].pos;
       // 打者：打順・守備・学年・名前、弾道、ミート・パワー・走力（ランクと数値）。次の打者も
       var rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
       hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + (b.grade ? '<span class="hb-gr">' + b.grade + '年</span>' : '') + pn(b) + (b.ht ? '<span class="hb-body">' + bodyTxt(b) + '</span>' : '') + '</div>' +
@@ -913,6 +920,7 @@
       if (!alive(tok)) return;
       if (m.finished || BB.battingSide(m) !== 'them') return finishDefense();
       var b = BB.currentBatter(m), idx = m.order.them % m.them.lineup.length;
+      mc.hudB = { b: b, idx: idx, side: 'them' };
       var evs = BB.autoPA(m);
       var parts = [];
       evs.forEach(function (e) {
@@ -937,7 +945,7 @@
       if (!alive(tok)) return;
       return (mc.skip ? BB.wait(100) : waitTap(tok)).then(function () {
         if (!alive(tok)) return;
-        box.hidden = true; mc.state = 'idle';
+        box.hidden = true; mc.state = 'idle'; mc.hudB = null;
         setupView(); updateMatchUI();
         if (m.finished) return matchEnded();
         return banner('攻守交代　' + m.inning + '回' + (m.half === 'top' ? '表' : '裏') + '　攻撃', '', 1000 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });

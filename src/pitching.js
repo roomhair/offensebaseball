@@ -105,8 +105,8 @@
   function movement(t, k, hand) {
     var s = hand === 'L' ? -1 : 1, q = k / 100;
     switch (t) {
-      case 'カットボール': return { dx: s * (0.55 + q * 0.45), dy: -0.1, mode: 'late', start: 0.62, pow: 2.2 };
-      case 'ツーシーム': return { dx: -s * (0.5 + q * 0.4), dy: -0.25, mode: 'late', start: 0.62, pow: 2.2 };
+      case 'カットボール': return { dx: s * (0.55 + q * 0.45) * 0.6, dy: -0.1 * 0.6, mode: 'late', start: 0.62, pow: 2.2 };
+      case 'ツーシーム': return { dx: -s * (0.5 + q * 0.4) * 0.6, dy: -0.25 * 0.6, mode: 'late', start: 0.62, pow: 2.2 };
       case 'スライダー': return { dx: s * (2.0 + q * 1.2), dy: -0.25, mode: 'bulge', b: 0.18, pow: 2.6 };
       case 'シュート': return { dx: -s * (1.6 + q * 1.0), dy: -0.3, mode: 'bulge', b: 0.18, pow: 2.6 };
       case 'カーブ': return { dx: s * (1.4 + q * 0.9), dy: -(1.6 + q * 1.2), mode: 'bulge', b: 0.45, pow: 2.2 };

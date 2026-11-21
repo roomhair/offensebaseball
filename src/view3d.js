@@ -434,9 +434,10 @@
         var t = (performance.now() - t0) / pitch.dur;
         if (pitch.hbp && t > 1) t = 1; // 体に当たったボールは抜けていかない
         if (t > 1.3) { self.ball = null; return; }
-        var g = t <= mv.start ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow);
-        var gx = mv.curve === 'slider' ? Math.pow(Math.min(1.2, t), 3) - 0.29 * Math.sin(Math.PI * Math.min(1, t)) : g;
-        var tx = ARR[0] + (ax0 + mv.dx * gx) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
+        // 変化：球種ごとの形（膨らみ・手前で鋭く・揺れ）で曲げる
+        var g = mv.curve === 'slider' ? Math.pow(Math.min(1.2, t), 3) - 0.29 * Math.sin(Math.PI * Math.min(1, t)) : BB.breakProgress(mv, t);
+        var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0;
+        var tx = ARR[0] + (ax0 + mv.dx * g + wob) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
         var ez = pitch.ease || 1.2;
         var f = t <= 1 ? Math.pow(t, ez) : 1 + (t - 1) * ez; // 到達後は捕手の方へ抜けていく
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;

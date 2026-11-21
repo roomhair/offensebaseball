@@ -512,7 +512,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       stats: BB.emptyStats(), log: []
     };
     if (opt.pos === '捕' || opt.pos === '二' || opt.pos === '三' || opt.pos === '遊') p.throws = 'R';
-    else p.throws = chance(0.2) ? 'L' : 'R';
+    else p.throws = chance(opt.pos === '投' ? 0.3 : 0.2) ? 'L' : 'R'; // 投手は約3割が左腕
     if (p.throws === 'L' && p.bats === '右') p.bats = chance(0.7) ? '左' : '右';
     BB.STAT_KEYS.forEach(function (k) {
       p[k] = Math.round(clamp(base + (bias[k] || 0) + BB.gauss() * sp, 8, 99));
@@ -1606,18 +1606,24 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 
   // ---------- 投手の生成 ----------
   // 球速：高校生の分布（中心120km/h台、強豪校の主力135〜139、全国上位145〜、150以上は極めて稀）
+  // 変化球（r：ストレートに対する球速の比、w：持っている投手の多さ）。ナックルはチームのエースだけがごくまれに持つ
   var PITCH_DEF = {
-    'スライダー': { r: [0.82, 0.90], w: 30 },
-    'カーブ': { r: [0.72, 0.82], w: 28 },
-    'チェンジアップ': { r: [0.80, 0.88], w: 13 },
-    'シュート': { r: [0.88, 0.94], w: 13 }
+    'カットボール': { r: [0.92, 0.96], w: 12 },   // 打者の手前で鋭く、利き手と逆へ小さく。速め
+    'スライダー': { r: [0.83, 0.89], w: 26 },     // 少し膨らんで利き手と逆へ。普通
+    'カーブ': { r: [0.72, 0.80], w: 20 },         // 大きく膨らんで利き手と逆へ落ちる。遅い
+    'ツーシーム': { r: [0.93, 0.97], w: 10 },     // 打者の手前で鋭く、利き手の方へ小さく。速め
+    'シュート': { r: [0.85, 0.90], w: 10 },       // 少し膨らんで利き手の方へ。普通
+    'シンカー': { r: [0.76, 0.83], w: 8 },        // 大きく膨らんで利き手の方へ落ちる。遅い
+    'チェンジアップ': { r: [0.78, 0.85], w: 12 }  // ストレートと同じ軌道で遅い
   };
+  BB.KNUCKLE_DEF = { r: [0.66, 0.74] };
+  BB.KNUCKLE_RATE = 0.015; // 対戦校のエースがナックルボーラーである確率
   BB.PITCH_DEF = PITCH_DEF;
   function between(a) { return a[0] + rnd() * (a[1] - a[0]); }
 
   BB.genPitching = function (p) {
     var isP = p.pos === '投';
-    var v = 79 + p.arm * 0.72 + ((p.grade || 2) - 2) * 1.8 + BB.gauss() * 3.2 + (isP ? 0 : -7);
+    var v = 87 + p.arm * 0.68 + ((p.grade || 2) - 2) * 1.8 + BB.gauss() * 3.2 + (isP ? 0 : -7);
     if (v > 140) v = 140 + (v - 140) * 0.75; // 140km/h超は伸びにくく（150以上は極めて稀）
     v = Math.round(clamp(v, 96, 158));
     var c = Math.round(clamp(18 + p.field * 0.35 + p.catch * 0.25 + BB.gauss() * 11, 12, 99));
@@ -1631,11 +1637,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 稀な個性
       if (t === 'スライダー' && chance(0.07)) { r = 0.91 + rnd() * 0.04; note = '高速スライダー'; }
       if (t === 'カーブ' && chance(0.08)) { r = 0.62 + rnd() * 0.07; note = 'スローカーブ'; }
-      if (t === 'フォーク' && chance(0.12)) { r = 0.92 + rnd() * 0.03; note = '高速フォーク'; }
       var k = Math.round(clamp(30 + c * 0.3 + p.arm * 0.2 + BB.gauss() * 13, 15, 99)); // キレ・変化量
       if (chance(0.06)) { k = Math.min(99, k + 20); note = note || ('キレ抜群の' + t); }
       ps.push({ t: t, r: Math.round(r * 1000) / 1000, k: k, note: note });
     }
+    // ナックル：エース（投手）だけ、ごくまれに。持っていれば決め球
+    if (isP && chance(BB.KNUCKLE_RATE)) ps.push({ t: 'ナックル', r: Math.round(between(BB.KNUCKLE_DEF.r) * 1000) / 1000, k: Math.round(clamp(60 + BB.gauss() * 10, 40, 95)), note: '' });
     return { v: v, c: c, ps: ps };
   };
   // フォークは投げない（以前のセーブの投手はフォークを持っていない別の変化球に置き換える）
@@ -1674,18 +1681,33 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 
   // ---------- 1球の生成（軌道つき） ----------
   // 画面上の変化量はストライクゾーン半幅を1とした単位。右投手のスライダーは捕手から見て右へ曲がる
+  // 変化の形（dx・dy はゾーン半幅を1とした最終的な変化量。s=+1 は捕手から見て右＝右投手の利き手と逆）
+  //   late  ：途中まではまっすぐ、打者の手前で鋭く曲がる（start 以降に pow 乗で効く）
+  //   bulge ：膨らみ。出だしは曲がる方向と逆へ球が出て、弧を描いて曲がる（g = t^pow − b·sin(πt)、b が膨らみの大きさ）
+  //   knuckle：左右に小さく揺れながら来る
   function movement(t, k, hand) {
     var s = hand === 'L' ? -1 : 1, q = k / 100;
     switch (t) {
-      // 本家の計測：いったん逆方向へ少し流れてから、後半に大きく横へ曲がる（横の変化は画面幅の約7%）
-      case 'スライダー': return { dx: s * (3.2 + q * 1.6), dy: -0.15, start: 0, pow: 3, curve: 'slider' };
-      case 'カーブ': return { dx: s * (0.3 + q * 0.4), dy: -(0.7 + q * 0.7), start: 0.25, pow: 1.6 };
-      case 'シュート': return { dx: -s * (0.3 + q * 0.4), dy: -0.15, start: 0.55, pow: 2.2 };
-      case 'チェンジアップ': return { dx: -s * 0.15, dy: -(0.35 + q * 0.45), start: 0.45, pow: 2 };
-      case 'フォーク': return { dx: 0, dy: -(0.85 + q * 0.85), start: 0.52 + q * 0.12, pow: 2.1 };
-      default: return { dx: 0, dy: 0, start: 1, pow: 1 };
+      case 'カットボール': return { dx: s * (0.55 + q * 0.45), dy: -0.1, mode: 'late', start: 0.62, pow: 2.2 };
+      case 'ツーシーム': return { dx: -s * (0.5 + q * 0.4), dy: -0.25, mode: 'late', start: 0.62, pow: 2.2 };
+      case 'スライダー': return { dx: s * (2.0 + q * 1.2), dy: -0.25, mode: 'bulge', b: 0.18, pow: 2.6 };
+      case 'シュート': return { dx: -s * (1.6 + q * 1.0), dy: -0.3, mode: 'bulge', b: 0.18, pow: 2.6 };
+      case 'カーブ': return { dx: s * (1.4 + q * 0.9), dy: -(1.6 + q * 1.2), mode: 'bulge', b: 0.45, pow: 2.2 };
+      case 'シンカー': return { dx: -s * (1.3 + q * 0.8), dy: -(1.2 + q * 1.0), mode: 'bulge', b: 0.42, pow: 2.2 };
+      case 'ナックル': return { dx: 0, dy: -0.3, mode: 'knuckle', start: 0.5, pow: 2, wob: 0.45 + q * 0.35, ph: rnd() * Math.PI * 2, f: 1.8 + rnd() * 0.8 };
+      case 'チェンジアップ': return { dx: 0, dy: 0, mode: 'none' };  // ストレートと同じ軌道（遅いだけ）
+      default: return { dx: 0, dy: 0, mode: 'none' };
     }
   }
+  // 変化の進み具合（0→1）。画面の描画で使う
+  BB.breakProgress = function (mv, t) {
+    var tc = Math.min(1, t);
+    if (mv.mode === 'bulge') return Math.pow(Math.min(1.2, t), mv.pow) - mv.b * Math.sin(Math.PI * tc);
+    if (mv.mode === 'late' || mv.mode === 'knuckle') return t <= mv.start ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow);
+    if (mv.mode === 'none') return 0;
+    // 以前の保存データの形
+    return t <= (mv.start || 1) ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow || 1);
+  };
   BB.genPitchFull = function (m, pitcher, d) {
     var pit = BB.pitOf(pitcher), hand = pitcher.throws === 'L' ? 'L' : 'R';
     // 球種の選択（ストレート約55%、カウントで変化）
@@ -1713,9 +1735,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     // 投球の到達時間：18.44m を実際の球速で進む時間（高校生の120km/h台で約0.5秒）
     // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
-    var base = 53000 / pit.v;
-    var slow = { 'ストレート': 1, 'スライダー': 1.55, 'カーブ': 1.8, 'チェンジアップ': 1.45, 'フォーク': 1.15, 'シュート': 1.1 }[t] || 1.3;
-    var dur = Math.round(clamp(base * slow * (t === 'ストレート' ? pit.v / kmh : 1), 330, 1250) * BB.PITCH_SLOW);
+    // 画面上の到達時間：145km/hで0.475秒（これまでの見え方）。それより遅い球は、球速の差をより大きく感じるように
+    //   （到達時間は球速の2乗に反比例）。速い球は球速にほぼ比例して速く
+    var dur = Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700));
     var ease = 1.08; // 画面上の進み方（本家の計測：ほぼ等速）
     // 死球：打者の側（内角）へ大きく外れた球だけ。右打者は三塁側（画面の左＝zxがマイナス）、左打者は一塁側に立つ
     var bt = BB.currentBatter ? BB.currentBatter(m) : null;
@@ -2455,6 +2477,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       cands.forEach(function (c) { if ((c.p.throws === 'L' ? 'L' : 'R') !== h) return; var v = score(c); if (v > bs) { bs = v; best = c; } });
       if (!best) return;
       best.p.title = h === 'R' ? '世代No.1右腕' : '世代No.1左腕';
+      // 世代No.1の球速：右腕は毎年154km/h前後、左腕は151km/h前後（年によって上下）。右腕はおよそ10年に1人、160km/h
+      var pit = BB.pitOf(best.p);
+      pit.v = h === 'R' ? (chance(0.1) ? BB.ri(159, 161) : Math.round(154 + BB.gauss() * 1.6)) : Math.round(151 + BB.gauss() * 1.6);
       aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
     });
     S.season.aces = aces;
@@ -2534,7 +2559,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (!tr.length) tr.push(star.p.meet >= star.p.power ? 'ミート力' : 'パンチ力');
       lines.push('打線では' + star.n + '番・' + star.p.name + '（' + BB.POS_FULL[star.pos] + '）に注意。' + tr.join('と') + 'が持ち味。');
     }
-    var forks = pit.ps.some(function (x) { return x.t === 'フォーク'; });
+    var forks = false;
+    if (pit.ps.some(function (x) { return x.t === 'ナックル'; })) lines.push('エースは全国でも珍しいナックルボーラー。左右に揺れながら来る遅い球を、どう捉えるかが鍵だ。');
     if (forks && !pitcher.title) lines.push('決め球のフォークには要注意。低めの落ちる球を見極めたい。');
     return { lines: lines, pitcher: pitcher, pit: pit, star: star && star.p, ace: !!pitcher.title, bat: bat, def: def };
   };
@@ -3870,9 +3896,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var t = (performance.now() - t0) / pitch.dur;
         if (pitch.hbp && t > 1) t = 1; // 体に当たったボールは抜けていかない
         if (t > 1.3) { self.ball = null; return; }
-        var g = t <= mv.start ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow);
-        var gx = mv.curve === 'slider' ? Math.pow(Math.min(1.2, t), 3) - 0.29 * Math.sin(Math.PI * Math.min(1, t)) : g;
-        var tx = ARR[0] + (ax0 + mv.dx * gx) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
+        // 変化：球種ごとの形（膨らみ・手前で鋭く・揺れ）で曲げる
+        var g = mv.curve === 'slider' ? Math.pow(Math.min(1.2, t), 3) - 0.29 * Math.sin(Math.PI * Math.min(1, t)) : BB.breakProgress(mv, t);
+        var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0;
+        var tx = ARR[0] + (ax0 + mv.dx * g + wob) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
         var ez = pitch.ease || 1.2;
         var f = t <= 1 ? Math.pow(t, ez) : 1 + (t - 1) * ez; // 到達後は捕手の方へ抜けていく
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;

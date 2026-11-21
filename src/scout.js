@@ -24,6 +24,9 @@
       cands.forEach(function (c) { if ((c.p.throws === 'L' ? 'L' : 'R') !== h) return; var v = score(c); if (v > bs) { bs = v; best = c; } });
       if (!best) return;
       best.p.title = h === 'R' ? '世代No.1右腕' : '世代No.1左腕';
+      // 世代No.1の球速：右腕は毎年154km/h前後、左腕は151km/h前後（年によって上下）。右腕はおよそ10年に1人、160km/h
+      var pit = BB.pitOf(best.p);
+      pit.v = h === 'R' ? (chance(0.1) ? BB.ri(159, 161) : Math.round(154 + BB.gauss() * 1.6)) : Math.round(151 + BB.gauss() * 1.6);
       aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
     });
     S.season.aces = aces;
@@ -103,7 +106,8 @@
       if (!tr.length) tr.push(star.p.meet >= star.p.power ? 'ミート力' : 'パンチ力');
       lines.push('打線では' + star.n + '番・' + star.p.name + '（' + BB.POS_FULL[star.pos] + '）に注意。' + tr.join('と') + 'が持ち味。');
     }
-    var forks = pit.ps.some(function (x) { return x.t === 'フォーク'; });
+    var forks = false;
+    if (pit.ps.some(function (x) { return x.t === 'ナックル'; })) lines.push('エースは全国でも珍しいナックルボーラー。左右に揺れながら来る遅い球を、どう捉えるかが鍵だ。');
     if (forks && !pitcher.title) lines.push('決め球のフォークには要注意。低めの落ちる球を見極めたい。');
     return { lines: lines, pitcher: pitcher, pit: pit, star: star && star.p, ace: !!pitcher.title, bat: bat, def: def };
   };

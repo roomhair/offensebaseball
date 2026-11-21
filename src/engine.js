@@ -30,7 +30,7 @@
       stats: BB.emptyStats(), log: []
     };
     if (opt.pos === '捕' || opt.pos === '二' || opt.pos === '三' || opt.pos === '遊') p.throws = 'R';
-    else p.throws = chance(0.2) ? 'L' : 'R';
+    else p.throws = chance(opt.pos === '投' ? 0.3 : 0.2) ? 'L' : 'R'; // 投手は約3割が左腕
     if (p.throws === 'L' && p.bats === '右') p.bats = chance(0.7) ? '左' : '右';
     BB.STAT_KEYS.forEach(function (k) {
       p[k] = Math.round(clamp(base + (bias[k] || 0) + BB.gauss() * sp, 8, 99));

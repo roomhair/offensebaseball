@@ -636,7 +636,7 @@
       var idx = ov ? ov.idx % m[bs].lineup.length : m.order[bs] % m[bs].lineup.length, pos = m[bs].lineup[idx].pos;
       // 打者：打順・守備・学年・名前、弾道、ミート・パワー・走力（ランクと数値）。次の打者も
       var rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
-      hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + (b.grade ? '<span class="hb-gr">' + b.grade + '年</span>' : '') + pn(b) + (b.ht ? '<span class="hb-body">' + bodyTxt(b) + '</span>' : '') + '</div>' +
+      hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + (b.grade ? '<span class="hb-gr">' + b.grade + '年</span>' : '') + pn(b) + (b.ht ? '<span class="hb-body">' + bodyTxt(b) + '</span>' : '') + todaySeq(bs, b) + '</div>' +
         '<div class="hb-st"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span></div>';
       var rk1 = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       var hn = document.getElementById('hud-next');
@@ -661,6 +661,15 @@
     updateButtons();
   }
   // 投球前だけ、塁上の走者の名前と走力を各塁のあたりに大きく出す（投手が投げ始めたら消える）
+  // 今日のこの打者の打席結果を全部（ヒットは黄、四死球などは青、凡退はグレー）。こちらの打者だけ
+  function todaySeq(side, b) {
+    var m = S.match, st = side === 'us' && m && m.box[b.id];
+    if (!st || !st.seq || !st.seq.length) return '';
+    return '<span class="hb-seq">' + st.seq.map(function (t) {
+      var c = /本$/.test(t) ? 'hr' : /[安二三]$/.test(t) ? 'h' : /四球|死球|失|野選/.test(t) ? 'w' : 'o';
+      return '<i class="hs-' + c + '">' + esc(t) + '</i>';
+    }).join('') + '</span>';
+  }
   function runnerTags() {
     var el = document.getElementById('rtags'); if (!el) return;
     var m = S && S.match, mc = UI.mc;

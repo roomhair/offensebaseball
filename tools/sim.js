@@ -1,6 +1,6 @@
 // ヘッドレス検証：node tools/sim.js
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
-require('../src/data.js'); require('../src/engine.js'); require('../src/pitching.js'); require('../src/season.js'); require('../src/scout.js');
+require('../src/data.js'); require('../src/engine.js'); require('../src/pitching.js'); require('../src/body.js'); require('../src/season.js'); require('../src/scout.js');
 const BB = globalThis.BB;
 function teamMatch(strUs, strThem, n) {
   const agg = BB.emptyStats(); let runsUs = 0, runsThem = 0, wins = 0, innings = 0, E = 0;

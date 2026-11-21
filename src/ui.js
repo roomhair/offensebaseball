@@ -133,7 +133,7 @@
     if (f.type === 'player') {
       a = p; stats = p.stats;
       var inLine = S.lineup.filter(function (e) { return e.pid === p.id; })[0];
-      sub = S.school + '　' + p.grade + '年　' + (p.ht ? '身長' + p.ht + 'cm　体重' + p.wt + 'kg　' : '') + '打球方向 ' + sprayTxt(p) + '　' + '潜在' + (p.pot || '-') + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + (inLine ? '　（' + (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos + '）' : '　（控え）');
+      sub = S.school + '　' + p.grade + '年　' + (p.ht ? '身長' + p.ht + 'cm　体重' + p.wt + 'kg　' : '') + '打球方向 ' + sprayTxt(p) + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + (inLine ? '　（' + (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos + '）' : '　（控え）');
     } else if (f.type === 'alumni') {
       a = p.hsAbility; stats = p.hsStats;
       sub = p.school + '　' + p.gradYear + '年卒業　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '　評価：' + p.evalLabel;
@@ -153,8 +153,11 @@
     var pitHtml = '';
     var pit = (f.type !== 'alumni') ? (p.pit || null) : null;
     if (pit && (p.pos === '投' || f.type === 'opp')) pitHtml = '<div class="panel"><h3>投手能力</h3>' + pitchCard(pit) + '</div>';
+    // 守備適性（A〜G）と成長履歴（部員のみ）
+    var aptHtml = (f.type === 'player' || f.type === 'opp') && p.apt ? '<div class="apt-row">守備適性　' + BB.FIELD_POS.map(function (pos) { var l = p.apt[pos] || 'G'; return '<span class="apt"><span class="muted">' + pos + '</span><b class="rk rk-' + (l === 'A' ? 'A' : l === 'B' ? 'B' : l === 'C' ? 'C' : l === 'D' ? 'D' : l === 'E' ? 'E' : l === 'F' ? 'F' : 'G') + '">' + l + '</b></span>'; }).join('') + '</div>' : '';
+    var glog = f.type === 'player' ? '<button class="btn small" data-act="growth-log" data-id="' + p.id + '">成長履歴</button>' : '';
     var body = '<div class="muted">' + sub + '</div>' + (badges ? '<div class="row" style="gap:6px">' + badges + '</div>' : '') +
-      '<div class="panel"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + abilityBlock(a) + '</div>' +
+      '<div class="panel"><div class="row" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
       (stats ? '<div class="panel"><h3>' + (f.type === 'alumni' ? '高校通算成績' : '通算成績') + '</h3>' + statsTable(stats) + '</div>' : '') +
       pitHtml + logHtml;
     return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : ''), body: body };
@@ -225,6 +228,22 @@
       return '<tr><td>' + p.grade + '年</td><td class="l">' + esc(p.name) + '</td><td>' + p.pos + '</td><td>' + p.traj + '</td><td>' + rk(p.meet) + '</td><td>' + rk(p.power) + '</td><td>' + rk(p.speed) + '</td><td><button class="btn small primary" data-act="pinch-pick" data-id="' + p.id + '">代打に送る</button></td></tr>';
     }).join('');
     return { title: 'タイム', body: '<div class="panel"><h3>代打（いまの打者：' + esc(b.name) + '）</h3>' + (rows ? '<div class="tbl-wrap"><table class="t"><tr><th>年</th><th class="l">選手</th><th>本職</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th></th></tr>' + rows + '</table></div><p class="muted" style="font-size:12px;margin:6px 0 0">代打の選手は、交代した選手の守備位置にそのまま入ります。交代した選手は、この試合にはもう出られません。</p>' : '<p class="muted">代打に送れる控えの選手がいません。</p>') + '</div>' };
+  }
+  // 成長履歴：試合・進級・覚醒ごとに、身長・体重と能力の変化（何から何に）を新しい順に
+  function growthLogModal(pid) {
+    var p = BB.byId(S)[pid]; if (!p) return { title: '成長履歴', body: '' };
+    var log = (p.growthLog || []).slice().reverse(), cur = {}, lastY = null;
+    var curOf = function (k) { return cur[k] != null ? cur[k] : p[k]; };
+    var rows = log.map(function (e) {
+      var head = e.y !== lastY ? '<li class="glog-year">' + e.y + '年度</li>' : ''; lastY = e.y;
+      var st = Object.keys(e.s || {}).map(function (k) {
+        var after = curOf(k), before = after - e.s[k]; cur[k] = before;
+        var fmt = function (v) { return k === 'traj' ? String(v) : BB.rank(v) + v; };
+        return '<span class="glog-st">' + BB.STAT_LABEL[k] + ' ' + (e.s[k] > 0 ? '+' : '') + e.s[k] + '（' + fmt(before) + '→' + fmt(after) + '）</span>';
+      }).join('');
+      return head + '<li class="glog-row"><span class="glog-l">' + esc(e.label) + '</span><span class="glog-b">身長' + (e.ht != null ? e.ht.toFixed(1) : '-') + 'cm' + (e.dh ? '（' + (e.dh > 0 ? '+' : '') + e.dh + '）' : '') + '　体重' + (e.wt != null ? e.wt.toFixed(1) : '-') + 'kg' + (e.dw ? '（' + (e.dw > 0 ? '+' : '') + e.dw + '）' : '') + '</span>' + st + '</li>';
+    }).join('');
+    return { title: esc(p.name) + '　成長履歴', body: log.length ? '<ul class="glog">' + rows + '</ul>' : '<p class="muted">まだ成長の記録はありません。試合や進級で能力が変わると、ここに残ります。</p>' };
   }
   function saveLoadModal() {
     var slots = [1, 2, 3].map(function (n) {
@@ -356,11 +375,11 @@
     var tab = UI.rosterTab;
     var table;
     if (tab === 'ability') {
-      table = '<table class="t"><tr><th>年</th><th class="l">選手</th><th>役割</th><th>位置</th><th>利き</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備</th><th>捕球</th><th title="潜在能力：試合での伸びやすさ">潜在</th></tr>' +
+      table = '<table class="t"><tr><th>年</th><th class="l">選手</th><th>役割</th><th>位置</th><th>利き</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備</th><th>捕球</th></tr>' +
         players.map(function (p) {
           var o = order[p.id];
           return '<tr><td>' + (p.grade === 3 ? '<b>3</b>' : p.grade) + '</td><td class="l">' + nameCell(p) + '</td><td>' + (o ? o.n + '番 ' + o.pos : '<span class="muted">控え</span>') + '</td><td>' + p.pos + '</td><td class="muted" style="font-size:11px">' + handTxt(p) + '</td><td>' + trajTxt(p.traj) + '</td>' +
-            BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '<td>' + potTxt(p.pot) + '</td></tr>';
+            BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
         }).join('') + '</table>';
       var pits = S.players.filter(function (p) { return p.pos === '投'; });
       if (pits.length) table += '<h3 style="margin-top:14px">投手</h3><table class="t"><tr><th>年</th><th class="l">選手</th><th>役割</th><th>利き</th><th>球速</th><th>制球</th><th class="l">変化球</th></tr>' +
@@ -416,7 +435,7 @@
     function cells(p) { return '<td>' + trajTxt(p.traj) + '</td>' + BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '<td>' + (p.bats === '右' ? '' : p.bats) + '</td><td>' + potTxt(p.pot) + '</td>'; }
     var rows = S.lineup.map(function (e, i) {
       var p = by[e.pid];
-      var off = p.pos !== e.pos && e.pos !== '指' ? ' <span class="redt" title="本職以外のため守備力が下がります">※</span>' : '';
+      var al = BB.aptOf(p, e.pos), off = al ? ' <span class="' + (al <= 'B' ? 'muted' : 'redt') + '" title="この守備位置の適性（A〜G）。低いほど守備力が下がります">' + al + '</span>' : '';
       return '<tr class="click' + (sel === 'L' + i ? ' sel' : '') + '" data-act="order-pick" data-k="L' + i + '"><td class="gold">' + (i + 1) + '</td><td>' + e.pos + off + '</td><td class="l">' + esc(p.name) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
     }).join('');
     var brows = bench.map(function (p) {
@@ -858,7 +877,7 @@
         if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="up">(+' + d + ')</span></div>');
       });
       var reasons = '';
-      return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="row" style="justify-content:space-between"><span>' + pn({ id: x.pid, name: x.name }) + '</span><span class="muted">' + x.pos + '　潜在 ' + potTxt((by[x.pid] || {}).pot) + '</span></div>' +
+      return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="row" style="justify-content:space-between"><span>' + pn({ id: x.pid, name: x.name }) + '</span><span class="muted">' + x.pos + '</span></div>' +
         '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + '</div>' +
         (lines.length ? lines.join('') + reasons : '<div class="muted" style="font-size:13px">能力の変化なし</div>') + '</div>';
     }).join('');
@@ -1106,6 +1125,7 @@
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
       case 'm-skip': if (UI.mc) UI.mc.skip = true; break;
       case 'm-lineup': openModal(lineupModal); break;
+      case 'growth-log': openModal(function () { return growthLogModal(d.id); }); break;
       case 'm-time': if (S.match && BB.battingSide(S.match) === 'us' && UI.mc && UI.mc.state === 'idle') openModal(pinchModal); break;
       case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); } break;
       case 'm-result':

@@ -1,6 +1,6 @@
 // ルール判定の確認： node tools/rules_test.js
 globalThis.localStorage = { getItem() { return null; }, setItem() {} };
-for (const f of ['data', 'engine', 'pitching', 'season', 'scout']) require('../src/' + f + '.js');
+for (const f of ['data', 'engine', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB; let ok = true;
 const fail = (m) => { ok = false; console.log('NG', m); };
 const fair = (p) => Math.abs(p[0]) <= p[1];

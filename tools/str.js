@@ -1,5 +1,5 @@
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
-require('../src/data.js'); require('../src/engine.js'); require('../src/pitching.js'); require('../src/season.js'); require('../src/scout.js');
+require('../src/data.js'); require('../src/engine.js'); require('../src/pitching.js'); require('../src/body.js'); require('../src/season.js'); require('../src/scout.js');
 const BB = globalThis.BB;
 let S = BB.newGame('テスト高校', '神奈川');
 const avg = (S) => { const by = BB.byId(S); let t = 0; for (const e of S.lineup) { const p = by[e.pid]; t += (p.meet + p.power + p.speed + p.arm + p.field + p.catch) / 6; } return (t / 9).toFixed(1); };

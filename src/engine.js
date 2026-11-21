@@ -39,9 +39,10 @@
     p.traj = Math.round(clamp(tr, 1, 4));
     p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
     p.spray = Math.round(clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; // 打球方向の得意（＋引っ張り、−流し）
-    p.pot = BB.potLetter(p.potential); // 潜在能力（練習試合での伸びやすさ）
     p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
     BB.genBody(p);
+    BB.genAptitude(p);   // 守備位置ごとの適性（A〜G）
+    BB.attachBody(p);    // 体格の能力への影響・伸びやすさ・上限（強奪高校野球と同じ）
     return p;
   };
 
@@ -107,15 +108,15 @@
   BB.autoLineup = function (players) {
     var avail = players.filter(function (p) { return p.pos !== '投'; });
     var lineup = [];
-    var order = ['捕', '遊', '中', '二', '三', '右', '左', '一'];
-    order.forEach(function (pos) {
-      var best = null, bs = -1;
-      avail.forEach(function (p) {
-        var s = BB.defScore(p, pos) * posFactor(p, pos) * 0.55 + BB.batScore(p) * 0.45 + (p.pos === pos ? 12 : 0);
-        if (s > bs) { bs = s; best = p; }
-      });
-      if (best) { lineup.push({ pid: best.id, pos: pos }); avail.splice(avail.indexOf(best), 1); }
-    });
+    // 強奪高校野球と同じ：8つの守備位置と選手の組み合わせを、全体でいちばん良くなるように決める
+    //   （守備力と適性を第一に、打てる選手を外に出さないよう打力も少し混ぜる）
+    var order = BB.FIELD_POS;
+    if (avail.length >= order.length) {
+      var cost = order.map(function (pos) { return avail.map(function (p) { return -(BB.posDefScore(p, pos) + BB.batScore(p) * 0.25); }); });
+      var pick = BB.bestAssign(cost), usedIds = {};
+      order.forEach(function (pos, i) { var p = avail[pick[i]]; if (p) { lineup.push({ pid: p.id, pos: pos }); usedIds[p.id] = 1; } });
+      avail = avail.filter(function (p) { return !usedIds[p.id]; });
+    }
     // 指名打者：残りでいちばん打てる選手
     var dh = null; avail.forEach(function (p) { if (!dh || BB.batScore(p) > BB.batScore(dh)) dh = p; });
     if (dh) lineup.push({ pid: dh.id, pos: '指' });
@@ -147,10 +148,11 @@
     var d = { byPos: {} };
     lineup.forEach(function (e) {
       var p = byId[e.pid]; if (!p || e.pos === '指') return;
-      var f = posFactor(p, e.pos);
+      // 守備適性の減点（A=0 … G=36）を守備力・捕球・肩力に効かせる
+      var pen = BB.aptPenalty(BB.aptOf(p, e.pos)) * (p.throws === 'L' && ['捕', '二', '三', '遊'].indexOf(e.pos) >= 0 ? 1.4 : 1);
       d.byPos[e.pos] = {
         id: p.id, name: p.name,
-        arm: p.arm * (f < 1 ? (f + 1) / 2 : 1), field: p.field * f, catch: p.catch * (f < 1 ? (f + 1) / 2 : 1), speed: p.speed
+        arm: Math.max(5, p.arm - pen * 0.3), field: Math.max(5, p.field - pen), catch: Math.max(5, p.catch - pen * 0.6), speed: p.speed
       };
     });
     var pp = pitcherId ? byId[pitcherId] : byId[(lineup.filter(function (e) { return e.pos === '投'; })[0] || {}).pid];

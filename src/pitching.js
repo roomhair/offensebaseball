@@ -199,10 +199,10 @@
         var cap = p.genius === k ? BB.GENIUS_CAP : BB.AWAKEN_CAP;
         var before = p[k], g = BB.ri(8, 18);
         var after = Math.max(before, Math.min(cap, before + g));
-        if (after > before) { p[k] = after; ups.push({ k: k, before: before, after: after }); }
+        if (after > before) { p[k] = after; ups.push({ k: k, before: before, after: after }); if (BB.capUp) BB.capUp(p, k, after - before); }
       }
       if (ups.some(function (u) { return u.k === 'power'; }) && p.traj < 4 && chance(0.35)) { ups.push({ k: 'traj', before: p.traj, after: p.traj + 1 }); p.traj++; }
-      if (ups.length) { p.awakened = (p.awakened || 0) + 1; list.push({ pid: p.id, name: p.name, pos: e.pos, ups: ups }); }
+      if (ups.length) { p.awakened = (p.awakened || 0) + 1; list.push({ pid: p.id, name: p.name, pos: e.pos, ups: ups }); var aw = {}; ups.forEach(function (u) { aw[u.k] = u.after - u.before; }); if (BB.logGrowth) BB.logGrowth(p, S.year, '覚醒（' + m.label + '）', aw); }
     });
     return list;
   };

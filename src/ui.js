@@ -761,19 +761,26 @@
   function doPitch(tok) {
     var mc = UI.mc, m = S.match, v = UI.fv;
     // 投げた球は保存しておく。投球中に再読み込みしても、球種やコースを引き直せない（同じ球をもう一度投げる）
+    var resumed = !!(m.pendingPitch && m.pendingInput); // 再読み込み前にすでに振っていた：その入力で続ける
     var pitch = m.pendingPitch || BB.genPitch(m);
-    m.pendingPitch = pitch; save();
-    mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons();
+    m.pendingPitch = pitch; if (!resumed) { m.pendingInput = null; save(); }
+    mc.pitch = pitch;
+    if (resumed) mc.input = m.pendingInput; mc.state = 'windup'; mc.input = mc.input || null; updateButtons();
     setTimeout(function () { if (alive(tok)) runnerTags(); }, 900 - 170 + 15); // 投手が足を上げた（動き始めた）ところで走者の表示を消す
     document.getElementById('pitchinfo').textContent = '';
     v.throwPitch(pitch, function (tArr) {
       mc.tArrive = tArr; mc.state = 'flight'; updateButtons();
+      if (resumed && mc.input) { // 振っていた分のスイング動作を、保存した到達からのずれで再生する
+        var ri = mc.input, wait = ri.err <= -9000 ? 0 : Math.max(0, tArr + ri.err - performance.now());
+        if (ri.act === 'bunt') UI.fv.bunt(true);
+        else setTimeout(function () { if (alive(tok)) { UI.fv.swing(); if (ri.pre && (ri.pre.r === 'inplay' || ri.pre.r === 'foul')) UI.fv.contact(); } }, wait);
+      }
     }, 900).then(function () {
       if (!alive(tok)) return;
       mc.state = 'resolving'; updateButtons();
       var input = mc.input || { act: 'take' };
       var batterId = BB.currentBatter(m).id;
-      m.pendingPitch = null;
+      m.pendingPitch = null; m.pendingInput = null;
       var evs = BB.userPitch(m, pitch, input);
       save(); // バットに当たった（結果が決まった）瞬間に保存する。再読み込みでその打席をやり直せないように
       if (input.act === 'bunt') v.bunt(false);
@@ -868,6 +875,8 @@
     pitchLoop();
   }
   // 入力（pointerdownで受け付けてタイミングの遅延を減らす）
+  // スイング（バント）を押した時点で、そのタイミングと当たりの判定を保存する（再読み込みで打ち直せない）
+  function keepInput(m, mc) { if (m.pendingPitch && mc.input) { m.pendingInput = mc.input; save(); } }
   function matchInput(act) {
     var m = S && S.match, mc = UI.mc; if (!m || !mc || m.finished || BB.battingSide(m) !== 'us') return;
     BB.Audio.init();
@@ -879,7 +888,7 @@
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
       if (m.tokkun) return;
-      if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight') { mc.input = { act: 'bunt' }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); }
+      if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight') { mc.input = { act: 'bunt' }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); keepInput(m, mc); }
       return;
     }
     if (act === 'swing') {
@@ -890,11 +899,11 @@
         inp.pre = BB.swingOutcome(m, BB.currentBatter(m), mc.pitch, inp.err);
         mc.input = inp; UI.fv.swing();
         if (inp.pre.r === 'inplay' || inp.pre.r === 'foul') UI.fv.contact();
-        updateButtons();
+        updateButtons(); keepInput(m, mc);
       }
       else if (mc.state === 'windup' || mc.state === 'idle') {
         if (performance.now() - (BB.lastSkip || -1e9) < 700) return; // 連打で待ち時間を飛ばした直後の押しっぱなしは空振りにしない
-        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons();
+        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons(); keepInput(m, mc);
       }
     }
   }

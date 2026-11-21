@@ -152,7 +152,7 @@
     var pit = (f.type !== 'alumni') ? (p.pit || null) : null;
     if (pit && (p.pos === '投' || f.type === 'opp')) pitHtml = '<div class="panel"><h3>投手能力</h3>' + pitchCard(pit) + '</div>';
     var body = '<div class="muted">' + sub + '</div>' + (badges ? '<div class="row" style="gap:6px">' + badges + '</div>' : '') +
-      '<div class="panel"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + abilityBlock(a) + '<div class="muted" style="font-size:12px;margin-top:6px">ランク：SS 101〜 / S 90〜 / A 80〜 / B 70〜 / C 60〜 / D 50〜 / E 40〜 / F 20〜 / G 〜19（判定は数値そのもので行われます）</div></div>' +
+      '<div class="panel"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + abilityBlock(a) + '</div>' +
       (stats ? '<div class="panel"><h3>' + (f.type === 'alumni' ? '高校通算成績' : '通算成績') + '</h3>' + statsTable(stats) + '</div>' : '') +
       pitHtml + logHtml;
     return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : ''), body: body };
@@ -835,7 +835,7 @@
         var d = x.after[k] - x.before[k];
         if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="up">(+' + d + ')</span></div>');
       });
-      var reasons = x.reasons.map(function (r) { return '<div style="font-size:12px" class="muted">' + r.label + '×' + r.n + ' → ' + r.text + '</div>'; }).join('');
+      var reasons = '';
       return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="row" style="justify-content:space-between"><span>' + pn({ id: x.pid, name: x.name }) + '</span><span class="muted">' + x.pos + '　潜在 ' + potTxt((by[x.pid] || {}).pot) + '</span></div>' +
         '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + '</div>' +
         (lines.length ? lines.join('') + reasons : '<div class="muted" style="font-size:13px">能力の変化なし</div>') + '</div>';
@@ -855,8 +855,6 @@
     var aw = L.awaken || [];
     var next = aw.length ? '<button class="btn primary awaken-btn" data-act="go-awaken">……！？ 様子がおかしい選手がいる</button>' : '<button class="btn primary" data-act="go-next">次へ</button>';
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + esc(L.label) + 'の成長結果</h2>' +
-      '<p class="muted" style="font-size:12px;margin:0">' + (L.official ? '公式戦では、活躍に応じて各成長ポイントが約' + Math.round(BB.OFFICIAL_GROWTH * 100) + '%の確率で身につきます。' : '練習試合では、活躍がそのまま成長につながります。') +
-      ' 成長ルール：' + rules + '　※潜在能力で成長量が変化（S×1.5〜D×0.6）。天才は該当能力が×' + BB.GENIUS_MULT + 'で、100を超えて成長（最大' + BB.GENIUS_CAP + '）。通常能力の上限は100、弾道は4。</p>' +
       '<div class="growth-grid">' + growthCards(L.growth || []) + '</div><div class="row">' + next + '</div></div>';
   };
   SCREENS.awaken = function () {
@@ -961,7 +959,7 @@
       return '<tr class="draft-row"><td class="l">' + pn(person) + '</td><td>' + r.pos + '</td><td>' + trajTxt(r.ability.traj) + '</td>' +
         BB.STAT_KEYS.map(function (k) { return '<td>' + rk(r.ability[k]) + '</td>'; }).join('') +
         '<td>' + r.stats.G + '</td><td>' + f3(c.avg) + '</td><td>' + r.stats.HR + '</td><td>' + r.stats.RBI + '</td><td>' + r.stats.SB + '</td><td>' + f3(c.ops) + '</td>' +
-        '<td class="l">' + esc(r.evalLabel) + '<br><span class="muted num" style="font-size:11px">能力' + r.ev.ability + ' 成績' + (r.ev.stat >= 0 ? '+' : '') + r.ev.stat + (r.ev.team ? ' 実績+' + r.ev.team : '') + '</span></td><td class="l">' + draft + '</td></tr>';
+        '<td class="l">' + esc(r.evalLabel) + '</td><td class="l">' + draft + '</td></tr>';
     }).join('');
     var allShown = revealed >= list.length;
     var pr = P.proReport || [];
@@ -974,7 +972,7 @@
       '<h2>' + P.year + '年度 3年生 引退式</h2><div class="muted">' + esc(P.result) + '　お疲れさまでした。</div>' +
       '<div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th>守備</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th class="l">評価</th><th class="l">進路</th></tr>' + (rows || '<tr><td colspan="17" class="muted">3年生はいません</td></tr>') + '</table></div>' +
       '<div class="row">' + (allShown ? '<button class="btn primary" data-act="do-newyear">' + (P.year + 1) + '年度へ進む</button>' : '<button class="btn primary" data-act="draft-next">ドラフト会議の結果を見る</button><button class="btn" data-act="draft-all">すべて表示</button>') + '</div>' +
-      '<p class="muted" style="font-size:12px;margin:0">評価は最終能力と高校通算成績（OPS・本塁打・盗塁、打席数で重み付け）、チームの実績から総合的に算出されます。</p></div>' + proHtml;
+      '</div>' + proHtml;
   };
 
   // ---------- 新年度 ----------

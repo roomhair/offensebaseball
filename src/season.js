@@ -11,7 +11,7 @@
   BB.BRACKET_SIZE = 16;
   BB.ROUND_NAMES = ['1回戦', '準々決勝', '準決勝', '決勝'];
   BB.lastRound = function (T) { return Math.round(Math.log(T.teams.length) / Math.LN2) - 1; };
-  BB.roundName = function (T, r) { return ['決勝', '準決勝', '準々決勝', '2回戦', '1回戦'][BB.lastRound(T) - r] || ((r + 1) + '回戦'); };
+  BB.roundName = function (T, r) { var d = BB.lastRound(T) - r; return d <= 2 ? ['決勝', '準決勝', '準々決勝'][d] : (r + 1) + '回戦'; };
 
   // ---------- 新規ゲーム ----------
   BB.newGame = function (school, pref) {
@@ -308,12 +308,14 @@
     var ab = p.meet * 0.24 + p.power * 0.24 + p.speed * 0.13 + p.arm * 0.1 + p.field * 0.13 + p.catch * 0.08 + (p.traj - 2) * 2.5 + 8;
     if (p.pos === '捕' || p.pos === '遊') ab += 2.5;
     if (p.pos === '中' || p.pos === '二') ab += 1;
-    var s = p.stats, c = BB.calc(s), statBonus = 0;
-    if (s.PA >= 12) {
-      var rel = clamp(s.PA / 40, 0.3, 1);
-      statBonus = ((c.ops - 0.72) * 16 + s.HR * 0.7 + s.SB * 0.15) * rel;
+    // 能力7：成績3 の割合で評価する。成績は能力と同じ目盛りに直す（OPS・本塁打・盗塁）。打席が少ないほど能力の評価に寄せる
+    var s = p.stats, c = BB.calc(s), statScore = ab;
+    if (s.PA >= 1) {
+      var rel = clamp(s.PA / 40, 0, 1);
+      var raw = clamp(62 + (c.ops - 0.72) * 55 + s.HR * 1.4 + s.SB * 0.3, 30, 110);
+      statScore = rel * raw + (1 - rel) * ab;
     }
-    statBonus = clamp(statBonus, -5, 14);
+    var statBonus = (statScore - ab) * 0.3;
     var team = 0;
     if (S && S.season) {
       if (S.season.result === 'champion') team = 3;

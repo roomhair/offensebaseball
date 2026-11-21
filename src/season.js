@@ -612,25 +612,27 @@
     return copy;
   }
   BB.serialize = function (S) { return JSON.stringify(strip(S)); };
-  BB.autosave = function (S) {
-    try { localStorage.setItem(BB.SAVE_KEY, BB.serialize(S)); return true; } catch (e) { return false; }
-  };
+  // 保存は BB.Store（ブラウザの保存領域＋claude.ai の閲覧者ごとの保存領域）へ
+  BB.autosave = function (S) { try { return BB.Store.set(BB.SAVE_KEY, BB.serialize(S)); } catch (e) { return false; } };
   BB.loadAuto = function () {
-    try { var t = localStorage.getItem(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
+    try { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
   };
+  BB.hasAuto = function () { return !!BB.Store.get(BB.SAVE_KEY); };
+  BB.deleteAuto = function () { BB.Store.del(BB.SAVE_KEY); };
   BB.saveSlot = function (S, n) {
     try {
-      localStorage.setItem(BB.SLOT_KEY + n, BB.serialize(S));
-      localStorage.setItem(BB.SLOT_KEY + n + '_meta', JSON.stringify({ school: S.school, year: S.year, phase: S.phase, at: Date.now() }));
-      return true;
+      var ok = BB.Store.set(BB.SLOT_KEY + n, BB.serialize(S));
+      BB.Store.set(BB.SLOT_KEY + n + '_meta', JSON.stringify({ school: S.school, year: S.year, phase: S.phase, at: Date.now() }));
+      return ok;
     } catch (e) { return false; }
   };
   BB.loadSlot = function (n) {
-    try { var t = localStorage.getItem(BB.SLOT_KEY + n); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
+    try { var t = BB.Store.get(BB.SLOT_KEY + n); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
   };
   BB.slotMeta = function (n) {
-    try { var t = localStorage.getItem(BB.SLOT_KEY + n + '_meta'); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+    try { var t = BB.Store.get(BB.SLOT_KEY + n + '_meta'); return t ? JSON.parse(t) : null; } catch (e) { return null; }
   };
+  BB.STORE_KEYS = [BB.SAVE_KEY].concat([1, 2, 3].reduce(function (a, n) { return a.concat([BB.SLOT_KEY + n, BB.SLOT_KEY + n + '_meta']); }, []));
   BB.exportCode = function (S) {
     var json = BB.serialize(S);
     return btoa(unescape(encodeURIComponent(json)));

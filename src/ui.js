@@ -252,7 +252,7 @@
   // ---------- 画面：タイトル ----------
   var SCREENS = {}, AFTER = {};
   SCREENS.title = function () {
-    var hasSave = !!BB.loadAuto();
+    var hasSave = BB.hasAuto();
     return topbar() + '<div class="title-screen">' +
       '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">白球の夏</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
       '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>練習試合</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
@@ -1035,7 +1035,7 @@
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;
       case 'del-no': renderModal(); break;
-      case 'del-yes': try { localStorage.removeItem(BB.SAVE_KEY); } catch (er) { } S = null; closeAllModals(); BB.Audio.stopBgm(); go('title'); toast('自動セーブを削除しました'); break;
+      case 'del-yes': BB.deleteAuto(); S = null; closeAllModals(); BB.Audio.stopBgm(); go('title'); toast('自動セーブを削除しました'); break;
       case 'slot-save': if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'にセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
       case 'slot-load': var L = BB.loadSlot(d.n); if (L) { S = L; save(); closeAllModals(); go(S.match ? 'match' : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
       case 'export': if (S) document.getElementById('export-area').value = BB.exportCode(S); else toast('ゲームを開始してから書き出してください'); break;
@@ -1123,6 +1123,12 @@
 
   // ---------- 起動 ----------
   BB.boot = function () {
+    // セーブデータ：ブラウザの保存領域を読み、claude.ai の保存領域とも同期する（新しいほうを使う）
+    BB.Store.keys(BB.STORE_KEYS);
+    BB.Store.onChange(function () { if (UI.screen === 'title' && !UI.modalStack.length) render(); });
+    BB.Store.connect();
+    // 放置していても消えないように、定期的に自動保存する
+    setInterval(function () { if (S) save(); }, 30000);
     $app = document.getElementById('app'); $modal = document.getElementById('modal-root');
     loadSettings();
     document.addEventListener('click', onClick);

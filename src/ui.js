@@ -760,7 +760,9 @@
   }
   function doPitch(tok) {
     var mc = UI.mc, m = S.match, v = UI.fv;
-    var pitch = BB.genPitch(m);
+    // 投げた球は保存しておく。投球中に再読み込みしても、球種やコースを引き直せない（同じ球をもう一度投げる）
+    var pitch = m.pendingPitch || BB.genPitch(m);
+    m.pendingPitch = pitch; save();
     mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons();
     setTimeout(function () { if (alive(tok)) runnerTags(); }, 900 - 170 + 15); // 投手が足を上げた（動き始めた）ところで走者の表示を消す
     document.getElementById('pitchinfo').textContent = '';
@@ -771,7 +773,9 @@
       mc.state = 'resolving'; updateButtons();
       var input = mc.input || { act: 'take' };
       var batterId = BB.currentBatter(m).id;
+      m.pendingPitch = null;
       var evs = BB.userPitch(m, pitch, input);
+      save(); // バットに当たった（結果が決まった）瞬間に保存する。再読み込みでその打席をやり直せないように
       if (input.act === 'bunt') v.bunt(false);
       var e0x = evs[0] || {};
       if (!(e0x.type === 'play' && e0x.ball) && !(e0x.type === 'pitch' && e0x.ball)) v.releaseSwing();
@@ -933,6 +937,7 @@
       var b = BB.currentBatter(m), idx = m.order.them % m.them.lineup.length;
       mc.hudB = { b: b, idx: idx, side: 'them' };
       var evs = BB.autoPA(m);
+      save(); // 結果が決まった時点で保存（表示の途中で再読み込みしてもやり直せない）
       var parts = [];
       evs.forEach(function (e) {
         if (e.type === 'steal') parts.push({ t: e.text, cls: e.success ? '' : 'good' });

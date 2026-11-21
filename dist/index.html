@@ -2523,6 +2523,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (p.growthLog.length > 80) p.growthLog.splice(0, p.growthLog.length - 80);
   };
   // 特訓の凡退の飛距離（単位はゲーム内の距離）からパワーの成長ポイント：内野ゴロ・ポップは0、外野フライは2、フェンス際は3
+  // 特訓のヒット・本塁打などの成長ポイントの倍率（凡退の成長は1のまま）。ヒット1本は凡退1本よりずっと大きく、積み重なる
+  BB.TOKKUN_HIT_MULT = 2;
   BB.tokkunPowerPts = function (d) { return d < 150 ? 0 : Math.min(3, Math.floor((d - 150) / 65) + 1); };
   BB.applyGrowth = function (S, m, official) {
     var by = BB.byId(S), res = [];
@@ -2545,7 +2547,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var n = counts[rule.key] || 0; if (!n) return;
         var parts = [];
         for (var k in rule.gain) {
-          var g = rule.gain[k] * n; if (!g) continue;
+          var g = rule.gain[k] * n * (m.tokkun && rule.key !== 'OUT_C' && rule.key !== 'OUT_P' ? BB.TOKKUN_HIT_MULT : 1); if (!g) continue;
           // 成長ポイントは1つずつ確率で身につく（公式戦 OFFICIAL_GROWTH、特訓 TOKKUN_GROWTH）
           var pr = official ? BB.OFFICIAL_GROWTH : BB.TOKKUN_GROWTH;
           if (pr < 1) { var gg = 0; for (var i = 0; i < g; i++) if (chance(pr)) gg++; g = gg; if (!g) continue; }

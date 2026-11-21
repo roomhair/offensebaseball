@@ -316,6 +316,12 @@
   var NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C3: 130.8, D3: 146.8, E3: 164.8, F3: 174.6, G3: 196, A3: 220, B3: 246.9, G2: 98, A2: 110, F2: 87.3, C6: 1046.5 };
   AU.se = function (name) {
     if (!AU.ctx || AU.settings.se <= 0) return;
+    // 音が重なって濁らないように：同じ音は短い間隔では鳴らさず、長い歓声系は同時に1つだけ
+    var now = performance.now(); AU._last = AU._last || {};
+    var gap = { click: 50, ball: 80, strike: 80, foul: 80, hit: 90, out: 150, up: 120 }[name];
+    if (gap) { if (now - (AU._last[name] || 0) < gap) return; AU._last[name] = now; }
+    var dur = { cheer: 1400, hr: 2300, win: 1300, lose: 1200, draft: 900, score: 400 }[name];
+    if (dur) { if (name !== 'hr' && now < (AU._long || 0)) return; AU._long = now + dur; }
     switch (name) {
       case 'click': tone(1300, 0.04, 'square', 0.12); break;
       case 'ball': tone(330, 0.07, 'triangle', 0.25); break;

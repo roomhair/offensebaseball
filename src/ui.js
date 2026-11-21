@@ -589,9 +589,9 @@
     var nameOf = function (s) { return s === 'us' ? m.us.name : m.them.name; };
     var lampRow = function (lbl, n, max, cls) { var t = '<div class="lr"><b>' + lbl + '</b>'; for (var i = 0; i < max; i++) t += '<i class="' + (i < n ? cls : '') + '"></i>'; return t + '</div>'; };
     document.getElementById('hud-count').innerHTML =
-      '<div class="hp-score"><div class="hp-inn">' + (m.finished ? '試合終了' : half) + '</div>' +
+      (m.tokkun ? '' : '<div class="hp-score"><div class="hp-inn">' + (m.finished ? '試合終了' : half) + '</div>' +
       '<div class="hp-team' + (!m.finished && BB.battingSide(m) === top ? ' now' : '') + '"><span>' + esc(abbr(nameOf(top), nameOf(bot))) + '</span><b>' + m.R[top] + '</b></div>' +
-      '<div class="hp-team' + (!m.finished && BB.battingSide(m) === bot ? ' now' : '') + '"><span>' + esc(abbr(nameOf(bot), nameOf(top))) + '</span><b>' + m.R[bot] + '</b></div></div>' +
+      '<div class="hp-team' + (!m.finished && BB.battingSide(m) === bot ? ' now' : '') + '"><span>' + esc(abbr(nameOf(bot), nameOf(top))) + '</span><b>' + m.R[bot] + '</b></div></div>') +
       '<div class="hp-count">' + lampRow('B', m.balls, 3, 'b') + lampRow('S', m.strikes, 2, 's') + lampRow('O', m.outs, 2, 'o') + '</div>' +
       '<div class="hp-dia">' + diamondSvg(m.bases) + '</div>';
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
@@ -616,7 +616,8 @@
     } else {
       var hn0 = document.getElementById('hud-next'); if (hn0) hn0.innerHTML = '';
       hb.innerHTML = '';
-      bc.innerHTML = '<div class="bn pixel">' + (m.winner === 'us' ? '勝利！' : '敗戦') + '</div><div class="pixel" style="font-size:20px">' + m.R.us + ' - ' + m.R.them + '</div><button class="btn primary" data-act="m-result">PUSH（試合結果へ）</button>';
+      if (m.tokkun) bc.innerHTML = '<div class="bn pixel">特訓終了</div><button class="btn primary" data-act="m-result">PUSH（結果へ）</button>';
+      else bc.innerHTML = '<div class="bn pixel">' + (m.winner === 'us' ? '勝利！' : '敗戦') + '</div><div class="pixel" style="font-size:20px">' + m.R.us + ' - ' + m.R.them + '</div><button class="btn primary" data-act="m-result">PUSH（試合結果へ）</button>';
     }
     var tk = document.getElementById('tk-panel'); if (tk) { tk.hidden = !m.tokkun; if (m.tokkun) tk.innerHTML = tokkunPanel(); }
     var log = document.getElementById('log');
@@ -660,12 +661,19 @@
     return BB.swait(1500 * mul).then(function () { if (el.parentNode) el.remove(); });
   }
   BB._scorePop = scorePop;
+  // 打席結果のチップ（安打は色付き、凡退はグレー）
+  function tkChips(seq) {
+    return (seq || []).map(function (t) {
+      var c = /本$/.test(t) ? 'hr' : /[二三]$/.test(t) ? 'xb' : /安$/.test(t) ? 'h' : /四球|死球|失|野選/.test(t) ? 'w' : 'o';
+      return '<span class="tk-r tk-' + c + '">' + esc(t) + '</span>';
+    }).join('');
+  }
   function tokkunPanel() {
     var m = S.match; if (!m || !m.tokkun) return '';
-    var by = BB.byId(S), cur = m.finished ? null : BB.currentBatter(m), log = m.tkLog || {};
+    var by = BB.byId(S), cur = m.finished ? null : BB.currentBatter(m);
     var rows = m.us.lineup.map(function (e, i) {
       var p = by[e.pid]; if (!p) return '';
-      var r = (log[p.id] || []).map(function (t) { return '<span class="tk-r tk-' + (t === '本塁打' ? 'hr' : /二塁|三塁/.test(t) ? 'xb' : 'h') + '">' + t + '</span>'; }).join('');
+      var r = tkChips((m.box[p.id] || {}).seq);
       return '<div class="tk-row' + (cur && cur.id === p.id ? ' now' : '') + '"><span class="tk-n">' + (i + 1) + '</span><span class="tk-nm">' + esc(p.name) + '</span><span class="tk-rs">' + (r || '<span class="muted">―</span>') + '</span></div>';
     }).join('');
     return '<h3>特訓の結果</h3><div class="tk-list">' + rows + '</div>';
@@ -756,7 +764,9 @@
       else { if (ev.kind === 'k') BB.Audio.se('strike'); if (ev.kind === 'walk') BB.Audio.se('ball'); pre = v.flash(resultLabel(ev), 900 * mul); }
       return pre.then(function () {
         v.ball = null;
-        if (ev.hr) BB.Audio.se('hr');
+        var tkm = S.match && S.match.tokkun;
+        if (tkm) { if ((ev.outsAdd != null ? ev.outsAdd : 0) > 0) BB.Audio.se('out'); }
+        else if (ev.hr) BB.Audio.se('hr');
         else if (ev.runs) BB.Audio.se(ev.side === 'us' ? 'score' : 'out');
         else if (ev.hitType && ev.side === 'us') BB.Audio.se('cheer');
         else if ((ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore) > 0) BB.Audio.se('out');
@@ -894,6 +904,7 @@
     var box = document.getElementById('jikkyo'); if (box) box.hidden = true;
     UI.fv.hideBatter = true;
     updateMatchUI();
+    if (m.tokkun) { BB.Audio.se('up'); return banner('特訓終了', '', 1800); }
     BB.Audio.se(m.winner === 'us' ? 'win' : 'lose');
     return banner('試合終了' + (m.cold ? '（コールド）' : '') + '　' + m.R.us + ' - ' + m.R.them + '　' + (m.winner === 'us' ? S.school + 'の勝利！' : m.them.name + 'の勝利'), m.winner === 'us' ? 'hr' : '', 2200);
   }
@@ -918,6 +929,11 @@
   // ---------- 試合結果 ----------
   SCREENS.result = function (p) {
     var res = p.res, rec = res.rec;
+    if (rec.kind === 'practice') {
+      var byT = BB.byId(S);
+      var rowsT = rec.box.map(function (b, i) { var pl = byT[b.pid] || { id: b.pid, name: b.name }; return '<div class="tk-row tk-big"><span class="tk-n">' + (i + 1) + '</span><span class="tk-nm">' + pn(pl) + '</span><span class="tk-rs">' + (tkChips(b.seq) || '<span class="muted">―</span>') + '</span></div>'; }).join('');
+      return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:26px">特訓終了</h2><h3>打席の結果</h3><div class="tk-list" style="max-height:none">' + rowsT + '</div><div class="row"><button class="btn primary" data-act="go-growth">PUSH（成長結果へ）</button></div></div>';
+    }
     var win = rec.result === '勝';
     var n = Math.max(9, rec.line.us.length);
     var top = rec.usHome ? 'them' : 'us', bot = rec.usHome ? 'us' : 'them';

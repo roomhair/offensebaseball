@@ -143,6 +143,32 @@
     p[k] = Math.min(cap, before + g);
     return p[k] - before;
   };
+  // ---------- 特訓の成長：指定した量（平均的な選手の平均）を軸に、体格・個体差・上限までの余地で確率表を作って引く ----------
+  //   期待値 μ ＝ 指定量 × 伸びやすさ（体格と個体差） × 余地（上限までの距離）／ 基準
+  //   同じ選手でも、ヒット1本が+2のこともあれば+3のこともある（μの整数部＋小数部の確率＋ぶれの表）。平均的な選手の平均は指定量になる
+  BB.TOKKUN_NORM = { meet: 1.17, power: 1.13, speed: 1.07, arm: 1.1, field: 1.1, catch: 1.1 }; // 初期部員・新入生の平均で、期待値が指定量になるように合わせた値
+  BB.TOKKUN_REF_ROOM = 32;
+  BB.tokkunMu = function (p, k, base) {
+    var room = BB.capOf(p, k) - p[k]; if (room <= 0) return 0;
+    var R = clamp(0.35 + 0.65 * room / BB.TOKKUN_REF_ROOM, 0.25, 1.5);
+    return base * BB.ease(p, k) * R / (BB.TOKKUN_NORM[k] || 1);
+  };
+  // 確率表：整数部a、小数部fは確率fでもう1、そこへぶれ（小さい量は±1が各20%、大きい量は±2まで）
+  BB.tokkunRoll = function (mu) {
+    if (mu <= 0) return 0;
+    var a = Math.floor(mu), f = mu - a, r = Math.random(), s;
+    if (mu < 4) s = r < 0.2 ? -1 : (r < 0.8 ? 0 : 1);
+    else s = r < 0.05 ? -2 : r < 0.25 ? -1 : r < 0.75 ? 0 : r < 0.95 ? 1 : 2;
+    return Math.max(0, a + (Math.random() < f ? 1 : 0) + s);
+  };
+  BB.tokkunGrow = function (p, k, base) {
+    var cap = Math.floor(BB.capOf(p, k)), before = p[k];
+    if (before >= cap) return 0;
+    var g = BB.tokkunRoll(BB.tokkunMu(p, k, base));
+    if (!g) return 0;
+    p[k] = Math.min(cap, before + g);
+    return p[k] - before;
+  };
   // 体の変化（進級時）を能力にそろえる：新しい補正と、すでに足した補正の差だけを足す
   BB.applyBodyChange = function (p) {
     if (!p.bodyOff) return {};

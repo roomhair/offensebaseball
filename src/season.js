@@ -328,30 +328,44 @@
       var counts = { '1B': b.H - b.D - b.T - b.HR, '2B': b.D, '3B': b.T, HR: b.HR, BB: b.BB + b.HBP, SB: b.SB, SH: b.SH, SF: b.SF, GP: db.GP, PO4: Math.floor(db.PO / 4), CSK: db.CSK };
       var before = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { before[k] = p[k]; });
       var reasons = [];
-      var rules = m.tokkun ? BB.TOKKUN_RULES.slice() : BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES);
       if (m.tokkun) {
-        // 特訓：三振以外の凡退でも、バットに当たっていればミートが、飛距離に応じてパワーが上がる
+        // 特訓：結果1回ごとに、指定量（平均的な選手の平均）を軸に、体格・個体差・上限までの余地の確率表で引く
         var outs = (m.tkOut || []).filter(function (o) { return o.pid === e.pid; });
-        var pw = 0; outs.forEach(function (o) { pw += BB.tokkunPowerPts(o.d); });
-        counts.OUT_C = outs.length; counts.OUT_P = pw; counts.CYCLE = m.tkCycle && m.tkCycle === e.pid ? 1 : 0;
-        rules = rules.concat([{ key: 'OUT_C', label: '凡退（バットに当たった）', gain: { meet: 1 } }, { key: 'OUT_P', label: '凡退の飛距離', gain: { power: 1 } }]);
+        var add = function (label, n, ups) { var t = Object.keys(ups).filter(function (k) { return ups[k]; }).map(function (k) { return BB.STAT_LABEL[k] + '+' + ups[k] + (p.genius === k ? '（天才）' : ''); }).join(' '); if (t) reasons.push({ label: label, n: n, text: t }); };
+        BB.TOKKUN_RULES.forEach(function (rule) {
+          var n = rule.key === 'CYCLE' ? (m.tkCycle === e.pid ? 1 : 0) : (counts[rule.key] || 0); if (!n) return;
+          var ups = {};
+          for (var i = 0; i < n; i++) for (var k in rule.gain) {
+            var up;
+            if (k === 'traj') { if (rule.key === 'HR' && !chance(0.5)) continue; up = BB.grow(p, 'traj', 1); }
+            else up = BB.tokkunGrow(p, k, rule.gain[k]);
+            ups[k] = (ups[k] || 0) + up;
+          }
+          add(rule.label, n, ups);
+        });
+        var u1 = {}, u2 = {};
+        outs.forEach(function (o) {
+          u1.meet = (u1.meet || 0) + BB.tokkunGrow(p, 'meet', 1);
+          var pts = BB.tokkunPowerPts(o.d); if (pts) u2.power = (u2.power || 0) + BB.tokkunGrow(p, 'power', pts);
+        });
+        add('凡退（バットに当たった）', outs.length, u1); add('凡退の飛距離', outs.length, u2);
+      } else {
+        BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES).forEach(function (rule) {
+          var n = counts[rule.key] || 0; if (!n) return;
+          var parts = [];
+          for (var k in rule.gain) {
+            var g = rule.gain[k] * n; if (!g) continue;
+            // 成長ポイントは1つずつ確率で身につく（公式戦 OFFICIAL_GROWTH）
+            if (BB.OFFICIAL_GROWTH < 1) { var gg = 0; for (var i = 0; i < g; i++) if (chance(BB.OFFICIAL_GROWTH)) gg++; g = gg; if (!g) continue; }
+            if (k === 'traj' && !chance(0.5)) continue; // 公式戦の弾道は判定
+            // 伸びやすさ（体格と個体差）を掛けて、その能力の上限まで
+            var up = BB.grow(p, k, g);
+            if (!up) continue;
+            parts.push(BB.STAT_LABEL[k] + '+' + up + (p.genius === k ? '（天才）' : ''));
+          }
+          if (parts.length) reasons.push({ label: rule.label, n: n, text: parts.join(' ') });
+        });
       }
-      rules.forEach(function (rule) {
-        var n = counts[rule.key] || 0; if (!n) return;
-        var parts = [];
-        for (var k in rule.gain) {
-          var g = rule.gain[k] * n; if (!g) continue;
-          // 成長ポイントは1つずつ確率で身につく（公式戦 OFFICIAL_GROWTH、特訓 TOKKUN_GROWTH）
-          var pr = official ? BB.OFFICIAL_GROWTH : BB.TOKKUN_GROWTH;
-          if (pr < 1) { var gg = 0; for (var i = 0; i < g; i++) if (chance(pr)) gg++; g = gg; if (!g) continue; }
-          if (k === 'traj' && (official || rule.key === 'HR') && !chance(0.5)) continue; // 弾道は判定（公式戦・特訓の本塁打は50%）
-          // 伸びやすさ（体格と個体差）を掛けて、その能力の上限まで
-          var up = BB.grow(p, k, g);
-          if (!up) continue;
-          parts.push(BB.STAT_LABEL[k] + '+' + up + (p.genius === k ? '（天才）' : ''));
-        }
-        if (parts.length) reasons.push({ label: rule.label, n: n, text: parts.join(' ') });
-      });
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);

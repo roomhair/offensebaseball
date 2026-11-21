@@ -4966,22 +4966,22 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var sel = UI.orderSel;
     var inLine = {}; S.lineup.forEach(function (e) { inLine[e.pid] = 1; });
     var bench = S.players.filter(function (p) { return !inLine[p.id]; });
-    function cells(p) { return '<td>' + trajTxt(p.traj) + '</td>' + BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '<td>' + (p.bats === '右' ? '' : p.bats) + '</td><td>' + potTxt(p.pot) + '</td>'; }
+    function cells(p) { return '<td>' + trajTxt(p.traj) + '</td>' + BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '<td>' + (p.bats === '右' ? '' : p.bats) + '</td>'; }
     var rows = S.lineup.map(function (e, i) {
       var p = by[e.pid];
-      var al = BB.aptOf(p, e.pos), off = al ? ' <span class="' + (al <= 'B' ? 'muted' : 'redt') + '" title="この守備位置の適性（A〜G）。低いほど守備力が下がります">' + al + '</span>' : '';
+      var off = '';
       return '<tr class="click' + (sel === 'L' + i ? ' sel' : '') + '" data-act="order-pick" data-k="L' + i + '"><td class="gold">' + (i + 1) + '</td><td>' + e.pos + off + '</td><td class="l">' + esc(p.name) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
     }).join('');
     var brows = bench.map(function (p) {
       return '<tr class="click' + (sel === 'B' + p.id ? ' sel' : '') + '" data-act="order-pick" data-k="B' + p.id + '"><td>-</td><td>-</td><td class="l">' + esc(p.name) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
     }).join('');
-    var head = '<tr><th>打順</th><th>守備</th><th class="l">選手名</th><th>年</th><th>本職</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th><th>打</th><th>潜</th></tr>';
+    var head = '<tr><th>打順</th><th>守備</th><th class="l">選手名</th><th>年</th><th>本職</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th><th>打</th></tr>';
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
       '<div class="row" style="justify-content:space-between"><h2>オーダー編成</h2><div class="row"><button class="btn small" data-act="order-auto">おまかせ</button><button class="btn small primary" data-act="go-home">決定して戻る</button></div></div>' +
       '<div class="tabs"><button data-act="order-mode" data-v="swap" class="' + (mode === 'swap' ? 'on' : '') + '">打順・選手の入れ替え</button><button data-act="order-mode" data-v="pos" class="' + (mode === 'pos' ? 'on' : '') + '">守備位置の入れ替え</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:0">' + (mode === 'swap' ? '2人を順に選ぶと入れ替わります。スタメン同士なら打順を交換（守備位置は選手についていきます）、控えを選ぶとその打順・守備位置に入ります。' : 'スタメン2人を選ぶと守備位置だけを交換します（打順はそのまま）。') + '　※印は本職以外の守備位置（守備力が下がります）。</p>' +
+      '<p class="muted" style="font-size:12px;margin:0">' + (mode === 'swap' ? '2人を順に選ぶと入れ替わります。スタメン同士なら打順を交換（守備位置は選手についていきます）、控えを選ぶとその打順・守備位置に入ります。' : 'スタメン2人を選ぶと守備位置だけを交換します（打順はそのまま）。') + '　本職以外の守備位置に入ると守備力が下がります。</p>' +
       '<div class="tbl-wrap"><table class="t">' + head + rows + '</table></div>' +
-      '<h3>控え選手</h3><div class="tbl-wrap"><table class="t">' + head + (brows || '<tr><td colspan="14" class="muted">控えはいません</td></tr>') + '</table></div></div>';
+      '<h3>控え選手</h3><div class="tbl-wrap"><table class="t">' + head + (brows || '<tr><td colspan="13" class="muted">控えはいません</td></tr>') + '</table></div></div>';
   };
   function orderPick(k) {
     var mode = UI.orderMode || 'swap';
@@ -5084,6 +5084,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
     if (!m.finished) {
       var bs = BB.battingSide(m), b = BB.currentBatter(m), nb = BB.nextBatter(m, 1), nb2 = BB.nextBatter(m, 2);
+      var left = m.tokkun ? m[bs].lineup.length - 1 - m.order[bs] : 99; // 特訓：残りの打者の数（最後の打者のあとには次がない）
       var idx = m.order[bs] % m[bs].lineup.length, pos = m[bs].lineup[idx].pos;
       // 打者：打順・守備・学年・名前、弾道、ミート・パワー・走力（ランクと数値）。次の打者も
       var rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
@@ -5091,7 +5092,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         '<div class="hb-st"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span></div>';
       var rk1 = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       var hn = document.getElementById('hud-next');
-      if (hn) hn.innerHTML = '<span class="muted">次</span> ' + esc(nb.name) + '　<span>ミート' + rk1(nb.meet) + '</span><span>パワー' + rk1(nb.power) + '</span><span>走力' + rk1(nb.speed) + '</span>';
+      if (hn) hn.innerHTML = left < 1 ? '' : '<span class="muted">次</span> ' + esc(nb.name) + '　<span>ミート' + rk1(nb.meet) + '</span><span>パワー' + rk1(nb.power) + '</span><span>走力' + rk1(nb.speed) + '</span>';
       var today = bs === 'us' && m.box[b.id] ? m.box[b.id].seq.join(' ') : '';
       var st = bs === 'us' ? (S.players.filter(function (p) { return p.id === b.id; })[0] || {}).stats : null;
       var cs = st ? BB.calc(st) : null;
@@ -5099,7 +5100,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         '<div class="bn">' + pn(b) + '</div><div class="meta">' + (b.throws === 'L' ? '左投' : '右投') + (b.bats === '両' ? '両打' : b.bats + '打') + (cs ? '　通算 ' + f3(cs.avg) + ' ' + st.HR + '本 ' + st.RBI + '打点' : '') + '</div>' +
         abilityBlock(b) +
         (bs === 'us' ? '<div class="today">今日：' + (today || '―') + '</div>' : '') +
-        '<div class="mini-next">次打者：' + pn(nb) + '　<span class="muted">次々：</span>' + pn(nb2) + '</div>';
+        (left < 1 ? '' : '<div class="mini-next">次打者：' + pn(nb) + (left < 2 ? '' : '　<span class="muted">次々：</span>' + pn(nb2)) + '</div>');
     } else {
       var hn0 = document.getElementById('hud-next'); if (hn0) hn0.innerHTML = '';
       hb.innerHTML = '';

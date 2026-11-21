@@ -370,6 +370,15 @@
         '<div class="muted" style="font-size:10px;padding:2px 4px 0">弾=弾道　ミ=ミート　パ=パワー　走=走力　肩=肩力　守=守備力　捕=捕球</div></div>';
     }).join('');
   }
+  // 「この学校で始める」を押したときの確認
+  function startConfirmModal() {
+    var i = UI.ngPick || 0, r = UI.ngRosters[i];
+    var list = r.players.map(function (p) { return '<span class="sc-p"><span class="muted">' + p.grade + '年 ' + p.pos + '</span> ' + esc(p.name) + '</span>'; }).join('');
+    return { title: '始めますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
+      '<dl class="kv"><dt>高校名</dt><dd><b>' + esc(UI.ngSchool) + '</b></dd><dt>都道府県</dt><dd><b>' + esc(UI.ngPref) + '</b></dd><dt>部員</dt><dd><b>部員 ' + 'ABC'[i] + '</b></dd></dl>' +
+      '<div class="sc-list">' + list + '</div>' +
+      '<div class="row"><button class="btn primary" data-act="start-yes">はい</button><button class="btn" data-act="modal-back">いいえ</button></div></div>' };
+  }
   function ngNew() { UI.ngRosters = [0, 1, 2].map(function () { return BB.genStartRoster('青葉高校'); }); UI.ngPick = 0; }
   SCREENS.newgame = function () {
     if (!UI.ngRosters) ngNew();
@@ -1226,8 +1235,14 @@
       case 'set-school':
         BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); UI.schoolMsg = true; save(); render(); renderModal(); break;
       case 'start-new':
-        var nm = (document.getElementById('ng-school').value || '').trim() || '青葉高校';
-        S = BB.newGame(nm, document.getElementById('ng-pref').value, UI.ngRosters[UI.ngPick || 0]); UI.ngRosters = null; save();
+        UI.ngSchool = (document.getElementById('ng-school').value || '').trim() || '青葉高校';
+        UI.ngPref = document.getElementById('ng-pref').value;
+        openModal(startConfirmModal); break;
+      case 'start-yes':
+        var nm = UI.ngSchool || '青葉高校';
+        var cand = UI.ngRosters[UI.ngPick || 0];
+        closeAllModals();
+        S = BB.newGame(nm, UI.ngPref || '神奈川', cand); UI.ngRosters = null; save();
         BB.Audio.playBgm('main'); go('home'); break;
       case 'go-home': BB.Audio.playBgm('main'); if (UI.screen === 'order' && S && S.match && !S.match.started) go('preview'); else go('home'); break;
       case 'tab': UI.rosterTab = d.v; render(); break;

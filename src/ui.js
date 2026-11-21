@@ -139,7 +139,6 @@
       chips = [S ? S.school : ((document.getElementById('ng-school') || {}).value || ''), p.grade + '年', BB.POS_FULL[p.pos], hand];
       if (p.ht) chips.push(Math.round(p.ht) + 'cm・' + Math.round(p.wt) + 'kg');
       if (S) chips.push(inLine ? (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos : '控え');
-      spray = sprayTxt(p);
     } else if (f.type === 'alumni') {
       a = p.hsAbility; stats = p.hsStats;
       chips = [p.school, p.gradYear + '年卒業', BB.POS_FULL[p.pos], hand, '評価 ' + p.evalLabel];

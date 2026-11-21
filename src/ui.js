@@ -788,9 +788,10 @@
   }
   function resultLabel(ev) {
     if (ev.hr) return 'ホームラン';
-    if (ev.hitType === '3B') return 'スリーベース';
-    if (ev.hitType === '2B') return 'ツーベース';
-    if (ev.hitType) return 'ヒット';
+    var runnerOut = ev.hitType && ev.outRunners && ev.outRunners.length ? '\nランナータッチアウト' : ''; // ヒットのあとにランナーがアウトになった
+    if (ev.hitType === '3B') return 'スリーベース' + runnerOut;
+    if (ev.hitType === '2B') return 'ツーベース' + runnerOut;
+    if (ev.hitType) return 'ヒット' + runnerOut;
     if (ev.kind === 'walk') return ev.short === '死球' ? 'デッドボール' : 'フォアボール';
     if (ev.kind === 'k') return '三振';
     if (/失/.test(ev.short || '')) return 'エラー';

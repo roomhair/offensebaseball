@@ -326,8 +326,15 @@
     if (this.text) {
       ctx.font = '900 30px "Zen Kaku Gothic New", "Noto Sans JP", sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
       var ty = this.mode === 'bat' ? 128 : H * 0.36;
-      ctx.lineWidth = 7; ctx.strokeStyle = '#14202e'; ctx.strokeText(this.text, W / 2, ty);
-      ctx.fillStyle = '#fff'; ctx.fillText(this.text, W / 2, ty);
+      var tl = String(this.text).split('\n');
+      ctx.lineWidth = 7; ctx.strokeStyle = '#14202e'; ctx.strokeText(tl[0], W / 2, ty);
+      ctx.fillStyle = '#fff'; ctx.fillText(tl[0], W / 2, ty);
+      // 2行目（ヒットのあとのランナーのアウトなど）は小さめに下へ
+      if (tl[1]) {
+        ctx.font = '900 21px "Zen Kaku Gothic New", "Noto Sans JP", sans-serif';
+        ctx.lineWidth = 5; ctx.strokeStyle = '#14202e'; ctx.strokeText(tl[1], W / 2, ty + 32);
+        ctx.fillStyle = '#ffd7d7'; ctx.fillText(tl[1], W / 2, ty + 32);
+      }
     }
   };
   // 投手の動き（本家のコマ割り）：セット → 足を上げる（リリース0.17秒前）→ リリース（前に倒れる）→

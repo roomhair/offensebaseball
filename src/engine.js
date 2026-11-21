@@ -516,7 +516,7 @@
     if (perfect) pHit += 0.05;
     pHit = clamp(pHit, 0.005, 0.85);
 
-    if (chance(pHit)) return baseHit(m, b, kind, pos, f, true, pull);
+    if (chance(pHit)) { var hres = baseHit(m, b, kind, pos, f, true, pull); distScale(hres, b, kind, pull, boost, K); return hres; }
 
     // アウト性の打球 → エラーの可能性（捕球・守備力・肩力）
     var pErr = 0.022 + (50 - f.catch) * 0.0011 + (50 - f.field) * 0.0004;
@@ -537,17 +537,19 @@
     else if (kind === 'pop') res = popOut(m, b, pos);
     else res = flyOut(m, b, pos, f);
     // 打球の飛距離（画面上）：引っ張りは遠くへ、流しは手前に
-    if (res.ball && (kind === 'fly' || kind === 'line')) {
-      // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2割遠く、20で約1割手前）。引っ張りは遠く、流しは手前
-      var fk = (1 + (b.power - 50) * K.distPow) * (pull ? 1 + (pull > 0 ? 0.06 : 0.04) * pull : 1) * (1 + 0.06 * boost);
-      var nt = [res.ball.to[0] * fk, res.ball.to[1] * fk], nd = Math.hypot(nt[0], nt[1]);
-      if (nd > 360) { nt = [nt[0] * 360 / nd, nt[1] * 360 / nd]; } // フェンス手前まで
-      res.ball.to = nt;
-    }
+    distScale(res, b, kind, pull, boost, K);
     if (good) { res.text = DIR[pos] + 'の好守備! ' + res.text; res.goodPlay = true; }
     return res;
   }
 
+  // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2.5割遠く、20で約1.4割手前）。引っ張りは遠く、流しは手前。ヒットにも同じように効く
+  function distScale(res, b, kind, pull, boost, K) {
+    if (!res || !res.ball || !(kind === 'fly' || kind === 'line')) return;
+    var fk = clamp(1 + (b.power - 50) * K.distPow, 0.6, 1.4) * (pull ? 1 + (pull > 0 ? 0.06 : 0.04) * pull : 1) * (1 + 0.06 * boost);
+    var nt = [res.ball.to[0] * fk, res.ball.to[1] * fk], nd = Math.hypot(nt[0], nt[1]);
+    if (nd > 360) { nt = [nt[0] * 360 / nd, nt[1] * 360 / nd]; } // フェンス手前まで
+    res.ball.to = nt;
+  }
   function dboxOf(m, id) { if (!m.dbox) m.dbox = {}; if (!m.dbox[id]) m.dbox[id] = { PO: 0, GP: 0, E: 0, CSK: 0 }; return m.dbox[id]; }
   BB.dboxOf = dboxOf;
   function homeRun(m, b, pos) {
@@ -1000,7 +1002,7 @@
     lBase: 0.74, lMeet: 0.0015, lPow: 0.0007,       // ライナーのヒット（以前 0.003・0.001）
     fBase: 0.35, fPow: 0.001,                     // フライのヒット（以前 0.002）
     pqF: 0.6,                         // 投手の質の効き（強い投手でも低い打者が打てるように。以前 1）
-    dblPow: 0.003, distPow: 0.003     // 二塁打・飛距離へのパワーの効き（以前 0.004・0.004）
+    dblPow: 0.003, distPow: 0.004     // 二塁打・飛距離へのパワーの効き（飛距離は以前 0.003→0.004、ヒットにも適用）
   };
   // 相手校の打球は以前の式のまま（相手の強さを変えないため）
   BB.BAL_OPP = { hrBase: 0.035, hrPow: 0.0058, hrMin: 0.003, gBase: 0.25, gMeet: 0.001, gSpeed: 0.003, lBase: 0.71, lMeet: 0.003, lPow: 0.001, fBase: 0.33, fPow: 0.002, dblPow: 0.004, distPow: 0.004, pqF: 1 };

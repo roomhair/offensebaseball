@@ -38,6 +38,7 @@
     var tr = (p.power - 45) / 18 + 1.6 + BB.gauss() * 0.6;
     p.traj = Math.round(clamp(tr, 1, 4));
     p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
+    p.spray = Math.round(clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; // 打球方向の得意（＋引っ張り、−流し）
     p.pot = BB.potLetter(p.potential); // 潜在能力（練習試合での伸びやすさ）
     p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
     BB.genBody(p);
@@ -438,7 +439,8 @@
   var DIR = { '左': 'レフト', '中': 'センター', '右': 'ライト', '三': 'サード', '遊': 'ショート', '二': 'セカンド', '一': 'ファースト', '投': 'ピッチャー', '捕': 'キャッチャー' };
   var DIR1 = { '左': '左', '中': '中', '右': '右', '三': '三', '遊': '遊', '二': '二', '一': '一', '投': '投', '捕': '捕' };
 
-  function inPlay(m, b, weak, perfect, pull) {
+  function inPlay(m, b, weak, perfect, pull, boost) {
+    boost = boost || 0;
     var d = defense(m), pq = d.pitcherQ;
     var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1];
     var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
@@ -457,7 +459,8 @@
       if (weak) pHR *= 0.3;
       if (perfect) pHR = Math.min(0.7, pHR * 1.3);
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
-      if (pull) pHR *= pull > 0 ? 1 + 0.8 * pull : 1 + 0.45 * pull;
+      if (pull) pHR *= pull > 0 ? 1 + 0.45 * pull : 1 + 0.3 * pull; // 差はあるが大きすぎない
+      pHR *= Math.max(0.3, 1 + 0.6 * boost);
       if (chance(pHR)) return homeRun(m, b, pos);
     }
     // エラー判定（アウトになりうる打球）
@@ -475,6 +478,7 @@
     } else if (kind === 'fly') {
       pHit = 0.33 + (b.power - 50) * 0.002 - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001; // 外野の前に落ちるヒットを含む
     } else pHit = 0.01;
+    pHit += 0.05 * boost; // コース・得意な方向と合った打球はヒットになりやすい
     if (weak) pHit *= 0.6;
     if (perfect) pHit += 0.05;
     pHit = clamp(pHit, 0.005, 0.85);
@@ -491,14 +495,14 @@
     var good = false;
     if (usField) { var db = dboxOf(m, f.id); db.PO++; if (pHit >= 0.3 && chance(0.6)) { db.GP++; good = true; } }
     var res;
-    if (kind === 'ground') res = groundOut(m, b, pos, f);
+    if (kind === 'ground') res = groundOut(m, b, pos, f, weak);
     else if (kind === 'line') res = lineOut(m, b, pos, f);
     else if (kind === 'pop') res = popOut(m, b, pos);
     else res = flyOut(m, b, pos, f);
     // 打球の飛距離（画面上）：引っ張りは遠くへ、流しは手前に
     if (res.ball && (kind === 'fly' || kind === 'line')) {
       // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2割遠く、20で約1割手前）。引っ張りは遠く、流しは手前
-      var fk = (1 + (b.power - 50) * 0.004) * (pull ? 1 + (pull > 0 ? 0.1 : 0.08) * pull : 1);
+      var fk = (1 + (b.power - 50) * 0.004) * (pull ? 1 + (pull > 0 ? 0.06 : 0.04) * pull : 1) * (1 + 0.06 * boost);
       var nt = [res.ball.to[0] * fk, res.ball.to[1] * fk], nd = Math.hypot(nt[0], nt[1]);
       if (nd > 360) { nt = [nt[0] * 360 / nd, nt[1] * 360 / nd]; } // フェンス手前まで
       res.ball.to = nt;
@@ -555,7 +559,7 @@
       if (bs[2]) scored.push(bs[2]);
       if (bs[1]) scored.push(bs[1]);
       if (bs[0]) {
-        var p1 = clamp(0.38 + (bs[0].speed - 50) * 0.009 - (ofArm - 50) * 0.006 + two + (m.hitRun ? 0.3 : 0), 0.05, 0.97);
+        var p1 = clamp(0.34 + (bs[0].speed - 50) * 0.014 - (ofArm - 50) * 0.006 + two + (m.hitRun ? 0.3 : 0), 0.03, 0.97); // 一塁走者が二塁打で生還（走力しだい）
         if (chance(p1)) scored.push(bs[0]); else nb[2] = bs[0];
       }
       nb[1] = batR;
@@ -566,7 +570,7 @@
       // 単打
       if (bs[2]) scored.push(bs[2]);
       if (bs[1]) {
-        var p2 = isOF ? clamp(0.50 + (bs[1].speed - 50) * 0.009 - (ofArm - 50) * 0.007 + two, 0.05, 0.97) : 0.05;
+        var p2 = isOF ? clamp(0.45 + (bs[1].speed - 50) * 0.014 - (ofArm - 50) * 0.007 + two + (m.hitRun ? 0.2 : 0), 0.04, 0.97) : 0.05; // 二塁走者が単打で生還（走力しだい）
         if (chance(p2)) {
           // 本塁突入：まれに本塁憤死
           if (isOF && chance(clamp(0.07 + (ofArm - bs[1].speed) * 0.002, 0.01, 0.2))) { outRunners.push(bs[1]); }
@@ -574,7 +578,7 @@
         } else nb[2] = bs[1];
       }
       if (bs[0]) {
-        var p3 = isOF && !nb[2] ? clamp(0.26 + (bs[0].speed - 50) * 0.007 - (ofArm - 50) * 0.005 + (pos === '右' ? 0.12 : 0) + (m.hitRun ? 0.35 : 0), 0.02, 0.92) : 0;
+        var p3 = isOF && !nb[2] ? clamp(0.26 + (bs[0].speed - 50) * 0.011 - (ofArm - 50) * 0.005 + (pos === '右' ? 0.12 : 0) + (m.hitRun ? 0.35 : 0), 0.02, 0.92) : 0;
         if (chance(p3)) nb[2] = bs[0]; else nb[1] = bs[0];
       }
       nb[0] = batR;
@@ -616,7 +620,7 @@
     };
   }
 
-  function groundOut(m, b, pos, f) {
+  function groundOut(m, b, pos, f, weak) {
     var bs = m.bases, outs = m.outs, nb = bs.slice(), scored = [];
     var ball = { to: jitter(SPOT[pos], 26), arc: 0, kind: 'ground' };
     var forced1 = !!bs[0];
@@ -653,7 +657,8 @@
         else nb[2] = bs[2];
       }
       if (bs[1]) {
-        if (bs[0] || chance(pos === '二' || pos === '一' ? 0.85 : 0.45)) { if (!nb[2]) nb[2] = bs[1]; else nb[1] = bs[1]; }
+        // 二塁走者：右方向のゴロなら進める。遊ゴロ・三ゴロ・投ゴロは基本的に動けない（ボテボテのときだけ進める）
+        if (bs[0] || chance(pos === '二' || pos === '一' ? 0.85 : (weak ? 0.6 : 0.08))) { if (!nb[2]) nb[2] = bs[1]; else nb[1] = bs[1]; }
         else nb[1] = bs[1];
       }
       if (bs[0]) { if (!nb[1]) nb[1] = bs[0]; else nb[0] = bs[0]; }
@@ -690,6 +695,12 @@
     var ball = { to: jitter(SPOT[pos], 40), arc: 1, kind: 'fly' };
     if (isDeep) ball.to = [ball.to[0] * 1.15, ball.to[1] * 1.15];
     var res = { text: DIR[pos] + 'フライ', short: DIR1[pos] + '飛', kind: 'fly', fielder: pos, ball: ball, newBases: nb, scored: scored, outsAdd: 1, batterTo: 0, stat: {} };
+    // エンドランでスタートしていた走者は、フライで戻りきれずダブルプレーになることがある
+    if (m.hitRun && outs < 2 && (bs[0] || bs[1]) && chance(isDeep ? 0.12 : 0.3)) {
+      var hi = bs[1] ? 1 : 0, hr = bs[hi]; nb[hi] = null;
+      res.text = DIR[pos] + 'フライ、スタートを切っていた走者が戻れずダブルプレー!'; res.outsAdd = 2; res.outRunners = [hr.pid];
+      return res;
+    }
     if (outs < 2) {
       if (bs[2]) {
         var p = clamp((isDeep ? 0.78 : 0.42) + (bs[2].speed - 50) * 0.008 - (f.arm - 50) * 0.007, 0.05, 0.97);
@@ -747,7 +758,7 @@
       return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: battedFoul(b, r.pull) };
     }
     // インプレー
-    return applyPA(m, inPlay(m, b, r.weak, r.perfect, r.pull));
+    return applyPA(m, inPlay(m, b, r.weak, r.perfect, r.pull, r.boost));
   }
 
   function walk(m, b, hbp) {
@@ -897,7 +908,7 @@
       if (bs === 'us' && m.box[runner.pid]) m.box[runner.pid].CS++;
       if (t.double && bs === 'us' && m.box[before[0].pid]) m.box[before[0].pid].SB++;
     }
-    m.stealDone = true;
+    m.stealDone = false; // 盗塁は1打席に何度でも（二盗のあと三盗も）
     var ev = { type: 'steal', side: bs, success: success, text: textSteal, basesBefore: before, basesAfter: nb.slice(), outRunners: outRunners, outsBefore: m.outs };
     m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' ' + textSteal, side: bs });
     // 投球の結果
@@ -973,7 +984,14 @@
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
     if (chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull };
-    return { r: 'inplay', weak: dist > 1.08 || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: Math.abs(err) <= 12 ? 0 : pull };
+    var pl = Math.abs(err) <= 12 ? 0 : pull;
+    // コースと打球方向の相性：内角は引っ張ると、外角は流すとよく飛ぶ。真ん中はどの方向でもよく飛ぶ
+    var inSide = pitch.inSide || (b.bats === '左' ? 1 : -1), u = clamp(pitch.zx * inSide, -1.5, 1.5); // u>0：内角
+    var fit = Math.abs(u) < 0.35 ? 0.35 : pl * Math.sign(u) * Math.min(1, Math.abs(u));
+    // 選手の得意な方向（spray>0：引っ張りが得意、<0：流しが得意）と打球方向が合えば、ヒットになりやすく飛ぶ
+    var boost = clamp(0.5 * fit + 0.45 * pl * (b.spray || 0), -1, 1);
+    var weakX = boost < -0.2 && chance(0.25);
+    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
   // ゾーン外で振らずに当たれば死球
@@ -1031,7 +1049,7 @@
     var ok = chance(p);
     if (ok) { nb[t.to] = t.runner; nb[t.from] = null; if (t.double) { nb[1] = before[0]; nb[0] = null; } if (bs === 'us' && m.box[t.runner.pid]) m.box[t.runner.pid].SB++; }
     else { nb[t.from] = null; if (t.double) { nb[1] = before[0]; nb[0] = null; } outR.push(t.runner.pid); if (bs === 'us' && m.box[t.runner.pid]) m.box[t.runner.pid].CS++; m.outs++; }
-    m.bases = nb; m.stealDone = true;
+    m.bases = nb; m.stealDone = false;
     var txt = t.runner.name + (ok ? '、盗塁成功!' : '、盗塁失敗…');
     m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' ' + txt, side: bs });
     var ev = { type: 'steal', side: bs, success: ok, text: pitchEv.text + '　' + txt, basesBefore: before, basesAfter: nb.slice(), outRunners: outR, outsBefore: m.outs - (ok ? 0 : 1), outsAfter: Math.min(3, m.outs) };

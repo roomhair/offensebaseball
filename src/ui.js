@@ -20,6 +20,8 @@
   }
   function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + BB.GENIUS_LABEL[g] + '">★</span>' : ''); }
   function rk(v) { var r = BB.rank(v); return '<span class="rk rk-' + r + '">' + r + '</span><span class="rankval' + (v > 100 ? ' ss' : '') + '">' + v + '</span>'; }
+  // 打球方向の得意（引っ張り○%・流し○%）
+  function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
   function bodyTxt(p) { return p && p.ht ? p.ht + 'cm・' + p.wt + 'kg' : ''; }
   function nameCell(p) { return pn(p) + (p && p.ht ? '<span class="nmb">' + bodyTxt(p) + '</span>' : ''); }
   function handTxt(p) { return (p.throws === 'L' ? '左' : '右') + '投' + (p.bats === '両' ? '両' : p.bats) + '打'; }
@@ -131,7 +133,7 @@
     if (f.type === 'player') {
       a = p; stats = p.stats;
       var inLine = S.lineup.filter(function (e) { return e.pid === p.id; })[0];
-      sub = S.school + '　' + p.grade + '年　' + (p.ht ? '身長' + p.ht + 'cm　体重' + p.wt + 'kg　' : '') + '潜在' + (p.pot || '-') + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + (inLine ? '　（' + (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos + '）' : '　（控え）');
+      sub = S.school + '　' + p.grade + '年　' + (p.ht ? '身長' + p.ht + 'cm　体重' + p.wt + 'kg　' : '') + '打球方向 ' + sprayTxt(p) + '　' + '潜在' + (p.pot || '-') + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + (inLine ? '　（' + (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos + '）' : '　（控え）');
     } else if (f.type === 'alumni') {
       a = p.hsAbility; stats = p.hsStats;
       sub = p.school + '　' + p.gradYear + '年卒業　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '　評価：' + p.evalLabel;

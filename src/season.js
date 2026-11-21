@@ -599,7 +599,7 @@
       BB.normalizeTeam(S.match.them);
     }
     if (S.season) for (var key in S.season) { var T0 = S.season[key]; if (T0 && T0.teams) T0.teams.forEach(function (t) { if (t.roster) BB.normalizeTeam(t.roster); }); }
-    function fix(p) { if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
+    function fix(p) { if (p && p.spray == null) p.spray = Math.round(BB.clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
     (S.players || []).forEach(fix);
     if (S.match) {
       var by = BB.byId(S);

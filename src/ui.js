@@ -515,20 +515,26 @@
 
   // ---------- 試合画面（打席視点・タイミング打撃） ----------
   SCREENS.match = function () {
-    return topbar() + '<div id="sb" class="sb"></div><div class="match-grid">' +
-      '<div style="display:flex;flex-direction:column;gap:6px;min-width:0">' +
+    return topbar() + '<div class="match-grid">' +
+      '<div class="mg-main">' +
       // 打者の情報は球場の外（上）に出して、打球や守備を隠さない
       '<div class="bat-strip" id="bat-strip"><div class="bs-now" id="hud-batter"></div><div class="bs-side"><div class="bs-pitch pixel" id="pitchinfo"></div><div class="bs-next" id="hud-next"></div></div></div>' +
       '<div class="fieldbox" id="fieldbox"><canvas id="bat-cv" aria-label="打席"></canvas>' +
       '<div class="hud-br" id="hud-count"></div>' +
       '<div class="steal-flag pixel" id="steal-flag" hidden>盗塁スタート予定</div><div id="banner-slot"></div><div class="jikkyo" id="jikkyo" hidden></div></div>' +
+      '<button class="btn skip-bar" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button>' +
+      // 操作：大きな「打つ」と、右に小さなバント・盗塁・タイム
       '<div class="actions" id="actions">' +
       '<button class="btn primary" data-act="m-swing">打つ<small>ボールが来た瞬間に（Space）</small></button>' +
-      '<button class="btn" data-act="m-bunt">バント<small>投球前〜投球中（B）</small></button>' +
-      '<button class="btn" data-act="m-steal">盗塁<small id="steal-p">走者なし</small></button></div></div>' +
-      '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div class="panel batter-card" id="batter"></div><div class="panel" id="tk-panel" hidden></div><div class="panel"><h3 id="pitch-hist-h">投球履歴</h3><div class="log" id="pitch-hist"></div></div><div class="panel"><h3>実況</h3><div class="log" id="log"></div></div>' +
-      '<div class="row"><button class="btn small" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button><button class="btn small" data-act="m-time" id="time-btn">タイム（代打）</button><button class="btn small" data-act="m-lineup">オーダー表</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:0">投手が投げたボールがホームベース上に届く瞬間に「打つ」。ボールの影で高さが分かります（ストライクゾーンの枠はINFO→設定で表示できます）。振らなければ見送り。ミートが高いほどタイミングの許容幅が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></div></div>';
+      '<div class="act-side" id="act-side">' +
+      '<button class="btn" data-act="m-bunt">バント</button>' +
+      '<button class="btn" data-act="m-steal">盗塁<small id="steal-p">走者なし</small></button>' +
+      '<button class="btn" data-act="m-time" id="time-btn">タイム<small>代打</small></button></div></div>' +
+      '<div class="sb" id="sb"></div></div>' +
+      '<div class="mg-side"><div class="panel batter-card" id="batter"></div><div class="panel" id="tk-panel" hidden></div>' +
+      '<div class="panel"><h3 id="pitch-hist-h">投球履歴</h3><div class="log" id="pitch-hist"></div></div><div class="panel"><h3>実況</h3><div class="log" id="log"></div></div>' +
+      '<div class="row"><button class="btn small" data-act="m-lineup">オーダー表</button></div>' +
+      '<details class="howto"><summary>あそびかた</summary><p class="muted" style="font-size:12px;margin:6px 0 0">投手が投げたボールがホームベース上に届く瞬間に「打つ」。ボールの影で高さが分かります（ストライクゾーンの枠はINFO→設定で表示できます）。振らなければ見送り。ミートが高いほどタイミングの許容幅が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></details></div></div>';
   };
   AFTER.match = function () {
     var m = S.match;
@@ -610,8 +616,7 @@
       var st = bs === 'us' ? (S.players.filter(function (p) { return p.id === b.id; })[0] || {}).stats : null;
       var cs = st ? BB.calc(st) : null;
       bc.innerHTML = '<div class="row" style="justify-content:space-between"><span class="muted pixel">' + (bs === 'us' ? esc(S.school) + 'の攻撃' : esc(m.them.name) + 'の攻撃') + '</span><span class="gold pixel">' + (idx + 1) + '番 ' + pos + '</span></div>' +
-        '<div class="bn">' + pn(b) + '</div><div class="meta">' + (b.throws === 'L' ? '左投' : '右投') + (b.bats === '両' ? '両打' : b.bats + '打') + (cs ? '　通算 ' + f3(cs.avg) + ' ' + st.HR + '本 ' + st.RBI + '打点' : '') + '</div>' +
-        abilityBlock(b) +
+        '<div class="meta">' + (b.throws === 'L' ? '左投' : '右投') + (b.bats === '両' ? '両打' : b.bats + '打') + (cs ? '　通算 ' + f3(cs.avg) + ' ' + st.HR + '本 ' + st.RBI + '打点' : '') + '</div>' +
         (bs === 'us' ? '<div class="today">今日：' + (today || '―') + '</div>' : '') +
         (left < 1 ? '' : '<div class="mini-next">次打者：' + pn(nb) + (left < 2 ? '' : '　<span class="muted">次々：</span>' + pn(nb2)) + '</div>');
     } else {
@@ -632,6 +637,8 @@
     var st = mc.state;
     acts[0].disabled = !mine || !(st === 'windup' || st === 'flight' || st === 'idle') || !!mc.input;
     acts[1].hidden = !!m.tokkun;
+    var ac = document.getElementById('actions'); if (ac) ac.classList.toggle('tk', !!m.tokkun);
+    var as = document.getElementById('act-side'); if (as) as.hidden = !!m.tokkun;
     acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight') || (mc.input && mc.input.act === 'bunt');
     var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup');
     acts[2].disabled = !canSteal;

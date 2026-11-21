@@ -22,7 +22,7 @@
   function rk(v) { var r = BB.rank(v); return '<span class="rk rk-' + r + '">' + r + '</span><span class="rankval' + (v > 100 ? ' ss' : '') + '">' + v + '</span>'; }
   // 打球方向の得意（引っ張り○%・流し○%）
   function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
-  function bodyTxt(p) { return p && p.ht ? p.ht + 'cm・' + p.wt + 'kg' : ''; }
+  function bodyTxt(p) { return p && p.ht ? Math.round(p.ht) + 'cm・' + Math.round(p.wt) + 'kg' : ''; }
   function nameCell(p) { return pn(p) + (p && p.ht ? '<span class="nmb">' + bodyTxt(p) + '</span>' : ''); }
   function handTxt(p) { return (p.throws === 'L' ? '左' : '右') + '投' + (p.bats === '両' ? '両' : p.bats) + '打'; }
   function brkLevel(k) { return Math.max(1, Math.min(7, 1 + Math.floor((k - 10) / 13))); }
@@ -117,6 +117,7 @@
   // 選手詳細
   function showPlayer(pid) {
     var f = S ? BB.findAny(S, pid) : null;
+    if (!f && !S && UI.ngRosters) UI.ngRosters.forEach(function (r) { r.players.forEach(function (p) { if (p.id === pid) f = { type: 'player', p: p }; }); });
     if (!f && S && S.match) {
       var op = BB.playerById(S.match, 'them', pid);
       if (op) f = { type: 'opp', p: op };
@@ -132,8 +133,8 @@
     var a, stats, sub;
     if (f.type === 'player') {
       a = p; stats = p.stats;
-      var inLine = S.lineup.filter(function (e) { return e.pid === p.id; })[0];
-      sub = S.school + '　' + p.grade + '年　' + (p.ht ? '身長' + p.ht + 'cm　体重' + p.wt + 'kg　' : '') + '打球方向 ' + sprayTxt(p) + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + (inLine ? '　（' + (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos + '）' : '　（控え）');
+      var inLine = S ? S.lineup.filter(function (e) { return e.pid === p.id; })[0] : null;
+      sub = (S ? S.school : esc((document.getElementById('ng-school') || {}).value || '')) + '　' + p.grade + '年　' + (p.ht ? '身長' + Math.round(p.ht) + 'cm　体重' + Math.round(p.wt) + 'kg　' : '') + '打球方向 ' + sprayTxt(p) + '　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + (S ? (inLine ? '　（' + (S.lineup.indexOf(inLine) + 1) + '番・' + inLine.pos + '）' : '　（控え）') : '');
     } else if (f.type === 'alumni') {
       a = p.hsAbility; stats = p.hsStats;
       sub = p.school + '　' + p.gradYear + '年卒業　' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '　評価：' + p.evalLabel;
@@ -155,7 +156,7 @@
     if (pit && (p.pos === '投' || f.type === 'opp')) pitHtml = '<div class="panel"><h3>投手能力</h3>' + pitchCard(pit) + '</div>';
     // 守備適性（A〜G）と成長履歴（部員のみ）
     var aptHtml = (f.type === 'player' || f.type === 'opp') && p.apt ? '<div class="apt-row">守備適性　' + BB.FIELD_POS.map(function (pos) { var l = p.apt[pos] || 'G'; return '<span class="apt"><span class="muted">' + pos + '</span><b class="rk rk-' + (l === 'A' ? 'A' : l === 'B' ? 'B' : l === 'C' ? 'C' : l === 'D' ? 'D' : l === 'E' ? 'E' : l === 'F' ? 'F' : 'G') + '">' + l + '</b></span>'; }).join('') + '</div>' : '';
-    var glog = f.type === 'player' ? '<button class="btn small" data-act="growth-log" data-id="' + p.id + '">成長履歴</button>' : '';
+    var glog = f.type === 'player' && S ? '<button class="btn small" data-act="growth-log" data-id="' + p.id + '">成長履歴</button>' : '';
     var body = '<div class="muted">' + sub + '</div>' + (badges ? '<div class="row" style="gap:6px">' + badges + '</div>' : '') +
       '<div class="panel"><div class="row" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
       (stats ? '<div class="panel"><h3>' + (f.type === 'alumni' ? '高校通算成績' : '通算成績') + '</h3>' + statsTable(stats) + '</div>' : '') +
@@ -334,14 +335,15 @@
   // ---------- 新規ゲーム ----------
   function ngCards() {
     var R = UI.ngRosters;
+    var labs = BB.STAT_KEYS.map(function (k) { return '<span>' + BB.STAT_LABEL[k].replace('守備力', '守備').replace('肩力', '肩') + '</span>'; }).join('');
     return R.map(function (r, i) {
       var rows = r.players.map(function (p) {
-        return '<tr><td>' + p.grade + '年</td><td class="l">' + esc(p.name) + (p.genius ? '<span class="gstar" title="天才">★</span>' : '') + '</td><td>' + p.pos + '</td><td>' + p.traj + '</td>' +
-          BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
+        return '<div class="ng-p"><div class="ng-p1"><span class="muted">' + p.grade + '年</span><b>' + p.pos + '</b>' + pn(p) + '<span class="nmb">' + bodyTxt(p) + '</span><span class="muted" style="margin-left:auto">弾道' + p.traj + '</span></div>' +
+          '<div class="ng-p2">' + BB.STAT_KEYS.map(function (k) { return '<span>' + rk(p[k]) + '</span>'; }).join('') + '</div></div>';
       }).join('');
-      return '<div class="panel ng-card' + (UI.ngPick === i ? ' sel' : '') + '" data-act="ng-pick" data-v="' + i + '" style="cursor:pointer;border:2px solid ' + (UI.ngPick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
+      return '<div class="panel ng-card' + (UI.ngPick === i ? ' sel' : '') + '" data-act="ng-pick" data-v="' + i + '" style="cursor:pointer;padding:10px;border:2px solid ' + (UI.ngPick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
         '<div class="row" style="justify-content:space-between"><h3>部員 ' + 'ABC'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (UI.ngPick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
-        '<div class="tbl-wrap"><table class="t"><tr><th>年</th><th class="l">選手</th><th>守備位置</th><th>弾道</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + BB.STAT_LABEL[k].replace('守備力', '守備').replace('肩力', '肩') + '</th>'; }).join('') + '</tr>' + rows + '</table></div></div>';
+        '<div class="ng-p2 ng-lab">' + labs + '</div>' + rows + '</div>';
     }).join('');
   }
   function ngNew() { UI.ngRosters = [0, 1, 2].map(function () { return BB.genStartRoster('青葉高校'); }); UI.ngPick = 0; }

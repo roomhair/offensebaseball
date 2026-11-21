@@ -62,7 +62,7 @@
 
   function topbar() {
     return '<div class="topbar">' +
-      '<div class="tb-l" data-act="' + (UI.screen === 'match' ? '' : (S ? 'go-home' : 'go-title')) + '" style="' + (UI.screen === 'match' ? '' : 'cursor:pointer') + '">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
+      '<div class="tb-l" data-act="' + (UI.screen === 'match' ? '' : (S && UI.screen !== 'home' ? 'go-home' : 'go-title')) + '" style="' + (UI.screen === 'match' ? '' : 'cursor:pointer') + '">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
       '<button class="btn-info" data-act="info">INFO</button></div>';
   }
 
@@ -1213,7 +1213,7 @@
         try { var NS = BB.importCode(document.getElementById('import-area').value); S = NS; save(); closeAllModals(); go(S.match ? 'match' : 'home'); toast('読み込みました'); }
         catch (er) { toast('コードを読み込めませんでした。全文を貼り付けてください'); }
         break;
-      case 'go-title': closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
+      case 'go-title': if (S) save(); closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
       case 'new': UI.ngRosters = null; UI.ngSchool = null; UI.ngPref = null; go('newgame'); break;
       case 'ng-pick':
         UI.ngPick = +d.v;

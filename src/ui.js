@@ -657,7 +657,9 @@
   function runnerTags() {
     var el = document.getElementById('rtags'); if (!el) return;
     var m = S && S.match, mc = UI.mc;
-    if (!m || !mc || m.finished || m.tokkun || BB.battingSide(m) !== 'us' || mc.state !== 'idle') { el.innerHTML = ''; return; }
+    // 投球前から、投手が足を上げて動き始めるまで表示する（動き始めと同時に消える）
+    var pose = UI.fv && UI.fv.pitcherPoseNow ? UI.fv.pitcherPoseNow() : 'set';
+    if (!m || !mc || m.finished || m.tokkun || BB.battingSide(m) !== 'us' || !(mc.state === 'idle' || mc.state === 'windup') || pose !== 'set') { el.innerHTML = ''; return; }
     var names = ['一塁', '二塁', '三塁'];
     el.innerHTML = [0, 1, 2].map(function (i) {
       var r = m.bases[i]; if (!r) return '';
@@ -685,7 +687,8 @@
     } else sp.textContent = mine ? '盗塁できる走者なし' : '守備中';
     document.getElementById('steal-flag').hidden = !m.stealCall;
     document.getElementById('skip-btn').hidden = !(st === 'defense');
-    var tb = document.getElementById('time-btn'); if (tb) tb.disabled = !(mine && st === 'idle');
+    var tb = document.getElementById('time-btn');
+    if (tb) { tb.disabled = !mine; tb.classList.toggle('primary', !!mc.timeCall); var ts = tb.querySelector('small'); if (ts) ts.textContent = mc.timeCall ? '次の投球前に停止' : '代打'; }
   }
   function banner(text, cls, ms) {
     var slot = document.getElementById('banner-slot'); if (!slot) return Promise.resolve();
@@ -732,6 +735,7 @@
     (function waitReady() {
       BB.swait(pause).then(function () {
         if (!alive(tok)) return;
+        if (mc.timeCall && !UI.modalStack.length) { mc.timeCall = false; updateButtons(); openModal(pinchModal); }
         if (UI.modalStack.length || document.hidden) { pause = 300; return waitReady(); }
         doPitch(tok);
       });
@@ -740,7 +744,8 @@
   function doPitch(tok) {
     var mc = UI.mc, m = S.match, v = UI.fv;
     var pitch = BB.genPitch(m);
-    mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons(); runnerTags();
+    mc.pitch = pitch; mc.state = 'windup'; mc.input = mc.input || null; updateButtons();
+    setTimeout(function () { if (alive(tok)) runnerTags(); }, 900 - 170 + 15); // 投手が足を上げた（動き始めた）ところで走者の表示を消す
     document.getElementById('pitchinfo').textContent = '';
     v.throwPitch(pitch, function (tArr) {
       mc.tArrive = tArr; mc.state = 'flight'; updateButtons();
@@ -1288,7 +1293,12 @@
         }
         break;
       case 'growth-log': openModal(function () { return growthLogModal(d.id); }); break;
-      case 'm-time': if (S.match && BB.battingSide(S.match) === 'us' && UI.mc && UI.mc.state === 'idle') openModal(pinchModal); break;
+      case 'm-time':
+        if (S.match && !S.match.finished && BB.battingSide(S.match) === 'us' && UI.mc) {
+          if (UI.mc.state === 'idle') { UI.mc.timeCall = false; openModal(pinchModal); }
+          else { UI.mc.timeCall = !UI.mc.timeCall; updateButtons(); } // 投球中・プレー中は、次の投球の前に止まる（もう一度押すと取消）
+        }
+        break;
       case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); } break;
       case 'm-result':
         var res = BB.finishMatch(S); save();

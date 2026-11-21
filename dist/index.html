@@ -5680,8 +5680,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     var head = '<tr><th></th>'; for (var i = 1; i <= n; i++) head += '<th>' + i + '</th>'; head += '<th>R</th><th>H</th><th>E</th></tr>';
     var by = BB.byId(S);
-    var box = '<table class="t"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>打席</th><th>安打</th><th>打点</th><th>打数</th><th>得点</th><th>本塁打</th><th>四死球</th><th>三振</th><th>盗塁</th><th class="l">打席結果</th></tr>' +
-      rec.box.map(function (b, i) { var pl = by[b.pid] || { id: b.pid, name: b.name }; return '<tr><td class="gold">' + (i + 1) + '</td><td>' + b.pos + '</td><td class="l">' + pn(pl) + '</td><td>' + (b.PA != null ? b.PA : '-') + '</td><td class="gold">' + b.H + '</td><td class="gold">' + b.RBI + '</td><td>' + b.AB + '</td><td>' + b.R + '</td><td>' + b.HR + '</td><td>' + b.BB + '</td><td>' + b.SO + '</td><td>' + b.SB + '</td><td class="l">' + esc(b.seq.join(' ')) + '</td></tr>'; }).join('') + '</table>';
+    var box = '<table class="t"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>打席</th><th>打数</th><th>安打</th><th>打点</th><th>得点</th><th>本塁打</th><th>四死球</th><th>三振</th><th>盗塁</th><th class="l">打席結果</th></tr>' +
+      rec.box.map(function (b, i) { var pl = by[b.pid] || { id: b.pid, name: b.name }; return '<tr><td class="gold">' + (i + 1) + '</td><td>' + b.pos + '</td><td class="l">' + pn(pl) + '</td><td>' + (b.PA != null ? b.PA : '-') + '</td><td>' + b.AB + '</td><td class="gold">' + b.H + '</td><td class="gold">' + b.RBI + '</td><td>' + b.R + '</td><td>' + b.HR + '</td><td>' + b.BB + '</td><td>' + b.SO + '</td><td>' + b.SB + '</td><td class="l">' + esc(b.seq.join(' ')) + '</td></tr>'; }).join('') + '</table>';
     var next;
     next = '<button class="btn primary" data-act="go-growth">PUSH（成長結果へ）</button>';
     if (false) next = '';

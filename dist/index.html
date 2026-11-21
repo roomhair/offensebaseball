@@ -991,11 +991,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
-      pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
+      pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.0025 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
     } else if (kind === 'line') {
-      pHit = K.lBase + (b.meet - 50) * K.lMeet + (b.power - 50) * K.lPow - (f.field - 50) * 0.002 - (pq - 50) * 0.001 * K.pqF;
+      pHit = K.lBase + (b.meet - 50) * K.lMeet + (b.power - 50) * K.lPow - (f.field - 50 - BB.DEF_SHIFT) * 0.002 - (pq - 50) * 0.001 * K.pqF;
     } else if (kind === 'fly') {
-      pHit = K.fBase + (b.power - 50) * K.fPow - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001; // 外野の前に落ちるヒットを含む
+      pHit = K.fBase + (b.power - 50) * K.fPow - (f.field - 50 - BB.DEF_SHIFT) * 0.002 - (f.speed - 50 - BB.DEF_SHIFT) * 0.001; // 外野の前に落ちるヒットを含む
     } else pHit = 0.01;
     pHit += 0.05 * boost; // コース・得意な方向と合った打球はヒットになりやすい
     if (weak) pHit *= 0.6;
@@ -1485,6 +1485,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // 相手校の打球は以前の式のまま（相手の強さを変えないため）
   BB.BAL_OPP = { hrBase: 0.035, hrPow: 0.0058, hrMin: 0.003, gBase: 0.25, gMeet: 0.001, gSpeed: 0.003, lBase: 0.71, lMeet: 0.003, lPow: 0.001, fBase: 0.33, fPow: 0.002, dblPow: 0.004, distPow: 0.004, pqF: 1 };
+  // 守備の効き：同じ守備の値でも、この分だけ低い値として打球を処理する（ヒットになる率だけ。エラー率は別）
+  BB.DEF_SHIFT = 4;
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * 2.5 }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる

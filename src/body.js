@@ -134,10 +134,13 @@
     if (p.genius === k) g *= BB.GENIUS_MULT;
     return clamp(g, 0.3, p.genius === k ? 9.5 : 2.6);
   };
-  // 能力を上げる（伸びやすさを掛け、上限で止める）。実際に上がった量を返す
+  // 数字が低いほど伸びやすく、高くなるほど伸びにくい傾斜（50で1倍、20で約1.4倍、70で約0.7倍、90で約0.45倍、100で約0.35倍）
+  BB.growSlope = function (v) { return clamp(1 + (50 - v) * 0.014, 0.35, 1.6); };
+  // 能力を上げる（伸びやすさと、いまの数字による傾斜を掛け、上限で止める）。実際に上がった量を返す
   BB.grow = function (p, k, base) {
     if (k === 'traj') { var t0 = p.traj; p.traj = Math.min(4, p.traj + base); return p.traj - t0; }
-    var g = Math.max(1, Math.round(base * BB.ease(p, k)));
+    var x = base * BB.ease(p, k) * BB.growSlope(p[k]), g = Math.floor(x) + (Math.random() < x - Math.floor(x) ? 1 : 0); // 小数部は確率で切り上げ（期待値は変えない）
+    if (!(g > 0)) return 0;
     var cap = Math.floor(BB.capOf(p, k)), before = p[k];
     if (before >= cap) return 0;
     p[k] = Math.min(cap, before + g);
@@ -146,12 +149,12 @@
   // ---------- 特訓の成長：指定した量（平均的な選手の平均）を軸に、体格・個体差・上限までの余地で確率表を作って引く ----------
   //   期待値 μ ＝ 指定量 × 伸びやすさ（体格と個体差） × 余地（上限までの距離）／ 基準
   //   同じ選手でも、ヒット1本が+2のこともあれば+3のこともある（μの整数部＋小数部の確率＋ぶれの表）。平均的な選手の平均は指定量になる
-  BB.TOKKUN_NORM = { meet: 1.17, power: 1.13, speed: 1.07, arm: 1.1, field: 1.1, catch: 1.1 }; // 初期部員・新入生の平均で、期待値が指定量になるように合わせた値
+  BB.TOKKUN_NORM = { meet: 1.28, power: 1.23, speed: 1.23, arm: 1.2, field: 1.2, catch: 1.2 }; // 初期部員・新入生の平均で、期待値が指定量になるように合わせた値
   BB.TOKKUN_REF_ROOM = 32;
   BB.tokkunMu = function (p, k, base) {
     var room = BB.capOf(p, k) - p[k]; if (room <= 0) return 0;
     var R = clamp(0.35 + 0.65 * room / BB.TOKKUN_REF_ROOM, 0.25, 1.5);
-    return base * BB.ease(p, k) * R / (BB.TOKKUN_NORM[k] || 1);
+    return base * BB.ease(p, k) * R * BB.growSlope(p[k]) / (BB.TOKKUN_NORM[k] || 1);
   };
   // 確率表：整数部a、小数部fは確率fでもう1、そこへぶれ（小さい量は±1が各20%、大きい量は±2まで）
   BB.tokkunRoll = function (mu) {

@@ -332,13 +332,28 @@
   };
 
   // ---------- 新規ゲーム ----------
+  function ngCards() {
+    var R = UI.ngRosters;
+    return R.map(function (r, i) {
+      var rows = r.players.map(function (p) {
+        return '<tr><td>' + p.grade + '年</td><td class="l">' + esc(p.name) + (p.genius ? '<span class="gstar" title="天才">★</span>' : '') + '</td><td>' + p.pos + '</td><td>' + p.traj + '</td>' +
+          BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
+      }).join('');
+      return '<div class="panel ng-card' + (UI.ngPick === i ? ' sel' : '') + '" data-act="ng-pick" data-v="' + i + '" style="cursor:pointer;border:2px solid ' + (UI.ngPick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
+        '<div class="row" style="justify-content:space-between"><h3>部員 ' + 'ABC'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (UI.ngPick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
+        '<div class="tbl-wrap"><table class="t"><tr><th>年</th><th class="l">選手</th><th>守備位置</th><th>弾道</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + BB.STAT_LABEL[k].replace('守備力', '守備').replace('肩力', '肩') + '</th>'; }).join('') + '</tr>' + rows + '</table></div></div>';
+    }).join('');
+  }
+  function ngNew() { UI.ngRosters = [0, 1, 2].map(function () { return BB.genStartRoster('青葉高校'); }); UI.ngPick = 0; }
   SCREENS.newgame = function () {
-    return topbar() + '<div class="panel" style="max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px">' +
+    if (!UI.ngRosters) ngNew();
+    return topbar() + '<div class="panel" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px">' +
       '<h2>新しい野球部をつくる</h2>' +
-      '<label class="row"><span style="width:6em">学校名</span><input type="text" id="ng-school" maxlength="12" value="青葉高校"></label>' +
-      '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === '神奈川' ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+      '<label class="row"><span style="width:6em">学校名</span><input type="text" id="ng-school" maxlength="12" value="' + esc(UI.ngSchool || '青葉高校') + '"></label>' +
+      '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (UI.ngPref || '神奈川') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
       '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：特訓（成長）→ 夏の県予選（4勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
-      '<div class="row"><button class="btn primary" data-act="start-new">この学校で始める</button><button class="btn" data-act="go-title">戻る</button></div></div>';
+      '<h3>はじめの部員を選ぶ（3組から1つ）</h3><div id="ng-cards" style="display:flex;flex-direction:column;gap:10px">' + ngCards() + '</div>' +
+      '<div class="row"><button class="btn primary" data-act="start-new">この学校で始める</button><button class="btn" data-act="ng-redo">部員を引き直す</button><button class="btn" data-act="go-title">戻る</button></div></div>';
   };
 
   // ---------- ホーム ----------
@@ -1095,13 +1110,19 @@
         catch (er) { toast('コードを読み込めませんでした。全文を貼り付けてください'); }
         break;
       case 'go-title': closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
-      case 'new': go('newgame'); break;
+      case 'new': UI.ngRosters = null; UI.ngSchool = null; UI.ngPref = null; go('newgame'); break;
+      case 'ng-pick':
+        UI.ngPick = +d.v;
+        [].forEach.call(document.querySelectorAll('.ng-card'), function (el, i) { el.style.borderColor = i === UI.ngPick ? 'var(--lamp, #e8702a)' : 'transparent'; el.querySelector('.ng-mark').textContent = i === UI.ngPick ? '選択中' : 'タップで選ぶ'; });
+        break;
+      case 'ng-redo':
+        UI.ngSchool = document.getElementById('ng-school').value; UI.ngPref = document.getElementById('ng-pref').value; ngNew(); render(); break;
       case 'continue': S = BB.loadAuto(); if (S) { BB.Audio.playBgm('main'); go(S.match ? 'match' : 'home'); } break;
       case 'set-school':
         BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); UI.schoolMsg = true; save(); render(); renderModal(); break;
       case 'start-new':
         var nm = (document.getElementById('ng-school').value || '').trim() || '青葉高校';
-        S = BB.newGame(nm, document.getElementById('ng-pref').value); save();
+        S = BB.newGame(nm, document.getElementById('ng-pref').value, UI.ngRosters[UI.ngPick || 0]); UI.ngRosters = null; save();
         BB.Audio.playBgm('main'); go('home'); break;
       case 'go-home': BB.Audio.playBgm('main'); if (UI.screen === 'order' && S && S.match && !S.match.started) go('preview'); else go('home'); break;
       case 'tab': UI.rosterTab = d.v; render(); break;

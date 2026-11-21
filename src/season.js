@@ -14,27 +14,32 @@
   BB.roundName = function (T, r) { var d = BB.lastRound(T) - r; return d <= 2 ? ['決勝', '準決勝', '準々決勝'][d] : (r + 1) + '回戦'; };
 
   // ---------- 新規ゲーム ----------
-  BB.newGame = function (school, pref) {
+  // 初期部員の候補を1組つくる（野手10人・投手はいない。学年は3人・3人・4人）
+  BB.genStartRoster = function (school) {
+    var plan = { 3: ['捕', '遊', '中'], 2: ['二', '三', '左'], 1: ['一', '右', '捕', '遊'] };
+    // ゲーム開始時の部員だけの基準（新入生は newYear の base 44 のまま）。以前は 3年52・2年47・1年42
+    var bases = BB.START_BASES || { 3: 47, 2: 43, 1: 39 };
+    var used = {}, players = [];
+    [3, 2, 1].forEach(function (g) {
+      plan[g].forEach(function (pos) {
+        players.push(BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), year: BB.START_YEAR, school: school, used: used }));
+      });
+    });
+    return { players: players, usedNames: used };
+  };
+
+  BB.newGame = function (school, pref, candidate) {
+    school = school || '青葉高校';
     var S = {
-      v: 1, school: school || '青葉高校', pref: pref || '神奈川', year: BB.START_YEAR,
+      v: 1, school: school, pref: pref || '神奈川', year: BB.START_YEAR,
       phase: 'preseason', players: [], lineup: [], alumni: [], pros: [], history: [],
       season: null, match: null, pending: null, usedNames: {},
       settings: { bgm: 40, se: 70, speed: 2 }, created: Date.now()
     };
-    // 部員は野手10人（投手はいない）。学年は3人・3人・4人
-    var plan = {
-      3: ['捕', '遊', '中'],
-      2: ['二', '三', '左'],
-      1: ['一', '右', '捕', '遊']
-    };
-    // ゲーム開始時の部員だけの基準（新入生は newYear の base 44 のまま）。以前は 3年52・2年47・1年42
-    var bases = BB.START_BASES || { 3: 47, 2: 43, 1: 39 };
-    [3, 2, 1].forEach(function (g) {
-      plan[g].forEach(function (pos) {
-        var p = BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), year: S.year, school: S.school, used: S.usedNames });
-        S.players.push(p);
-      });
-    });
+    // 部員（初期部員の候補）は選んだものをそのまま使う。なければここで作る
+    var roster = candidate || BB.genStartRoster(school);
+    S.players = roster.players; S.usedNames = roster.usedNames;
+    S.players.forEach(function (p) { p.school = school; });
     S.lineup = BB.autoLineup(S.players);
     BB.startSeason(S);
     return S;

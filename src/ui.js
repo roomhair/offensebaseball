@@ -214,6 +214,13 @@
   }
 
   // ---------- INFO ----------
+  // データの保存先の状態（ブラウザ／クラウド）。クラウドに保存されていれば、ブラウザのデータが消えても続きから遊べる
+  function cloudStatusHtml() {
+    var c = BB.Store.status(), t = c.lastPush ? new Date(c.lastPush) : null;
+    var hm = t ? ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) : '';
+    var line = c.ready ? (c.lastErr ? '<span class="redt">クラウド保存：失敗（' + esc(c.lastErr) + '）</span>' : (t ? 'クラウド保存：済み（' + hm + '）' : 'クラウド保存：接続済み（まだ保存していません）')) : 'クラウド保存：つながっていません' + (c.lastErr ? '（' + esc(c.lastErr) + '）' : '');
+    return '<div class="muted" style="font-size:12.5px;margin-top:6px">' + line + '</div>' + (S ? '<button class="btn small" data-act="cloud-save-now" style="margin-top:6px">いま保存する</button>' : '');
+  }
   function infoMenu() {
     return {
       title: 'INFO', body: '<div class="menu-btns">' +
@@ -221,7 +228,7 @@
         '<button class="btn" data-act="open-pros">プロ入りした選手</button>' +
         (S ? '<button class="btn" data-act="open-saveload">セーブ・ロード</button>' : '') +
         (S ? '<button class="btn" data-act="go-title">タイトルへ</button>' : '') +
-        '</div><p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p>'
+        '</div>' + cloudStatusHtml() + '<p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p>'
     };
   }
   function settingsModal() {
@@ -1240,6 +1247,7 @@
     switch (act) {
       case 'info': openModal(infoMenu); break;
       case 'modal-back': closeModal(); break;
+      case 'cloud-save-now': if (S) { save(); BB.Store.flush().then(function () { if (UI.modalStack.length) renderModal(); }); } break;
       case 'open-settings': UI.schoolMsg = false; openModal(settingsModal); break;
       case 'open-pros': openModal(prosModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;

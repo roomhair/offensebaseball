@@ -431,8 +431,7 @@
     if (m.tokkun) {
       // 特訓：走者は置かない。アウトになるまで同じ打者が打ち続け、アウトで次の打者へ。全員が終わったら終了
       m.bases = [null, null, null]; m.outs = 0;
-      m.tkPA = (m.tkPA || 0) + 1;
-      if ((res.outsAdd || 0) > 0 || m.tkPA >= 10) { m.order[bs]++; m.tkPA = 0; }
+      if ((res.outsAdd || 0) > 0) m.order[bs]++; // 打席数の上限はなし（アウトになるまで打ち続ける）
       ev.outsAfter = ev.outsBefore; ev.basesAfter = [null, null, null];
       m.log.push({ t: '特訓 ' + batter.name + '：' + res.text, side: bs, runs: 0 });
       m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: 0, inning: m.inning });

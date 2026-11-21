@@ -161,7 +161,7 @@
     if (pit && (p.pos === '投' || f.type === 'opp')) pitHtml = '<div class="panel"><h3>投手能力</h3>' + pitchCard(pit) + '</div>';
     // 守備適性（A〜G）と成長履歴（部員のみ）
     var aptHtml = (f.type === 'player' || f.type === 'opp') && p.apt ? '<div class="aptg"><span class="aptt">守備適性</span>' + BB.FIELD_POS.map(function (pos) { var l = p.apt[pos] || 'G'; return '<span class="apt1"><span>' + pos + '</span><b class="rk rk-' + l + '">' + l + '</b></span>'; }).join('') + '</div>' : '';
-    var glog = f.type === 'player' && S ? '<button class="btn small" data-act="growth-log" data-id="' + p.id + '">成長履歴</button>' : '';
+    var glog = (f.type === 'player' && S ? '<button class="btn small" data-act="growth-log" data-id="' + p.id + '">成長履歴</button> ' : '') + (f.type === 'player' ? '<button class="btn small" data-act="edit-player" data-id="' + p.id + '">名前・投打を変更</button>' : '');
     var body = '<div class="pchips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' +
       (spray ? '<div class="muted" style="font-size:12.5px">打球方向　' + esc(spray) + '</div>' : '') + (badges ? '<div class="row" style="gap:6px">' + badges + '</div>' : '') +
       '<div class="panel"><div class="row" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
@@ -170,6 +170,23 @@
     return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : ''), body: body };
   }
 
+  // 名前・投打の変更（部員のみ）
+  function findOwn(pid) {
+    var f = S ? BB.findAny(S, pid) : null;
+    if (f && f.type === 'player') return f.p;
+    var r = null;
+    if (!S && UI.ngRosters) UI.ngRosters.forEach(function (x) { x.players.forEach(function (p) { if (p.id === pid) r = p; }); });
+    return r;
+  }
+  function editPlayerModal(pid) {
+    var p = findOwn(pid); if (!p) return { title: '変更', body: '' };
+    function opt(v, l, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>'; }
+    return { title: '名前・投打を変更', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
+      '<label class="row"><span style="width:5em">名前</span><input type="text" id="ep-name" maxlength="10" value="' + esc(p.name) + '"></label>' +
+      '<label class="row"><span style="width:5em">投</span><select id="ep-th">' + opt('R', '右投', p.throws === 'L' ? 'L' : 'R') + opt('L', '左投', p.throws === 'L' ? 'L' : 'R') + '</select></label>' +
+      '<label class="row"><span style="width:5em">打</span><select id="ep-bt">' + opt('右', '右打', p.bats) + opt('左', '左打', p.bats) + opt('両', '両打', p.bats) + '</select></label>' +
+      '<div class="row"><button class="btn primary" data-act="edit-player-ok" data-id="' + esc(p.id) + '">変更する</button><button class="btn" data-act="modal-back">やめる</button></div></div>' };
+  }
   // プロ選手詳細
   function proDetail(p) {
     var cur = p.ability, base = p.hsAbility;
@@ -509,7 +526,7 @@
       '<button class="btn primary" data-act="m-swing">打つ<small>ボールが来た瞬間に（Space）</small></button>' +
       '<button class="btn" data-act="m-bunt">バント<small>投球前〜投球中（B）</small></button>' +
       '<button class="btn" data-act="m-steal">盗塁<small id="steal-p">走者なし</small></button></div></div>' +
-      '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div class="panel batter-card" id="batter"></div><div class="panel"><h3 id="pitch-hist-h">投球履歴</h3><div class="log" id="pitch-hist"></div></div><div class="panel"><h3>実況</h3><div class="log" id="log"></div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:10px;min-width:0"><div class="panel batter-card" id="batter"></div><div class="panel" id="tk-panel" hidden></div><div class="panel"><h3 id="pitch-hist-h">投球履歴</h3><div class="log" id="pitch-hist"></div></div><div class="panel"><h3>実況</h3><div class="log" id="log"></div></div>' +
       '<div class="row"><button class="btn small" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button><button class="btn small" data-act="m-time" id="time-btn">タイム（代打）</button><button class="btn small" data-act="m-lineup">オーダー表</button></div>' +
       '<p class="muted" style="font-size:12px;margin:0">投手が投げたボールがホームベース上に届く瞬間に「打つ」。ボールの影で高さが分かります（ストライクゾーンの枠はINFO→設定で表示できます）。振らなければ見送り。ミートが高いほどタイミングの許容幅が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></div></div>';
   };
@@ -601,6 +618,7 @@
       hb.innerHTML = '';
       bc.innerHTML = '<div class="bn pixel">' + (m.winner === 'us' ? '勝利！' : '敗戦') + '</div><div class="pixel" style="font-size:20px">' + m.R.us + ' - ' + m.R.them + '</div><button class="btn primary" data-act="m-result">PUSH（試合結果へ）</button>';
     }
+    var tk = document.getElementById('tk-panel'); if (tk) { tk.hidden = !m.tokkun; if (m.tokkun) tk.innerHTML = tokkunPanel(); }
     var log = document.getElementById('log');
     log.innerHTML = m.log.slice(-40).reverse().map(function (l) { return '<div class="' + (l.side === 'them' ? 'them' : '') + (l.runs ? ' score' : '') + '">' + esc(l.t) + '</div>'; }).join('');
     updateButtons();
@@ -611,7 +629,8 @@
     var acts = document.querySelectorAll('#actions .btn'); if (!acts.length) return;
     var st = mc.state;
     acts[0].disabled = !mine || !(st === 'windup' || st === 'flight' || st === 'idle') || !!mc.input;
-    acts[1].disabled = !mine || !(st === 'idle' || st === 'windup' || st === 'flight') || (mc.input && mc.input.act === 'bunt');
+    acts[1].hidden = !!m.tokkun;
+    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight') || (mc.input && mc.input.act === 'bunt');
     var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup');
     acts[2].disabled = !canSteal;
     acts[2].classList.toggle('primary', !!m.stealCall);
@@ -629,6 +648,27 @@
     var el = document.createElement('div'); el.className = 'banner ' + (cls || ''); el.textContent = text;
     slot.innerHTML = ''; slot.appendChild(el);
     return BB.swait(ms).then(function () { if (el.parentNode) el.remove(); });
+  }
+  // 得点が入ったとき：両校名と得点を球場の上に大きく出す
+  function scorePop(sc, mul) {
+    var m = S.match, slot = document.getElementById('banner-slot'); if (!m || !slot) return Promise.resolve();
+    var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them';
+    var nm = function (s) { return s === 'us' ? m.us.name : m.them.name; };
+    var el = document.createElement('div'); el.className = 'score-pop';
+    el.innerHTML = '<div class="sp-n"><span>' + esc(nm(top)) + '</span><span>' + esc(nm(bot)) + '</span></div><div class="sp-s"><b>' + sc[top] + '</b><i>-</i><b>' + sc[bot] + '</b></div>';
+    slot.innerHTML = ''; slot.appendChild(el);
+    return BB.swait(1500 * mul).then(function () { if (el.parentNode) el.remove(); });
+  }
+  BB._scorePop = scorePop;
+  function tokkunPanel() {
+    var m = S.match; if (!m || !m.tokkun) return '';
+    var by = BB.byId(S), cur = m.finished ? null : BB.currentBatter(m), log = m.tkLog || {};
+    var rows = m.us.lineup.map(function (e, i) {
+      var p = by[e.pid]; if (!p) return '';
+      var r = (log[p.id] || []).map(function (t) { return '<span class="tk-r tk-' + (t === '本塁打' ? 'hr' : /二塁|三塁/.test(t) ? 'xb' : 'h') + '">' + t + '</span>'; }).join('');
+      return '<div class="tk-row' + (cur && cur.id === p.id ? ' now' : '') + '"><span class="tk-n">' + (i + 1) + '</span><span class="tk-nm">' + esc(p.name) + '</span><span class="tk-rs">' + (r || '<span class="muted">―</span>') + '</span></div>';
+    }).join('');
+    return '<h3>特訓の結果</h3><div class="tk-list">' + rows + '</div>';
   }
   function seForPitch(p) { BB.Audio.se(p === 'ball' ? 'ball' : (p === 'foul' ? 'foul' : 'strike')); }
 
@@ -692,8 +732,9 @@
     if (ev.kind === 'k') return '三振';
     if (/失/.test(ev.short || '')) return 'エラー';
     if (/犠/.test(ev.short || '')) return /飛/.test(ev.short) ? '犠牲フライ' : '送りバント';
-    if ((ev.outsAfter - ev.outsBefore) >= 2) return 'ダブルプレー';
-    if (ev.outsAfter > ev.outsBefore) return 'アウト';
+    var oa = ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore;
+    if (oa >= 2) return 'ダブルプレー';
+    if (oa > 0) return 'アウト';
     return '';
   }
   function animateEvent(ev, mul) {
@@ -718,10 +759,12 @@
         if (ev.hr) BB.Audio.se('hr');
         else if (ev.runs) BB.Audio.se(ev.side === 'us' ? 'score' : 'out');
         else if (ev.hitType && ev.side === 'us') BB.Audio.se('cheer');
-        else if (ev.outsAfter > ev.outsBefore) BB.Audio.se('out');
+        else if ((ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore) > 0) BB.Audio.se('out');
         updateMatchUI();
         // 打球の説明文（帯）は出さない。結果は画面の文字（ヒット・アウトなど）と記録で分かる
-        return BB.swait((ev.hr ? 700 : 350) * mul);
+        var wait = BB.swait((ev.hr ? 700 : 350) * mul);
+        if (ev.runs && ev.score && S.match && !S.match.tokkun) return wait.then(function () { return scorePop(ev.score, mul); });
+        return wait;
       });
     }
     return Promise.resolve();
@@ -754,6 +797,7 @@
     }
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
+      if (m.tokkun) return;
       if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight') { mc.input = { act: 'bunt' }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); }
       return;
     }
@@ -1163,6 +1207,18 @@
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
       case 'm-skip': if (UI.mc) UI.mc.skip = true; break;
       case 'm-lineup': openModal(lineupModal); break;
+      case 'edit-player': openModal(function () { return editPlayerModal(d.id); }); break;
+      case 'edit-player-ok':
+        var ep = findOwn(d.id);
+        if (ep) {
+          var nn = (document.getElementById('ep-name').value || '').trim(); if (nn) ep.name = nn;
+          ep.throws = document.getElementById('ep-th').value; ep.bats = document.getElementById('ep-bt').value;
+          if (S) save();
+          closeModal();
+          if (UI.screen === 'match') updateMatchUI();
+          else { var sc = document.getElementById('ng-school'); if (sc) { UI.ngSchool = sc.value; UI.ngPref = document.getElementById('ng-pref').value; } render(); }
+        }
+        break;
       case 'growth-log': openModal(function () { return growthLogModal(d.id); }); break;
       case 'm-time': if (S.match && BB.battingSide(S.match) === 'us' && UI.mc && UI.mc.state === 'idle') openModal(pinchModal); break;
       case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); } break;

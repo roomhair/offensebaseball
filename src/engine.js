@@ -424,7 +424,8 @@
       basesAfter: (m.outs >= 3 ? [null, null, null] : res.newBases.slice()), batter: { id: batter.id, name: batter.name },
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
-      batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half
+      batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
@@ -433,6 +434,10 @@
       m.bases = [null, null, null]; m.outs = 0;
       if ((res.outsAdd || 0) > 0) m.order[bs]++; // 打席数の上限はなし（アウトになるまで打ち続ける）
       ev.outsAfter = ev.outsBefore; ev.basesAfter = [null, null, null];
+      // 特訓の結果欄：出塁・安打だけを選手ごとに書いていく（凡退は書かない）
+      if (!(res.outsAdd > 0)) {
+        m.tkLog = m.tkLog || {}; (m.tkLog[batter.id] = m.tkLog[batter.id] || []).push(res.hitType === 'HR' ? '本塁打' : res.hitType === '3B' ? '三塁打' : res.hitType === '2B' ? '二塁打' : res.hitType ? '単打' : res.kind === 'walk' ? (res.short === '死球' ? '死球' : '四球') : '失策で出塁');
+      }
       m.log.push({ t: '特訓 ' + batter.name + '：' + res.text, side: bs, runs: 0 });
       m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: 0, inning: m.inning });
       if (m.order[bs] >= m[bs].lineup.length) { finish(m); ev.end = true; }
@@ -1040,6 +1045,7 @@
   // ユーザーの1球：input = {act:'take'|'swing'|'bunt', err}
   BB.userPitch = function (m, pitch, input) {
     if (m.finished || BB.battingSide(m) !== 'us') return [];
+    if (m.tokkun && input && input.act === 'bunt') input = { act: 'take' }; // 特訓ではバントしない
     var b = BB.currentBatter(m);
     var steal = m.stealCall && BB.canSteal(m) && !m.stealDone;
     m.stealCall = false;

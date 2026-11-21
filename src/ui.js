@@ -284,7 +284,7 @@
     var hasSave = BB.hasAuto();
     return topbar() + '<div class="title-screen">' +
       '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">白球の夏</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
-      '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>練習試合</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
+      '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
       '<div class="title-actions"><button class="btn primary" data-act="new">はじめる</button><button class="btn" data-act="continue"' + (hasSave ? '' : ' disabled') + '>続きから</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' +
       '<div class="panel"><h3>白球の夏とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };
@@ -332,7 +332,7 @@
       '<h2>新しい野球部をつくる</h2>' +
       '<label class="row"><span style="width:6em">学校名</span><input type="text" id="ng-school" maxlength="12" value="青葉高校"></label>' +
       '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === '神奈川' ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
-      '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：練習試合（成長）→ 夏の県予選（5勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
+      '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：特訓（成長）→ 夏の県予選（4勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
       '<div class="row"><button class="btn primary" data-act="start-new">この学校で始める</button><button class="btn" data-act="go-title">戻る</button></div></div>';
   };
 
@@ -342,10 +342,10 @@
     if (S.match) {
       html = '<div class="big">試合中</div><div class="muted">' + esc(S.match.label) + '　vs ' + esc(S.match.them.name) + '</div><button class="btn primary" data-act="resume-match">試合を再開する</button>';
     } else if (ph === 'preseason') {
-      html = '<div class="big">練習試合</div><div class="muted" style="font-size:13px">夏の大会の前に練習試合を1試合行います。スタメン9人の打撃結果（ヒット・長打・本塁打・四球・盗塁など）に応じて能力が成長します。成長させたい選手をオーダーに入れておきましょう。</div>' +
-        '<button class="btn primary" data-act="play-practice">練習試合を始める</button>';
+      html = '<div class="big">特訓</div><div class="muted" style="font-size:13px">夏の大会の前に特訓を行います。部員全員が打順の順に投手と対戦し、アウトになるまで何打席でも打てます。打撃の結果（ヒット・長打・本塁打・四球など）に応じて成長します。</div>' +
+        '<button class="btn primary" data-act="play-practice">特訓を始める</button>';
     } else if (ph === 'summer') {
-      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">県予選（5試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">県予選の組み合わせを見る</button>';
+      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">県予選（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">県予選の組み合わせを見る</button>';
     } else if (ph === 'pref' || ph === 'nat') {
       var T = S.season[ph], op = BB.currentOpponent(T);
       html = '<div class="big">' + (ph === 'pref' ? '県予選' : '全国大会') + ' ' + BB.roundName(T, T.round) + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
@@ -536,7 +536,7 @@
   }
   function updateMatchUI() {
     var m = S.match; if (!m || !document.getElementById('sb')) return;
-    document.getElementById('sb').innerHTML = '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m);
+    document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">特訓　部員全員が打順の順に投手と対戦（アウトになるまで何打席でも）</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
     var half = m.inning + (m.half === 'top' ? '表' : '裏');
     var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them';
     var nameOf = function (s) { return s === 'us' ? m.us.name : m.them.name; };
@@ -550,7 +550,7 @@
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
     if (!m.finished) {
       var bs = BB.battingSide(m), b = BB.currentBatter(m), nb = BB.nextBatter(m, 1), nb2 = BB.nextBatter(m, 2);
-      var idx = m.order[bs] % 9, pos = m[bs].lineup[idx].pos;
+      var idx = m.order[bs] % m[bs].lineup.length, pos = m[bs].lineup[idx].pos;
       // 打者：打順・守備・学年・名前、弾道、ミート・パワー・走力（ランクと数値）。次の打者も
       var rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
       hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + (b.grade ? '<span class="hb-gr">' + b.grade + '年</span>' : '') + pn(b) + '</div>' +
@@ -779,7 +779,7 @@
     function step() {
       if (!alive(tok)) return;
       if (m.finished || BB.battingSide(m) !== 'them') return finishDefense();
-      var b = BB.currentBatter(m), idx = m.order.them % 9;
+      var b = BB.currentBatter(m), idx = m.order.them % m.them.lineup.length;
       var evs = BB.autoPA(m);
       var parts = [];
       evs.forEach(function (e) {
@@ -891,7 +891,7 @@
   }
   function goNext() { var n = nextAfterMatch(); if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
   SCREENS.growth = function () {
-    var L = S.season.lastGrowth || { label: '練習試合', official: false, growth: S.season.growth || [], awaken: [] };
+    var L = S.season.lastGrowth || { label: '特訓', official: false, growth: S.season.growth || [], awaken: [] };
     var rules = BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES).map(function (r) { return r.label + '：' + Object.keys(r.gain).map(function (k) { return BB.STAT_LABEL[k] + '+' + r.gain[k]; }).join(' '); }).join('　/　');
     var aw = L.awaken || [];
     var next = aw.length ? '<button class="btn primary awaken-btn" data-act="go-awaken">……！？ 様子がおかしい選手がいる</button>' : '<button class="btn primary" data-act="go-next">次へ</button>';
@@ -1104,7 +1104,7 @@
       case 'order-auto': S.lineup = BB.autoLineup(S.players); save(); render(); toast('おまかせで編成しました'); break;
       case 'go-records': go('records'); break;
       case 'rec-tab': UI.recTab = d.v; render(); break;
-      case 'play-practice': if (S.phase === 'preseason' && !S.match) { BB.startMatch(S, 'practice'); save(); go('preview'); } break;
+      case 'play-practice': if (S.phase === 'preseason' && !S.match) { BB.startMatch(S, 'practice'); S.match.started = true; save(); go('match'); } break;
       case 'resume-match': go(S.match && S.match.started ? 'match' : 'preview'); break;
       case 'start-match':
         if (S.match) {

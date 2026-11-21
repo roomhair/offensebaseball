@@ -158,10 +158,9 @@
   BB.startMatch = function (S, kind) {
     var opp, label, round = 0;
     if (kind === 'practice') {
-      var used = {}; used[S.school] = 1;
-      var nm = BB.schoolName(used);
-      opp = BB.genTeam(nm, S.pref, 46);
-      label = '練習試合';
+      // 特訓：部員全員が打順の順に、投手と対戦する（アウトになるまで何打席でも）
+      opp = BB.genTeam('特訓', S.pref, 46);
+      label = '特訓';
     } else {
       var T = S.season[kind];
       var t = BB.currentOpponent(T);
@@ -171,9 +170,14 @@
       label = (kind === 'pref' ? '県予選 ' : '全国大会 ') + BB.roundName(T, T.round);
     }
     var m = BB.createMatch({
-      kind: kind, label: label, round: round, year: S.year, noCold: kind === 'nat' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
+      kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
       us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, str: opp.str }
     });
+    if (kind === 'practice') {
+      m.tokkun = true; m.usHome = false; m.half = 'top';
+      var inLu = {}; m.us.lineup.forEach(function (e) { inLu[e.pid] = 1; });
+      S.players.forEach(function (p) { if (!inLu[p.id]) { m.us.lineup.push({ pid: p.id, pos: p.pos }); m.box[p.id] = BB.emptyStats(); m.box[p.id].seq = []; } });
+    }
     S.match = m;
     return m;
   };
@@ -182,8 +186,8 @@
   BB.finishMatch = function (S) {
     var m = S.match; if (!m || !m.finished) return null;
     var by = BB.byId(S);
-    // 通算成績へ反映
-    m.us.lineup.forEach(function (e) {
+    // 通算成績へ反映（特訓は試合ではないので成績に入れない）
+    if (!m.tokkun) m.us.lineup.forEach(function (e) {
       var p = by[e.pid]; if (!p) return;
       var b = m.box[e.pid];
       var add = {}; for (var k in b) if (typeof b[k] === 'number') add[k] = b[k];

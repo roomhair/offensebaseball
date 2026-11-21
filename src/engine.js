@@ -291,12 +291,12 @@
   };
   BB.currentBatter = function (m) {
     var s = BB.battingSide(m);
-    var e = m[s].lineup[m.order[s] % 9];
+    var e = m[s].lineup[m.order[s] % m[s].lineup.length];
     return BB.playerById(m, s, e.pid);
   };
   BB.nextBatter = function (m, k) {
     var s = BB.battingSide(m);
-    var e = m[s].lineup[(m.order[s] + (k || 1)) % 9];
+    var e = m[s].lineup[(m.order[s] + (k || 1)) % m[s].lineup.length];
     return BB.playerById(m, s, e.pid);
   };
   function defense(m) {
@@ -428,6 +428,17 @@
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
+    if (m.tokkun) {
+      // 特訓：走者は置かない。アウトになるまで同じ打者が打ち続け、アウトで次の打者へ。全員が終わったら終了
+      m.bases = [null, null, null]; m.outs = 0;
+      m.tkPA = (m.tkPA || 0) + 1;
+      if ((res.outsAdd || 0) > 0 || m.tkPA >= 10) { m.order[bs]++; m.tkPA = 0; }
+      ev.outsAfter = ev.outsBefore; ev.basesAfter = [null, null, null];
+      m.log.push({ t: '特訓 ' + batter.name + '：' + res.text, side: bs, runs: 0 });
+      m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: 0, inning: m.inning });
+      if (m.order[bs] >= m[bs].lineup.length) { finish(m); ev.end = true; }
+      return ev;
+    }
     m.order[bs]++;
     m.log.push({ t: (m.inning + '回' + (m.half === 'top' ? '表' : '裏')) + ' ' + batter.name + '：' + res.text + (counted.length ? '（' + counted.length + '点）' : ''), side: bs, runs: counted.length });
     m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: counted.length, inning: m.inning });
@@ -862,7 +873,7 @@
 
   // ---------- 盗塁 ----------
   BB.canSteal = function (m) {
-    if (m.finished) return false;
+    if (m.finished || m.tokkun) return false;
     var b = m.bases;
     return (!!b[0] && !b[1]) || (!!b[1] && !b[2]);
   };
@@ -1061,7 +1072,7 @@
 
   // 代打：いまの打者に代えて控えの選手を打たせる（守備位置はそのまま引き継ぐ）。代えられた選手はこの試合に戻れない
   BB.pinchHit = function (m, pid) {
-    var idx = m.order.us % 9, old = m.us.lineup[idx];
+    var idx = m.order.us % m.us.lineup.length, old = m.us.lineup[idx];
     var p = BB.playerById(m, 'us', pid); if (!p || !old) return false;
     if (m.us.lineup.some(function (e) { return e.pid === pid; }) || (m.us.usedOut || []).indexOf(pid) >= 0) return false;
     m.us.usedOut = (m.us.usedOut || []).concat([old.pid]);

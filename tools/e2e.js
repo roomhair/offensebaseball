@@ -30,9 +30,7 @@ const shotDir = process.argv[2] || '/tmp';
   await click('[data-act="info"]'); await click('[data-act="open-settings"]'); await click('[data-act="set-speed"][data-v="3"]');
   await click('[data-act="modal-back"]'); await click('[data-act="modal-back"]');
   // 練習試合
-  await click('[data-act="play-practice"]');
-  await shot('04b_preview');
-  await click('[data-act="start-match"]');
+  await click('[data-act="play-practice"]'); // 特訓（試合紹介は無く、そのまま打席へ）
   await page.waitForTimeout(500);
   // ページ内で自動打撃：投球到達の瞬間に「打つ」、走者がいれば盗塁、時々バント
   const playLog = await page.evaluate(() => new Promise(res => {

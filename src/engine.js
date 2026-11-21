@@ -1028,7 +1028,9 @@
     // バットが届く範囲：横（外・内）はゾーンの外へボール半個〜1個分ほど、縦は少しだけ当たりやすい。
     // ゾーン外の球は当たっても打ち損じ（凡打・ファウル）になりやすい
     var ox = Math.max(0, Math.abs(pitch.zx) - 1), oy = Math.max(0, Math.abs(pitch.zy) - 1);
-    var locF = clamp(1 - Math.max(0, ox - 0.12) * 0.75 - Math.max(0, oy - 0.05) * 1.0, 0.15, 1);
+    // 外角（打者から遠い側）は届く範囲を少しだけ狭める（外れ始めから効き、落ち方も急）
+    var inSide0 = pitch.inSide || (b.bats === '左' ? 1 : -1), outer = pitch.zx * inSide0 < 0;
+    var locF = clamp(1 - Math.max(0, ox - (outer ? 0.08 : 0.12)) * (outer ? 0.85 : 0.75) - Math.max(0, oy - 0.05) * 1.0, 0.15, 1);
     if (fork && pitch.zy < -1) locF = Math.min(locF, clamp(1 - oy * 0.6, 0.35, 1));
     var pq = defense(m).pitcherQ;
     var typeF = 1;

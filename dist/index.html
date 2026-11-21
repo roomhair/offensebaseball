@@ -697,18 +697,26 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.autoLineup = function (players) {
     var avail = players.filter(function (p) { return p.pos !== '投'; });
     var lineup = [];
-    // 強奪高校野球と同じ：8つの守備位置と選手の組み合わせを、全体でいちばん良くなるように決める
-    //   （守備力と適性を第一に、打てる選手を外に出さないよう打力も少し混ぜる）
-    var order = BB.FIELD_POS;
-    if (avail.length >= order.length) {
-      var cost = order.map(function (pos) { return avail.map(function (p) { return -(BB.posDefScore(p, pos) + BB.batScore(p) * 0.25); }); });
-      var pick = BB.bestAssign(cost), usedIds = {};
-      order.forEach(function (pos, i) { var p = avail[pick[i]]; if (p) { lineup.push({ pid: p.id, pos: pos }); usedIds[p.id] = 1; } });
-      avail = avail.filter(function (p) { return !usedIds[p.id]; });
+    // 打つ9人（守備の8人＋指名打者）と、その守備位置を、チーム全体でいちばん良くなるように決める（ハンガリー法）。
+    //   ・守備位置ごとの価値＝その選手の守備力（適性・守備力・捕球・肩力）× 位置の重み（打球の多い遊・二・三・中、肩の要る捕は重く、一・左・右は軽く）
+    //   ・全員が打つので、どの選手を入れるかには打力（batScore）も同じ重みで効く。指名打者は打力だけ。控えに回る選手は打力ぶんを失う
+    var rows = BB.FIELD_POS.concat(['指']);
+    if (avail.length >= rows.length) {
+      var POS_W = { '捕': 1.0, '一': 0.75, '二': 1.0, '三': 1.0, '遊': 1.25, '左': 0.8, '中': 1.15, '右': 0.8 };
+      var cost = rows.map(function (pos) {
+        return avail.map(function (p) {
+          var def = pos === '指' ? 0 : BB.posDefScore(p, pos) * POS_W[pos];
+          return -(BB.batScore(p) + def);
+        });
+      });
+      var pick = BB.bestAssign(cost);
+      rows.forEach(function (pos, i) { var p = avail[pick[i]]; if (p) lineup.push({ pid: p.id, pos: pos }); });
+    } else {
+      // 人数が足りないとき：守備位置を打力と守備のバランスで順に埋める（ふつうは通らない）
+      var left = avail.slice();
+      BB.FIELD_POS.forEach(function (pos) { if (!left.length) return; var bi = 0, bv = -1e9; left.forEach(function (p, k) { var v = BB.posDefScore(p, pos) + BB.batScore(p) * 0.5; if (v > bv) { bv = v; bi = k; } }); lineup.push({ pid: left[bi].id, pos: pos }); left.splice(bi, 1); });
+      if (left.length) { var dh = left.sort(function (a, b) { return BB.batScore(b) - BB.batScore(a); })[0]; lineup.push({ pid: dh.id, pos: '指' }); }
     }
-    // 指名打者：残りでいちばん打てる選手
-    var dh = null; avail.forEach(function (p) { if (!dh || BB.batScore(p) > BB.batScore(dh)) dh = p; });
-    if (dh) lineup.push({ pid: dh.id, pos: '指' });
     return BB.autoOrder(lineup, players);
   };
   BB.autoOrder = function (lineup, players) {

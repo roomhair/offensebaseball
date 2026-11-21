@@ -393,7 +393,7 @@
         BB.STAT_KEYS.map(function (k) { return '<td class="ngs">' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
     }).join('');
     var done = (S.season.tokkunLog || []).map(function (l, i) { return '<div class="tk-row"><span class="tk-n">' + (i + 1) + '</span><span class="tk-nm">' + esc(l.name) + '</span><span class="tk-rs">' + (tkChips(l.seq) || '<span class="muted">―</span>') + '</span></div>'; }).join('');
-    return '<div class="big">特訓　残り ' + left + '回</div><div class="muted" style="font-size:13px">野手の中から1人を選んで、アウトになるまで何打席でも打ち続けます（春に' + BB.TOKKUN_COUNT + '回、同じ選手を何度選んでもかまいません）。打撃の結果に応じて、その選手が成長します。</div>' +
+    return '<div class="big">特訓　残り ' + left + '回</div><div class="muted" style="font-size:13px">野手の中から1人を選んで、アウトになるまで何打席でも打ち続けます（春に' + BB.TOKKUN_COUNT + '回、同じ選手を何度選んでもかまいません）。打撃の結果に応じて、その選手が成長します（凡退でもバットに当たればミート、飛距離に応じてパワーが上がります。三振は上がりません）。</div>' +
       '<div class="tk-pick"><table class="t ngt"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:28%"><col style="width:6%">' + BB.STAT_KEYS.map(function () { return '<col style="width:8.8%">'; }).join('') + '</colgroup>' +
       '<tr><th>年</th><th>位</th><th class="l">選手</th><th>弾</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + ab[k] + '</th>'; }).join('') + '</tr>' + rows + '</table></div>' +
       '<button class="btn primary" data-act="play-practice"' + (UI.tkSel ? '' : ' disabled') + ' id="tk-start">' + (UI.tkSel ? esc((BB.byId(S)[UI.tkSel] || {}).name) + 'で特訓を始める' : '選手を選んでください') + '</button>' +

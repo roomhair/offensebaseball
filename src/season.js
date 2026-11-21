@@ -308,6 +308,8 @@
     p.growthLog.push({ y: year, label: label, ht: p.ht, wt: p.wt, dh: dh, dw: dw, s: o });
     if (p.growthLog.length > 80) p.growthLog.splice(0, p.growthLog.length - 80);
   };
+  // 特訓の凡退の飛距離（単位はゲーム内の距離）からパワーの成長ポイント：内野ゴロ・ポップは0、外野フライは2、フェンス際は3
+  BB.tokkunPowerPts = function (d) { return d < 150 ? 0 : Math.min(3, Math.floor((d - 150) / 65) + 1); };
   BB.applyGrowth = function (S, m, official) {
     var by = BB.byId(S), res = [];
     m.us.lineup.forEach(function (e) {
@@ -317,7 +319,15 @@
       var counts = { '1B': b.H - b.D - b.T - b.HR, '2B': b.D, '3B': b.T, HR: b.HR, BB: b.BB + b.HBP, SB: b.SB, SH: b.SH, SF: b.SF, GP: db.GP, PO4: Math.floor(db.PO / 4), CSK: db.CSK };
       var before = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { before[k] = p[k]; });
       var reasons = [];
-      BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES).forEach(function (rule) {
+      var rules = BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES);
+      if (m.tokkun) {
+        // 特訓：三振以外の凡退でも、バットに当たっていればミートが、飛距離に応じてパワーが上がる
+        var outs = (m.tkOut || []).filter(function (o) { return o.pid === e.pid; });
+        var pw = 0; outs.forEach(function (o) { pw += BB.tokkunPowerPts(o.d); });
+        counts.OUT_C = outs.length; counts.OUT_P = pw;
+        rules = rules.concat([{ key: 'OUT_C', label: '凡退（バットに当たった）', gain: { meet: 1 } }, { key: 'OUT_P', label: '凡退の飛距離', gain: { power: 1 } }]);
+      }
+      rules.forEach(function (rule) {
         var n = counts[rule.key] || 0; if (!n) return;
         var parts = [];
         for (var k in rule.gain) {

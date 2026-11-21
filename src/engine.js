@@ -434,6 +434,11 @@
       m.bases = [null, null, null]; m.outs = 0;
       if ((res.outsAdd || 0) > 0) m.order[bs]++; // 打席数の上限はなし（アウトになるまで打ち続ける）
       ev.outsAfter = ev.outsBefore; ev.basesAfter = [null, null, null];
+      // 特訓：三振以外の凡退（バットに当たった）は、飛距離を残す（ミート・パワーの成長に使う）
+      if (res.outsAdd > 0 && res.kind !== 'k') {
+        var bt = res.ball && res.ball.to, bd = bt ? (Array.isArray(bt) ? Math.hypot(bt[0], bt[1]) : Math.hypot(bt.x || 0, bt.y || 0)) : 0;
+        (m.tkOut = m.tkOut || []).push({ pid: batter.id, d: Math.round(bd) });
+      }
       // 特訓の結果欄：出塁・安打だけを選手ごとに書いていく（凡退は書かない）
       if (!(res.outsAdd > 0)) {
         m.tkLog = m.tkLog || {}; (m.tkLog[batter.id] = m.tkLog[batter.id] || []).push(res.hitType === 'HR' ? '本塁打' : res.hitType === '3B' ? '三塁打' : res.hitType === '2B' ? '二塁打' : res.hitType ? '単打' : res.kind === 'walk' ? (res.short === '死球' ? '死球' : '四球') : '失策で出塁');

@@ -57,7 +57,7 @@
 
   // ---------- 対戦校の生成 ----------
   // 対戦校の野手の能力のずらし（こちらの初期能力・成長を抑えた分の釣り合い。投手＝球速は変えない）
-  BB.OPP_FIELDER_SHIFT = -3;
+  BB.OPP_FIELDER_SHIFT = 0;
   BB.genTeam = function (name, pref, str) {
     var used = {};
     // 対戦校：投手1人（打順の外）＋野手9人（守備8人と指名打者）

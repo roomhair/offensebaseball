@@ -454,6 +454,7 @@
   function inPlay(m, b, weak, perfect, pull, boost) {
     boost = boost || 0;
     var d = defense(m), pq = d.pitcherQ;
+    var K = BB.battingSide(m) === 'us' ? BB.BAL : BB.BAL_OPP; // 打球の式：こちらの打者は調整後、相手校は以前のまま
     var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1];
     var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
     if (weak) { gb += 0.12; ln -= 0.05; }
@@ -467,7 +468,7 @@
 
     // 本塁打
     if (kind === 'fly') {
-      var pHR = clamp(BB.BAL.hrBase + (b.power - 50) * BB.BAL.hrPow + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015, BB.BAL.hrMin, 0.55);
+      var pHR = clamp(K.hrBase + (b.power - 50) * K.hrPow + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015 * K.pqF, K.hrMin, 0.55);
       if (weak) pHR *= 0.3;
       if (perfect) pHR = Math.min(0.7, pHR * 1.3);
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
@@ -484,11 +485,11 @@
     }
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
-      pHit = BB.BAL.gBase + (b.meet - 50) * BB.BAL.gMeet + (b.speed - 50) * BB.BAL.gSpeed - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
+      pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50) * 0.0025 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
     } else if (kind === 'line') {
-      pHit = BB.BAL.lBase + (b.meet - 50) * BB.BAL.lMeet + (b.power - 50) * BB.BAL.lPow - (f.field - 50) * 0.002 - (pq - 50) * 0.001;
+      pHit = K.lBase + (b.meet - 50) * K.lMeet + (b.power - 50) * K.lPow - (f.field - 50) * 0.002 - (pq - 50) * 0.001 * K.pqF;
     } else if (kind === 'fly') {
-      pHit = BB.BAL.fBase + (b.power - 50) * BB.BAL.fPow - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001; // 外野の前に落ちるヒットを含む
+      pHit = K.fBase + (b.power - 50) * K.fPow - (f.field - 50) * 0.002 - (f.speed - 50) * 0.001; // 外野の前に落ちるヒットを含む
     } else pHit = 0.01;
     pHit += 0.05 * boost; // コース・得意な方向と合った打球はヒットになりやすい
     if (weak) pHit *= 0.6;
@@ -514,7 +515,7 @@
     // 打球の飛距離（画面上）：引っ張りは遠くへ、流しは手前に
     if (res.ball && (kind === 'fly' || kind === 'line')) {
       // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2割遠く、20で約1割手前）。引っ張りは遠く、流しは手前
-      var fk = (1 + (b.power - 50) * BB.BAL.distPow) * (pull ? 1 + (pull > 0 ? 0.06 : 0.04) * pull : 1) * (1 + 0.06 * boost);
+      var fk = (1 + (b.power - 50) * K.distPow) * (pull ? 1 + (pull > 0 ? 0.06 : 0.04) * pull : 1) * (1 + 0.06 * boost);
       var nt = [res.ball.to[0] * fk, res.ball.to[1] * fk], nd = Math.hypot(nt[0], nt[1]);
       if (nd > 360) { nt = [nt[0] * 360 / nd, nt[1] * 360 / nd]; } // フェンス手前まで
       res.ball.to = nt;
@@ -547,7 +548,7 @@
     var hitType = '1B';
     if (kind === 'line' || kind === 'fly') {
       var pTriple = 0.025;
-      var pDouble = clamp(0.20 + (b.power - 50) * BB.BAL.dblPow + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002 + 0.12 * pull, 0.04, 0.55); // 引っ張りは長打になりやすい
+      var pDouble = clamp(0.20 + (b.power - 50) * (BB.battingSide(m) === 'us' ? BB.BAL : BB.BAL_OPP).dblPow + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002 + 0.12 * pull, 0.04, 0.55); // 引っ張りは長打になりやすい
       if (kind === 'fly') { pDouble += 0.02; pTriple += 0.01; }
       // 長打（二塁打）のうち、足が速いほど三塁まで行ける（走力30で約0、50で約1割、80で約25%、100で約35%）
       if (rnd() < pTriple + pDouble) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002, 0.01, 0.4) ? '3B' : '2B';
@@ -967,14 +968,17 @@
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 45, winMeet: 0.46,        // 芯の幅(ms)＝winBase＋ミート×winMeet（以前 25＋ミート×0.76）
+    winBase: 52, winMeet: 0.46,        // 芯の幅(ms)＝winBase＋ミート×winMeet（以前 25＋ミート×0.76）
     contactMeet: 0.0015,              // 当たる確率へのミートの効き（以前 0.003）
-    hrBase: 0.046, hrPow: 0.0045, hrMin: 0.015, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
-    gBase: 0.27, gMeet: 0.0007, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
-    lBase: 0.73, lMeet: 0.002, lPow: 0.0007,       // ライナーのヒット（以前 0.003・0.001）
-    fBase: 0.35, fPow: 0.0013,                     // フライのヒット（以前 0.002）
+    hrBase: 0.055, hrPow: 0.004, hrMin: 0.022, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
+    gBase: 0.285, gMeet: 0.0005, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
+    lBase: 0.74, lMeet: 0.0015, lPow: 0.0007,       // ライナーのヒット（以前 0.003・0.001）
+    fBase: 0.38, fPow: 0.001,                     // フライのヒット（以前 0.002）
+    pqF: 0.6,                         // 投手の質の効き（強い投手でも低い打者が打てるように。以前 1）
     dblPow: 0.003, distPow: 0.003     // 二塁打・飛距離へのパワーの効き（以前 0.004・0.004）
   };
+  // 相手校の打球は以前の式のまま（相手の強さを変えないため）
+  BB.BAL_OPP = { hrBase: 0.035, hrPow: 0.0058, hrMin: 0.003, gBase: 0.25, gMeet: 0.001, gSpeed: 0.003, lBase: 0.71, lMeet: 0.003, lPow: 0.001, fBase: 0.33, fPow: 0.002, dblPow: 0.004, distPow: 0.004, pqF: 1 };
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * 2.5 }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
@@ -1001,7 +1005,7 @@
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
-    var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002, 0.04, 0.99);
+    var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);

@@ -32,7 +32,7 @@ for (let r = 0; r < RUNS; r++) {
       const band = {}; m.us.lineup.forEach((e) => { const p = BB.playerById(m, 'us', e.pid); const v = (p.meet + p.power) / 2; band[e.pid] = v < 55 ? 'low' : v >= 70 ? 'high' : 'mid'; });
       humanPlay(m);
       for (const k in m.box) { BB.addStats(res.agg, m.box[k]); if (band[k] === 'low') BB.addStats(res.lowAgg, m.box[k]); if (band[k] === 'high') BB.addStats(res.highAgg, m.box[k]); }
-      res.R += m.R.us; res.RA += m.R.them; res.G++;
+      res.R += m.R.us; res.RA += m.R.them; res.G++; res[kind+'R'] = (res[kind+'R']||0) + m.R.us; res[kind+'RA'] = (res[kind+'RA']||0) + m.R.them;
       if (kind === 'pref') { res.prefG++; if (m.winner === 'us') res.prefW++; } else { res.natG++; if (m.winner === 'us') res.natW++; }
       BB.finishMatch(S); if (++g > 20) throw 'loop';
     }
@@ -52,3 +52,4 @@ console.log(`得点/試合 ${(res.R / res.G).toFixed(2)} 失点/試合 ${(res.RA
 console.log(`能力低い打者(ミパ<55) 打率${BB.fmt3(lo.avg)} OPS${BB.fmt3(lo.ops)} PA${res.lowAgg.PA} | 高い打者(>=70) 打率${BB.fmt3(hi.avg)} OPS${BB.fmt3(hi.ops)} PA${res.highAgg.PA}`);
 console.log('部員の能力平均（年度の初め）: ' + Object.keys(byYear).map((y) => (+y + 1) + '年目 ' + avg(byYear[y]).toFixed(1)).join(' / '));
 console.log(`引退時の3年生の能力平均: 10%点${seniorsAt[Math.floor(seniorsAt.length * 0.1)].toFixed(1)} 中央${seniorsAt[Math.floor(seniorsAt.length / 2)].toFixed(1)} 90%点${seniorsAt[Math.floor(seniorsAt.length * 0.9)].toFixed(1)} | ドラフト${(res.drafted / res.seasons).toFixed(2)}人/年`);
+console.log(`県予選 得点${(res.prefR/res.prefG).toFixed(2)} 失点${(res.prefRA/res.prefG).toFixed(2)} | 全国 得点${(res.natR/Math.max(1,res.natG)).toFixed(2)} 失点${(res.natRA/Math.max(1,res.natG)).toFixed(2)} 試合${res.natG}`);

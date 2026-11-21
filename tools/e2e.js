@@ -15,7 +15,7 @@ const shotDir = process.argv[2] || '/tmp';
   await shot('01_title');
   await click('[data-act="new"]');
   await page.fill('#ng-school', '桜ヶ丘高校');
-  await click('[data-act="start-new"]');
+  await click('[data-act="start-new"]'); await click('[data-act="start-yes"]'); // 確認ダイアログではい
   await shot('02_home');
   // 選手詳細
   await click('.pn');

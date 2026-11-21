@@ -439,6 +439,11 @@
         var bt = res.ball && res.ball.to, bd = bt ? (Array.isArray(bt) ? Math.hypot(bt[0], bt[1]) : Math.hypot(bt.x || 0, bt.y || 0)) : 0;
         (m.tkOut = m.tkOut || []).push({ pid: batter.id, d: Math.round(bd) });
       }
+      // サイクルヒット：単打・二塁打・三塁打・本塁打を1回の特訓で全部打つ
+      if (res.hitType) {
+        m.tkHit = m.tkHit || {}; m.tkHit[res.hitType] = 1;
+        if (!m.tkCycle && m.tkHit['1B'] && m.tkHit['2B'] && m.tkHit['3B'] && m.tkHit.HR) { m.tkCycle = batter.id; ev.cycle = true; }
+      }
       // 特訓の結果欄：出塁・安打だけを選手ごとに書いていく（凡退は書かない）
       if (!(res.outsAdd > 0)) {
         m.tkLog = m.tkLog || {}; (m.tkLog[batter.id] = m.tkLog[batter.id] || []).push(res.hitType === 'HR' ? '本塁打' : res.hitType === '3B' ? '三塁打' : res.hitType === '2B' ? '二塁打' : res.hitType ? '単打' : res.kind === 'walk' ? (res.short === '死球' ? '死球' : '四球') : '失策で出塁');

@@ -807,6 +807,7 @@
         updateMatchUI();
         // 打球の説明文（帯）は出さない。結果は画面の文字（ヒット・アウトなど）と記録で分かる
         var wait = BB.swait((ev.hr ? 700 : 350) * mul);
+        if (ev.cycle) return wait.then(function () { BB.Audio.se('hr'); return banner('サイクルヒット達成！', 'hr', 2300 * mul); });
         if (ev.runs && ev.score && S.match && !S.match.tokkun) return wait.then(function () { return scorePop(ev.score, mul); });
         return wait;
       });

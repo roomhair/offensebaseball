@@ -412,6 +412,11 @@
       if (need >= 1 && counted.length > need) counted = counted.slice(0, need);
     }
     scoreRuns(m, bs, counted);
+    // 三振以外の凡退（バットに当たった）は、飛距離を残す（ミート・パワーの成長に使う。犠打・犠飛は別の成長があるので除く）
+    if (bs === 'us' && res.outsAdd > 0 && res.kind !== 'k' && res.kind !== 'bunt' && !(res.stat && (res.stat.SH || res.stat.SF))) {
+      var bt = res.ball && res.ball.to, bd = bt ? (Array.isArray(bt) ? Math.hypot(bt[0], bt[1]) : Math.hypot(bt.x || 0, bt.y || 0)) : 0;
+      (m.tkOut = m.tkOut || []).push({ pid: batter.id, d: Math.round(bd) });
+    }
     if (res.hitType) m.H[bs]++;
     if (res.error) m.E[BB.fieldingSide(m)]++;
     // 打者成績
@@ -447,11 +452,6 @@
       m.bases = [null, null, null]; m.outs = 0;
       if ((res.outsAdd || 0) > 0) m.order[bs]++; // 打席数の上限はなし（アウトになるまで打ち続ける）
       ev.outsAfter = ev.outsBefore; ev.basesAfter = [null, null, null];
-      // 特訓：三振以外の凡退（バットに当たった）は、飛距離を残す（ミート・パワーの成長に使う）
-      if (res.outsAdd > 0 && res.kind !== 'k') {
-        var bt = res.ball && res.ball.to, bd = bt ? (Array.isArray(bt) ? Math.hypot(bt[0], bt[1]) : Math.hypot(bt.x || 0, bt.y || 0)) : 0;
-        (m.tkOut = m.tkOut || []).push({ pid: batter.id, d: Math.round(bd) });
-      }
       // サイクルヒット：単打・二塁打・三塁打・本塁打を1回の特訓で全部打つ
       if (res.hitType) {
         m.tkHit = m.tkHit || {}; m.tkHit[res.hitType] = 1;
@@ -617,12 +617,13 @@
       // 単打
       if (bs[2]) scored.push(bs[2]);
       if (bs[1]) {
-        var p2 = isOF ? clamp(0.45 + (bs[1].speed - 50) * 0.014 - (ofArm - 50) * 0.007 + two + (m.hitRun ? 0.2 : 0), 0.04, 0.97) : 0.05; // 二塁走者が単打で生還（走力しだい）
-        if (chance(p2)) {
-          // 本塁突入：まれに本塁憤死
-          if (isOF && chance(clamp(0.07 + (ofArm - bs[1].speed) * 0.002, 0.01, 0.2))) { outRunners.push(bs[1]); }
-          else scored.push(bs[1]);
-        } else nb[2] = bs[1];
+        var p2 = isOF ? clamp(0.45 + (bs[1].speed - 50) * 0.014 - (ofArm - 50) * 0.007 + two + (m.hitRun ? 0.2 : 0), 0.04, 0.97) : 0.05; // 二塁走者が単打で本塁へ突入する確率（走力しだい）
+        // 本塁タッチアウトは従来の半分にし、減った分は三塁ストップと本塁生還に半々で回す
+        var qOut = isOF ? clamp(0.07 + (ofArm - bs[1].speed) * 0.002, 0.01, 0.2) : 0;
+        var pOut2 = p2 * qOut * 0.5, pScore2 = p2 * (1 - qOut) + p2 * qOut * 0.25, rr = rnd();
+        if (rr < pOut2) outRunners.push(bs[1]);
+        else if (rr < pOut2 + pScore2) scored.push(bs[1]);
+        else nb[2] = bs[1];
       }
       if (bs[0]) {
         var p3 = isOF && !nb[2] ? clamp(0.26 + (bs[0].speed - 50) * 0.011 - (ofArm - 50) * 0.005 + (pos === '右' ? 0.12 : 0) + (m.hitRun ? 0.35 : 0), 0.02, 0.92) : 0;

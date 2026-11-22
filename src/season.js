@@ -350,13 +350,21 @@
         });
         add('凡退（バットに当たった）', outs.length, u1); add('凡退の飛距離', outs.length, u2);
       } else {
-        BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES).forEach(function (rule) {
+        // 公式戦：ヒット・本塁打などの成長は少し小さく（OFFICIAL_HIT_SCALE）、三振以外の凡退（バットに当たった）でもミート・飛距離でパワーが少し伸びる（OFFICIAL_OUT_SCALE）。
+        //   凡退の成長は、ヒット・本塁打の成長より必ず小さい
+        var outsO = (m.tkOut || []).filter(function (o) { return o.pid === e.pid; });
+        var pwO = 0; outsO.forEach(function (o) { pwO += BB.tokkunPowerPts(o.d); });
+        counts.OUT_C = outsO.length; counts.OUT_P = pwO;
+        var offRules = BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES, [{ key: 'OUT_C', label: '凡退（バットに当たった）', gain: { meet: 1 } }, { key: 'OUT_P', label: '凡退の飛距離', gain: { power: 1 } }]);
+        offRules.forEach(function (rule) {
           var n = counts[rule.key] || 0; if (!n) return;
           var parts = [];
+          var isOut = rule.key === 'OUT_C' || rule.key === 'OUT_P', isHit = !isOut && BB.GROWTH_RULES.indexOf(rule) >= 0;
+          var prO = BB.OFFICIAL_GROWTH * (isOut ? BB.OFFICIAL_OUT_SCALE : (isHit ? BB.OFFICIAL_HIT_SCALE : 1));
           for (var k in rule.gain) {
             var g = rule.gain[k] * n; if (!g) continue;
-            // 成長ポイントは1つずつ確率で身につく（公式戦 OFFICIAL_GROWTH）
-            if (BB.OFFICIAL_GROWTH < 1) { var gg = 0; for (var i = 0; i < g; i++) if (chance(BB.OFFICIAL_GROWTH)) gg++; g = gg; if (!g) continue; }
+            // 成長ポイントは1つずつ確率で身につく
+            if (prO < 1) { var gg = 0; for (var i = 0; i < g; i++) if (chance(prO)) gg++; g = gg; if (!g) continue; }
             if (k === 'traj' && !chance(0.5)) continue; // 公式戦の弾道は判定
             // 伸びやすさ（体格と個体差）を掛けて、その能力の上限まで
             var up = BB.grow(p, k, g);

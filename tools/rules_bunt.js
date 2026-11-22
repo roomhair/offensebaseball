@@ -1,6 +1,6 @@
 // バントの確認：走力に応じた一塁セーフの確率、セーフの打球（三塁線ぎりぎり）、アウトの打球（投手前・一塁線）、走者の進塁、記録
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
-for (const f of ['data', 'engine', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
+for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB; let ok = true;
 const as = (c, msg) => { console.log(c ? 'ok  ' : 'NG  ', msg); if (!c) ok = false; };
 const S = BB.newGame('A', '神奈川');

@@ -218,7 +218,8 @@
   }
   // 打ったファウルの行き先：早すぎ（引っ張り）は引っ張り側、遅すぎ（流し）は流し側のファウルゾーンへ切れていく。
   //   タイミングが合っていて当たりそこね（ボールの上下をこする）は後ろへのファウル（バックネット方向）
-  function battedFoul(b, pull) {
+  function battedFoul(b, pull, rc, m) {
+    if (BB.foulBall && rc && rc.pit) return BB.foulBall({ b: b, pull: pull, tn: rc.tn, pit: rc.pit, side: b.bats === '両' ? (m && BB.battingSide(m) === 'us' ? '左' : '右') : b.bats });
     var pullSide = b.bats === '左' ? 1 : -1; // 右打者の引っ張り＝三塁側
     if (pull == null) pull = (rnd() * 2 - 1);
     if (Math.abs(pull) < 0.25 && chance(0.6)) return { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true }; // 真上〜後ろ（バックネット）へ
@@ -443,7 +444,7 @@
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, bb: res.bb || null
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
@@ -479,22 +480,31 @@
   var DIR = { '左': 'レフト', '中': 'センター', '右': 'ライト', '三': 'サード', '遊': 'ショート', '二': 'セカンド', '一': 'ファースト', '投': 'ピッチャー', '捕': 'キャッチャー' };
   var DIR1 = { '左': '左', '中': '中', '右': '右', '三': '三', '遊': '遊', '二': '二', '一': '一', '投': '投', '捕': '捕' };
 
-  function inPlay(m, b, weak, perfect, pull, boost) {
+  function inPlay(m, b, weak, perfect, pull, boost, rc) {
     boost = boost || 0;
     var d = defense(m), pq = d.pitcherQ;
     var K = BB.battingSide(m) === 'us' ? BB.BAL : BB.BAL_OPP; // 打球の式：こちらの打者は調整後、相手校は以前のまま
+    var side = b.bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : b.bats;
+    var tn = rc && rc.tn != null ? rc.tn : -(pull || 0), pit = rc && rc.pit || null;
+    // 打球の種類：弾道・ミートで決めた割合（従来どおり）を、投球の高さ（高め＝フライ・ライナー、低め＝ゴロ）と、
+    //   タイミング（遅い＝ゴロ・詰まり、早い＝フライ寄り）で連続的に傾ける。傾きは平均では打ち消し合い、全体の割合は変えない
+    var zyc = pit && pit.zy != null ? clamp(pit.zy, -1.4, 1.4) : 0;
     var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1];
     var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
     if (weak) { gb += 0.12; ln -= 0.05; }
-    var r = rnd(), kind;
-    if (r < gb) kind = 'ground';
-    else if (r < gb + ln) kind = 'line';
-    else kind = chance(weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) ? 'pop' : 'fly';
-    var pos = pickFielder(kind, b.bats, pull || 0);
+    var wg = gb * Math.exp(-0.30 * zyc) * (1 + 0.18 * Math.max(0, tn)), wl = ln * Math.exp(0.08 * zyc), wf = Math.max(0.05, 1 - gb - ln) * Math.exp(0.30 * zyc) * (1 + 0.12 * Math.max(0, -tn));
+    var r = rnd() * (wg + wl + wf), kind;
+    if (r < wg) kind = 'ground';
+    else if (r < wg + wl) kind = 'line';
+    else kind = chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * (1 + 0.2 * zyc)) ? 'pop' : 'fly';
+    var bb = BB.makeBall({ kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side });
+    kind = bb.kind;
+    var geo = BB.ballGeo(bb, d), pos = geo.pos;
+    if (BB._calib) BB._calib(kind, geo, bb);
     var f = d.byPos[pos] || { arm: 40, field: 40, catch: 40, name: '' };
     var bases = m.bases, outs = m.outs;
 
-    // 本塁打
+    // 本塁打：従来の確率に、打球が深いほど出やすい補正（平均では1）を掛ける
     if (kind === 'fly') {
       var pHR = clamp(K.hrBase + (b.power - 50) * K.hrPow + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015 * K.pqF, K.hrMin, 0.55);
       if (weak) pHR *= 0.3;
@@ -502,14 +512,19 @@
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
       if (pull) pHR *= pull > 0 ? 1 + 0.45 * pull : 1 + 0.3 * pull; // 差はあるが大きすぎない
       pHR *= Math.max(0.3, 1 + 0.6 * boost);
-      if (chance(pHR)) return homeRun(m, b, pos);
+      pHR *= clamp(0.55 + 0.45 * bb.D / BB.FLY_DMEAN, 0.4, 1.7);
+      if (chance(pHR)) {
+        var hb = BB.makeBall({ kind: 'fly', b: b, weak: false, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, hr: true });
+        var hpos = hb.dir < -13 ? '左' : (hb.dir > 13 ? '右' : '中');
+        var hrr = homeRun(m, b, hpos); BB.shapeBall(hrr, hb, hpos, false, d); return hrr;
+      }
     }
     // エラー判定（アウトになりうる打球）
     var pHit;
     // 内野安打：ボテボテ（打ち損じ）のショートゴロ・サードゴロで、足が速いときだけ
     if (kind === 'ground' && weak && (pos === '遊' || pos === '三')) {
       var pInf = clamp(0.10 + (b.speed - 50) * 0.009 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.002, 0.01, 0.55); // 走力が高いほど内野安打になりやすい
-      if (chance(pInf)) { var ih = baseHit(m, b, kind, pos, f); ih.infield = true; return ih; }
+      if (chance(pInf)) { var ih = baseHit(m, b, kind, pos, f, false, pull, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }
     }
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
@@ -522,9 +537,11 @@
     pHit += 0.05 * boost; // コース・得意な方向と合った打球はヒットになりやすい
     if (weak) pHit *= 0.6;
     if (perfect) pHit += 0.05;
-    pHit = clamp(pHit, 0.005, 0.85);
+    // 守備との位置関係：野手の正面・届く範囲ならアウトに、野手のいない所（間・頭上・手前）ならヒットになりやすい（平均は従来どおり）
+    if (kind !== 'pop') pHit *= 0.12 + 0.88 * geo.g / BB.GMEAN[kind]; // 野手の正面・届く範囲（g≈0）ならほぼアウト、間や頭上（g≈1）ならヒットになりやすい。gの平均では1倍
+    pHit = clamp(pHit, 0.005, 0.88);
 
-    if (chance(pHit)) { var hres = baseHit(m, b, kind, pos, f, true, pull); distScale(hres, b, kind, pull, boost, K); return hres; }
+    if (chance(pHit)) { var hres = baseHit(m, b, kind, pos, f, true, pull, bb); BB.shapeBall(hres, bb, hres.fielder || pos, false, d); hres.text = BB.describeText(hres.text, bb, true); return hres; }
 
     // アウト性の打球 → エラーの可能性（捕球・守備力・肩力）
     var pErr = 0.022 + (50 - f.catch) * 0.0011 + (50 - f.field) * 0.0012;
@@ -534,8 +551,9 @@
     var usField = BB.fieldingSide(m) === 'us' && f.id;
     if (chance(pErr)) {
       // インフィールドフライ：無死・一死で走者一・二塁か満塁のとき、内野フライは落球しても打者はアウト
-      if (kind === 'pop' && outs < 2 && bases[0] && bases[1]) return popOut(m, b, pos);
-      if (usField) dboxOf(m, f.id).E++; return reachOnError(m, b, kind, pos, f);
+      if (kind === 'pop' && outs < 2 && bases[0] && bases[1]) { var ifr = popOut(m, b, pos); BB.shapeBall(ifr, bb, pos, true, d); return ifr; }
+      if (usField) dboxOf(m, f.id).E++;
+      var er = reachOnError(m, b, kind, pos, f); BB.shapeBall(er, bb, pos, true, d); return er;
     }
     var good = false;
     if (usField) { var db = dboxOf(m, f.id); db.PO++; if (pHit >= 0.3 && chance(0.6)) { db.GP++; good = true; } }
@@ -543,9 +561,9 @@
     if (kind === 'ground') res = groundOut(m, b, pos, f, weak);
     else if (kind === 'line') res = lineOut(m, b, pos, f);
     else if (kind === 'pop') res = popOut(m, b, pos);
-    else res = flyOut(m, b, pos, f);
-    // 打球の飛距離（画面上）：引っ張りは遠くへ、流しは手前に
-    distScale(res, b, kind, pull, boost, K);
+    else res = flyOut(m, b, pos, f, bb);
+    BB.shapeBall(res, bb, pos, true, d);
+    res.text = BB.describeText(res.text, bb, true);
     if (good) { res.text = DIR[pos] + 'の好守備! ' + res.text; res.goodPlay = true; }
     return res;
   }
@@ -573,22 +591,27 @@
     };
   }
 
-  function baseHit(m, b, kind, pos, f, through, pull) {
+  function baseHit(m, b, kind, pos, f, through, pull, bb) {
     pull = pull || 0;
     var outs = m.outs, bs = m.bases;
     var isOF = '左中右'.indexOf(pos) >= 0;
     // ライナー・フライのヒットは内野の頭を越えて外野へ（内野安打にはしない）
-    if (!isOF && kind !== 'ground') { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中', '捕': '中' }[pos] || '中'; isOF = true; }
+    var dirPos = bb ? (bb.dir < -14 ? '左' : (bb.dir > 14 ? '右' : '中')) : null; // 打球の方向から、どの外野に落ちるか
+    if (!isOF && kind !== 'ground' && dirPos) { pos = dirPos; isOF = true; }
+    else if (!isOF && kind !== 'ground') { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中', '捕': '中' }[pos] || '中'; isOF = true; }
     var hitType = '1B';
     if (kind === 'line' || kind === 'fly') {
       var pTriple = 0.025;
       var pDouble = clamp(0.20 + (b.power - 50) * (BB.battingSide(m) === 'us' ? BB.BAL : BB.BAL_OPP).dblPow + (b.speed - 50) * 0.002 - (f.field - 50) * 0.002 + 0.12 * pull, 0.04, 0.55); // 引っ張りは長打になりやすい
       if (kind === 'fly') { pDouble += 0.02; pTriple += 0.01; }
       // 長打（二塁打）のうち、足が速いほど三塁まで行ける（走力30で約0、50で約1割、80で約25%、100で約35%）
-      if (rnd() < pTriple + pDouble) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002, 0.01, 0.4) ? '3B' : '2B';
+      // 打球が深いほど長打になりやすい（平均では1）。浅い打球は単打、フェンス際の深い打球は長打
+      var dF = bb ? clamp(0.65 + 0.65 * (bb.D - 170) / 160, 0.3, 1.5) : 1, xr = rnd();
+      var isX = bb && bb.D < 172 ? false : (bb && bb.D >= 300 ? true : xr < (pTriple + pDouble) * dF * 0.88);
+      if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && bb.D >= 300 ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
       if ((pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
-      else if (through) { pos = { '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos; isOF = true; } // 内野を抜けて外野へ
+      else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
     var ofArm = isOF ? f.arm : 50;
     var shallowLine = chance(0.6); // ライナーの単打も多くは外野手の前に落ちる
@@ -737,10 +760,10 @@
     return { text: label, short: DIR1[pos] + '飛', kind: 'pop', fielder: pos, ball: ball, newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0 };
   }
 
-  function flyOut(m, b, pos, f) {
+  function flyOut(m, b, pos, f, bb) {
     var bs = m.bases, nb = bs.slice(), scored = [], outs = m.outs;
     var deep = clamp(0.35 + (b.power - 50) * 0.006, 0.1, 0.8);
-    var isDeep = chance(deep);
+    var isDeep = bb ? bb.D >= (BB.SPOT[pos] ? BB.SPOT[pos][1] : 230) + 8 : chance(deep); // 打球が野手の定位置より深いか
     var ball = { to: jitter(SPOT[pos], 40), arc: 1, kind: 'fly' };
     if (isDeep) ball.to = [ball.to[0] * 1.15, ball.to[1] * 1.15];
     var res = { text: DIR[pos] + 'フライ', short: DIR1[pos] + '飛', kind: 'fly', fielder: pos, ball: ball, newBases: nb, scored: scored, outsAdd: 1, batterTo: 0, stat: {} };
@@ -804,10 +827,10 @@
       }
       // 2ストライク未満のファウルはストライク。2ストライク後はカウントそのまま
       if (m.strikes < 2) m.strikes++;
-      return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: battedFoul(b, r.pull) };
+      return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: battedFoul(b, r.pull, r, m) };
     }
     // インプレー
-    return applyPA(m, inPlay(m, b, r.weak, r.perfect, r.pull, r.boost));
+    return applyPA(m, inPlay(m, b, r.weak, r.perfect, r.pull, r.boost, r));
   }
 
   function walk(m, b, hbp) {
@@ -1052,7 +1075,8 @@
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
-    if (chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull };
+    var pitInfo = { zx: pitch.zx, zy: pitch.zy, type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
+    if (chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo };
     var pl = Math.abs(err) <= 12 ? 0 : pull;
     // コースと打球方向の相性：内角は引っ張ると、外角は流すとよく飛ぶ。真ん中はどの方向でもよく飛ぶ
     var inSide = pitch.inSide || (b.bats === '左' ? 1 : -1), u = clamp(pitch.zx * inSide, -1.5, 1.5); // u>0：内角
@@ -1060,7 +1084,7 @@
     // 選手の得意な方向（spray>0：引っ張りが得意、<0：流しが得意）と打球方向が合えば、ヒットになりやすく飛ぶ
     var boost = clamp(0.5 * fit + 0.45 * pl * (b.spray || 0), -1, 1);
     var weakX = boost < -0.2 && chance(0.25);
-    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost };
+    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost, tn: tnv, pit: pitInfo };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
   // ゾーン外で振らずに当たれば死球
@@ -1073,6 +1097,7 @@
   // 打球の強さ（画面上の打球の速さに使う）：芯で捉えると強く、打ち損じは弱い。パワーでも少し変わる。ヒットは強め
   function tagQ(ev, r, b) {
     if (!ev || !ev.ball || r.r !== 'inplay') return;
+    if (ev.ball.bbq != null) return; // 新しい打球は、打球速度から決めた強さを使う
     var q = r.perfect ? 0.95 : (r.weak ? 0.35 : 0.65);
     q += ((b.power || 50) - 50) * 0.004;
     if (ev.hitType) q = Math.max(q, ev.hitType === '1B' ? 0.6 : 0.8);

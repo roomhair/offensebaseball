@@ -480,7 +480,7 @@
       // ファウル：切れていく方向へ、後ろへのファウルは高く上がって短く（距離に応じた時間）
       //   画面の手前（打席のすぐ横）を一瞬で横切らないよう、打ち上がりながら斜め上へ抜けていく
       //   一定の速さで切れていき、画面の外へ出たところで終わる
-      var d0 = (kind === 'foul' ? (ball.back ? 1400 : 2000) : 450) * mul, gone = false;
+      var d0 = (kind === 'foul' ? (ball.hang || (ball.back ? 1400 : 2000)) : 450) * mul, gone = false;
       var hp = this.lastPitchPt || null, tf0 = performance.now();
       return tween(d0, function (k) {
         var kk = k;
@@ -503,10 +503,12 @@
     else if (kind === 'line') dur = dist / (75 + 105 * q) * 1000;             // ライナー
     else if (kind === 'pop') dur = 2300 + 500 * (1 - q);                       // ポップフライ：高く上がってゆっくり
     else dur = (1300 + dist * 5.5) * (1.3 - 0.4 * q);                          // フライ：強いほど速く遠くへ
+    if (ball.hang != null) dur = ball.hang;                                   // 打球ごとに決めた滞空時間（打球速度・角度から）
     if (hr) dur = Math.max(dur, 3400);
     dur = Math.max(650, dur) * mul * BB.HIT_SLOW;
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) + Math.max(0, dist - 170) * 0.38 : (kind === 'pop' ? 110 : 25 + dist * 0.30 + 10 * (1 - q)) * (hr ? 1.15 : 1));
+    if (ball.peak != null && kind !== 'ground') maxH = Math.min(ball.peak, kind === 'pop' ? 135 : 175) * (hr ? 1.1 : 1);   // 打球ごとの頂点の高さ
     var f = fielderPos && this.fielders[fielderPos];
     if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
@@ -528,11 +530,12 @@
         // フライ・ホームランは高く打ち上がるので、水平方向はほぼ一定の速さ（最初に前へ急いで進まない）。
         // ゴロ・ライナーは打球が速く、はじかれた直後がいちばん速い
         var air = kind === 'fly' || kind === 'pop';
-        var k = air ? 1 - Math.pow(1 - kr, 1.08) : 1 - Math.pow(1 - kr, 1.2 + 0.6 * q); // フライは水平方向ほぼ等速（きれいな放物線）
+        var k = air ? 1 - Math.pow(1 - kr, 1.08) : 1 - Math.pow(1 - kr, ball.decel || (1.2 + 0.6 * q)); // フライは水平方向ほぼ等速（きれいな放物線）。ゴロ・ライナーは打球ごとの減速
         var x = to[0] * k, y = to[1] * k;
+        if (ball.curve && kind !== 'ground') x += ball.curve * Math.sin(Math.PI * Math.min(1, k)); // 左右への曲がり（早いと巻き込み、遅いと切れる）。落下点はそのまま
         // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
         var kz = air ? Math.pow(kr, 0.9) : kr; // 頂点はわずかに手前（空気抵抗）、落下点は影の位置にぴったり
-        var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * 3)) * 3 * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
+        var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * (ball.nb || 3))) * (ball.bounce != null ? ball.bounce : 3) * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
         var rk = ROLL ? Math.max(0, Math.min(1, (el1 - dur) / ROLL)) : 0;
         if (rk > 0) { // 落ちたあと：弾んで転がり、だんだん止まる
           var e = 1 - (1 - rk) * (1 - rk);

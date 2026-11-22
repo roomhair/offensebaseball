@@ -1,0 +1,278 @@
+/* 打球の生成
+ *   投球（コース・球種・球速）、スイングのタイミング、打者の能力（ミート・パワー・弾道・打球方向の傾向）から、
+ *   打球の「当たり方」「打球速度」「打球角度」「方向」「飛距離」「滞空時間」「バウンド」「左右の曲がり」を連続的に決める。
+ *   そのうえで、守備位置との位置関係（正面か、野手の間か、頭上か、手前か）から、どの野手がどれだけ処理しやすいかを求める。
+ *   画面の打球の軌道（view3d.js）と、試合の結果（engine.js）は、ここで決めた同じ値を使う。
+ *   単位：距離は本塁から（約3.3 = 1m）、角度は度、速度は km/h、時間は ms。 */
+(function (BB) {
+  'use strict';
+  var U = 3.3, G = 9.81;
+  var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+  var rnd = function () { return Math.random(); };
+  var gauss = function () { return BB.gauss(); };
+  var sig = function (x) { return 1 / (1 + Math.exp(-x)); };
+  var FENCE = 330;
+  // 打球の種類ごとの打球角度の範囲（度）
+  var BAND = { ground: [-14, 7], line: [7, 21], fly: [21, 52], pop: [52, 80] };
+  var OFFSPEED = { 'チェンジアップ': 1, 'スローボール': 1 };
+
+  // ---------- 当たり方：打球の質 q と、バットのどこに当たったか ----------
+  //   tn：タイミングのずれ（芯の幅で割った値。マイナス＝早い、プラス＝遅い）。連続値
+  //   u：内角（＋）・外角（−）。zy：高め（＋）・低め（−）。s：バットの根元寄り（＋）・先端寄り（−）
+  function contactOf(o) {
+    var b = o.b, pit = o.pit || {}, tn = clamp(o.tn || 0, -3, 3);
+    var inSide = pit.inSide || (o.side === '左' ? 1 : -1);
+    var u = pit.zx != null ? clamp(pit.zx * inSide, -1.7, 1.7) : gauss() * 0.5;
+    var zy = pit.zy != null ? clamp(pit.zy, -1.6, 1.6) : gauss() * 0.5;
+    var kmh = pit.kmh || 125;
+    var s = 0.5 * u + 0.2 * clamp(tn, -2, 2) + gauss() * 0.18;
+    var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62);
+    var q = base + 0.0014 * (b.meet - 50) - 0.06 * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;
+    // 変化の大きい球は芯を外しやすい（ミートが高いほど対応できる）
+    if (pit.type && pit.type !== 'ストレート') { var brk = pit.k != null ? (pit.k - 40) / 60 : 0; q -= clamp(0.05 * brk * (1.2 - (b.meet - 50) / 100), -0.04, 0.08); }
+    if (o.perfect) q = clamp(q, 0.8, 1); else if (o.weak) q = clamp(q, 0.1, 0.5); else q = clamp(q, 0.42, 0.9);
+    var off = OFFSPEED[pit.type] || kmh <= 116, fast = kmh >= 138, tag = '';
+    if (tn < -0.8 && off && q < 0.7) tag = '泳いだ';
+    else if (tn > 0.9 && fast && q < 0.62) tag = '差し込まれた';
+    else if (s > 0.55 && q < 0.78) tag = tn > 0.4 ? '詰まった' : '根元';
+    else if (s < -0.55 && q < 0.78) tag = '先端';
+    else if (q < 0.36) tag = '打ち損じ';
+    else if (q >= 0.88) tag = '芯';
+    return { q: q, s: s, u: u, zy: zy, tag: tag, kmh: kmh, tn: tn };
+  }
+
+  // ---------- 打球速度（km/h）：パワーと当たりの質、投球の球速で決まる。パワーが低くても芯なら鋭く、パワーが高くても打ち損じは弱い ----------
+  function speedOf(o, c) {
+    var adj = { '詰まった': -8, '根元': -8, '差し込まれた': -6, '先端': -6, '泳いだ': -4, '打ち損じ': -5, '芯': 4 }[c.tag] || 0;
+    return clamp(50 + 0.42 * o.b.power + 62 * c.q + 0.1 * (c.kmh - 125) + adj + gauss() * 4.5, 45, 168);
+  }
+
+  // ---------- 方向（度。マイナス＝三塁・左翼側、プラス＝一塁・右翼側。±43度がファウルライン） ----------
+  function dirOf(o, c, kind) {
+    var sgn = o.side === '右' ? -1 : 1;                    // 引っ張る向き（右打者は左へ）
+    var pull = o.pull || 0;
+    var adj = clamp(pull + 0.4 * c.u + 0.25 * (o.b.spray || 0), -1.3, 1.3);
+    // 打つタイミング・コース・得意な方向で中心が決まり、そのまわりに広くばらつく（ライン際から反対側のライン際まで）
+    var sd = (32 + 8 * (1 - c.q)) * (kind === 'ground' ? 1 : 1.3), d = sgn * 26 * adj + gauss() * sd;
+    for (var i = 0; i < 5 && Math.abs(d) > 42; i++) d = sgn * 26 * adj + gauss() * sd;
+    return clamp(d, -42, 42);
+  }
+
+  // ---------- 打球角度：弾道、投球の高さ、当たりの質で、種類ごとの範囲の中のどこになるかが決まる ----------
+  function angleOf(o, c, kind) {
+    var band = BAND[kind], mu = 0.5 + 0.09 * (o.b.traj - 2.2) + 0.15 * clamp(c.zy, -1.2, 1.2);
+    if (kind === 'ground') mu -= (c.tag === '先端' || c.tag === '打ち損じ') ? 0.12 : 0;
+    if (kind === 'fly' || kind === 'pop') mu += (c.tag === '打ち損じ' || c.tag === '根元') ? 0.1 : 0;
+    var sd = 0.2 + 0.18 * (1 - c.q);
+    var f = clamp(mu + gauss() * sd, 0.02, 0.98);
+    return band[0] + f * (band[1] - band[0]);
+  }
+
+  // ---------- 打球の物理（飛距離・滞空時間・頂点・バウンド・曲がり） ----------
+  function physics(bb, o, c) {
+    var v = bb.v / 3.6, th = bb.angle * Math.PI / 180, sin = Math.sin(th), kind = bb.kind, sgn = o.side === '右' ? -1 : 1;
+    if (kind === 'ground') {
+      var through = 170 + rnd() * 80 + (bb.v - 100) * 0.4;                 // 内野を抜けたあとの落下（転がり止まる）位置
+      bb.D = clamp(through, 150, 290);
+      bb.hang = clamp(bb.D / (v * U * 0.95) * 1000, 650, 4200);
+      bb.bounce = clamp((2.5 + 1.2 * (bb.angle + 8)) * clamp(115 / bb.v, 0.8, 1.25), 1.5, 15);   // 高く跳ねるのは角度が高めで速すぎないゴロ
+      bb.nb = bb.angle > 2 ? 2 + (rnd() < 0.5 ? 1 : 0) : 3 + (bb.angle < -6 ? 1 : 0);
+      bb.decel = clamp(1.1 + 1.6 * (1 - clamp((bb.v - 60) / 90, 0, 1)), 1.1, 2.7);                  // 弱い打球ほど途中で急に減速する
+      bb.peak = 0; bb.curve = 0; bb.arc = 0;
+    } else if (kind === 'line') {
+      bb.D = clamp(v * v / G * Math.sin(2 * th) * 0.80 * U * 1.7, 85, 335);   // 落ちたあとも弾んで伸びる分を含む
+      bb.hang = clamp(2 * v * sin / G * 1000 * 0.9 + 350, 700, 2600);
+      bb.peak = clamp((v * sin) * (v * sin) / (2 * G) * 0.85 * U * 1.8, 4, 70);
+      bb.arc = 0.35; bb.bounce = 0; bb.nb = 0; bb.decel = 1.3;
+    } else {
+      var kd = 0.72 - (bb.angle > 38 && bb.v < 100 ? 0.12 : 0);             // 角度が高く打球が遅いと失速して手前に落ちる
+      bb.D = clamp(v * v / G * Math.sin(2 * th) * kd * U * (1 + gauss() * 0.04), 18, 400);
+      bb.hang = clamp(2 * v * sin / G * 1000 * 0.9, 1500, 7200);
+      bb.peak = clamp((v * sin) * (v * sin) / (2 * G) * 0.85 * U * 1.8, 30, 170);
+      bb.arc = kind === 'pop' ? 1.2 : 1; bb.bounce = 0; bb.nb = 0; bb.decel = 1;
+    }
+    // 左右の曲がり：早いと引っ張り側へ巻き込み、遅いと逆方向へ切れる（飛んでいく途中で膨らむ。落下点はそのまま）
+    bb.curve = kind === 'ground' ? 0 : clamp(sgn * (c.tn || 0) * 0.045 * bb.D * (0.4 + (1 - c.q)), -0.1 * bb.D, 0.1 * bb.D);
+    var r = bb.dir * Math.PI / 180;
+    bb.L = [Math.sin(r) * bb.D, Math.cos(r) * bb.D];
+    return bb;
+  }
+
+  // ---------- 打球タイプ（見た目と実況の名前） ----------
+  function subOf(bb) {
+    var k = bb.kind, v = bb.v, a = bb.angle, line = Math.abs(bb.dir) > 36 ? (bb.dir < 0 ? '三塁線' : '一塁線') : '';
+    if (k === 'ground') {
+      if (line) return line + 'ぎわのゴロ';
+      if (v >= 135 && a < 0) return '低く速いゴロ';
+      if (v >= 128) return '強いゴロ';
+      if (v < 80) return 'ボテボテのゴロ';
+      if (a >= 1.5 && v < 125) return '高く跳ねるゴロ';
+      if (v < 96) return '弱いゴロ';
+      return '普通のゴロ';
+    }
+    if (k === 'line') {
+      if (line) return line + 'ぎわのライナー';
+      if (bb.D >= 295 && a >= 10) return '頭上を越えるライナー';
+      if (v >= 135) return '強烈なライナー';
+      if (v < 95) return '弱いライナー';
+      if (a < 10.5) return '低い弾道のライナー';
+      if (a >= 16) return '高めのライナー';
+      return '普通のライナー';
+    }
+    if (k === 'pop') {
+      if (bb.D < 34) return 'ファウルフライ';
+      if (a >= 68) return '高く上がるポップフライ';
+      if (bb.D >= 85) return '内野フライ';
+      return 'ポップフライ';
+    }
+    if (bb.D < 100) return '内野フライ';
+    if (bb.D >= 305) return '伸びて頭上を越えるフライ';
+    if (a >= 36 && v < 98 && bb.D < 215) return '失速して落ちるフライ';
+    if (a >= 44) return '高く上がるフライ';
+    if (bb.hang >= 4300) return '滞空時間の長いフライ';
+    if (bb.D < 168) return '浅いフライ';
+    if (a < 27 && v >= 105) return '低く伸びるフライ';
+    return '普通の外野フライ';
+  }
+
+  // ---------- 打球を1つ作る ----------
+  //   o: {kind, b, weak, perfect, pull, boost, tn, pit, side, hr}
+  BB.makeBall = function (o) {
+    var kind = o.kind, c = contactOf(o), bb = { kind: kind, q: c.q, tag: c.tag, tn: c.tn, hr: !!o.hr, side: o.side };
+    bb.v = speedOf(o, c);
+    if (kind === 'pop') bb.v = bb.v * 0.68;      // 打ち上げた当たりは、飛ぶ速さが落ちる
+    if (o.hr) {                                                            // 本塁打：フェンスを越える強い打球
+      bb.kind = kind = 'fly'; bb.v = clamp(Math.max(bb.v, 112 + 0.3 * o.b.power + 12 * c.q + gauss() * 5), 118, 168);
+      bb.angle = 22 + rnd() * 16 + (o.b.traj - 2) * 1.5;
+      bb.dir = dirOf(o, c, kind); bb.dir = clamp(bb.dir, -40, 40);
+      physics(bb, o, c);
+      var need = FENCE + 18 + rnd() * 60; if (bb.D < need) bb.D = need; bb.D = Math.min(bb.D, 430);
+      bb.L = [Math.sin(bb.dir * Math.PI / 180) * bb.D, Math.cos(bb.dir * Math.PI / 180) * bb.D];
+      bb.hang = clamp(Math.max(bb.hang, 3300), 3300, 6500); bb.peak = Math.max(bb.peak, 95);
+      bb.sub = '本塁打'; return bb;
+    }
+    bb.angle = angleOf(o, c, kind); bb.dir = dirOf(o, c, kind);
+    physics(bb, o, c);
+    if (kind === 'pop' && rnd() < 0.09) { bb.D = 12 + rnd() * 20; bb.L = [Math.sin(bb.dir * Math.PI / 180) * bb.D, Math.cos(bb.dir * Math.PI / 180) * bb.D]; bb.hang = Math.min(bb.hang, 2800); bb.peak = Math.max(bb.peak, 90); } // 後ろへ高く上がる（捕手が捕る）
+    if (kind === 'fly' && bb.D < 62) { bb.kind = kind = 'pop'; bb.arc = 1.2; } else if (kind === 'pop' && bb.D >= 135) { bb.kind = kind = 'fly'; bb.arc = 1; }
+    if (kind !== 'ground' && bb.D > FENCE - 18) { bb.D = FENCE - 18 - rnd() * 30; bb.L = [Math.sin(bb.dir * Math.PI / 180) * bb.D, Math.cos(bb.dir * Math.PI / 180) * bb.D]; } // 本塁打にならない打球はフェンス手前
+    bb.sub = subOf(bb);
+    return bb;
+  };
+
+  // ---------- 守備との位置関係 ----------
+  var INF = ['三', '遊', '二', '一', '投'];
+  //   各野手が、この打球をどれだけ処理できるか（0〜1）を求め、いちばん処理できる野手と、誰にも処理されない度合い g（0〜1）を返す
+  BB.ballGeo = function (bb, d) {
+    var SPOT = BB.SPOT, kind = bb.kind, tanD = Math.tan(bb.dir * Math.PI / 180), best = '', pb = -1, near = '', sb = -1e9, pass = 1;
+    function F(pos) { return d.byPos[pos] || { field: 45, speed: 50, arm: 45, catch: 45 }; }
+    // p：その野手が処理できる度合い。score：打球にどれだけ近いか（誰も届かないときに、いちばん近い野手を選ぶ）
+    function consider(pos, p, score, skipPick) { pass *= (1 - p); if (!skipPick) { if (p > pb) { pb = p; best = pos; } if (score > sb) { sb = score; near = pos; } } }
+    if (kind === 'ground') {
+      INF.forEach(function (pos) {
+        var sp = SPOT[pos], f = F(pos), xr = tanD * sp[1], lat = Math.abs(xr - sp[0]);
+        var R = 21 * clamp(118 / bb.v, 0.72, 1.45) * ((pos === '三' || pos === '一') ? 1.4 : 1);   // 三塁・一塁は線に近く、守備範囲の幅が広い
+        if (pos === '投') R = (6 + (bb.v < 88 ? 11 : 0)) * clamp(118 / bb.v, 0.8, 1.3); // 投手は、弱い打球だけ届く
+        consider(pos, sig((R - lat) / 4), R - lat, pos === '投' && bb.v >= 92); // 投手は、速い打球では「処理する野手」には選ばない
+      });
+    } else if (kind === 'line') {
+      var th = Math.tan(bb.angle * Math.PI / 180);
+      INF.forEach(function (pos) {
+        var sp = SPOT[pos], f = F(pos), lat = Math.abs(tanD * sp[1] - sp[0]);
+        var z = sp[1] * th * (1 - sp[1] / Math.max(bb.D, sp[1] + 1)) * 1.4;     // 野手の位置での打球の高さ
+        var R = (pos === '投' ? 8 : 17), H = pos === '投' ? 8 : 11.5;
+        consider(pos, bb.D < sp[1] ? 0 : sig((R - lat) / 3.5) * sig((H - z) / 2.2) * (pos === '投' ? 0.4 : 1), R - lat - Math.max(0, z - H) * 2, pos === '投');
+      });
+      ['左', '中', '右'].forEach(function (pos) {
+        var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]), R = 24 + 11 * bb.hang / 1000;
+        consider(pos, sig((R - dist) / 7), R - dist - (bb.D < 150 ? 40 : 0));
+      });
+    } else {
+      var cand = ['左', '中', '右'].concat(INF.filter(function (x) { return x !== '投'; }), ['捕']), shortBall = bb.D < 130;
+      cand.forEach(function (pos) {
+        var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]), R, bonus = 0;
+        if ('左中右'.indexOf(pos) >= 0) R = 26 + 14 * bb.hang / 1000;
+        else if (shortBall) R = 36;
+        else { R = 12; bonus = -60; }          // 深い飛球は内野手の守備範囲ではない
+        if (pos === '捕') { R = bb.kind === 'pop' && bb.D < 34 ? 26 : 0; bonus = R > 0 ? 0 : -300; }
+        consider(pos, R <= 0 ? 0 : sig((R - dist) / (bb.kind === 'pop' ? 5 : 7)), R - dist + bonus);
+      });
+    }
+    return { pos: (pb > 0.08 ? best : near) || (kind === 'fly' ? '中' : '遊'), p: pb, g: clamp(pass, 0, 1) };
+  };
+  // 打球の種類ごとの g の平均（ヒット率が従来から大きく変わらないよう、g の平均からのずれでヒット率を増減させる）
+  BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.075, pop: 0.7 };
+  BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
+  BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };
+
+  // ---------- 打球をアニメーション用の値にそろえる ----------
+  //   res.ball を、打球の落下点・滞空時間・頂点・バウンド・曲がりに置き換える。
+  //   アウトは捕球する野手のところ（届く範囲）、ヒットは野手のいないところに落とす
+  BB.shapeBall = function (res, bb, pos, isOut, d) {
+    var SPOT = BB.SPOT, kind = bb.kind === 'fly' && res.hitType === 'HR' ? 'fly' : bb.kind, to = bb.L.slice(), sp = SPOT[pos] || [0, 100];
+    if (isOut) {
+      if (kind === 'ground') { var xr = Math.tan(bb.dir * Math.PI / 180) * sp[1]; to = [xr, sp[1] + (rnd() - 0.5) * 8]; }
+      else if (kind === 'line' && '三遊二一投'.indexOf(pos) >= 0) { to = [Math.tan(bb.dir * Math.PI / 180) * sp[1], sp[1]]; }
+      else {
+        var dx = to[0] - sp[0], dy = to[1] - sp[1], dist = Math.hypot(dx, dy), reach = Math.max(14, 0.9 * (26 + 14 * bb.hang / 1000));
+        if (pos === '捕') to = [(rnd() - 0.5) * 12, -(5 + rnd() * 8)];
+        else if (dist > reach && '左中右'.indexOf(pos) >= 0) to = [sp[0] + dx / dist * reach, sp[1] + dy / dist * reach];
+      }
+    }
+    var ball = { to: to, arc: bb.arc, kind: kind === 'ground' || kind === 'line' || kind === 'fly' || kind === 'pop' ? kind : 'fly', q: clamp((bb.v - 55) / 110, 0.25, 1), bbq: bb.q };
+    if (res.hitType === 'HR') ball.arc = 1.4;
+    ball.hang = bb.hang; ball.peak = bb.peak; ball.bounce = bb.bounce; ball.nb = bb.nb; ball.decel = bb.decel; ball.curve = bb.curve;
+    ball.sub = bb.sub; ball.tag = bb.tag; ball.v = Math.round(bb.v); ball.angle = Math.round(bb.angle); ball.dir = Math.round(bb.dir);
+    if (isOut && kind === 'ground') { ball.hang = clamp(Math.hypot(to[0], to[1]) / (bb.v / 3.6 * U * 0.95) * 1000, 500, 3000); }
+    if (res.ball && res.ball.hit != null) ball.hit = res.ball.hit;
+    res.ball = ball; res.bb = bb;
+    return res;
+  };
+
+  // ---------- 実況の言葉：当たり方と打球タイプ ----------
+  var TAG_PHRASE = { '詰まった': '詰まった当たり', '根元': 'バットの根元に当たった打球', '差し込まれた': '差し込まれた当たり', '泳いだ': 'タイミングを外されて泳いだ当たり', '先端': '先っぽに当たった打球', '打ち損じ': '打ち損じの弱い当たり', '芯': '芯で捉えた強烈な当たり' };
+  BB.ballLead = function (bb) { return bb && bb.tag ? TAG_PHRASE[bb.tag] || '' : ''; };
+  // 打球の名前（ゴロ・ライナー・フライ）の前につける形容。既存の文章の最初の「ゴロ／ライナー／フライ」に付ける
+  var ADJ = {
+    '強いゴロ': '強い', '低く速いゴロ': '低く速い', 'ボテボテのゴロ': 'ボテボテの', '高く跳ねるゴロ': '高く跳ねる', '弱いゴロ': '弱い',
+    '三塁線ぎわのゴロ': '三塁線ぎわの', '一塁線ぎわのゴロ': '一塁線ぎわの',
+    '強烈なライナー': '強烈な', '弱いライナー': '弱い', '低い弾道のライナー': '低い弾道の', '高めのライナー': '高めの', '頭上を越えるライナー': '頭上を襲う',
+    '三塁線ぎわのライナー': '三塁線ぎわの', '一塁線ぎわのライナー': '一塁線ぎわの',
+    '高く上がるフライ': '高く上がった', '浅いフライ': '浅い', '低く伸びるフライ': '低く伸びる', '滞空時間の長いフライ': '滞空時間の長い', '失速して落ちるフライ': '失速して落ちる', '伸びて頭上を越えるフライ': '伸びていく'
+  };
+  BB.ballAdj = function (bb) { return bb ? ADJ[bb.sub] || '' : ''; };
+  BB.describeText = function (text, bb, withLead) {
+    if (!bb || !text) return text;
+    var adj = BB.ballAdj(bb), t = text;
+    if (adj) t = t.replace(/(ゴロ|ライナー|フライ)/, adj + '$1');
+    var lead = withLead ? BB.ballLead(bb) : '';
+    return lead ? lead + '、' + t : t;
+  };
+
+  // ---------- ファウルの打球（種類・方向・高さに幅を持たせる） ----------
+  //   タイミングのずれ・コース・当たりの質から、後ろへ高く上がる、一塁線・三塁線沿いのライナー、転がって切れるゴロ、高く上がるファウルフライ
+  BB.foulBall = function (o) {
+    var c = contactOf({ b: o.b, weak: false, perfect: false, pull: o.pull, tn: o.tn, pit: o.pit, side: o.side });
+    var pull = o.pull == null ? (rnd() * 2 - 1) : o.pull, sgn = o.side === '右' ? -1 : 1;
+    var v = speedOf(o, c), zyn = clamp(c.zy, -1.2, 1.2);
+    var back = Math.abs(pull) < 0.25 && rnd() < 0.6;
+    var r = rnd(), wl = clamp(0.22 - 0.1 * zyn, 0.08, 0.4), wg = clamp(0.2 - 0.18 * zyn, 0.04, 0.4);
+    var type = back ? 'back' : (r < wg ? 'ground' : (r < wg + wl ? 'line' : 'fly'));
+    var side = pull >= 0 ? sgn : -sgn, a = Math.min(1, Math.abs(pull)), ball;
+    if (type === 'back') {
+      ball = { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true, hang: 1100 + rnd() * 700, sub: '後ろへのファウルフライ' };
+    } else if (type === 'ground') {
+      ball = { to: foulPt(side, 28 + rnd() * 30, 46 + 14 * a, 58 + 16 * a), arc: 0.05, kind: 'foul', hang: 900 + rnd() * 500, sub: 'ファウルになるゴロ' };
+    } else if (type === 'line') {
+      ball = { to: foulPt(side, 90 + rnd() * 90, 46 + 6 * a, 56 + 22 * a), arc: 0.3, kind: 'foul', hang: 900 + rnd() * 400, sub: 'ファウルライナー' };
+    } else {
+      ball = { to: foulPt(side, (pull >= 0 ? 100 : 60) + rnd() * 90, 48 + 25 * a, 60 + 40 * a), arc: pull >= 0 ? 0.7 + rnd() * 0.5 : 0.9 + rnd() * 0.5, kind: 'foul', hang: 1700 + rnd() * 1500, sub: '高く上がるファウルフライ' };
+    }
+    ball.tag = c.tag; ball.v = Math.round(v);
+    return ball;
+  };
+  function foulPt(side, d, thMin, thMax) {
+    var th = (thMin + rnd() * (thMax - thMin)) * Math.PI / 180;
+    return [side * Math.sin(th) * d, Math.cos(th) * d];
+  }
+})(globalThis.BB = globalThis.BB || {});

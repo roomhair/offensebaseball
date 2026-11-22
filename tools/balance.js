@@ -1,7 +1,7 @@
 // バランス確認：人間のタイミング打撃を模して、複数年の通し（特訓→県予選→全国→引退→新年度）を何本も回す
 // node tools/balance.js [本数=40] [年数=6] [タイミングのぶれms=90]
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
-for (const f of ['data', 'engine', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
+for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB;
 const RUNS = +process.argv[2] || 40, YEARS = +process.argv[3] || 6, SD = +process.argv[4] || 90;
 function humanPlay(m) {

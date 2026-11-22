@@ -219,6 +219,7 @@
     var out = { rec: rec };
     out.growth = BB.applyGrowth(S, m, m.kind !== 'practice');
     out.awaken = BB.rollAwakening(S, m);
+    if (!m.tokkun && m.kind !== 'practice') BB.rollAptitude(S, m, out.growth);
     S.season.lastGrowth = { label: m.label, opp: m.them.name, official: m.kind !== 'practice', growth: out.growth, awaken: out.awaken };
     if (out.awaken.length) {
       S.awakenLog = S.awakenLog || [];
@@ -319,6 +320,24 @@
     { key: 'CYCLE', label: 'サイクルヒット達成', gain: { meet: 4, power: 4, speed: 4, traj: 1 } }
   ];
   BB.tokkunPowerPts = function (d) { return d < 150 ? 0 : Math.min(3, Math.floor((d - 150) / 65) + 1); };
+  // 守備適性の向上：その守備位置で試合に出ていると、試合後に適性が1段階上がることがある（G→F→…→A）。
+  //   上がりやすさ＝適性が低いほど上がりやすい（Aに近いほど上がりにくい）×その試合の守備機会（刺殺・失策が多いほど経験になる）×守備力。左投げが守れない位置（捕・二・三・遊）は対象外
+  BB.APT_UP_BASE = { G: 0.20, F: 0.19, E: 0.17, D: 0.15, C: 0.12, B: 0.08 };
+  BB.rollAptitude = function (S, m, growth) {
+    var by = BB.byId(S), ups = [];
+    m.us.lineup.forEach(function (e) {
+      var p = by[e.pid]; if (!p || !e.pos || e.pos === '指' || e.pos === '投' || !BB.FIELD_POS || BB.FIELD_POS.indexOf(e.pos) < 0) return;
+      if (p.throws === 'L' && ['捕', '二', '三', '遊'].indexOf(e.pos) >= 0) return;
+      var cur = BB.aptOf(p, e.pos), base = BB.APT_UP_BASE[cur]; if (!base) return;
+      var db = (m.dbox && m.dbox[e.pid]) || { PO: 0, E: 0 }, chances = (db.PO || 0) + (db.E || 0);
+      var pr = base * (0.7 + 0.12 * Math.min(5, chances)) * (0.75 + p.field * 0.005); // 守備機会0で0.7倍、5回以上で1.3倍。守備力50で1.0倍
+      if (!chance(pr)) return;
+      var to = BB.APT_LETTERS[BB.APT_LETTERS.indexOf(cur) - 1];
+      p.apt[e.pos] = to; var u = { pid: p.id, name: p.name, pos: e.pos, from: cur, to: to }; ups.push(u);
+      var g = (growth || []).filter(function (x) { return x.pid === p.id; })[0]; if (g) g.apt = u;
+    });
+    return ups;
+  };
   BB.applyGrowth = function (S, m, official) {
     var by = BB.byId(S), res = [];
     m.us.lineup.forEach(function (e, li) {

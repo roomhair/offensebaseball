@@ -1204,10 +1204,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 長打（二塁打）のうち、足が速いほど三塁まで行ける（走力30で約0、50で約1割、80で約25%、100で約35%）
       // 打球が深いほど長打になりやすい（平均では1）。浅い打球は単打、フェンス際の深い打球は長打
       var dF = bb ? clamp(0.65 + 0.65 * (bb.D - 170) / 160, 0.3, 1.5) : 1, xr = rnd();
-      var isX = bb && bb.D < 172 ? false : (bb && bb.D >= 300 ? true : xr < (pTriple + pDouble) * dF * 0.88);
-      if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && bb.D >= 300 ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
+      var isX = bb && bb.D < 172 ? false : (bb && bb.D >= 290 ? true : xr < (pTriple + pDouble) * dF * 0.66);
+      if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && bb.D >= 290 ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
-      if (through && (pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
+      if (through && bb && bb.D >= 280) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
+      else if (through && (pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
       else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
     var ofArm = isOF ? f.arm : 50;
@@ -1878,7 +1879,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 打球速度（km/h）：パワーと当たりの質、投球の球速で決まる。パワーが低くても芯なら鋭く、パワーが高くても打ち損じは弱い ----------
   function speedOf(o, c) {
     var adj = { '詰まった': -8, '根元': -8, '差し込まれた': -6, '先端': -6, '泳いだ': -4, '打ち損じ': -5, '芯': 4 }[c.tag] || 0;
-    return clamp(50 + 0.42 * o.b.power + 62 * c.q + 0.1 * (c.kmh - 125) + adj + gauss() * 4.5, 45, 168);
+    // 内角の球を引っ張れないと詰まって打球が失速する（内角ほど・引っ張れていないほど大きく）
+    var jam = clamp(c.u, 0, 1.3) * (1 - clamp((o.pull || 0) * 1.8, 0, 1)) * 8;
+    return clamp(50 + 0.42 * o.b.power + 62 * c.q + 0.1 * (c.kmh - 125) + adj - jam + gauss() * 4.5, 56, 168);
   }
 
   // ---------- 方向（度。マイナス＝三塁・左翼側、プラス＝一塁・右翼側。±43度がファウルライン） ----------
@@ -1974,7 +1977,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.makeBall = function (o) {
     var kind = o.kind, c = contactOf(o), bb = { kind: kind, q: c.q, tag: c.tag, tn: c.tn, hr: !!o.hr, side: o.side };
     bb.v = speedOf(o, c);
-    if (kind === 'pop') bb.v = bb.v * 0.68;      // 打ち上げた当たりは、飛ぶ速さが落ちる
+    if (kind === 'pop') bb.v = Math.max(44, bb.v * 0.68);      // 打ち上げた当たりは、飛ぶ速さが落ちる
     if (o.hr) {                                                            // 本塁打：フェンスを越える強い打球
       bb.kind = kind = 'fly'; bb.v = clamp(Math.max(bb.v, 112 + 0.3 * o.b.power + 12 * c.q + gauss() * 5), 118, 168);
       bb.angle = 22 + rnd() * 16 + (o.b.traj - 2) * 1.5;
@@ -2054,6 +2057,36 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 打球をアニメーション用の値にそろえる ----------
   //   res.ball を、打球の落下点・滞空時間・頂点・バウンド・曲がりに置き換える。
   //   アウトは捕球する野手のところ（届く範囲）、ヒットは野手のいないところに落とす
+  BB.avoidFielders = function (to, kind, bb) {
+    var SPOT = BB.SPOT, v = bb.v || 110;
+    if (kind === 'ground') {
+      // 野手のいる深さでの横のずれ（守備範囲の幅より内側なら、間の方へ向きを変える）
+      var dl = Math.hypot(to[0], to[1]) || 1, tn = to[0] / Math.max(to[1], 1), hits = ['三', '遊', '二', '一'];
+      for (var it = 0; it < 4; it++) {
+        var worst = null, wl = 99;
+        hits.forEach(function (pos) { var sp = SPOT[pos]; if (to[1] < sp[1]) return; var R = 21 * clamp(118 / v, 0.72, 1.45) * ((pos === '三' || pos === '一') ? 1.4 : 1) + 3, lat = Math.abs(tn * sp[1] - sp[0]); if (lat < R && lat - R < wl) { wl = lat - R; worst = { sp: sp, R: R, lat: lat }; } });
+        if (!worst) break;
+        // 野手の左右どちらか近い側へ、守備範囲の外まで向きをずらす
+        var side = (tn * worst.sp[1] - worst.sp[0]) >= 0 ? 1 : -1, nx = worst.sp[0] + side * (worst.R + 2);
+        tn = nx / worst.sp[1];
+        var ny = Math.sqrt(dl * dl / (1 + tn * tn)); to = [tn * ny, ny];
+      }
+      return to;
+    }
+    // 飛球・ライナー：外野手・内野手が届く範囲にあれば、その外へ押し出す（手前か奥へ）
+    var R0 = 24 + 11 * (bb.hang || 2000) / 1000;
+    ['左', '中', '右', '三', '遊', '二', '一'].forEach(function (pos) {
+      var sp = SPOT[pos], dx = to[0] - sp[0], dy = to[1] - sp[1], d = Math.hypot(dx, dy), R = ('左中右'.indexOf(pos) >= 0 ? R0 : 15) + 4;
+      if (d < R) {
+        var k = (R + 2) / Math.max(d, 1); if (d < 1) { dx = 0; dy = -1; k = R + 2; }
+        // 手前に落とすか、横へずらす（奥へ押し出して長打の距離になってしまわないよう、元の落下距離より深くしない）
+        var nx = sp[0] + dx * k, ny = sp[1] + dy * k, dd = Math.hypot(nx, ny), lim = (bb.D || dd) + 6;
+        if (dd > lim) { var f = lim / dd; nx *= f; ny *= f; }
+        to = [nx, ny];
+      }
+    });
+    return to;
+  };
   BB.shapeBall = function (res, bb, pos, isOut, d) {
     var SPOT = BB.SPOT, kind = bb.kind === 'fly' && res.hitType === 'HR' ? 'fly' : bb.kind, to = bb.L.slice(), sp = SPOT[pos] || [0, 100];
     // 飛球・ライナーのヒットは、内野のすぐ前ではなく「内野を越えた先（外野の前）」に落とす（内野安打に見えないように）
@@ -2067,6 +2100,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         else if (dist > reach && '左中右'.indexOf(pos) >= 0) to = [sp[0] + dx / dist * reach, sp[1] + dy / dist * reach];
       }
     }
+    // ヒットの打球は、野手が届くところには落とさない（取れそうな打球が動かずヒットになる、をなくす）：野手の守備範囲に入っていたら、その外（間・頭上・手前）へずらす
+    if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || kind === 'line' || kind === 'fly')) to = BB.avoidFielders(to, kind, bb);
     var ball = { to: to, arc: bb.arc, kind: kind === 'ground' || kind === 'line' || kind === 'fly' || kind === 'pop' ? kind : 'fly', q: clamp((bb.v - 55) / 110, 0.25, 1), bbq: bb.q };
     if (res.hitType === 'HR') ball.arc = 1.4;
     ball.hang = bb.hang; ball.peak = bb.peak; ball.bounce = bb.bounce; ball.nb = bb.nb; ball.decel = bb.decel; ball.curve = bb.curve;
@@ -2844,6 +2879,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var out = { rec: rec };
     out.growth = BB.applyGrowth(S, m, m.kind !== 'practice');
     out.awaken = BB.rollAwakening(S, m);
+    if (!m.tokkun && m.kind !== 'practice') BB.rollAptitude(S, m, out.growth);
     S.season.lastGrowth = { label: m.label, opp: m.them.name, official: m.kind !== 'practice', growth: out.growth, awaken: out.awaken };
     if (out.awaken.length) {
       S.awakenLog = S.awakenLog || [];
@@ -2944,6 +2980,24 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     { key: 'CYCLE', label: 'サイクルヒット達成', gain: { meet: 4, power: 4, speed: 4, traj: 1 } }
   ];
   BB.tokkunPowerPts = function (d) { return d < 150 ? 0 : Math.min(3, Math.floor((d - 150) / 65) + 1); };
+  // 守備適性の向上：その守備位置で試合に出ていると、試合後に適性が1段階上がることがある（G→F→…→A）。
+  //   上がりやすさ＝適性が低いほど上がりやすい（Aに近いほど上がりにくい）×その試合の守備機会（刺殺・失策が多いほど経験になる）×守備力。左投げが守れない位置（捕・二・三・遊）は対象外
+  BB.APT_UP_BASE = { G: 0.20, F: 0.19, E: 0.17, D: 0.15, C: 0.12, B: 0.08 };
+  BB.rollAptitude = function (S, m, growth) {
+    var by = BB.byId(S), ups = [];
+    m.us.lineup.forEach(function (e) {
+      var p = by[e.pid]; if (!p || !e.pos || e.pos === '指' || e.pos === '投' || !BB.FIELD_POS || BB.FIELD_POS.indexOf(e.pos) < 0) return;
+      if (p.throws === 'L' && ['捕', '二', '三', '遊'].indexOf(e.pos) >= 0) return;
+      var cur = BB.aptOf(p, e.pos), base = BB.APT_UP_BASE[cur]; if (!base) return;
+      var db = (m.dbox && m.dbox[e.pid]) || { PO: 0, E: 0 }, chances = (db.PO || 0) + (db.E || 0);
+      var pr = base * (0.7 + 0.12 * Math.min(5, chances)) * (0.75 + p.field * 0.005); // 守備機会0で0.7倍、5回以上で1.3倍。守備力50で1.0倍
+      if (!chance(pr)) return;
+      var to = BB.APT_LETTERS[BB.APT_LETTERS.indexOf(cur) - 1];
+      p.apt[e.pos] = to; var u = { pid: p.id, name: p.name, pos: e.pos, from: cur, to: to }; ups.push(u);
+      var g = (growth || []).filter(function (x) { return x.pid === p.id; })[0]; if (g) g.apt = u;
+    });
+    return ups;
+  };
   BB.applyGrowth = function (S, m, official) {
     var by = BB.byId(S), res = [];
     m.us.lineup.forEach(function (e, li) {
@@ -6065,6 +6119,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var d = x.after[k] - x.before[k];
         if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="up">(+' + d + ')</span></div>');
       });
+      if (x.apt) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">守備適性</span><span class="num">' + x.apt.pos + '　<span class="rk rk-' + x.apt.from + '">' + x.apt.from + '</span> → <b class="up"><span class="rk rk-' + x.apt.to + '">' + x.apt.to + '</span></b></span><span class="up">(向上)</span></div>');
       var reasons = '';
       var pl = by[x.pid] || {};
       var info = [pl.grade ? pl.grade + '年' : '', pl.ht ? Math.round(pl.ht) + 'cm・' + Math.round(pl.wt) + 'kg' : '', pl.throws ? (pl.throws === 'L' ? '左' : '右') + (pl.bats === '両' ? '両' : pl.bats) : ''].filter(Boolean).join('　');

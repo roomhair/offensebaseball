@@ -44,7 +44,9 @@
   // ---------- 打球速度（km/h）：パワーと当たりの質、投球の球速で決まる。パワーが低くても芯なら鋭く、パワーが高くても打ち損じは弱い ----------
   function speedOf(o, c) {
     var adj = { '詰まった': -8, '根元': -8, '差し込まれた': -6, '先端': -6, '泳いだ': -4, '打ち損じ': -5, '芯': 4 }[c.tag] || 0;
-    return clamp(50 + 0.42 * o.b.power + 62 * c.q + 0.1 * (c.kmh - 125) + adj + gauss() * 4.5, 45, 168);
+    // 内角の球を引っ張れないと詰まって打球が失速する（内角ほど・引っ張れていないほど大きく）
+    var jam = clamp(c.u, 0, 1.3) * (1 - clamp((o.pull || 0) * 1.8, 0, 1)) * 8;
+    return clamp(50 + 0.42 * o.b.power + 62 * c.q + 0.1 * (c.kmh - 125) + adj - jam + gauss() * 4.5, 56, 168);
   }
 
   // ---------- 方向（度。マイナス＝三塁・左翼側、プラス＝一塁・右翼側。±43度がファウルライン） ----------
@@ -140,7 +142,7 @@
   BB.makeBall = function (o) {
     var kind = o.kind, c = contactOf(o), bb = { kind: kind, q: c.q, tag: c.tag, tn: c.tn, hr: !!o.hr, side: o.side };
     bb.v = speedOf(o, c);
-    if (kind === 'pop') bb.v = bb.v * 0.68;      // 打ち上げた当たりは、飛ぶ速さが落ちる
+    if (kind === 'pop') bb.v = Math.max(44, bb.v * 0.68);      // 打ち上げた当たりは、飛ぶ速さが落ちる
     if (o.hr) {                                                            // 本塁打：フェンスを越える強い打球
       bb.kind = kind = 'fly'; bb.v = clamp(Math.max(bb.v, 112 + 0.3 * o.b.power + 12 * c.q + gauss() * 5), 118, 168);
       bb.angle = 22 + rnd() * 16 + (o.b.traj - 2) * 1.5;
@@ -220,6 +222,36 @@
   // ---------- 打球をアニメーション用の値にそろえる ----------
   //   res.ball を、打球の落下点・滞空時間・頂点・バウンド・曲がりに置き換える。
   //   アウトは捕球する野手のところ（届く範囲）、ヒットは野手のいないところに落とす
+  BB.avoidFielders = function (to, kind, bb) {
+    var SPOT = BB.SPOT, v = bb.v || 110;
+    if (kind === 'ground') {
+      // 野手のいる深さでの横のずれ（守備範囲の幅より内側なら、間の方へ向きを変える）
+      var dl = Math.hypot(to[0], to[1]) || 1, tn = to[0] / Math.max(to[1], 1), hits = ['三', '遊', '二', '一'];
+      for (var it = 0; it < 4; it++) {
+        var worst = null, wl = 99;
+        hits.forEach(function (pos) { var sp = SPOT[pos]; if (to[1] < sp[1]) return; var R = 21 * clamp(118 / v, 0.72, 1.45) * ((pos === '三' || pos === '一') ? 1.4 : 1) + 3, lat = Math.abs(tn * sp[1] - sp[0]); if (lat < R && lat - R < wl) { wl = lat - R; worst = { sp: sp, R: R, lat: lat }; } });
+        if (!worst) break;
+        // 野手の左右どちらか近い側へ、守備範囲の外まで向きをずらす
+        var side = (tn * worst.sp[1] - worst.sp[0]) >= 0 ? 1 : -1, nx = worst.sp[0] + side * (worst.R + 2);
+        tn = nx / worst.sp[1];
+        var ny = Math.sqrt(dl * dl / (1 + tn * tn)); to = [tn * ny, ny];
+      }
+      return to;
+    }
+    // 飛球・ライナー：外野手・内野手が届く範囲にあれば、その外へ押し出す（手前か奥へ）
+    var R0 = 24 + 11 * (bb.hang || 2000) / 1000;
+    ['左', '中', '右', '三', '遊', '二', '一'].forEach(function (pos) {
+      var sp = SPOT[pos], dx = to[0] - sp[0], dy = to[1] - sp[1], d = Math.hypot(dx, dy), R = ('左中右'.indexOf(pos) >= 0 ? R0 : 15) + 4;
+      if (d < R) {
+        var k = (R + 2) / Math.max(d, 1); if (d < 1) { dx = 0; dy = -1; k = R + 2; }
+        // 手前に落とすか、横へずらす（奥へ押し出して長打の距離になってしまわないよう、元の落下距離より深くしない）
+        var nx = sp[0] + dx * k, ny = sp[1] + dy * k, dd = Math.hypot(nx, ny), lim = (bb.D || dd) + 6;
+        if (dd > lim) { var f = lim / dd; nx *= f; ny *= f; }
+        to = [nx, ny];
+      }
+    });
+    return to;
+  };
   BB.shapeBall = function (res, bb, pos, isOut, d) {
     var SPOT = BB.SPOT, kind = bb.kind === 'fly' && res.hitType === 'HR' ? 'fly' : bb.kind, to = bb.L.slice(), sp = SPOT[pos] || [0, 100];
     // 飛球・ライナーのヒットは、内野のすぐ前ではなく「内野を越えた先（外野の前）」に落とす（内野安打に見えないように）
@@ -233,6 +265,8 @@
         else if (dist > reach && '左中右'.indexOf(pos) >= 0) to = [sp[0] + dx / dist * reach, sp[1] + dy / dist * reach];
       }
     }
+    // ヒットの打球は、野手が届くところには落とさない（取れそうな打球が動かずヒットになる、をなくす）：野手の守備範囲に入っていたら、その外（間・頭上・手前）へずらす
+    if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || kind === 'line' || kind === 'fly')) to = BB.avoidFielders(to, kind, bb);
     var ball = { to: to, arc: bb.arc, kind: kind === 'ground' || kind === 'line' || kind === 'fly' || kind === 'pop' ? kind : 'fly', q: clamp((bb.v - 55) / 110, 0.25, 1), bbq: bb.q };
     if (res.hitType === 'HR') ball.arc = 1.4;
     ball.hang = bb.hang; ball.peak = bb.peak; ball.bounce = bb.bounce; ball.nb = bb.nb; ball.decel = bb.decel; ball.curve = bb.curve;

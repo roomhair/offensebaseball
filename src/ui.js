@@ -1061,6 +1061,7 @@
         var d = x.after[k] - x.before[k];
         if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="up">(+' + d + ')</span></div>');
       });
+      if (x.apt) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">守備適性</span><span class="num">' + x.apt.pos + '　<span class="rk rk-' + x.apt.from + '">' + x.apt.from + '</span> → <b class="up"><span class="rk rk-' + x.apt.to + '">' + x.apt.to + '</span></b></span><span class="up">(向上)</span></div>');
       var reasons = '';
       var pl = by[x.pid] || {};
       var info = [pl.grade ? pl.grade + '年' : '', pl.ht ? Math.round(pl.ht) + 'cm・' + Math.round(pl.wt) + 'kg' : '', pl.throws ? (pl.throws === 'L' ? '左' : '右') + (pl.bats === '両' ? '両' : pl.bats) : ''].filter(Boolean).join('　');

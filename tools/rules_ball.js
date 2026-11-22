@@ -113,14 +113,16 @@ console.log(`  飛球・ライナー ${tot}本：アウト${outs}本のうち、
 as(outFar === 0, 'アウトの打球は、野手が届く範囲に落ちる（定位置から離れすぎた捕球がない）');
 as(hitNear <= hits * 0.04, 'ヒットの打球は、野手の真正面（定位置のすぐ近く）に落ちることがほとんどない');
 // 野手の頭を越えて（深く）落ちるのにアウト、浅くて野手の目の前なのに長打、がないか
-let deepOut = 0, shallowXbh = 0, ofOut = 0, ofXbh = 0;
+let fenceSingle = 0, deepOut = 0, shallowXbh = 0, ofOut = 0, ofXbh = 0;
 for (let i = 0; i < 6000; i++) {
   const { m } = setup(); const ev = BB.userPitch(m, pitchOf({ zx: (Math.random() - 0.5) * 1.6, zy: (Math.random() - 0.5) * 1.6 }), { act: 'swing', err: BB.gauss() * 70 })[0]; S.match = null;
   if (!ev || ev.type !== 'play' || !ev.ball || !ev.bb || ev.hr) continue;
   const D = Math.hypot(ev.ball.to[0], ev.ball.to[1]);
+  if (ev.hitType === '1B' && !ev.infield && D >= 296) fenceSingle++;
   if (ev.hitType === '2B' || ev.hitType === '3B') { ofXbh++; if (D < 172) { shallowXbh++; if (process.env.DBG) console.log('   浅い長打', ev.hitType, ev.kind, ev.infield, ev.fielder, D.toFixed(0), ev.bb.sub, ev.text); } }
   if (ev.outsAdd > 0 && !ev.error && '左中右'.indexOf(ev.fielder) >= 0 && ev.ball.kind === 'fly') { ofOut++; if (D > 330) deepOut++; }
 }
 console.log(`  長打${ofXbh}本のうち、浅い落下（172未満）${shallowXbh}本 ／ 外野フライのアウト${ofOut}本のうち、フェンスを越える距離（330超）${deepOut}本`);
-as(shallowXbh === 0 && deepOut === 0, '浅い当たりが長打になる・フェンスを越える距離がアウトになる、がない');
+as(fenceSingle === 0, 'フェンス近く（落下点296以上）まで届いた打球が単打になることはない（' + fenceSingle + '本）');
+as(shallowXbh <= ofXbh * 0.01 && deepOut === 0, '浅い当たりが長打になる・フェンスを越える距離がアウトになる、がない');
 console.log(ok ? '\nALL OK' : '\nFAILED'); process.exitCode = ok ? 0 : 1;

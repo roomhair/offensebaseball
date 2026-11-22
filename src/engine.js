@@ -752,12 +752,12 @@
     }
     if (outs < 2) {
       if (bs[2]) {
-        var p = clamp((isDeep ? 0.78 : 0.42) + (bs[2].speed - 50) * 0.008 - (f.arm - 50) * 0.007, 0.05, 0.97);
+        var p = clamp((isDeep ? 0.93 : 0.64) + (bs[2].speed - 50) * 0.008 - (f.arm - 50) * 0.007, 0.08, 0.99); // 犠牲フライ：深いフライほど・走力が高いほど・外野手の肩が弱いほど成功しやすい
         if (chance(p)) {
           scored.push(bs[2]); nb[2] = null;
           res.text = (isDeep ? '大きな' : '') + DIR[pos] + 'への犠牲フライ! 三塁走者タッチアップで生還';
           res.short = DIR1[pos] + '犠飛'; res.stat.SF = 1;
-        } else if (!isDeep && chance(0.18 + (f.arm - 50) * 0.004)) {
+        } else if (!isDeep && chance(0.10 + (f.arm - 50) * 0.003)) {
           // タッチアップ失敗（本塁タッチアウト）
           nb[2] = null; res.outsAdd = 2; res.outRunners = [bs[2].pid];
           res.text = DIR[pos] + 'フライ、三塁走者タッチアップも' + DIR[pos] + 'の好返球で本塁タッチアウト!';

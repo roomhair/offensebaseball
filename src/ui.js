@@ -1337,9 +1337,16 @@
         break;
       case 'growth-log': openModal(function () { return growthLogModal(d.id); }); break;
       case 'm-time':
-        if (S.match && !S.match.finished && BB.battingSide(S.match) === 'us' && UI.mc) {
-          if (UI.mc.state === 'idle') { UI.mc.timeCall = false; openModal(pinchModal); }
-          else { UI.mc.timeCall = !UI.mc.timeCall; updateButtons(); } // 投球中・プレー中は、次の投球の前に止まる（もう一度押すと取消）
+        // タイムはすぐに効く：投球前・プレー中はそのまま止まる。投球が始まっていて、まだ振っていないときは、その投球を取りやめて止める（球は同じ球を、あとで投げ直す）
+        if (S.match && !S.match.finished && BB.battingSide(S.match) === 'us' && UI.mc && UI.mc.state !== 'defense') {
+          var tm = UI.mc;
+          if (tm.state === 'windup' || tm.state === 'flight') {
+            if (tm.input) { toast('もう振っているので、タイムは取れません'); break; }
+            if (UI.fv) UI.fv.destroy();
+            S.match.pendingInput = null; save();
+            render();                      // 打席の画面を作り直して、投球の動きを止める（pitchLoopが新しく始まるが、タイムを開いている間は待つ）
+          }
+          if (!UI.modalStack.length) openModal(pinchModal);
         }
         break;
       case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); } break;

@@ -92,6 +92,8 @@
   };
   // 強豪が各ラウンド（1回戦から順）の枠に入る重みの目安（枠の数も掛かる）。1回戦はごく僅か
   BB.ROUND_STRONG_W = [0.02, 0.25, 0.5, 0.9];
+  BB.ROUND_STRONG_W_NAT = [0.01, 0.1, 0.1, 0.45]; // 全国は全国から強豪が集まっている前提なので、傾きを緩く（後半に偏りすぎない）
+  BB.strongW = function (stage) { return stage === 'nat' ? BB.ROUND_STRONG_W_NAT : BB.ROUND_STRONG_W; };
   BB.makeBracket = function (S, stage) {
     var used = {}; used[S.school] = 1;
     var teams = [];
@@ -117,9 +119,8 @@
     for (var q = 0; q < BB.BRACKET_SIZE; q++) slots.push(null);
     slots[pos] = { name: S.school, pref: S.pref, str: 0, us: true };
     BB.shuffle(strong);
-    strong.forEach(function (t, si) {
-      if (si < 2 && groups.length) { var lg = groups[groups.length - 1].filter(function (i) { return !slots[i]; }); if (lg.length) { slots[lg[ri(0, lg.length - 1)]] = t; return; } } // 最後（決勝側）の枠には必ず強豪を入れる：どこかで1度は強豪に当たる
-      var w = groups.map(function (g, r) { var free = g.filter(function (i) { return !slots[i]; }).length; return free ? BB.ROUND_STRONG_W[Math.min(r, BB.ROUND_STRONG_W.length - 1)] * free : 0; });
+    strong.forEach(function (t) {
+      var w = groups.map(function (g, r) { var free = g.filter(function (i) { return !slots[i]; }).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; });
       var tot = w.reduce(function (x, y) { return x + y; }, 0), u = Math.random() * tot, r = 0;
       while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; }
       if (!w[r]) r = w.findIndex(function (x) { return x > 0; });
@@ -163,6 +164,7 @@
   // 我々の試合結果を記録し、他の試合を消化して次ラウンドを作る
   BB.advanceBracket = function (T, usScore, themScore) {
     var r = T.rounds[T.round];
+    var oppNow = BB.currentOpponent(T); if (oppNow && oppNow.strong) T.metStrong = true; // ここまでに強豪と当たったか
     r.forEach(function (mt) {
       if (mt.a === T.usIdx || mt.b === T.usIdx) {
         var usA = mt.a === T.usIdx;
@@ -177,6 +179,14 @@
     for (var k = 0; k < r.length; k += 2) next.push({ a: r[k].w, b: r[k + 1].w, w: null, sa: null, sb: null });
     T.rounds.push(next);
     T.round++;
+    // 決勝までに強豪と当たっていなければ、決勝の相手は必ず強豪にする
+    if (T.round === BB.lastRound(T) && !T.metStrong) {
+      var mt = BB.usMatchup(T), oi = mt && (mt.a === T.usIdx ? mt.b : mt.a);
+      if (mt && !T.teams[oi].strong) {
+        var cand = []; T.teams.forEach(function (t, i) { if (t.strong && !t.us && i !== oi) cand.push(i); });
+        if (cand.length) { var si = cand[Math.floor(Math.random() * cand.length)]; if (mt.a === T.usIdx) mt.b = si; else mt.a = si; }
+      }
+    }
   };
   // 敗退後に残りのブラケットを最後まで消化（表示用）
   BB.completeBracket = function (T) {

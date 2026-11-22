@@ -42,7 +42,7 @@
       if ((stage === 'pref') !== inPref) return;
       var idx = -1;
       // 世代No.1の学校も、1回戦ではごく僅か、後のラウンドほど当たりやすい枠に入れる
-      var gr = BB.oppGroups(T.teams.length, T.usIdx), w = gr.map(function (g, r) { var free = g.filter(function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; }).length; return free ? BB.ROUND_STRONG_W[Math.min(r, BB.ROUND_STRONG_W.length - 1)] * free : 0; });
+      var gr = BB.oppGroups(T.teams.length, T.usIdx), w = gr.map(function (g, r) { var free = g.filter(function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; }).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; });
       var tot = w.reduce(function (x, y) { return x + y; }, 0);
       if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; }); if (fr.length) idx = fr[BB.ri(0, fr.length - 1)]; }
       if (idx < 0) return;

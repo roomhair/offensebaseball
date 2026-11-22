@@ -832,13 +832,13 @@
       if (m.balls >= 4) return walk(m, b, false);
       return { type: 'pitch', pitch: 'ball', text: 'ボール（バントの構えから見送り）' };
     }
-    var contact = clamp(0.74 + (b.meet - 50) * 0.004 - (pq - 50) * 0.0025 - (inZone ? 0 : 0.15), 0.35, 0.95);
+    var contact = clamp(0.95 + (b.meet - 50) * 0.0015 - (pq - 50) * 0.001 - (inZone ? 0 : 0.06), 0.82, 0.995); // バントはほとんど当たる（空振りは稀）
     if (!chance(contact)) {
       m.strikes++;
       if (m.strikes >= 3) return applyPA(m, { text: 'バント空振り、三振', short: '三振', kind: 'k', newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0, stat: { SO: 1 } });
       return { type: 'pitch', pitch: 'swing', text: 'バント空振り' };
     }
-    if (chance(0.26)) {
+    if (chance(0.04)) { // バントのファウルはごく稀
       if (m.strikes >= 2) return applyPA(m, { text: 'スリーバント失敗、三振', short: '三振', kind: 'k', newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0, stat: { SO: 1 } });
       m.strikes++;
       return { type: 'pitch', pitch: 'foul', text: 'バントはファウル', ball: { to: foulPoint(14, 32), arc: 0.2, kind: 'foul' } };
@@ -873,8 +873,8 @@
     }
     // 送りバント（三塁走者がいればスクイズ）
     var pHit = clamp(0.05 + (b.speed - 50) * 0.004, 0.01, 0.2);
-    var pPop = clamp(0.06 - (b.meet - 50) * 0.001, 0.02, 0.1);
-    var pFail = clamp(0.13 - (b.meet - 50) * 0.002 + (fq - 50) * 0.003 - ((bs[0] || bs[1] || {}).speed - 50) * 0.002, 0.03, 0.35);
+    var pPop = clamp(0.02 - (b.meet - 50) * 0.0004, 0.005, 0.04);
+    var pFail = clamp(0.045 - (b.meet - 50) * 0.0008 + (fq - 50) * 0.0012 - ((bs[0] || bs[1] || {}).speed - 50) * 0.0008, 0.01, 0.14);
     var r = rnd();
     var lead = bs[2] ? 2 : (bs[1] ? 1 : 0);
     if (r < pHit) {

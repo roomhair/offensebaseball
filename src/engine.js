@@ -508,16 +508,16 @@
     var pHit;
     // 内野安打：ボテボテ（打ち損じ）のショートゴロ・サードゴロで、足が速いときだけ
     if (kind === 'ground' && weak && (pos === '遊' || pos === '三')) {
-      var pInf = clamp(0.10 + (b.speed - 50) * 0.009 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.001, 0.01, 0.55); // 走力が高いほど内野安打になりやすい
+      var pInf = clamp(0.10 + (b.speed - 50) * 0.009 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.002, 0.01, 0.55); // 走力が高いほど内野安打になりやすい
       if (chance(pInf)) { var ih = baseHit(m, b, kind, pos, f); ih.infield = true; return ih; }
     }
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
-      pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.0025 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
+      pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
     } else if (kind === 'line') {
-      pHit = K.lBase + (b.meet - 50) * K.lMeet + (b.power - 50) * K.lPow - (f.field - 50 - BB.DEF_SHIFT) * 0.002 - (pq - 50) * 0.001 * K.pqF;
+      pHit = K.lBase + (b.meet - 50) * K.lMeet + (b.power - 50) * K.lPow - (f.field - 50 - BB.DEF_SHIFT) * 0.0032 - (pq - 50) * 0.001 * K.pqF;
     } else if (kind === 'fly') {
-      pHit = K.fBase + (b.power - 50) * K.fPow - (f.field - 50 - BB.DEF_SHIFT) * 0.002 - (f.speed - 50 - BB.DEF_SHIFT) * 0.001; // 外野の前に落ちるヒットを含む
+      pHit = K.fBase + (b.power - 50) * K.fPow - (f.field - 50 - BB.DEF_SHIFT) * 0.0032 - (f.speed - 50 - BB.DEF_SHIFT) * 0.0016; // 外野の前に落ちるヒットを含む
     } else pHit = 0.01;
     pHit += 0.05 * boost; // コース・得意な方向と合った打球はヒットになりやすい
     if (weak) pHit *= 0.6;
@@ -527,7 +527,7 @@
     if (chance(pHit)) { var hres = baseHit(m, b, kind, pos, f, true, pull); distScale(hres, b, kind, pull, boost, K); return hres; }
 
     // アウト性の打球 → エラーの可能性（捕球・守備力・肩力）
-    var pErr = 0.022 + (50 - f.catch) * 0.0011 + (50 - f.field) * 0.0004;
+    var pErr = 0.022 + (50 - f.catch) * 0.0011 + (50 - f.field) * 0.0012;
     if (kind === 'ground') pErr += (50 - f.arm) * 0.0006;
     if (kind === 'pop') pErr *= 0.4;
     pErr = clamp(pErr, 0.004, 0.13);
@@ -919,20 +919,24 @@
     if (b[0] && !b[1]) return { from: 0, to: 1, runner: b[0], double: false };
     return null;
   };
-  BB.stealProb = function (m) {
+  // 盗塁の成否：走者の足（走力）、投手が投げた球の球速（速いほど刺されやすい）、捕手の肩と守備（肩・守備力）で決まる。
+  //   kmh：その投球の球速。わからないとき（相手の盗塁など）は、守っている投手の最速から見積もる
+  BB.stealProb = function (m, kmh) {
     var t = BB.stealTarget(m); if (!t) return 0;
     var d = defense(m);
     var mid = d.byPos[t.to === 1 ? '遊' : '三'] || { catch: 50 };
-    var p = 0.70 + (t.runner.speed - 50) * 0.009 - (d.catcherArm - 50) * 0.006 - (mid.catch - 50) * 0.002 - (d.pitcherQ - 50) * 0.001;
+    var cat = d.byPos['捕'] || { arm: 50, field: 50 };
+    if (kmh == null) { var pt = d.pitcher ? BB.pitOf(d.pitcher) : null; kmh = pt ? pt.v - 6 : 126; }
+    var p = 0.70 + (t.runner.speed - 50) * 0.009 - (d.catcherArm - 50) * 0.007 - (cat.field - 50) * 0.003 - (mid.catch - 50) * 0.002 - (kmh - 130) * 0.004;
     if (t.to === 2) p -= 0.07;
     return clamp(p, 0.06, 0.96);
   };
 
-  function doSteal(m, prGiven) {
+  function doSteal(m, prGiven, pitch) {
     var t = BB.stealTarget(m);
     if (!t) return null;
     var bs = BB.battingSide(m);
-    var p = BB.stealProb(m);
+    var p = BB.stealProb(m, pitch && pitch.kmh);
     var d = defense(m);
     var success = chance(p);
     var pr = prGiven || BB.pitchTake(m, d.pitcherQ);
@@ -1015,8 +1019,8 @@
   };
   // 相手校の打球は以前の式のまま（相手の強さを変えないため）
   BB.BAL_OPP = { hrBase: 0.035, hrPow: 0.0058, hrMin: 0.003, gBase: 0.25, gMeet: 0.001, gSpeed: 0.003, lBase: 0.71, lMeet: 0.003, lPow: 0.001, fBase: 0.33, fPow: 0.002, dblPow: 0.004, distPow: 0.004, pqF: 1 };
-  // 守備の効き：同じ守備の値でも、この分だけ低い値として打球を処理する（ヒットになる率だけ。エラー率は別）
-  BB.DEF_SHIFT = 4;
+  // 守備の効き：基準値（50＋この分）より守備が高いほど打球をアウトにしやすく、低いほどヒットになりやすい。係数を大きくして、相手の守備力の違いが結果に出るようにした
+  BB.DEF_SHIFT = 5;
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * 2.5 }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
@@ -1088,14 +1092,14 @@
       var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy)) < 1.25);
       m.hitRun = false;
       if (steal && ev.type === 'pitch' && ev.pitch !== 'foul') { // 空振り・見送り → 盗塁判定
-        var se = doStealAfter(m, ev); return se;
+        var se = doStealAfter(m, ev, pitch); return se;
       }
       return [ev];
     }
     r = input.act === 'swing' ? (input.pre || BB.swingOutcome(m, b, pitch, input.err)) : BB.takeOutcome(pitch);
     if (steal) {
       if (r.r === 'ball' || r.r === 'called' || r.r === 'swing') {
-        var sev = doSteal(m, { r: r.r === 'ball' ? 'ball' : 'called' });
+        var sev = doSteal(m, { r: r.r === 'ball' ? 'ball' : 'called' }, pitch);
         sev.swing = r.r === 'swing'; sev.timing = r.timing;
         var out = [sev]; if (sev.follow) out.push(sev.follow);
         return out;
@@ -1108,10 +1112,10 @@
     if (e.type === 'pitch' && r.r === 'swing') e.text = '空振り' + (r.timing ? '（' + r.timing + '）' : '');
     return [e];
   };
-  function doStealAfter(m, pitchEv) {
+  function doStealAfter(m, pitchEv, pitch) {
     // バント空振り等の後に走者が走っていた場合：カウントは既に更新済みのため、盗塁の成否のみ判定
     var t = BB.stealTarget(m); if (!t) return [pitchEv];
-    var p = BB.stealProb(m) + 0.05;
+    var p = BB.stealProb(m, pitch && pitch.kmh) + 0.05;
     var bs = BB.battingSide(m), before = m.bases.slice(), nb = m.bases.slice(), outR = [];
     var ok = chance(p);
     if (ok) { nb[t.to] = t.runner; nb[t.from] = null; if (t.double) { nb[1] = before[0]; nb[0] = null; } if (bs === 'us' && m.box[t.runner.pid]) m.box[t.runner.pid].SB++; }

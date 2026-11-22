@@ -279,7 +279,7 @@
     { key: '1B', label: '単打', gain: { meet: 2 } },
     { key: '2B', label: '二塁打', gain: { meet: 2, power: 2, speed: 1 } },
     { key: '3B', label: '三塁打', gain: { meet: 2, power: 1, speed: 3 } },
-    { key: 'HR', label: '本塁打', gain: { power: 4, meet: 1, traj: 1 } },
+    { key: 'HR', label: '本塁打', gain: { power: 5, meet: 1, traj: 1 } },
     { key: 'BB', label: '四死球', gain: { meet: 1 } },
     { key: 'SB', label: '盗塁成功', gain: { speed: 2 } },
     { key: 'SH', label: '犠打', gain: { meet: 1 } },
@@ -374,6 +374,8 @@
           if (parts.length) reasons.push({ label: rule.label, n: n, text: parts.join(' ') });
         });
       }
+      // 本塁打を打った試合は、パワーが全く上がらないことがないようにする（上限に達していなければ最低+1）
+      if (!m.tokkun && counts.HR > 0 && p.power === before.power && p.power < Math.floor(BB.capOf(p, 'power'))) { p.power++; reasons.push({ label: '本塁打（最低保証）', n: counts.HR, text: 'パワー+1' + (p.genius === 'power' ? '（天才）' : '') }); }
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);

@@ -93,6 +93,27 @@
   // 強豪が各ラウンド（1回戦から順）の枠に入る重みの目安（枠の数も掛かる）。1回戦はごく僅か
   BB.ROUND_STRONG_W = [0.02, 0.25, 0.5, 0.9];
   BB.ROUND_STRONG_W_NAT = [0.01, 0.1, 0.1, 0.45]; // 全国は全国から強豪が集まっている前提なので、傾きを緩く（後半に偏りすぎない）
+  // 相手が強豪である確率（1回戦・2回戦・3回戦・決勝）。県予選は後ほど、全国は最初から高め。決勝は、1〜3回戦で強豪と当たっていなければ100%
+  BB.OPP_STRONG_P = { pref: [0.05, 0.15, 0.40, 0.80], nat: [0.30, 0.40, 0.50, 0.99] };
+  BB.setupOpponent = function (T) {
+    if (!T || !T.alive) return;
+    var mt = BB.usMatchup(T); if (!mt) return;
+    var oi = mt.a === T.usIdx ? mt.b : mt.a, last = BB.lastRound(T), r = Math.min(T.round, 3);
+    var P = BB.OPP_STRONG_P[T.stage] || BB.OPP_STRONG_P.pref, p = P[r];
+    if (T.round === last && !T.metStrong) p = 1;
+    var want = chance(p), cur = T.teams[oi];
+    if (!want && cur.aceKey) { // 世代No.1の学校が弱い枠に当たる場合は、その学校を別の枠へ移す（確率どおりにする）
+      var alt = []; T.teams.forEach(function (t, i) { if (i !== oi && !t.us && !t.aceKey && !t.strong) alt.push(i); });
+      if (alt.length) { var ai = alt[Math.floor(Math.random() * alt.length)], tmp = T.teams[ai]; T.teams[ai] = cur; T.teams[oi] = tmp; cur = tmp; }
+    }
+    if (!!cur.strong !== want && !cur.aceKey) {
+      var used = {}; T.teams.forEach(function (t) { used[t.name] = 1; });
+      var nat = T.stage === 'nat', str;
+      if (want) str = nat ? ri(57, 63) : ri(52, 58); else str = nat ? clamp(Math.round(50 + BB.gauss() * 5), 40, 56) : clamp(Math.round(38 + BB.gauss() * 7), 24, 51);
+      T.teams[oi] = { name: BB.schoolName(used), pref: cur.pref, str: str, strong: want ? true : undefined };
+    }
+    if (T.teams[oi].strong) T.metStrong = true;
+  };
   BB.strongW = function (stage) { return stage === 'nat' ? BB.ROUND_STRONG_W_NAT : BB.ROUND_STRONG_W; };
   BB.makeBracket = function (S, stage) {
     var used = {}; used[S.school] = 1;
@@ -137,6 +158,7 @@
     rounds.push(r0);
     var T = { stage: stage, teams: teams, rounds: rounds, round: 0, alive: true, champion: false, usIdx: pos };
     BB.placeAces(S, T, stage);
+    BB.setupOpponent(T);
     return T;
   };
 
@@ -164,7 +186,6 @@
   // 我々の試合結果を記録し、他の試合を消化して次ラウンドを作る
   BB.advanceBracket = function (T, usScore, themScore) {
     var r = T.rounds[T.round];
-    var oppNow = BB.currentOpponent(T); if (oppNow && oppNow.strong) T.metStrong = true; // ここまでに強豪と当たったか
     r.forEach(function (mt) {
       if (mt.a === T.usIdx || mt.b === T.usIdx) {
         var usA = mt.a === T.usIdx;
@@ -179,14 +200,7 @@
     for (var k = 0; k < r.length; k += 2) next.push({ a: r[k].w, b: r[k + 1].w, w: null, sa: null, sb: null });
     T.rounds.push(next);
     T.round++;
-    // 決勝までに強豪と当たっていなければ、決勝の相手は必ず強豪にする
-    if (T.round === BB.lastRound(T) && !T.metStrong) {
-      var mt = BB.usMatchup(T), oi = mt && (mt.a === T.usIdx ? mt.b : mt.a);
-      if (mt && !T.teams[oi].strong) {
-        var cand = []; T.teams.forEach(function (t, i) { if (t.strong && !t.us && i !== oi) cand.push(i); });
-        if (cand.length) { var si = cand[Math.floor(Math.random() * cand.length)]; if (mt.a === T.usIdx) mt.b = si; else mt.a = si; }
-      }
-    }
+    BB.setupOpponent(T); // 次の相手が強豪かどうかを、ラウンドごとの確率で決める
   };
   // 敗退後に残りのブラケットを最後まで消化（表示用）
   BB.completeBracket = function (T) {

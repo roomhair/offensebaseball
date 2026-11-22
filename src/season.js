@@ -84,6 +84,14 @@
   };
 
   // ---------- トーナメント ----------
+  // 自校から見た「ラウンドごとの対戦相手が入る枠」：1回戦＝隣の1枠、2回戦＝その先の2枠、3回戦＝4枠、準決勝以降＝8枠…
+  BB.oppGroups = function (n, pos) {
+    var g = [];
+    for (var r = 0; (1 << r) < n; r++) { var size = 1 << r, start = ((pos >> r) ^ 1) << r, a = []; for (var i = 0; i < size; i++) a.push(start + i); g.push(a); }
+    return g;
+  };
+  // 強豪が各ラウンド（1回戦から順）の枠に入る重みの目安（枠の数も掛かる）。1回戦はごく僅か
+  BB.ROUND_STRONG_W = [0.02, 0.25, 0.5, 0.9];
   BB.makeBracket = function (S, stage) {
     var used = {}; used[S.school] = 1;
     var teams = [];
@@ -103,7 +111,23 @@
     }
     BB.shuffle(teams);
     var pos = ri(0, BB.BRACKET_SIZE - 1);
-    teams.splice(pos, 0, { name: S.school, pref: S.pref, str: 0, us: true });
+    // 強豪は、1回戦ではごく僅かな確率、2回戦・3回戦と進むほど当たりやすくなるように配置する（1〜決勝のどこかで必ず強豪が組み込まれる）
+    var thr = stage === 'pref' ? 52 : 57, strong = teams.filter(function (t) { return t.str >= thr; }).map(function (t) { t.strong = true; return t; }), rest = teams.filter(function (t) { return t.str < thr; });
+    var slots = [], groups = BB.oppGroups(BB.BRACKET_SIZE, pos);
+    for (var q = 0; q < BB.BRACKET_SIZE; q++) slots.push(null);
+    slots[pos] = { name: S.school, pref: S.pref, str: 0, us: true };
+    BB.shuffle(strong);
+    strong.forEach(function (t, si) {
+      if (si < 2 && groups.length) { var lg = groups[groups.length - 1].filter(function (i) { return !slots[i]; }); if (lg.length) { slots[lg[ri(0, lg.length - 1)]] = t; return; } } // 最後（決勝側）の枠には必ず強豪を入れる：どこかで1度は強豪に当たる
+      var w = groups.map(function (g, r) { var free = g.filter(function (i) { return !slots[i]; }).length; return free ? BB.ROUND_STRONG_W[Math.min(r, BB.ROUND_STRONG_W.length - 1)] * free : 0; });
+      var tot = w.reduce(function (x, y) { return x + y; }, 0), u = Math.random() * tot, r = 0;
+      while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; }
+      if (!w[r]) r = w.findIndex(function (x) { return x > 0; });
+      var fr = groups[r].filter(function (i) { return !slots[i]; });
+      slots[fr[ri(0, fr.length - 1)]] = t;
+    });
+    for (var q2 = 0; q2 < slots.length; q2++) if (!slots[q2]) slots[q2] = rest.pop();
+    teams = slots;
     var rounds = [];
     var cur = teams.map(function (t, i) { return i; });
     // ラウンド0の組み合わせ
@@ -119,6 +143,7 @@
   function simOther(T, mt) {
     var A = T.teams[mt.a], B = T.teams[mt.b];
     var pa = 1 / (1 + Math.pow(10, (teamStr(B) - teamStr(A)) / 18));
+    if (A.strong && !B.strong) pa = Math.max(pa, 0.95); else if (B.strong && !A.strong) pa = Math.min(pa, 0.05); // 強豪は格下にまず負けない（決勝までに強豪と当たる、が崩れないように）
     var aw = chance(pa);
     var w = aw ? mt.a : mt.b;
     var ws = ri(2, 9), ls = ri(0, ws - 1);

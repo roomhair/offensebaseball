@@ -927,9 +927,9 @@
     var mid = d.byPos[t.to === 1 ? '遊' : '三'] || { catch: 50 };
     var cat = d.byPos['捕'] || { arm: 50, field: 50 };
     if (kmh == null) { var pt = d.pitcher ? BB.pitOf(d.pitcher) : null; kmh = pt ? pt.v - 6 : 126; }
-    var p = 0.70 + (t.runner.speed - 50) * 0.009 - (d.catcherArm - 50) * 0.007 - (cat.field - 50) * 0.003 - (mid.catch - 50) * 0.002 - (kmh - 130) * 0.004;
+    var p = 0.70 + (t.runner.speed - 50) * 0.0065 - (d.catcherArm - 50) * 0.007 - (cat.field - 50) * 0.003 - (mid.catch - 50) * 0.002 - (kmh - 130) * 0.004;
     if (t.to === 2) p -= 0.07;
-    return clamp(p, 0.06, 0.96);
+    return clamp(p, 0.12, 0.93);
   };
 
   function doSteal(m, prGiven, pitch) {

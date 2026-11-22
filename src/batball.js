@@ -211,6 +211,8 @@
   //   アウトは捕球する野手のところ（届く範囲）、ヒットは野手のいないところに落とす
   BB.shapeBall = function (res, bb, pos, isOut, d) {
     var SPOT = BB.SPOT, kind = bb.kind === 'fly' && res.hitType === 'HR' ? 'fly' : bb.kind, to = bb.L.slice(), sp = SPOT[pos] || [0, 100];
+    // 飛球・ライナーのヒットは、内野のすぐ前ではなく「内野を越えた先（外野の前）」に落とす（内野安打に見えないように）
+    if (!isOut && (kind === 'fly' || kind === 'line') && res.hitType !== 'HR') { var hd = Math.hypot(to[0], to[1]); if (hd < 150) { var sc = (150 + rnd() * 18) / Math.max(hd, 1); to = [to[0] * sc, to[1] * sc]; } }
     if (isOut) {
       if (kind === 'ground') { var xr = Math.tan(bb.dir * Math.PI / 180) * sp[1]; to = [xr, sp[1] + (rnd() - 0.5) * 8]; }
       else if (kind === 'line' && '三遊二一投'.indexOf(pos) >= 0) { to = [Math.tan(bb.dir * Math.PI / 180) * sp[1], sp[1]]; }

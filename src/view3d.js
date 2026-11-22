@@ -522,7 +522,7 @@
     // ヒット：ボールは落ちた（抜けた）あと弾んで転がり、野手は少し遅れて追いつく（捕ったように見せない）
     var isHit = !!ball.hit && !hr && kind !== 'pop';
     var ROLL = isHit ? 700 * mul : 0, dl = Math.hypot(to[0], to[1]) || 1;
-    var rollD = kind === 'ground' ? 28 : 34, end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
+    var rollD = isHit ? Math.max(12, Math.min(70, dl / dur * ROLL / 2)) : (kind === 'ground' ? 28 : 34), end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
     // 打ってから el0 ms 後の打球の位置 [x, y, z, 転がり進行度, 水平進行度]（カメラの先読みにも使う）
     function posAt(el0) {
       var el1 = Math.max(0, el0 - HOLD), kr = Math.min(1, el1 / dur);
@@ -530,7 +530,7 @@
         // フライ・ホームランは高く打ち上がるので、水平方向はほぼ一定の速さ（最初に前へ急いで進まない）。
         // ゴロ・ライナーは打球が速く、はじかれた直後がいちばん速い
         var air = kind === 'fly' || kind === 'pop';
-        var k = air ? 1 - Math.pow(1 - kr, 1.08) : 1 - Math.pow(1 - kr, ball.decel || (1.2 + 0.6 * q)); // フライは水平方向ほぼ等速（きれいな放物線）。ゴロ・ライナーは打球ごとの減速
+        var k = isHit ? kr : (air ? 1 - Math.pow(1 - kr, 1.08) : 1 - Math.pow(1 - kr, ball.decel || (1.2 + 0.6 * q))); // ヒットは落ちる（抜ける）まで等速で、そのまま転がりへつなぐ（失速してまた加速、をなくす）。アウトは従来どおり減速 // フライは水平方向ほぼ等速（きれいな放物線）。ゴロ・ライナーは打球ごとの減速
         var x = to[0] * k, y = to[1] * k;
         if (ball.curve && kind !== 'ground') x += ball.curve * Math.sin(Math.PI * Math.min(1, k)); // 左右への曲がり（早いと巻き込み、遅いと切れる）。落下点はそのまま
         // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）

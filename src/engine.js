@@ -1044,7 +1044,7 @@
   };
   // 相手校の打球は以前の式のまま（相手の強さを変えないため）
   BB.BAL_OPP = { hrBase: 0.035, hrPow: 0.0058, hrMin: 0.003, gBase: 0.25, gMeet: 0.001, gSpeed: 0.003, lBase: 0.71, lMeet: 0.003, lPow: 0.001, fBase: 0.33, fPow: 0.002, dblPow: 0.004, distPow: 0.004, pqF: 1,
-    hitMul: 0.93, hrMul: 0.90, bigInn: 0.06 }; // 相手校だけの調整：ヒット・本塁打をやや減らし、同じイニングに3点目以降は1点ごとにさらに出にくく（得点の平均とばらつきを小さく。自校の打撃とは独立）
+    hitMul: 0.76, hrMul: 0.76, bigInn: 0.16 }; // 相手校だけの調整：ヒット・本塁打をやや減らし、同じイニングに3点目以降は1点ごとにさらに出にくく（得点の平均とばらつきを小さく。自校の打撃とは独立）
   // 守備の効き：基準値（50＋この分）より守備が高いほど打球をアウトにしやすく、低いほどヒットになりやすい。係数を大きくして、相手の守備力の違いが結果に出るようにした
   BB.DEF_SHIFT = 5;
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * BB.BAL.okMul }; };

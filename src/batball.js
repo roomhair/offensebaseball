@@ -184,13 +184,13 @@
         consider(pos, bb.D < sp[1] ? 0 : sig((R - lat) / 3.5) * sig((H - z) / 2.2) * (pos === '投' ? 0.4 : 1), R - lat - Math.max(0, z - H) * 2, pos === '投');
       });
       ['左', '中', '右'].forEach(function (pos) {
-        var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]), R = 24 + 11 * bb.hang / 1000;
+        var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]) * OFX[pos], R = 24 + 11 * bb.hang / 1000;
         consider(pos, sig((R - dist) / 7), R - dist - (bb.D < 150 ? 40 : 0));
       });
     } else {
       var cand = ['左', '中', '右'].concat(INF.filter(function (x) { return x !== '投'; }), ['捕']), shortBall = bb.D < 130;
       cand.forEach(function (pos) {
-        var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]), R, bonus = 0;
+        var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]) * (OFX[pos] || 1), R, bonus = 0;
         if ('左中右'.indexOf(pos) >= 0) R = 26 + 14 * bb.hang / 1000;
         else if (shortBall) R = 36;
         else { R = 12; bonus = -60; }          // 深い飛球は内野手の守備範囲ではない
@@ -201,7 +201,8 @@
     return { pos: (pb > 0.08 ? best : near) || (kind === 'fly' ? '中' : '遊'), p: pb, g: clamp(pass, 0, 1) };
   };
   // 打球の種類ごとの g の平均（ヒット率が従来から大きく変わらないよう、g の平均からのずれでヒット率を増減させる）
-  BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.075, pop: 0.7 };
+  var OFX = { '左': 0.88, '中': 1.15, '右': 0.88 }; // 外野の守備範囲の補正（中堅に集まりすぎないよう、左右をやや広く・中をやや狭く）
+  BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.066, pop: 0.7 };
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
   BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };
 

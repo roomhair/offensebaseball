@@ -9,7 +9,7 @@ BB.enterTournament(S);
 const P = { inZone: true, zx: 0, zy: 0, type: 'ストレート', kmh: 130, dur: 500, hand: 'R', mv: { dx: 0, dy: 0 } };
 function setup(speed, bases, outs) {
   BB.startMatch(S, 'pref'); const m = S.match; m.usHome = false; m.half = 'top'; m.outs = outs || 0;
-  const ps = S.players, b = BB.currentBatter(m); b.speed = speed;
+  const b = BB.currentBatter(m); b.speed = speed; const ps = S.players.filter(x => x.id !== b.id); // 走者は打者と別の選手（同一人物だと塁の重複に見えてしまう）
   m.bases = [0, 1, 2].map(i => bases[i] ? { pid: ps[3 + i].id, name: 'R' + (i + 1), speed: 50 } : null);
   return { m, b };
 }

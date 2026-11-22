@@ -279,7 +279,7 @@
     { key: '1B', label: '単打', gain: { meet: 2 } },
     { key: '2B', label: '二塁打', gain: { meet: 2, power: 2, speed: 1 } },
     { key: '3B', label: '三塁打', gain: { meet: 2, power: 1, speed: 3 } },
-    { key: 'HR', label: '本塁打', gain: { power: 5, meet: 1, traj: 1 } },
+    { key: 'HR', label: '本塁打', gain: { power: 12, meet: 1, traj: 1 } },
     { key: 'BB', label: '四死球', gain: { meet: 1 } },
     { key: 'SB', label: '盗塁成功', gain: { speed: 2 } },
     { key: 'SH', label: '犠打', gain: { meet: 1 } },

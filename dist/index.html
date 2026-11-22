@@ -1032,7 +1032,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
@@ -1414,8 +1414,26 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
 
   // ---------- バント ----------
+  // セーフティバントで一塁セーフになる確率（走力で決まる）：10＋(走力−40)×1.25 ％。1％〜95％で止める（100％にはしない）
+  BB.safeBuntProb = function (speed) { return Math.min(95, Math.max(1, 10 + (speed - 40) * 1.25)) / 100; };
+  // 一塁セーフになるバント：三塁線のすぐ内側（フェア）をぎりぎりに転がり、三塁手が処理しきれない。
+  //   打者が一塁に残るので、走者はおされる分だけ進む（一塁走者→二塁、一・二塁なら二塁走者→三塁、満塁なら三塁走者が生還）。塁は重ならない。アウトは増えない
+  function safeBuntResult(m, b, d) {
+    var bs = m.bases, batR = runnerObj(b), hasRunner = !!(bs[0] || bs[1] || bs[2]);
+    var y = 24 + rnd() * 10, lim = y * 0.94 - 1.5;                    // 三塁線（フェアの境目）は x = −lim
+    var ball = { to: [-Math.max(0, lim - 1.0 - rnd() * 1.5), y], arc: 0, kind: 'bunt' }; // 三塁線のすぐ内側（約1〜2.5内側）
+    var nb = bs.slice(), sc = [];
+    if (bs[0]) { if (bs[1]) { if (bs[2]) sc.push(bs[2]); nb[2] = bs[1]; } nb[1] = bs[0]; }
+    nb[0] = batR;
+    return {
+      text: hasRunner ? '三塁線ぎりぎりに転がる絶妙なバント! 三塁手が処理しきれず、打者も一塁セーフ。オールセーフ' + (sc.length ? '（押し出しで' + sc.length + '点）' : '') : '三塁線ぎりぎりに転がるセーフティバント成功! 三塁手が処理しきれず、打者は一塁セーフ',
+      short: DIR1['三'] + '安', kind: 'bunt', hitType: '1B', fielder: '三', ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, safeBunt: true, safeAll: hasRunner
+    };
+  }
   function doBunt(m, forcedZone) {
     var b = BB.currentBatter(m), d = defense(m), pq = d.pitcherQ;
+    // バントを決めたとき、走力に応じた確率で、まず一塁セーフになるかどうかを抽選する
+    if (chance(BB.safeBuntProb(b.speed))) return applyPA(m, safeBuntResult(m, b, d));
     var inZone = forcedZone != null ? forcedZone : chance(0.58);
     if (forcedZone == null && !inZone && chance(0.6)) {
       m.balls++;
@@ -1438,47 +1456,28 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 
   function buntInPlay(m, b, d) {
     var bs = m.bases, outs = m.outs;
-    var fPos = BB.weighted([['投', 35], ['捕', 15], ['三', 28], ['一', 22]]);
+    var fPos = BB.weighted([['投', 55], ['一', 45]]); // アウトになるバント：投手前か、一塁線方向（三塁線ぎりぎりにはならない）
     var f = d.byPos[fPos] || { field: 45, catch: 45, arm: 45 };
     var fq = ((d.byPos['投'] || f).field + (d.byPos['三'] || f).field + (d.byPos['一'] || f).field + (d.byPos['捕'] || f).field) / 4;
-    var ball = { to: jitter([fPos === '三' ? -35 : fPos === '一' ? 35 : 0, fPos === '捕' ? 8 : 30], 14), arc: 0, kind: 'bunt' };
+    var ball = { to: fPos === '一' ? [18 + rnd() * 7, 30] : jitter([0, 30], 10), arc: 0, kind: 'bunt' };
     var batR = runnerObj(b);
     var hasRunner = !!(bs[0] || bs[1] || bs[2]);
-    var pErr = clamp(0.025 + (50 - f.catch) * 0.0008 + (50 - f.arm) * 0.0005, 0.005, 0.09);
-    if (chance(pErr)) {
-      var nb = [batR, null, null], sc = [];
-      if (bs[2]) sc.push(bs[2]); if (bs[1]) nb[2] = bs[1]; if (bs[0]) nb[1] = bs[0];
-      return { text: 'バント処理を' + DIR[fPos] + 'がもたつく! オールセーフ', short: DIR1[fPos] + '失', kind: 'bunt', fielder: fPos, ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, error: true, noRbi: true };
-    }
     if (!hasRunner || outs === 2) {
-      // セーフティーバント
-      var pSafe = clamp(0.22 + (b.speed - 50) * 0.009 - (fq - 50) * 0.004 + (b.meet - 50) * 0.002, 0.04, 0.65);
-      if (chance(pSafe)) {
-        var nb2 = bs.slice(), sc2 = [];
-        if (bs[0]) { if (bs[1]) { if (bs[2]) sc2.push(bs[2]); nb2[2] = bs[1]; } nb2[1] = bs[0]; }
-        nb2[0] = batR;
-        return { text: 'セーフティーバント成功! 内野安打', short: DIR1[fPos] + '安', kind: 'bunt', hitType: '1B', fielder: fPos, ball: ball, newBases: nb2, scored: sc2, outsAdd: 0, batterTo: 1 };
-      }
-      return { text: 'セーフティーバントは' + DIR[fPos] + 'が素早く処理してアウト', short: DIR1[fPos] + 'ゴ', kind: 'bunt', fielder: fPos, ball: ball, newBases: bs.slice(), scored: [], outsAdd: 1, batterTo: 0 };
+      // 走者なし（または2アウト）で一塁セーフにならなかったバント：打者はアウト
+      return { text: 'バントは' + DIR[fPos] + '方向に転がり、' + DIR[fPos] + 'が処理してアウト', short: DIR1[fPos] + 'ゴ', kind: 'bunt', fielder: fPos, ball: ball, newBases: bs.slice(), scored: [], outsAdd: 1, batterTo: 0 };
     }
     // 送りバント（三塁走者がいればスクイズ）
-    var pHit = clamp(0.05 + (b.speed - 50) * 0.004, 0.01, 0.2);
     var pPop = clamp(0.02 - (b.meet - 50) * 0.0004, 0.005, 0.04);
     var pFail = clamp(0.045 - (b.meet - 50) * 0.0008 + (fq - 50) * 0.0012 - ((bs[0] || bs[1] || {}).speed - 50) * 0.0008, 0.01, 0.14);
     var r = rnd();
     var lead = bs[2] ? 2 : (bs[1] ? 1 : 0);
-    if (r < pHit) {
-      var nb3 = [batR, null, null], sc3 = [];
-      if (bs[2]) sc3.push(bs[2]); if (bs[1]) nb3[2] = bs[1]; if (bs[0]) nb3[1] = bs[0];
-      return { text: '絶妙なバント! 打者も一塁セーフ（内野安打）', short: DIR1[fPos] + '安', kind: 'bunt', hitType: '1B', fielder: fPos, ball: ball, newBases: nb3, scored: sc3, outsAdd: 0, batterTo: 1 };
-    }
-    if (r < pHit + pPop) {
+    if (r < pPop) {
       var nb4 = bs.slice(), outsAdd = 1, outR = [];
       var t = 'バントは小フライ、' + DIR[fPos] + 'がキャッチ';
       if (chance(0.3)) { var ri = bs[0] ? 0 : lead; outR.push(bs[ri].pid); nb4[ri] = null; outsAdd = 2; t += '、飛び出した走者も戻れずダブルプレー!'; }
       return { bunt: true, text: t, short: DIR1[fPos] + '飛', kind: 'pop', fielder: fPos, ball: { to: ball.to, arc: 0.9, kind: 'pop' }, newBases: nb4, scored: [], outsAdd: outsAdd, batterTo: 0, outRunners: outR };
     }
-    if (r < pHit + pPop + pFail) {
+    if (r < pPop + pFail) {
       // 先頭走者封殺（スクイズ失敗含む）
       var out = bs[lead], nb5;
       if (lead === 2) nb5 = [batR, bs[0] || null, bs[1] || null];
@@ -2576,7 +2575,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     { key: '1B', label: '単打', gain: { meet: 2 } },
     { key: '2B', label: '二塁打', gain: { meet: 2, power: 2, speed: 1 } },
     { key: '3B', label: '三塁打', gain: { meet: 2, power: 1, speed: 3 } },
-    { key: 'HR', label: '本塁打', gain: { power: 5, meet: 1, traj: 1 } },
+    { key: 'HR', label: '本塁打', gain: { power: 12, meet: 1, traj: 1 } },
     { key: 'BB', label: '四死球', gain: { meet: 1 } },
     { key: 'SB', label: '盗塁成功', gain: { speed: 2 } },
     { key: 'SH', label: '犠打', gain: { meet: 1 } },
@@ -5490,6 +5489,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function resultLabel(ev) {
     // バント：成功なら「バント成功」、失敗なら「バント失敗」（エラーで出塁したときは「エラー」）
     if (ev.kind === 'bunt' || ev.bunt || (ev.kind === 'k' && /バント/.test(ev.text || ''))) {
+      if (ev.safeBunt) return ev.safeAll ? 'オールセーフ' : 'セーフティバント成功'; // 一塁セーフ（走者あり＝オールセーフ、走者なし＝セーフティバント成功）
       if (/失$/.test(ev.short || '') && ev.error) return 'エラー';
       return (ev.hitType || /犠打/.test(ev.short || '')) ? 'バント成功' : 'バント失敗';
     }

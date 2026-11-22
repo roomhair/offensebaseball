@@ -817,6 +817,7 @@
   function resultLabel(ev) {
     // バント：成功なら「バント成功」、失敗なら「バント失敗」（エラーで出塁したときは「エラー」）
     if (ev.kind === 'bunt' || ev.bunt || (ev.kind === 'k' && /バント/.test(ev.text || ''))) {
+      if (ev.safeBunt) return ev.safeAll ? 'オールセーフ' : 'セーフティバント成功'; // 一塁セーフ（走者あり＝オールセーフ、走者なし＝セーフティバント成功）
       if (/失$/.test(ev.short || '') && ev.error) return 'エラー';
       return (ev.hitType || /犠打/.test(ev.short || '')) ? 'バント成功' : 'バント失敗';
     }

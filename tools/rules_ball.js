@@ -118,7 +118,7 @@ for (let i = 0; i < 6000; i++) {
   const { m } = setup(); const ev = BB.userPitch(m, pitchOf({ zx: (Math.random() - 0.5) * 1.6, zy: (Math.random() - 0.5) * 1.6 }), { act: 'swing', err: BB.gauss() * 70 })[0]; S.match = null;
   if (!ev || ev.type !== 'play' || !ev.ball || !ev.bb || ev.hr) continue;
   const D = Math.hypot(ev.ball.to[0], ev.ball.to[1]);
-  if (ev.hitType === '2B' || ev.hitType === '3B') { ofXbh++; if (D < 172) shallowXbh++; }
+  if (ev.hitType === '2B' || ev.hitType === '3B') { ofXbh++; if (D < 172) { shallowXbh++; if (process.env.DBG) console.log('   浅い長打', ev.hitType, ev.kind, ev.infield, ev.fielder, D.toFixed(0), ev.bb.sub, ev.text); } }
   if (ev.outsAdd > 0 && !ev.error && '左中右'.indexOf(ev.fielder) >= 0 && ev.ball.kind === 'fly') { ofOut++; if (D > 330) deepOut++; }
 }
 console.log(`  長打${ofXbh}本のうち、浅い落下（172未満）${shallowXbh}本 ／ 外野フライのアウト${ofOut}本のうち、フェンスを越える距離（330超）${deepOut}本`);

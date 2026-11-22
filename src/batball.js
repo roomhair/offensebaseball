@@ -202,6 +202,17 @@
   };
   // 打球の種類ごとの g の平均（ヒット率が従来から大きく変わらないよう、g の平均からのずれでヒット率を増減させる）
   var OFX = { '左': 0.88, '中': 1.15, '右': 0.88 }; // 外野の守備範囲の補正（中堅に集まりすぎないよう、左右をやや広く・中をやや狭く）
+  // ゴロの内野安打：基本確率（%）＝5＋(走力−40)×0.5（走力40で5%、80で25%。40未満は最低0%、100超もそのまま）。小数のまま乱数判定に使う
+  BB.infieldBase = function (speed) { return Math.max(0, 5 + (speed - 40) * 0.5) / 100; };
+  // 打球の状況による補正：弱い・ボテボテは出やすく、強い当たりは出にくい／野手の移動距離が長い（間・線ぎわ）は出やすく、正面は出にくい。走力による基本確率は掛け算なので差は消えない
+  BB.infieldMod = function (bb, geo) {
+    var v = bb.v, vm = v <= 70 ? 1.9 : v <= 100 ? 1.9 - (v - 70) / 30 * 0.75 : v <= 130 ? 1.15 - (v - 100) / 30 * 0.7 : 0.35;
+    var rm = clamp(1.55 - 0.9 * (geo && geo.p != null ? geo.p : 0.5), 0.65, 1.55);
+    return vm * rm;
+  };
+  // 打球ごとの上限（ヒットになる確率）で頭打ちになる分を補い、全ゴロの平均が基本確率になるようにそろえる係数（走力ごと。試合の実測でそろえた）
+  BB.infNorm = function (speed) { var T = [[40, 2.02], [50, 2.29], [60, 2.42], [70, 2.62], [80, 2.78], [90, 3.05], [100, 3.5], [120, 4.5]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
+  BB.infieldHitProb = function (speed, bb, geo) { return BB.infieldBase(speed) * BB.infieldMod(bb, geo) * BB.infNorm(speed); }; // ヒットになる確率を上限として使う（engine側）
   BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.066, pop: 0.7 };
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
   BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };

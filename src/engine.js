@@ -444,7 +444,7 @@
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, bb: res.bb || null
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, bb: res.bb || null
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
@@ -524,11 +524,7 @@
     }
     // エラー判定（アウトになりうる打球）
     var pHit;
-    // 内野安打：ボテボテ（打ち損じ）のショートゴロ・サードゴロで、足が速いときだけ
-    if (kind === 'ground' && weak && (pos === '遊' || pos === '三')) {
-      var pInf = clamp(0.10 + (b.speed - 50) * 0.009 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.002, 0.01, 0.55); // 走力が高いほど内野安打になりやすい
-      if (chance(pInf)) { var ih = baseHit(m, b, kind, pos, f, false, pull, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }
-    }
+    var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
       pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
@@ -543,6 +539,15 @@
     // 守備との位置関係：野手の正面・届く範囲ならアウトに、野手のいない所（間・頭上・手前）ならヒットになりやすい（平均は従来どおり）
     if (kind !== 'pop') pHit *= 0.12 + 0.88 * geo.g / BB.GMEAN[kind]; // 野手の正面・届く範囲（g≈0）ならほぼアウト、間や頭上（g≈1）ならヒットになりやすい。gの平均では1倍
     pHit = clamp(pHit * oppF, 0.005, 0.88);
+    if (inf) {
+      // 内野安打：従来の「ゴロのヒットになる確率」（従来の内野安打＋通常のヒット）をそのままヒットの総数とし、そのうち内野安打になる分を、走力の基本確率と打球の状況で決める。
+      //   ヒットの総数は打球ごとに従来と同じなので、打率・得点は変わらない（ヒットの内訳が変わるだけ）
+      var pOld = (weak && (pos === '遊' || pos === '三')) ? clamp(0.10 + (b.speed - 50) * 0.009 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.002, 0.01, 0.55) : 0;
+      var pTot = pOld + (1 - pOld) * pHit;
+      pI = Math.min(pTot, pI);
+      if (chance(pI)) { var ih = baseHit(m, b, kind, pos, f, false, pull, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }
+      pHit = clamp((pTot - pI) / (1 - pI), 0, 0.99);
+    }
 
     if (chance(pHit)) { var hres = baseHit(m, b, kind, pos, f, true, pull, bb); BB.shapeBall(hres, bb, hres.fielder || pos, false, d); hres.text = BB.describeText(hres.text, bb, true); return hres; }
 
@@ -613,7 +618,7 @@
       var isX = bb && bb.D < 172 ? false : (bb && bb.D >= 300 ? true : xr < (pTriple + pDouble) * dF * 0.88);
       if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && bb.D >= 300 ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
-      if ((pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
+      if (through && (pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
       else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
     var ofArm = isOF ? f.arm : 50;

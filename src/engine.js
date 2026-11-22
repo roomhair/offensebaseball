@@ -443,7 +443,7 @@
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
@@ -887,7 +887,7 @@
       var nb4 = bs.slice(), outsAdd = 1, outR = [];
       var t = 'バントは小フライ、' + DIR[fPos] + 'がキャッチ';
       if (chance(0.3)) { var ri = bs[0] ? 0 : lead; outR.push(bs[ri].pid); nb4[ri] = null; outsAdd = 2; t += '、飛び出した走者も戻れずダブルプレー!'; }
-      return { text: t, short: DIR1[fPos] + '飛', kind: 'pop', fielder: fPos, ball: { to: ball.to, arc: 0.9, kind: 'pop' }, newBases: nb4, scored: [], outsAdd: outsAdd, batterTo: 0, outRunners: outR };
+      return { bunt: true, text: t, short: DIR1[fPos] + '飛', kind: 'pop', fielder: fPos, ball: { to: ball.to, arc: 0.9, kind: 'pop' }, newBases: nb4, scored: [], outsAdd: outsAdd, batterTo: 0, outRunners: outR };
     }
     if (r < pHit + pPop + pFail) {
       // 先頭走者封殺（スクイズ失敗含む）

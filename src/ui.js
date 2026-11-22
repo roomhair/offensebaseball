@@ -815,6 +815,11 @@
     return chain;
   }
   function resultLabel(ev) {
+    // バント：成功なら「バント成功」、失敗なら「バント失敗」（エラーで出塁したときは「エラー」）
+    if (ev.kind === 'bunt' || ev.bunt || (ev.kind === 'k' && /バント/.test(ev.text || ''))) {
+      if (/失$/.test(ev.short || '') && ev.error) return 'エラー';
+      return (ev.hitType || /犠打/.test(ev.short || '')) ? 'バント成功' : 'バント失敗';
+    }
     if (ev.hr) return 'ホームラン';
     var runnerOut = ev.hitType && ev.outRunners && ev.outRunners.length ? '\nランナータッチアウト' : ''; // ヒットのあとにランナーがアウトになった
     if (ev.hitType === '3B') return 'スリーベース' + runnerOut;

@@ -712,7 +712,7 @@
     document.getElementById('steal-flag').hidden = !m.stealCall;
     document.getElementById('skip-btn').hidden = !(st === 'defense');
     var tb = document.getElementById('time-btn');
-    if (tb) { tb.disabled = !mine; tb.classList.toggle('primary', !!mc.timeCall); var ts = tb.querySelector('small'); if (ts) ts.textContent = mc.timeCall ? '次の投球前に停止' : '代打'; }
+    if (tb) { tb.disabled = !mine; tb.classList.toggle('primary', !!mc.timeCall); var ts = tb.querySelector('small'); if (ts) ts.textContent = mc.timeCall ? '投球後に停止' : '代打'; }
   }
   function banner(text, cls, ms) {
     var slot = document.getElementById('banner-slot'); if (!slot) return Promise.resolve();
@@ -946,7 +946,7 @@
   function runDefense() {
     var m = S.match, mc = UI.mc, tok = mc.token;
     if (!m || m.finished || BB.battingSide(m) !== 'them') return;
-    mc.state = 'defense'; mc.skip = false; updateMatchUI();
+    mc.state = 'defense'; mc.skip = false; mc.timeCall = false; updateMatchUI();
     UI.fv.hideBatter = true;
     var box = document.getElementById('jikkyo');
     box.hidden = false;
@@ -1342,16 +1342,11 @@
         break;
       case 'growth-log': openModal(function () { return growthLogModal(d.id); }); break;
       case 'm-time':
-        // タイムはすぐに効く：投球前・プレー中はそのまま止まる。投球が始まっていて、まだ振っていないときは、その投球を取りやめて止める（球は同じ球を、あとで投げ直す）
+        // 投球の前・プレー中はすぐ止まる。投球中（投手が動き出してから結果が出るまで）に押したときは、その投球が終わってからタイムが掛かる（もう一度押すと取消）
         if (S.match && !S.match.finished && BB.battingSide(S.match) === 'us' && UI.mc && UI.mc.state !== 'defense') {
           var tm = UI.mc;
-          if (tm.state === 'windup' || tm.state === 'flight') {
-            if (tm.input) { toast('もう振っているので、タイムは取れません'); break; }
-            if (UI.fv) UI.fv.destroy();
-            S.match.pendingInput = null; save();
-            render();                      // 打席の画面を作り直して、投球の動きを止める（pitchLoopが新しく始まるが、タイムを開いている間は待つ）
-          }
-          if (!UI.modalStack.length) openModal(pinchModal);
+          if (tm.state === 'windup' || tm.state === 'flight') { tm.timeCall = !tm.timeCall; updateButtons(); }
+          else { tm.timeCall = false; if (!UI.modalStack.length) openModal(pinchModal); }
         }
         break;
       case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); } break;

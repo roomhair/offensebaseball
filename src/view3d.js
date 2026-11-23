@@ -315,7 +315,7 @@
     });
     // ストライクゾーン（設定で表示）
     if (this.mode === 'bat' && this.showZone) {
-      var A = this.arrival(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(A.x - A.zw, A.y - A.zh); ctx.lineTo(A.x + A.zw, A.y - A.zh); ctx.lineTo(A.x + A.zw, A.y); ctx.lineTo(A.x, A.y + A.zh); ctx.lineTo(A.x - A.zw, A.y); ctx.closePath(); ctx.stroke(); // ホームベースの形のゾーン
+      var A = this.arrival(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(A.x - A.zw, A.y - A.hu); ctx.lineTo(A.x + A.zw, A.y - A.hu); ctx.lineTo(A.x + A.zw, A.y); ctx.lineTo(A.x, A.y + A.hd); ctx.lineTo(A.x - A.zw, A.y); ctx.closePath(); ctx.stroke(); // ホームベースの形のゾーン
     }
     // 打席カメラの打者（大きく手前に描く）
     var front = b && b.front;
@@ -396,16 +396,12 @@
     var BX = BB.BAT_X || 7.2, BY = BB.BAT_Y || -2.6; var b = proj(c || this.camera(), [lefty ? BX : -BX, BY, 0]); if (!b) return null;
     return [b[0], b[1], b[2]];
   };
+  // 到達点：画面に描かれているホームベースの形がそのままストライクゾーン（ゾーン単位 zx=±1がベースの左右の端、zy=+1が上辺、0が縦の辺の下端、−1が先端）
   V.arrival = function () {
-    var c = this.camera(), pl = proj(c, [0, 0, 0]), bb = this.batterBase(c, false);
-    if (!pl || !bb) return { x: W * 0.49, y: H * 0.57, zw: 15, zh: 17 };
-    var sc = this.batterScale(c);
-    // ストライクゾーンの幅＝画面に描いたホームベースの幅（以前はベースより狭く、ベースにかかった球がボールになっていた）。
-    // 高さは「ひざ頭の下〜肩とズボン上部の中間」（ベース幅の約1.25倍）を、見下ろす角度のぶん縮めたもの
-    var pa = proj(c, [-PH, PH, 0]), pb = proj(c, [PH, PH, 0]);
-    var zw = pa && pb ? (pb[0] - pa[0]) / 2 : 17 * sc;
-    var dir = norm(sub(this.camTgt, this.camPos)), cosP = Math.sqrt(1 - dir[2] * dir[2]);
-    return { x: pl[0], y: bb[1] - 105 * sc, zw: zw, zh: zw * 1.25 * Math.max(0.6, cosP) };
+    var c = this.camera(), f = function (x, y) { return proj(c, [x, y, 0]); };
+    var tl = f(-PH, PH), tr = f(PH, PH), mid = f(0, 0.05), tip = f(0, -PH);
+    if (!tl || !tr || !mid || !tip) return { x: W * 0.5, y: H * 0.9, zw: 24, zh: 28.9, hu: 26.6, hd: 31.2 };
+    return { x: mid[0], y: mid[1], zw: (tr[0] - tl[0]) / 2, hu: mid[1] - tl[1], hd: tip[1] - mid[1], zh: ((mid[1] - tl[1]) + (tip[1] - mid[1])) / 2 };
   };
   function pitchFrac(t) { return 0.45 * t + 0.55 * Math.pow(t, 4); }
   V.throwPitch = function (pitch, onRelease, windupMs) {
@@ -444,7 +440,7 @@
         // 変化：球種ごとの形（膨らみ・手前で鋭く・揺れ）で曲げる
         var g = mv.curve === 'slider' ? Math.pow(Math.min(1.2, t), 3) - 0.29 * Math.sin(Math.PI * Math.min(1, t)) : BB.breakProgress(mv, t);
         var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0;
-        var tx = ARR[0] + (ax0 + mv.dx * g + wob) * PZW, ty = ARR[1] - (ay0 + mv.dy * g) * PZH;
+        var zyv = ay0 + mv.dy * g, tx = ARR[0] + (ax0 + mv.dx * g + wob) * PZW, ty = ARR[1] - (zyv >= 0 ? zyv * A.hu : zyv * A.hd);
         var ez = pitch.ease || 1.2;
         var f = t <= 1 ? Math.pow(t, ez) : 1 + (t - 1) * ez; // 到達後は捕手の方へ抜けていく
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;

@@ -755,6 +755,8 @@
     var mc = UI.mc, tok = mc.token, m = S.match;
     if (!alive(tok) || m.finished || BB.battingSide(m) !== 'us') return;
     mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
+    // 投球中に押したタイム：投球の結果が出たらすぐ（間をあけずに）止める
+    if (mc.timeCall && !UI.modalStack.length) { mc.timeCall = false; updateButtons(); openModal(pinchModal); }
     var pause = 900 * speedMul();
     (function waitReady() {
       BB.swait(pause).then(function () {
@@ -840,7 +842,7 @@
     if (ev.type === 'pitch') {
       seForPitch(ev.pitch);
       var p = ev.ball ? v.hitBall(ev.ball, null, mul * 0.6) : Promise.resolve();
-      return p.then(function () { v.ball = null; updateMatchUI(); return v.flash(ev.pitch === 'ball' ? 'ボール' : (ev.pitch === 'foul' ? 'ファウル' : (ev.pitch === 'swing' ? '空振り' : 'ストライク')), 700 * mul); });
+      return p.then(function () { v.ball = null; updateMatchUI(); return v.flash(ev.pitch === 'ball' ? 'ボール' : (ev.pitch === 'foul' ? 'ファウル' : (ev.pitch === 'swing' ? '空振り' : 'ストライク')), (UI.mc && UI.mc.timeCall ? 220 : 700) * mul); }); // タイムを押してあるときは、結果の表示を短くしてすぐ止める
     }
     if (ev.type === 'steal') {
       BB.Audio.se(ev.success ? 'up' : 'out');

@@ -25,6 +25,19 @@
   //   高さ＝ゾーン約21インチ（ベース幅の約1.25倍。MLBの計測では平均で約1.6〜3.4フィート）に、ボールの半径を上下に足す。
   //   ゾーンの半幅（8.5インチ）に対するボールの半径（約1.45インチ）＝約0.17、半高（約10.6インチ）に対して約0.14
   BB.BALL_R_X = 0.28; BB.BALL_R_Y = 0.25; // 画面に描くボール（半径＝ベース幅の0.14倍＝ゾーン半幅の0.28倍）と同じ大きさで判定する：ベースに少しでもかかって見える球はストライク
+  // ストライク判定（ホームベースの形）。pitch: {zx, zy, mv, hand}
+  BB.zoneHit = function (pt) {
+    var mv = pt.mv || { dx: 0, dy: 0, mode: 'none' }, rx = BB.BALL_R_X, ry = 1 + BB.BALL_R_Y, g1 = BB.breakProgress(mv, 1);
+    var drift = (pt.hand === 'L' ? -1 : 1) * 0.07; // 投手の腕の位置から斜めに入ってくるぶんの横ずれ（ベースの前縁→後ろの先端）
+    for (var i = 0; i <= 8; i++) {
+      var u = i / 8, tt = 1 + (u - 0.5) * 0.0234 * 2.2;       // ベースの奥行き（約43cm）を通る間の時刻（到達の前後）
+      var gg = BB.breakProgress(mv, tt) - g1;
+      var x = pt.zx + drift * (u - 0.5) + mv.dx * gg, y = pt.zy + mv.dy * gg;
+      var hw = u <= 0.5 ? 1 + rx : (1 - (u - 0.5) / 0.5) + rx * 1.414;
+      if (Math.abs(x) <= hw && Math.abs(y) <= ry) return true;
+    }
+    return false;
+  };
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -172,11 +185,9 @@
       hbp: hbp, inSide: inSide,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
-      // 変化球は、本塁の手前を通るときの位置（到達の少し前）でゾーンにかかっていてもストライク（本塁の上を通れば、そこがゾーン）
-      inZone: (function () {
-        var g = BB.breakProgress(mv, 0.96), ex = zx - mv.dx * (1 - g), ey = zy - mv.dy * (1 - g), rx = 1 + BB.BALL_R_X, ry = 1 + BB.BALL_R_Y;
-        return (Math.abs(zx) <= rx && Math.abs(zy) <= ry) || (Math.abs(ex) <= rx && Math.abs(ey) <= ry);
-      })(),
+      // ホームベースの形（五角形）で判定：ボールが本塁の上を通る間（前縁→後ろの先端）の位置のどこかが、ベースの形にかかればストライク
+      //   前の半分は幅いっぱい、後ろの半分は先端に向かって狭くなる（斜めの辺はボールの半径÷cos45°ぶん広く取る）。高さはゾーンの上下
+      inZone: BB.zoneHit({ zx: zx, zy: zy, mv: mv, hand: hand }),
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy
     };

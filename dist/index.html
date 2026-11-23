@@ -1033,7 +1033,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, bb: res.bb || null
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, error: !!res.error, bb: res.bb || null
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
@@ -1275,12 +1275,25 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function reachOnError(m, b, kind, pos, f) {
     var bs = m.bases, scored = [], nb = [null, null, null];
     var batR = runnerObj(b);
+    // ツーアウトでは走者は打球と同時にスタートを切っているので、エラーがあるとかなり進む（特にフライ）。外野手のエラーも、走者は多めに進む
+    var twoOut = m.outs === 2, air = kind !== 'ground', oF = '左中右'.indexOf(pos) >= 0;
     if (bs[2]) scored.push(bs[2]);
-    if (bs[1]) { if (chance(0.5 + (bs[1].speed - 50) * 0.006)) scored.push(bs[1]); else nb[2] = bs[1]; }
-    if (bs[0]) { if (!nb[2] && chance(0.4)) nb[2] = bs[0]; else nb[1] = bs[0]; }
+    if (bs[1]) {
+      var p2 = 0.5 + (bs[1].speed - 50) * 0.006;
+      if (twoOut) p2 = (air ? 0.9 : 0.75) + (bs[1].speed - 50) * 0.003;
+      if (oF) p2 += 0.2;
+      if (chance(clamp(p2, 0.05, 0.98))) scored.push(bs[1]); else nb[2] = bs[1];
+    }
+    if (bs[0]) {
+      var p1 = 0.4 + (twoOut ? (air ? 0.35 : 0.2) : 0) + (oF ? 0.2 : 0), pH = (twoOut && air ? 0.22 : 0) + (oF ? 0.12 : 0) + (bs[0].speed - 50) * 0.004;
+      if ((twoOut || oF) && chance(clamp(pH, 0, 0.6))) scored.push(bs[0]);   // 一塁走者が一気に生還
+      else if (!nb[2] && chance(clamp(p1, 0, 0.97))) nb[2] = bs[0]; else nb[1] = bs[0];
+    }
     var bad = kind === 'ground' && chance(0.4 + (50 - f.arm) * 0.006) ? '悪送球' : 'エラー';
     var batTo = 1;
-    if (bad === '悪送球' && !nb[1]) { nb[1] = batR; batTo = 2; } else nb[0] = batR;
+    if (bad === '悪送球' && !nb[1]) { nb[1] = batR; batTo = 2; }
+    else if (!nb[1] && (oF || (twoOut && air)) && chance(oF ? 0.5 : 0.35)) { nb[1] = batR; batTo = 2; }   // 打者も二塁へ
+    else nb[0] = batR;
     var label = { ground: 'ゴロ', line: 'ライナー', fly: 'フライ', pop: 'フライ' }[kind];
     return {
       text: DIR[pos] + label + '…' + DIR[pos] + 'の' + bad + '! 打者は' + batTo + '塁へ', short: DIR1[pos] + '失',
@@ -2209,6 +2222,19 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   //   高さ＝ゾーン約21インチ（ベース幅の約1.25倍。MLBの計測では平均で約1.6〜3.4フィート）に、ボールの半径を上下に足す。
   //   ゾーンの半幅（8.5インチ）に対するボールの半径（約1.45インチ）＝約0.17、半高（約10.6インチ）に対して約0.14
   BB.BALL_R_X = 0.28; BB.BALL_R_Y = 0.25; // 画面に描くボール（半径＝ベース幅の0.14倍＝ゾーン半幅の0.28倍）と同じ大きさで判定する：ベースに少しでもかかって見える球はストライク
+  // ストライク判定（ホームベースの形）。pitch: {zx, zy, mv, hand}
+  BB.zoneHit = function (pt) {
+    var mv = pt.mv || { dx: 0, dy: 0, mode: 'none' }, rx = BB.BALL_R_X, ry = 1 + BB.BALL_R_Y, g1 = BB.breakProgress(mv, 1);
+    var drift = (pt.hand === 'L' ? -1 : 1) * 0.07; // 投手の腕の位置から斜めに入ってくるぶんの横ずれ（ベースの前縁→後ろの先端）
+    for (var i = 0; i <= 8; i++) {
+      var u = i / 8, tt = 1 + (u - 0.5) * 0.0234 * 2.2;       // ベースの奥行き（約43cm）を通る間の時刻（到達の前後）
+      var gg = BB.breakProgress(mv, tt) - g1;
+      var x = pt.zx + drift * (u - 0.5) + mv.dx * gg, y = pt.zy + mv.dy * gg;
+      var hw = u <= 0.5 ? 1 + rx : (1 - (u - 0.5) / 0.5) + rx * 1.414;
+      if (Math.abs(x) <= hw && Math.abs(y) <= ry) return true;
+    }
+    return false;
+  };
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -2356,11 +2382,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       hbp: hbp, inSide: inSide,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
-      // 変化球は、本塁の手前を通るときの位置（到達の少し前）でゾーンにかかっていてもストライク（本塁の上を通れば、そこがゾーン）
-      inZone: (function () {
-        var g = BB.breakProgress(mv, 0.96), ex = zx - mv.dx * (1 - g), ey = zy - mv.dy * (1 - g), rx = 1 + BB.BALL_R_X, ry = 1 + BB.BALL_R_Y;
-        return (Math.abs(zx) <= rx && Math.abs(zy) <= ry) || (Math.abs(ex) <= rx && Math.abs(ey) <= ry);
-      })(),
+      // ホームベースの形（五角形）で判定：ボールが本塁の上を通る間（前縁→後ろの先端）の位置のどこかが、ベースの形にかかればストライク
+      //   前の半分は幅いっぱい、後ろの半分は先端に向かって狭くなる（斜めの辺はボールの半径÷cos45°ぶん広く取る）。高さはゾーンの上下
+      inZone: BB.zoneHit({ zx: zx, zy: zy, mv: mv, hand: hand }),
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy
     };

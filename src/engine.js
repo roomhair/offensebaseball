@@ -444,7 +444,7 @@
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, bb: res.bb || null
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, error: !!res.error, bb: res.bb || null
     };
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
@@ -686,12 +686,25 @@
   function reachOnError(m, b, kind, pos, f) {
     var bs = m.bases, scored = [], nb = [null, null, null];
     var batR = runnerObj(b);
+    // ツーアウトでは走者は打球と同時にスタートを切っているので、エラーがあるとかなり進む（特にフライ）。外野手のエラーも、走者は多めに進む
+    var twoOut = m.outs === 2, air = kind !== 'ground', oF = '左中右'.indexOf(pos) >= 0;
     if (bs[2]) scored.push(bs[2]);
-    if (bs[1]) { if (chance(0.5 + (bs[1].speed - 50) * 0.006)) scored.push(bs[1]); else nb[2] = bs[1]; }
-    if (bs[0]) { if (!nb[2] && chance(0.4)) nb[2] = bs[0]; else nb[1] = bs[0]; }
+    if (bs[1]) {
+      var p2 = 0.5 + (bs[1].speed - 50) * 0.006;
+      if (twoOut) p2 = (air ? 0.9 : 0.75) + (bs[1].speed - 50) * 0.003;
+      if (oF) p2 += 0.2;
+      if (chance(clamp(p2, 0.05, 0.98))) scored.push(bs[1]); else nb[2] = bs[1];
+    }
+    if (bs[0]) {
+      var p1 = 0.4 + (twoOut ? (air ? 0.35 : 0.2) : 0) + (oF ? 0.2 : 0), pH = (twoOut && air ? 0.22 : 0) + (oF ? 0.12 : 0) + (bs[0].speed - 50) * 0.004;
+      if ((twoOut || oF) && chance(clamp(pH, 0, 0.6))) scored.push(bs[0]);   // 一塁走者が一気に生還
+      else if (!nb[2] && chance(clamp(p1, 0, 0.97))) nb[2] = bs[0]; else nb[1] = bs[0];
+    }
     var bad = kind === 'ground' && chance(0.4 + (50 - f.arm) * 0.006) ? '悪送球' : 'エラー';
     var batTo = 1;
-    if (bad === '悪送球' && !nb[1]) { nb[1] = batR; batTo = 2; } else nb[0] = batR;
+    if (bad === '悪送球' && !nb[1]) { nb[1] = batR; batTo = 2; }
+    else if (!nb[1] && (oF || (twoOut && air)) && chance(oF ? 0.5 : 0.35)) { nb[1] = batR; batTo = 2; }   // 打者も二塁へ
+    else nb[0] = batR;
     var label = { ground: 'ゴロ', line: 'ライナー', fly: 'フライ', pop: 'フライ' }[kind];
     return {
       text: DIR[pos] + label + '…' + DIR[pos] + 'の' + bad + '! 打者は' + batTo + '塁へ', short: DIR1[pos] + '失',

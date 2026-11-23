@@ -2354,15 +2354,19 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     kmh = Math.round(clamp(kmh, 70, 160));
     var mv = movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）
-    var zoneP = clamp(0.5 + (m.balls - m.strikes) * 0.035 + (pit.c - 50) * 0.0025, 0.36, 0.7);
+    var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (pit.c - 50) * 0.0025, 0.32, 0.66);
     var zx, zy;
     if (t === 'フォーク') {
       // 多くは低めのボールゾーンへ落ちる。ゾーン低めに残ることもある
       zx = (rnd() * 2 - 1) * 0.85;
       zy = chance(0.28 + (pit.c - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
-    } else if (chance(zoneP)) { zx = (rnd() * 2 - 1) * 0.92; zy = (rnd() * 2 - 1) * 0.92; }
+    } else if (chance(zoneP)) {
+      zx = (rnd() * 2 - 1) * 0.92; zy = (rnd() * 2 - 1) * 0.92;
+      // ゾーンの端ぎりぎり（ボールの端がかかるかどうか）の球も出す：見逃すかどうかの見極めは、このゲームの駆け引きの一つ。判定は常に厳密
+      if (chance(0.10)) { var ex = 0.94 + rnd() * (BB.BALL_R_X + 0.06 - 0.0); if (chance(0.5)) zx = (chance(0.5) ? -1 : 1) * ex; else zy = (chance(0.5) ? -1 : 1) * Math.min(ex, 1 + BB.BALL_R_Y - 0.01); }
+    }
     else {
-      var off = 1.42 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ボールの端もゾーンにかからない位置（1＋ボール半径より外）
+      var off = 1 + BB.BALL_R_X + 0.005 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ゾーンの端のすぐ外（ボールの端がぎりぎりかからない位置）から。きわどい球も出る
       if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
       else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
     }

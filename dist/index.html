@@ -5089,7 +5089,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (hp && el < 120) { var c0 = self.camera(), pp = proj(c0, [nb.x, nb.y, nb.z]), ps = proj(c0, [nb.x, nb.y, 0]), p0 = proj(c0, [0, 0, 3]); if (pp && ps && p0) { var q = 1 - el / 120; q *= q; nb.sx = pp[0] + (hp.sx - p0[0]) * q; nb.sy = pp[1] + (hp.sy - p0[1]) * q; nb.sr = Math.max(2.8, hp.sr * q + 0.55 * pp[2] * (1 - q)); nb.shy = ps[1]; } }
         self.ball = nb;
         if (kind === 'foul' && k > 0.04) { var pq = proj(self.camera(), [nb.x, nb.y, nb.z]); if (!pq || pq[0] < -30 || pq[0] > W + 30 || pq[1] < -30 || pq[1] > H + 30) gone = true; }
-      }, function () { return gone; }).then(function () { self.ball = null; self.lastPitchPt = null; });
+      }, function () { return gone; }).then(function () {
+        self.ball = null; self.lastPitchPt = null;
+        // バントの結果（セーフティバント成功・オールセーフ・バント成功・バント失敗・エラーなど）を、ヒット・アウトと同じ場所に表示する
+        if (kind === 'bunt' && text) { self.text = text; return BB.swait(1100 * mul).then(function () { if (self.text === text) self.text = null; }); }
+      });
     }
     // 本家のコマ割り：当たった瞬間はボールが打点に約2コマ（0.07秒）残る → 打球が飛び出す。
     //   約0.43秒はカメラが打席のまま動かず、打球は画面の上へ抜けて影がグラウンドを進む →

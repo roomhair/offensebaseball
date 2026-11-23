@@ -55,6 +55,10 @@ const shotDir = process.argv[2] || '/tmp';
       setTimeout(tick, 30);
     })();
   }));
+  // ブラウザ上でもストライクゾーンが正しく働くか（他のファイルと名前がぶつかって判定が壊れていないか）
+  const zchk = await page.evaluate(() => { const S = BB.getState(), m = S.match; let z = 0, n = 3000; for (let i = 0; i < n; i++) { if (BB.genPitch(m).inZone) z++; } return { center: BB.zoneHit({ zx: 0, zy: 0 }), tip: BB.zoneHit({ zx: 0, zy: -1.1 }), far: BB.zoneHit({ zx: 0, zy: -1.6 }), rate: z / n }; });
+  console.log('zone', JSON.stringify(zchk));
+  if (!(zchk.center && zchk.tip && !zchk.far && zchk.rate > 0.3 && zchk.rate < 0.7)) errors.push('zone check failed: ' + JSON.stringify(zchk));
   console.log('play', JSON.stringify({ pitches: playLog.pitches, R: playLog.R, inning: playLog.inning, acts: playLog.log.slice(0, 40).join(',') }));
   console.log(playLog.mlog.join('\n'));
   await shot('05_match');

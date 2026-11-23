@@ -29,10 +29,10 @@
   //   ボールの一部でもベースの形（画面に見えている五角形）に重なればストライク。先端（いちばん下）をかすってもストライク。奥行き・軌道は使わない。
   //   ゾーン単位 (zx, zy) は、横±1＝ベースの左右の端、縦＋1＝ベースの上辺、0＝縦の辺の下端、−1＝先端。
   //   画面(480×440)での大きさ（ピクセル）：横の半幅 zw、上半分の高さ hu、下半分（先端まで）の高さ hd、ボールの半径 r（描くボールと同じ）
-  BB.ZONE = { zw: 23.9, hu: 26.6, hd: 31.2, r: 6.69 };
+  BB.ZONE_PX = { zw: 23.9, hu: 26.6, hd: 31.2, r: 6.69 };
   var ZONE_V = [[-1, 1], [1, 1], [1, 0], [0, -1], [-1, 0]];
   BB.ZONE_V = ZONE_V;
-  function zpx(zx, zy) { var Z = BB.ZONE; return [zx * Z.zw, zy >= 0 ? zy * Z.hu : zy * Z.hd]; }
+  function zpx(zx, zy) { var Z = BB.ZONE_PX; return [zx * Z.zw, zy >= 0 ? zy * Z.hu : zy * Z.hd]; }
   // 点（zx,zy）からベースの形までの距離（ピクセル。形の中なら0）
   BB.zoneDist = function (zx, zy) {
     if (zx >= -1 && zx <= 1 && zy <= 1 && (zy >= 0 || zy >= -1 + Math.abs(zx))) return 0;
@@ -44,7 +44,7 @@
     }
     return best;
   };
-  BB.zoneHit = function (pt) { return BB.zoneDist(pt.zx, pt.zy) <= BB.ZONE.r; };
+  BB.zoneHit = function (pt) { return BB.zoneDist(pt.zx, pt.zy) <= BB.ZONE_PX.r; };
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -172,11 +172,11 @@
       zy = chance(0.28 + (pit.c - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
     } else if (chance(zoneP)) {
       // ゾーン（ホームベースの形）の中のどこか。端ぎりぎり（ボールの端がかかるかどうか）の球も出す：見極めは駆け引きの一つ。判定は常に厳密
-      if (chance(0.10)) { var tries = 0; do { zx = (rnd() * 2 - 1) * 1.35; zy = (rnd() * 2 - 1) * 1.35; tries++; } while (tries < 200 && !(BB.zoneDist(zx, zy) > 0.3 && BB.zoneDist(zx, zy) <= BB.ZONE.r - 0.15)); }
+      if (chance(0.10)) { var tries = 0; do { zx = (rnd() * 2 - 1) * 1.35; zy = (rnd() * 2 - 1) * 1.35; tries++; } while (tries < 200 && !(BB.zoneDist(zx, zy) > 0.3 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r - 0.15)); }
       else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
     }
     else if (chance(0.4)) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球
-      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE.r + 6));
+      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6));
     }
     else {
       var off = 1.3 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ゾーンの端のすぐ外（ボールの端がぎりぎりかからない位置）から。きわどい球も出る

@@ -2222,19 +2222,24 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   //   高さ＝ゾーン約21インチ（ベース幅の約1.25倍。MLBの計測では平均で約1.6〜3.4フィート）に、ボールの半径を上下に足す。
   //   ゾーンの半幅（8.5インチ）に対するボールの半径（約1.45インチ）＝約0.17、半高（約10.6インチ）に対して約0.14
   BB.BALL_R_X = 0.28; BB.BALL_R_Y = 0.25; // 画面に描くボール（半径＝ベース幅の0.14倍＝ゾーン半幅の0.28倍）と同じ大きさで判定する：ベースに少しでもかかって見える球はストライク
-  // ストライク判定（ホームベースの形）。pitch: {zx, zy, mv, hand}
-  BB.zoneHit = function (pt) {
-    var mv = pt.mv || { dx: 0, dy: 0, mode: 'none' }, rx = BB.BALL_R_X, ry = 1 + BB.BALL_R_Y, g1 = BB.breakProgress(mv, 1);
-    var drift = (pt.hand === 'L' ? -1 : 1) * 0.07; // 投手の腕の位置から斜めに入ってくるぶんの横ずれ（ベースの前縁→後ろの先端）
-    for (var i = 0; i <= 8; i++) {
-      var u = i / 8, tt = 1 + (u - 0.5) * 0.0234 * 2.2;       // ベースの奥行き（約43cm）を通る間の時刻（到達の前後）
-      var gg = BB.breakProgress(mv, tt) - g1;
-      var x = pt.zx + drift * (u - 0.5) + mv.dx * gg, y = pt.zy + mv.dy * gg;
-      var hw = u <= 0.5 ? 1 + rx : (1 - (u - 0.5) / 0.5) + rx * 1.414;
-      if (Math.abs(x) <= hw && Math.abs(y) <= ry) return true;
+  // ストライクゾーン（画面上の二次元）：ホームベースの形（上が平らで、縦の辺から下の先端へ狭くなる五角形）。
+  //   頂点（ゾーン単位。横±1＝ベース幅、縦±1＝ゾーンの上下）：(-1,1) (1,1) (1,0) (0,-1) (-1,0)
+  //   ボールの一部でも（ボールの半径ぶん）この形にかかればストライク。先端の下側をかすってもストライク。奥行きや投球の軌道は使わない
+  var ZONE_V = [[-1, 1], [1, 1], [1, 0], [0, -1], [-1, 0]];
+  BB.ZONE_V = ZONE_V;
+  // 点（zx,zy）から五角形までの距離（ボールの円に合わせて縦を伸ばした座標で。内側は0）
+  BB.zoneDist = function (zx, zy) {
+    var k = BB.BALL_R_X / BB.BALL_R_Y, px = zx, py = zy * k, inside = zx >= -1 && zx <= 1 && zy <= 1 && zy >= -1 + Math.abs(zx) && true, best = 1e9;
+    if (zx >= -1 && zx <= 1 && zy <= 1) { var low = zy >= 0 ? true : zy >= -1 + Math.abs(zx); inside = low; } else inside = false;
+    if (inside) return 0;
+    for (var i = 0; i < ZONE_V.length; i++) {
+      var a = ZONE_V[i], b = ZONE_V[(i + 1) % ZONE_V.length], ax = a[0], ay = a[1] * k, bx = b[0], by = b[1] * k;
+      var dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))), cx = ax + dx * t, cy = ay + dy * t;
+      best = Math.min(best, Math.hypot(px - cx, py - cy));
     }
-    return false;
+    return best;
   };
+  BB.zoneHit = function (pt) { return BB.zoneDist(pt.zx, pt.zy) <= BB.BALL_R_X; };
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -2361,9 +2366,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       zx = (rnd() * 2 - 1) * 0.85;
       zy = chance(0.28 + (pit.c - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
     } else if (chance(zoneP)) {
-      zx = (rnd() * 2 - 1) * 0.92; zy = (rnd() * 2 - 1) * 0.92;
-      // ゾーンの端ぎりぎり（ボールの端がかかるかどうか）の球も出す：見逃すかどうかの見極めは、このゲームの駆け引きの一つ。判定は常に厳密
-      if (chance(0.10)) { var ex = 0.94 + rnd() * (BB.BALL_R_X + 0.06 - 0.0); if (chance(0.5)) zx = (chance(0.5) ? -1 : 1) * ex; else zy = (chance(0.5) ? -1 : 1) * Math.min(ex, 1 + BB.BALL_R_Y - 0.01); }
+      // ゾーン（ホームベースの形）の中のどこか。端ぎりぎり（ボールの端がかかるかどうか）の球も出す：見極めは駆け引きの一つ。判定は常に厳密
+      if (chance(0.10)) { var tries = 0; do { zx = (rnd() * 2 - 1) * 1.35; zy = (rnd() * 2 - 1) * 1.35; tries++; } while (tries < 200 && !(BB.zoneDist(zx, zy) > 0.02 && BB.zoneDist(zx, zy) <= BB.BALL_R_X * 0.97)); }
+      else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
+    }
+    else if (chance(0.4)) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球
+      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.BALL_R_X + 0.005 && BB.zoneDist(zx, zy) <= BB.BALL_R_X + 0.3));
     }
     else {
       var off = 1 + BB.BALL_R_X + 0.005 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ゾーンの端のすぐ外（ボールの端がぎりぎりかからない位置）から。きわどい球も出る
@@ -2386,8 +2394,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       hbp: hbp, inSide: inSide,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
-      // ホームベースの形（五角形）で判定：ボールが本塁の上を通る間（前縁→後ろの先端）の位置のどこかが、ベースの形にかかればストライク
-      //   前の半分は幅いっぱい、後ろの半分は先端に向かって狭くなる（斜めの辺はボールの半径÷cos45°ぶん広く取る）。高さはゾーンの上下
+      // ホームベースの形のゾーンに、ボールの一部でもかかればストライク（画面上の二次元で判定）
       inZone: BB.zoneHit({ zx: zx, zy: zy, mv: mv, hand: hand }),
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy
@@ -4877,7 +4884,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     });
     // ストライクゾーン（設定で表示）
     if (this.mode === 'bat' && this.showZone) {
-      var A = this.arrival(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(A.x - A.zw, A.y - A.zh, A.zw * 2, A.zh * 2);
+      var A = this.arrival(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(A.x - A.zw, A.y - A.zh); ctx.lineTo(A.x + A.zw, A.y - A.zh); ctx.lineTo(A.x + A.zw, A.y); ctx.lineTo(A.x, A.y + A.zh); ctx.lineTo(A.x - A.zw, A.y); ctx.closePath(); ctx.stroke(); // ホームベースの形のゾーン
     }
     // 打席カメラの打者（大きく手前に描く）
     var front = b && b.front;

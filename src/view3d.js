@@ -315,7 +315,7 @@
     });
     // ストライクゾーン（設定で表示）
     if (this.mode === 'bat' && this.showZone) {
-      var A = this.arrival(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(A.x - A.zw, A.y - A.zh, A.zw * 2, A.zh * 2);
+      var A = this.arrival(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(A.x - A.zw, A.y - A.zh); ctx.lineTo(A.x + A.zw, A.y - A.zh); ctx.lineTo(A.x + A.zw, A.y); ctx.lineTo(A.x, A.y + A.zh); ctx.lineTo(A.x - A.zw, A.y); ctx.closePath(); ctx.stroke(); // ホームベースの形のゾーン
     }
     // 打席カメラの打者（大きく手前に描く）
     var front = b && b.front;

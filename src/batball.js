@@ -222,6 +222,10 @@
   // ---------- 打球をアニメーション用の値にそろえる ----------
   //   res.ball を、打球の落下点・滞空時間・頂点・バウンド・曲がりに置き換える。
   //   アウトは捕球する野手のところ（届く範囲）、ヒットは野手のいないところに落とす
+  // 落ちたあとの転がりまで含めた到達距離（画面の転がり：落下距離÷滞空時間×約270）。フェンス（330）まで届くかの判定に使う
+  BB.hitReach = function (bb) { return bb.D + clamp(bb.D / Math.max(bb.hang, 800) * 269, 12, 70); };
+  // 野手が時間内に追いつけそうな横の幅（打球の速さと野手の位置から）
+  BB.fielderReachT = function (bb, y, third) { var t = y / Math.max(30, 0.917 * bb.v * 0.88); return (10 + 20 * t) * (third ? 1.25 : 1); };
   BB.avoidFielders = function (to, kind, bb) {
     var SPOT = BB.SPOT, v = bb.v || 110;
     if (kind === 'ground') {
@@ -229,7 +233,7 @@
       var dl = Math.hypot(to[0], to[1]) || 1, tn = to[0] / Math.max(to[1], 1), hits = ['三', '遊', '二', '一'];
       for (var it = 0; it < 4; it++) {
         var worst = null, wl = 99;
-        hits.forEach(function (pos) { var sp = SPOT[pos]; if (to[1] < sp[1]) return; var R = 21 * clamp(118 / v, 0.72, 1.45) * ((pos === '三' || pos === '一') ? 1.4 : 1) + 3, lat = Math.abs(tn * sp[1] - sp[0]); if (lat < R && lat - R < wl) { wl = lat - R; worst = { sp: sp, R: R, lat: lat }; } });
+        hits.forEach(function (pos) { var sp = SPOT[pos]; if (to[1] < sp[1]) return; var R = Math.max(21 * clamp(118 / v, 0.72, 1.45) * ((pos === '三' || pos === '一') ? 1.4 : 1), 0.7 * BB.fielderReachT(bb, sp[1], pos === '三' || pos === '一')) + 3, lat = Math.abs(tn * sp[1] - sp[0]); if (lat < R && lat - R < wl) { wl = lat - R; worst = { sp: sp, R: R, lat: lat }; } });
         if (!worst) break;
         // 野手の左右どちらか近い側へ、守備範囲の外まで向きをずらす
         var side = (tn * worst.sp[1] - worst.sp[0]) >= 0 ? 1 : -1, nx = worst.sp[0] + side * (worst.R + 2);
@@ -273,6 +277,12 @@
     ball.sub = bb.sub; ball.tag = bb.tag; ball.v = Math.round(bb.v); ball.angle = Math.round(bb.angle); ball.dir = Math.round(bb.dir);
     if (isOut && kind === 'ground') { ball.hang = clamp(Math.hypot(to[0], to[1]) / (bb.v / 3.6 * U * 0.95) * 1000, 500, 3000); }
     if (res.ball && res.ball.hit != null) ball.hit = res.ball.hit;
+    // ヒットになる地上の打球で、野手が時間内に近づけそうなら、その野手が追う（まったく動かず抜けていく、をなくす）
+    if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || kind === 'line') && to[1] > 40) {
+      var nearPos = null, nl = 1e9, tn2 = to[0] / Math.max(to[1], 1);
+      ['三', '遊', '二', '一'].forEach(function (pos2) { var sp2 = SPOT[pos2]; if (to[1] < sp2[1]) return; var lat2 = Math.abs(tn2 * sp2[1] - sp2[0]); if (lat2 < BB.fielderReachT(bb, sp2[1], pos2 === '三' || pos2 === '一') + 14 && lat2 < nl) { nl = lat2; nearPos = pos2; } });
+      if (nearPos) ball.near = nearPos;
+    }
     res.ball = ball; res.bb = bb;
     return res;
   };

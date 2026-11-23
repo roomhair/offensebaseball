@@ -24,7 +24,7 @@
   //   幅＝ホームベース17インチ（43.2cm）に、ボールの半径（硬式球の直径約7.3cm＝約2.9インチ）を左右に足した約19.9インチ。
   //   高さ＝ゾーン約21インチ（ベース幅の約1.25倍。MLBの計測では平均で約1.6〜3.4フィート）に、ボールの半径を上下に足す。
   //   ゾーンの半幅（8.5インチ）に対するボールの半径（約1.45インチ）＝約0.17、半高（約10.6インチ）に対して約0.14
-  BB.BALL_R_X = 0.17; BB.BALL_R_Y = 0.14;
+  BB.BALL_R_X = 0.28; BB.BALL_R_Y = 0.25; // 画面に描くボール（半径＝ベース幅の0.14倍＝ゾーン半幅の0.28倍）と同じ大きさで判定する：ベースに少しでもかかって見える球はストライク
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -152,7 +152,7 @@
       zy = chance(0.28 + (pit.c - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
     } else if (chance(zoneP)) { zx = (rnd() * 2 - 1) * 0.92; zy = (rnd() * 2 - 1) * 0.92; }
     else {
-      var off = 1.3 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ボールの端もゾーンにかからない位置（1＋ボール半径より外）
+      var off = 1.42 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ボールの端もゾーンにかからない位置（1＋ボール半径より外）
       if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
       else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
     }
@@ -172,7 +172,11 @@
       hbp: hbp, inSide: inSide,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
-      inZone: Math.abs(zx) <= 1 + BB.BALL_R_X && Math.abs(zy) <= 1 + BB.BALL_R_Y,
+      // 変化球は、本塁の手前を通るときの位置（到達の少し前）でゾーンにかかっていてもストライク（本塁の上を通れば、そこがゾーン）
+      inZone: (function () {
+        var g = BB.breakProgress(mv, 0.96), ex = zx - mv.dx * (1 - g), ey = zy - mv.dy * (1 - g), rx = 1 + BB.BALL_R_X, ry = 1 + BB.BALL_R_Y;
+        return (Math.abs(zx) <= rx && Math.abs(zy) <= ry) || (Math.abs(ex) <= rx && Math.abs(ey) <= ry);
+      })(),
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy
     };

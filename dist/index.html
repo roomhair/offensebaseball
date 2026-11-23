@@ -1204,10 +1204,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 長打（二塁打）のうち、足が速いほど三塁まで行ける（走力30で約0、50で約1割、80で約25%、100で約35%）
       // 打球が深いほど長打になりやすい（平均では1）。浅い打球は単打、フェンス際の深い打球は長打
       var dF = bb ? clamp(0.65 + 0.65 * (bb.D - 170) / 160, 0.3, 1.5) : 1, xr = rnd();
-      var isX = bb && bb.D < 172 ? false : (bb && bb.D >= 290 ? true : xr < (pTriple + pDouble) * dF * 0.66);
-      if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && bb.D >= 290 ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
+      var rch = bb ? BB.hitReach(bb) : 0; // 落ちたあとの転がりまで含めた到達距離（フェンスまで届くか）
+      var isX = bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 316) ? true : xr < (pTriple + pDouble) * dF * 0.56);
+      if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 316) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
-      if (through && bb && bb.D >= 280) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
+      if (through && bb && (bb.D >= 280 || BB.hitReach(bb) >= 316)) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
       else if (through && (pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
       else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
@@ -1253,9 +1254,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       nb[0] = batR;
       if (isOF) {
         text = DIR[pos] + '前' + (scored.length ? 'タイムリーヒット!' : 'ヒット');
-        if (kind === 'line' && shallowLine) text = DIR[pos] + '前に落ちる' + (scored.length ? 'タイムリーヒット!' : 'ヒット');
+        if (kind === 'line' && shallowLine && !(bb && bb.D >= 230)) text = DIR[pos] + '前に落ちる' + (scored.length ? 'タイムリーヒット!' : 'ヒット');
         else if (kind === 'line' && chance(0.3)) text = DIR[pos] + 'へ痛烈なライナー、' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
-        if (kind === 'fly') text = DIR[pos] + 'の前にポトリと落ちる' + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
+        if (kind === 'fly') text = DIR[pos] + (bb && bb.D >= 250 ? 'の深いところに落ちる' : (bb && bb.D >= 190 ? 'の前に落ちる' : 'の前にポトリと落ちる')) + (scored.length ? 'タイムリーヒット!' : 'ヒット!');
       } else {
         text = DIR[pos] + 'への内野安打' + (scored.length ? '、ランナー生還!' : '');
       }
@@ -2066,6 +2067,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 打球をアニメーション用の値にそろえる ----------
   //   res.ball を、打球の落下点・滞空時間・頂点・バウンド・曲がりに置き換える。
   //   アウトは捕球する野手のところ（届く範囲）、ヒットは野手のいないところに落とす
+  // 落ちたあとの転がりまで含めた到達距離（画面の転がり：落下距離÷滞空時間×約270）。フェンス（330）まで届くかの判定に使う
+  BB.hitReach = function (bb) { return bb.D + clamp(bb.D / Math.max(bb.hang, 800) * 269, 12, 70); };
+  // 野手が時間内に追いつけそうな横の幅（打球の速さと野手の位置から）
+  BB.fielderReachT = function (bb, y, third) { var t = y / Math.max(30, 0.917 * bb.v * 0.88); return (10 + 20 * t) * (third ? 1.25 : 1); };
   BB.avoidFielders = function (to, kind, bb) {
     var SPOT = BB.SPOT, v = bb.v || 110;
     if (kind === 'ground') {
@@ -2073,7 +2078,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var dl = Math.hypot(to[0], to[1]) || 1, tn = to[0] / Math.max(to[1], 1), hits = ['三', '遊', '二', '一'];
       for (var it = 0; it < 4; it++) {
         var worst = null, wl = 99;
-        hits.forEach(function (pos) { var sp = SPOT[pos]; if (to[1] < sp[1]) return; var R = 21 * clamp(118 / v, 0.72, 1.45) * ((pos === '三' || pos === '一') ? 1.4 : 1) + 3, lat = Math.abs(tn * sp[1] - sp[0]); if (lat < R && lat - R < wl) { wl = lat - R; worst = { sp: sp, R: R, lat: lat }; } });
+        hits.forEach(function (pos) { var sp = SPOT[pos]; if (to[1] < sp[1]) return; var R = Math.max(21 * clamp(118 / v, 0.72, 1.45) * ((pos === '三' || pos === '一') ? 1.4 : 1), 0.7 * BB.fielderReachT(bb, sp[1], pos === '三' || pos === '一')) + 3, lat = Math.abs(tn * sp[1] - sp[0]); if (lat < R && lat - R < wl) { wl = lat - R; worst = { sp: sp, R: R, lat: lat }; } });
         if (!worst) break;
         // 野手の左右どちらか近い側へ、守備範囲の外まで向きをずらす
         var side = (tn * worst.sp[1] - worst.sp[0]) >= 0 ? 1 : -1, nx = worst.sp[0] + side * (worst.R + 2);
@@ -2117,6 +2122,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     ball.sub = bb.sub; ball.tag = bb.tag; ball.v = Math.round(bb.v); ball.angle = Math.round(bb.angle); ball.dir = Math.round(bb.dir);
     if (isOut && kind === 'ground') { ball.hang = clamp(Math.hypot(to[0], to[1]) / (bb.v / 3.6 * U * 0.95) * 1000, 500, 3000); }
     if (res.ball && res.ball.hit != null) ball.hit = res.ball.hit;
+    // ヒットになる地上の打球で、野手が時間内に近づけそうなら、その野手が追う（まったく動かず抜けていく、をなくす）
+    if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || kind === 'line') && to[1] > 40) {
+      var nearPos = null, nl = 1e9, tn2 = to[0] / Math.max(to[1], 1);
+      ['三', '遊', '二', '一'].forEach(function (pos2) { var sp2 = SPOT[pos2]; if (to[1] < sp2[1]) return; var lat2 = Math.abs(tn2 * sp2[1] - sp2[0]); if (lat2 < BB.fielderReachT(bb, sp2[1], pos2 === '三' || pos2 === '一') + 14 && lat2 < nl) { nl = lat2; nearPos = pos2; } });
+      if (nearPos) ball.near = nearPos;
+    }
     res.ball = ball; res.bb = bb;
     return res;
   };
@@ -2197,7 +2208,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   //   幅＝ホームベース17インチ（43.2cm）に、ボールの半径（硬式球の直径約7.3cm＝約2.9インチ）を左右に足した約19.9インチ。
   //   高さ＝ゾーン約21インチ（ベース幅の約1.25倍。MLBの計測では平均で約1.6〜3.4フィート）に、ボールの半径を上下に足す。
   //   ゾーンの半幅（8.5インチ）に対するボールの半径（約1.45インチ）＝約0.17、半高（約10.6インチ）に対して約0.14
-  BB.BALL_R_X = 0.17; BB.BALL_R_Y = 0.14;
+  BB.BALL_R_X = 0.28; BB.BALL_R_Y = 0.25; // 画面に描くボール（半径＝ベース幅の0.14倍＝ゾーン半幅の0.28倍）と同じ大きさで判定する：ベースに少しでもかかって見える球はストライク
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -2325,7 +2336,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       zy = chance(0.28 + (pit.c - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
     } else if (chance(zoneP)) { zx = (rnd() * 2 - 1) * 0.92; zy = (rnd() * 2 - 1) * 0.92; }
     else {
-      var off = 1.3 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ボールの端もゾーンにかからない位置（1＋ボール半径より外）
+      var off = 1.42 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ボールの端もゾーンにかからない位置（1＋ボール半径より外）
       if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
       else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
     }
@@ -2345,7 +2356,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       hbp: hbp, inSide: inSide,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
-      inZone: Math.abs(zx) <= 1 + BB.BALL_R_X && Math.abs(zy) <= 1 + BB.BALL_R_Y,
+      // 変化球は、本塁の手前を通るときの位置（到達の少し前）でゾーンにかかっていてもストライク（本塁の上を通れば、そこがゾーン）
+      inZone: (function () {
+        var g = BB.breakProgress(mv, 0.96), ex = zx - mv.dx * (1 - g), ey = zy - mv.dy * (1 - g), rx = 1 + BB.BALL_R_X, ry = 1 + BB.BALL_R_Y;
+        return (Math.abs(zx) <= rx && Math.abs(zy) <= ry) || (Math.abs(ex) <= rx && Math.abs(ey) <= ry);
+      })(),
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy
     };
@@ -5031,6 +5046,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var f = fielderPos && this.fielders[fielderPos];
     if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
+    var nf = (ball.near && ball.near !== fielderPos && this.fielders[ball.near]) || null, nx0 = 0, ny0 = 0, nTx = 0, nfK = 1;
+    if (nf) { nf.ret = null; nx0 = nf.x; ny0 = nf.y; var tq = to[0] / Math.max(to[1], 1); nTx = nx0 + Math.max(-30, Math.min(30, tq * ny0 - nx0)); nfK = Math.max(0.08, Math.min(0.95, ny0 / Math.max(to[1], 1))); }
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
     // 本塁打：外野手は打球を追ってフェンスまで走り、スタンドに入るのを見送る
     var hrChase = hr && f && '左中右'.indexOf(fielderPos) >= 0, wallPt = null;
@@ -5041,7 +5058,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // ヒット：ボールは落ちた（抜けた）あと弾んで転がり、野手は少し遅れて追いつく（捕ったように見せない）
     var isHit = !!ball.hit && !hr && kind !== 'pop';
     var ROLL = isHit ? 700 * mul : 0, dl = Math.hypot(to[0], to[1]) || 1;
-    var rollD = isHit ? Math.max(12, Math.min(70, dl / dur * ROLL / 2)) : (kind === 'ground' ? 28 : 34), end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
+    var rollD = isHit ? Math.max(12, Math.min(70, dl / dur * ROLL / 2)) : (kind === 'ground' ? 28 : 34); if (hr) rollD = 0; rollD = Math.max(0, Math.min(rollD, FENCE - 3 - dl)); // フェンスより先へは転がらない
+    var end = [to[0] + to[0] / dl * rollD, to[1] + to[1] / dl * rollD];
     // 打ってから el0 ms 後の打球の位置 [x, y, z, 転がり進行度, 水平進行度]（カメラの先読みにも使う）
     function posAt(el0) {
       var el1 = Math.max(0, el0 - HOLD), kr = Math.min(1, el1 / dur);
@@ -5085,12 +5103,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
       if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
       self.ball = nb;
+      if (nf) { var kn = Math.min(1, k / nfK); nf.x = nx0 + (nTx - nx0) * kn * (2 - kn); nf.y = ny0; nf.moving = kn < 0.98; } // 近くの野手は、打球の通り道へ横に動いて追う（届かず抜けていく）
       if (fieldGo && isHit) { // ヒット：打球が落ちる時点では届かず、転がるボールに追いつく
         var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
       } else if (hrChase) { var kc = Math.min(1, k * 1.25); kc = kc * (2 - kc); f.x = fx0 + (wallPt[0] - fx0) * kc; f.y = fy0 + (wallPt[1] - fy0) * kc; f.moving = true; // フェンスに着いても、その場で足を動かし続ける
       } else if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
     }).then(function () {
       if (f && !hrChase) f.moving = false; // 本塁打を見送る外野手は、フェンス際で動き続ける
+      if (nf) nf.moving = false;
       if (text) self.text = text;
       // 結果表示の間に、カメラはなめらかに打席の構図へ戻り始める
       // 結果表示の間はカメラをその場に止めておき、終わったら一瞬で打席の構図へ切り替える（動いて戻らない）

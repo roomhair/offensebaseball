@@ -566,7 +566,7 @@
     S.players.forEach(function (p) {
       p.grade++;
       var g = {};
-      // 進級：1年分の練習の伸び（伸びやすさを掛け、上限まで）と、体の変化（身長・体重）による能力の変化
+      // 冬の間の成長：1年分の練習の伸び（伸びやすさを掛け、上限まで）と、体の変化（身長・体重）による能力の変化
       var h0 = p.ht, w0 = p.wt;
       BB.STAT_KEYS.forEach(function (k) { var base = BB.YEAR_GROWTH(); if (!base) return; var up = BB.grow(p, k, base); if (up) g[k] = up; });
       if (p.ht) {
@@ -574,7 +574,7 @@
         var bc = BB.applyBodyChange(p);
         for (var bk in bc) g[bk] = (g[bk] || 0) + bc[bk];
       }
-      BB.logGrowth(p, S.year, '進級（' + p.grade + '年生に）', g, h0, w0);
+      BB.logGrowth(p, S.year, '冬の間の成長（' + p.grade + '年生に）', g, h0, w0);
       growth.push({ id: p.id, name: p.name, g: g });
     });
     // 新入生：部員A〜Cの3セットをつくり、その中から1セットを選ぶ（ゲーム開始時と同じ）。ポジションの不足を補う

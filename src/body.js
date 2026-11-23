@@ -119,7 +119,7 @@
     return Math.min(100, p.cap0[k] + (capBody(p, k) - p.capBT[k]) * BODY_GAIN + ((p.capUp && p.capUp[k]) || 0));
   };
   BB.capUp = function (p, k, amount) { if (!(amount > 0) || p.genius === k) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
-  // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・進級での伸び方に掛かる
+  // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる
   BB.ease = function (p, k) {
     if (!p.ind || !p.ht) return 1;
     var z = p.ind[k] || 0, h = hz(p), zw = zW(p), under = underweight(p), b = 1;
@@ -172,7 +172,7 @@
     p[k] = Math.min(cap, before + g);
     return p[k] - before;
   };
-  // 体の変化（進級時）を能力にそろえる：新しい補正と、すでに足した補正の差だけを足す
+  // 体の変化（冬の間）を能力にそろえる：新しい補正と、すでに足した補正の差だけを足す
   BB.applyBodyChange = function (p) {
     if (!p.bodyOff) return {};
     var ch = {};

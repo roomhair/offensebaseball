@@ -13,7 +13,7 @@
   BB.OFFICIAL_HIT_SCALE = 0.75;  // 公式戦のヒット・本塁打などの成長ポイントの倍率（確率に掛ける）
   BB.OFFICIAL_OUT_SCALE = 0.3;   // 公式戦の凡退（バットに当たった）の成長ポイントの倍率。ヒットより必ず小さい
   BB.TOKKUN_GROWTH = 1;   // 特訓で各成長ポイントが身につく確率（特訓の成長量は TOKKUN_RULES の数字どおり。体格の伸びやすさと上限は掛かる）
-  BB.YEAR_GROWTH = function () { return BB.weighted([[0, 25], [1, 45], [2, 30]]); }; // 進級時の伸び（以前 1〜3）
+  BB.YEAR_GROWTH = function () { return BB.weighted([[0, 25], [1, 45], [2, 30]]); }; // 冬の間の伸び（以前 1〜3）
   BB.AWAKEN_GAIN = [6, 14];  // 覚醒の上がり幅（以前 8〜18）
 
   // ボールの半径（ゾーンの半幅・半高さに対する比）：本塁の半幅21.6cm・ボール半径3.7cm、ゾーン半高さ約30cm

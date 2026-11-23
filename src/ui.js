@@ -267,7 +267,7 @@
     }).join('');
     return { title: 'タイム', body: '<div class="panel"><h3>代打（いまの打者：' + esc(b.name) + '）</h3>' + (rows ? '<div class="tbl-wrap"><table class="t"><tr><th>年</th><th class="l">選手</th><th>本職</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th></th></tr>' + rows + '</table></div><p class="muted" style="font-size:12px;margin:6px 0 0">代打の選手は、交代した選手の守備位置にそのまま入ります。交代した選手は、この試合にはもう出られません。</p>' : '<p class="muted">代打に送れる控えの選手がいません。</p>') + '</div>' };
   }
-  // 成長履歴：試合・進級・覚醒ごとに、身長・体重と能力の変化（何から何に）を新しい順に
+  // 成長履歴：試合・冬の間の成長・覚醒ごとに、身長・体重と能力の変化（何から何に）を新しい順に
   function growthLogModal(pid) {
     var p = BB.byId(S)[pid]; if (!p) return { title: '成長履歴', body: '' };
     var log = (p.growthLog || []).slice().reverse(), cur = {}, lastY = null;
@@ -279,9 +279,9 @@
         var fmt = function (v) { return k === 'traj' ? String(v) : BB.rank(v) + v; };
         return '<span class="glog-st">' + BB.STAT_LABEL[k] + ' ' + (e.s[k] > 0 ? '+' : '') + e.s[k] + '（' + fmt(before) + '→' + fmt(after) + '）</span>';
       }).join('');
-      return head + '<li class="glog-row"><span class="glog-l">' + esc(e.label) + '</span><span class="glog-b">身長' + (e.ht != null ? e.ht.toFixed(1) : '-') + 'cm' + (e.dh ? '（' + (e.dh > 0 ? '+' : '') + e.dh + '）' : '') + '　体重' + (e.wt != null ? e.wt.toFixed(1) : '-') + 'kg' + (e.dw ? '（' + (e.dw > 0 ? '+' : '') + e.dw + '）' : '') + '</span>' + st + '</li>';
+      return head + '<li class="glog-row"><span class="glog-l">' + esc(String(e.label).replace(/^\u9032\u7d1a（/, '冬の間の成長（')) + '</span><span class="glog-b">身長' + (e.ht != null ? e.ht.toFixed(1) : '-') + 'cm' + (e.dh ? '（' + (e.dh > 0 ? '+' : '') + e.dh + '）' : '') + '　体重' + (e.wt != null ? e.wt.toFixed(1) : '-') + 'kg' + (e.dw ? '（' + (e.dw > 0 ? '+' : '') + e.dw + '）' : '') + '</span>' + st + '</li>';
     }).join('');
-    return { title: esc(p.name) + '　成長履歴', body: log.length ? '<ul class="glog">' + rows + '</ul>' : '<p class="muted">まだ成長の記録はありません。試合や進級で能力が変わると、ここに残ります。</p>' };
+    return { title: esc(p.name) + '　成長履歴', body: log.length ? '<ul class="glog">' + rows + '</ul>' : '<p class="muted">まだ成長の記録はありません。試合や冬の間の成長で能力が変わると、ここに残ります。</p>' };
   }
   function saveLoadModal() {
     var slots = [1, 2, 3].map(function (n) {
@@ -1225,7 +1225,7 @@
       '<p class="muted" style="margin:0;font-size:13px">部員A〜Cの3セットから、迎える新入部員を1セット選んでください。選んだセットだけが入部します。</p>' +
       '<div style="display:flex;flex-direction:column;gap:10px">' + ngCards(sets, UI.frPick, 'fr-pick') + '</div>' +
       '<div class="row"><button class="btn primary" data-act="fr-start" id="fr-start"' + (UI.frPick == null ? ' disabled' : '') + '>このメンバーを迎える</button></div>' +
-      '<h3>進級による成長（冬のトレーニング）</h3><div style="font-size:13px;display:flex;flex-direction:column;gap:2px">' + spring + '</div></div>';
+      '<h3>冬の間の成長</h3><div style="font-size:13px;display:flex;flex-direction:column;gap:2px">' + spring + '</div></div>';
   }
   SCREENS.newyear = function (p) {
     if (S.phase === 'freshmen') return freshmenScreen();
@@ -1235,7 +1235,7 @@
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + S.year + '年度 新チーム始動</h2>' +
       '<h3>新入部員（' + nc.length + '人）</h3><div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th>守備</th><th>投打</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th></tr>' +
       nc.map(function (p) { return '<tr><td class="l">' + pn(p) + '</td><td>' + p.pos + '</td><td>' + (p.throws === 'L' ? '左' : '右') + (p.bats === '両' ? '両' : p.bats) + '</td><td>' + trajTxt(p.traj) + '</td>' + BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
-      '<h3>進級による成長（冬のトレーニング）</h3><div style="font-size:13px;display:flex;flex-direction:column;gap:2px">' + gr.map(function (g) { var p = by[g.id]; var parts = Object.keys(g.g).map(function (k) { return BB.STAT_LABEL[k] + '+' + g.g[k]; }); return '<div>' + (p ? pn(p) + '（' + p.grade + '年）' : esc(g.name)) + '：<span class="up">' + (parts.join(' ') || '変化なし') + '</span></div>'; }).join('') + '</div>' +
+      '<h3>冬の間の成長</h3><div style="font-size:13px;display:flex;flex-direction:column;gap:2px">' + gr.map(function (g) { var p = by[g.id]; var parts = Object.keys(g.g).map(function (k) { return BB.STAT_LABEL[k] + '+' + g.g[k]; }); return '<div>' + (p ? pn(p) + '（' + p.grade + '年）' : esc(g.name)) + '：<span class="up">' + (parts.join(' ') || '変化なし') + '</span></div>'; }).join('') + '</div>' +
       '<div class="row"><button class="btn primary" data-act="go-home">ホームへ</button></div></div>';
   };
 

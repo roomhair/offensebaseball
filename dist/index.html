@@ -1075,7 +1075,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var K = BB.battingSide(m) === 'us' ? BB.BAL : BB.BAL_OPP; // 打球の式：こちらの打者は調整後、相手校は以前のまま
     var side = b.bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : b.bats;
     var oppF = 1; // 相手校の打撃だけに掛ける補正（ヒット・本塁打の出やすさ）
-    if (K === BB.BAL_OPP) { var ir = m.line.them[m.inning - 1]; ir = typeof ir === 'number' ? ir : 0; oppF = K.hitMul * (1 - K.bigInn * Math.min(3, Math.max(0, ir - 1))); }
+    if (K === BB.BAL_OPP) { var ir = m.line.them[m.inning - 1]; ir = typeof ir === 'number' ? ir : 0; oppF = K.hitMul * BB.oppStrF(m.them && m.them.str) * (1 - K.bigInn * Math.min(3, Math.max(0, ir - 1))); }
     var tn = rc && rc.tn != null ? rc.tn : -(pull || 0), pit = rc && rc.pit || null;
     // 打球の種類：弾道・ミートで決めた割合（従来どおり）を、投球の高さ（高め＝フライ・ライナー、低め＝ゴロ）と、
     //   タイミング（遅い＝ゴロ・詰まり、早い＝フライ寄り）で連続的に傾ける。傾きは平均では打ち消し合い、全体の割合は変えない
@@ -1639,9 +1639,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // 相手校の打球は以前の式のまま（相手の強さを変えないため）
   BB.BAL_OPP = { hrBase: 0.035, hrPow: 0.0058, hrMin: 0.003, gBase: 0.25, gMeet: 0.001, gSpeed: 0.003, lBase: 0.71, lMeet: 0.003, lPow: 0.001, fBase: 0.33, fPow: 0.002, dblPow: 0.004, distPow: 0.004, pqF: 1,
-    hitMul: 0.83, hrMul: 0.83, bigInn: 0.16 }; // 相手校だけの調整：ヒット・本塁打をやや減らし、同じイニングに3点目以降は1点ごとにさらに出にくく（得点の平均とばらつきを小さく。自校の打撃とは独立）
+    hitMul: 0.79, hrMul: 0.79, bigInn: 0.16 }; // 相手校だけの調整：ヒット・本塁打をやや減らし、同じイニングに3点目以降は1点ごとにさらに出にくく（得点の平均とばらつきを小さく。自校の打撃とは独立）
   // 守備の効き：基準値（50＋この分）より守備が高いほど打球をアウトにしやすく、低いほどヒットになりやすい。係数を大きくして、相手の守備力の違いが結果に出るようにした
   BB.DEF_SHIFT = 5;
+  // 相手の強さによる補正：強い学校ほど打つ（地方大会1回戦の相手は平均2点前後、決勝の相手は平均5点前後になるよう傾斜をつける）
+  BB.OPP_STR_F = { base: 38, slope: 0.0165, lo: 0.92, hi: 1.28 };
+  BB.oppStrF = function (str) { var K = BB.OPP_STR_F; if (str == null) return 1; return clamp(1 + K.slope * (str - K.base), K.lo, K.hi); };
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * BB.BAL.okMul }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる

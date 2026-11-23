@@ -48,6 +48,8 @@
 
   function phaseLabel() {
     if (!S) return '';
+    // 試合中は、その試合が何の試合か（県予選 2回戦、全国大会 準決勝 など）を書く
+    if (UI.screen === 'match' && S.match && S.match.label) return S.year + '年度　' + ({ pref: '7月 ', nat: '8月 ' }[S.match.kind] || '') + S.match.label;
     var m = { preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の県予選', nat: '8月 全国大会', over: '8月 大会終了', retire: '9月 引退・ドラフト' };
     return S.year + '年度　' + (m[S.phase] || '');
   }

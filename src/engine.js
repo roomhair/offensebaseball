@@ -857,7 +857,7 @@
       }
       // 2ストライク未満のファウルはストライク。2ストライク後はカウントそのまま
       if (m.strikes < 2) m.strikes++;
-      return { type: 'pitch', pitch: 'foul', text: 'ファウル', ball: battedFoul(b, r.pull, r, m) };
+      var fb = battedFoul(b, r.pull, r, m); return { type: 'pitch', pitch: 'foul', text: 'ファウル' + (fb && fb.fshort ? '（' + fb.fshort + '）' : ''), ball: fb };
     }
     // インプレー
     return applyPA(m, inPlay(m, b, r.weak, r.perfect, r.pull, r.boost, r));
@@ -1063,7 +1063,7 @@
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
     hrBase: 0.074, hrPow: 0.004, hrMin: 0.03, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.27, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
@@ -1099,7 +1099,9 @@
     var pull = Math.max(-1, Math.min(1, -err / (w.perfect * (err < 0 ? 1.15 : 1.5))));
     // 引っ張りのタイミング（早め）：芯の外側でも、早めの範囲はバットに当たりやすい
     var pullZone = early && Math.abs(err) <= w.ok * 1.3;
-    if (a > w.ok) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
+    // 当たる範囲の外側に、ファウルだけになる幅を足す（際どい球を、わざとフェアにならないタイミングで振ってカットできる）
+    var foulOnly = a > w.ok && a <= w.ok * BB.BAL.foulExt;
+    if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
     var perfect = Math.abs(err) <= w.perfect;
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     var fork = pitch.type === 'フォーク';
@@ -1115,11 +1117,12 @@
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
+    if (foulOnly) pc = locF >= 0.3 ? 1 : pc; // ファウルだけの幅では、バットが届く球は必ず当たる（空振りにならない）
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
     var pitInfo = { zx: pitch.zx, zy: pitch.zy, type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
-    if (chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo };
+    if (foulOnly || chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo };
     var pl = Math.abs(err) <= 12 ? 0 : pull;
     // コースと打球方向の相性：内角は引っ張ると、外角は流すとよく飛ぶ。真ん中はどの方向でもよく飛ぶ
     var inSide = pitch.inSide || (b.bats === '左' ? 1 : -1), u = clamp(pitch.zx * inSide, -1.5, 1.5); // u>0：内角

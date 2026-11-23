@@ -310,22 +310,37 @@
 
   // ---------- ファウルの打球（種類・方向・高さに幅を持たせる） ----------
   //   タイミングのずれ・コース・当たりの質から、後ろへ高く上がる、一塁線・三塁線沿いのライナー、転がって切れるゴロ、高く上がるファウルフライ
+  // ファウル：タイミングで向きが決まる（早い＝引っ張り側、遅い＝流し側。これは厳守）。種類は、ライン際ぎりぎり・外野のファウルスタンド・
+  //   内野ファウルフライ・バックネット方向・ゴロ・ライナー・高いフライなど。
   BB.foulBall = function (o) {
     var c = contactOf({ b: o.b, weak: false, perfect: false, pull: o.pull, tn: o.tn, pit: o.pit, side: o.side });
-    var pull = o.pull == null ? (rnd() * 2 - 1) : o.pull, sgn = o.side === '右' ? -1 : 1;
+    var pull = o.pull == null ? (rnd() * 2 - 1) : o.pull, sgn = o.side === '右' ? -1 : 1;   // sgn：引っ張る側（右打者は三塁側＝−）
     var v = speedOf(o, c), zyn = clamp(c.zy, -1.2, 1.2);
+    var pulled = pull >= 0, side = pulled ? sgn : -sgn, a = Math.min(1, Math.abs(pull));  // side：ファウルになる側（−＝三塁側、＋＝一塁側）
+    var sname = side < 0 ? '三塁' : '一塁', ball;
     var back = Math.abs(pull) < 0.25 && rnd() < 0.6;
-    var r = rnd(), wl = clamp(0.22 - 0.1 * zyn, 0.08, 0.4), wg = clamp(0.2 - 0.18 * zyn, 0.04, 0.4);
-    var type = back ? 'back' : (r < wg ? 'ground' : (r < wg + wl ? 'line' : 'fly'));
-    var side = pull >= 0 ? sgn : -sgn, a = Math.min(1, Math.abs(pull)), ball;
-    if (type === 'back') {
-      ball = { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true, hang: 1100 + rnd() * 700, sub: '後ろへのファウルフライ' };
-    } else if (type === 'ground') {
-      ball = { to: foulPt(side, 28 + rnd() * 30, 46 + 14 * a, 58 + 16 * a), arc: 0.05, kind: 'foul', hang: 900 + rnd() * 500, sub: 'ファウルになるゴロ' };
-    } else if (type === 'line') {
-      ball = { to: foulPt(side, 90 + rnd() * 90, 46 + 6 * a, 56 + 22 * a), arc: 0.3, kind: 'foul', hang: 900 + rnd() * 400, sub: 'ファウルライナー' };
+    if (back) {
+      ball = { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true, hang: 1100 + rnd() * 700, sub: '後ろへのファウルフライ', fshort: '後方' };
     } else {
-      ball = { to: foulPt(side, (pull >= 0 ? 100 : 60) + rnd() * 90, 48 + 25 * a, 60 + 40 * a), arc: pull >= 0 ? 0.7 + rnd() * 0.5 : 0.9 + rnd() * 0.5, kind: 'foul', hang: 1700 + rnd() * 1500, sub: '高く上がるファウルフライ' };
+      // 種類の重み（高めはフライ・ライナー、低めはゴロが増える。引っ張りで強く振れているほど、深く・ライン際に）
+      var wGround = clamp(0.2 - 0.18 * zyn, 0.04, 0.4) * (pulled ? 1 : 1.2), wLine = clamp(0.2 - 0.1 * zyn, 0.08, 0.36);
+      var wEdge = 0.17 + 0.1 * a, wStand = pulled ? 0.08 + 0.18 * a : 0.03 + 0.07 * a, wInf = 0.12, wFly = 0.3;
+      var tot = wGround + wLine + wEdge + wStand + wInf + wFly, r = rnd() * tot, kind;
+      if ((r -= wGround) < 0) kind = 'ground'; else if ((r -= wLine) < 0) kind = 'line'; else if ((r -= wEdge) < 0) kind = 'edge'; else if ((r -= wStand) < 0) kind = 'stand'; else if ((r -= wInf) < 0) kind = 'inf'; else kind = 'fly';
+      if (kind === 'ground') ball = { to: foulPt(side, 28 + rnd() * 40, 46 + 14 * a, 58 + 16 * a), arc: 0.05, kind: 'foul', hang: 900 + rnd() * 600, sub: 'ファウルになるゴロ', fshort: 'ゴロ' };
+      else if (kind === 'line') ball = { to: foulPt(side, 90 + rnd() * 100, 46 + 6 * a, 56 + 22 * a), arc: 0.3, kind: 'foul', hang: 900 + rnd() * 400, sub: 'ファウルライナー', fshort: 'ライナー' };
+      else if (kind === 'edge') {
+        // 一塁線・三塁線のぎりぎり外（ラインのすぐ外側）
+        var ty = rnd();
+        if (ty < 0.4) ball = { to: foulPt(side, 50 + rnd() * 90, 43.9, 47), arc: 0.05, kind: 'foul', hang: 1000 + rnd() * 700, sub: sname + '線ぎりぎりのファウルゴロ', fshort: sname + '線ぎりぎり' };
+        else if (ty < 0.7) ball = { to: foulPt(side, 110 + rnd() * 110, 43.9, 47), arc: 0.3, kind: 'foul', hang: 1000 + rnd() * 500, sub: sname + '線ぎりぎりのファウルライナー', fshort: sname + '線ぎりぎり' };
+        else ball = { to: foulPt(side, 120 + rnd() * 140, 43.9, 47.5), arc: 0.8 + rnd() * 0.4, kind: 'foul', hang: 2200 + rnd() * 1800, sub: sname + '線ぎりぎりのファウルフライ', fshort: sname + '線ぎりぎり' };
+      } else if (kind === 'stand') {
+        // 外野のファウルスタンドに入る大きなファウル
+        ball = { to: foulPt(side, 200 + rnd() * 110, 46 + 14 * a, 64), arc: 1.2 + rnd() * 0.4, kind: 'foul', hang: 3300 + rnd() * 1500, sub: sname + '側スタンドに入るファウル', fshort: sname + '側スタンド' };
+      } else if (kind === 'inf') {
+        ball = { to: foulPt(side, 35 + rnd() * 60, 47 + 14 * a, 70), arc: 1.3 + rnd() * 0.3, kind: 'foul', hang: 2200 + rnd() * 1300, sub: '内野の後ろへの高いファウルフライ', fshort: '内野ファウルフライ' };
+      } else ball = { to: foulPt(side, (pulled ? 100 : 60) + rnd() * 90, 48 + 25 * a, 60 + 40 * a), arc: pulled ? 0.7 + rnd() * 0.5 : 0.9 + rnd() * 0.5, kind: 'foul', hang: 1700 + rnd() * 1500, sub: '高く上がるファウルフライ', fshort: '高いフライ' };
     }
     ball.tag = c.tag; ball.v = Math.round(v);
     return ball;

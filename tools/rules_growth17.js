@@ -43,8 +43,11 @@ function pUp(evt, stat, n) {
   }
   return up / n * 100;
 }
-const N = 3000, pBB = pUp({ BB: 1, PA: 1 }, 'meet', N), pHit = pUp({ H: 1, AB: 1, PA: 1 }, 'meet', N), pHRp = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'power', N), pHRm = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'meet', N);
+const N = 4000, pBB = pUp({ BB: 1, PA: 1 }, 'meet', N), pHit = pUp({ H: 1, AB: 1, PA: 1 }, 'meet', N), pHRp = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'power', N), pHRm = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'meet', N);
 console.log(`  その能力が上がる確率：四球→ミート ${pBB.toFixed(1)}%　単打→ミート ${pHit.toFixed(1)}%　本塁打→ミート ${pHRm.toFixed(1)}%　本塁打→パワー ${pHRp.toFixed(1)}%`);
+const p2 = pUp({ H: 1, D: 1, AB: 1, PA: 1 }, 'meet', N), p3 = pUp({ H: 1, T: 1, AB: 1, PA: 1 }, 'meet', N);
+console.log(`  ミートが上がる確率：単打 ${pHit.toFixed(1)}%　二塁打 ${p2.toFixed(1)}%　三塁打 ${p3.toFixed(1)}%　本塁打 ${pHRm.toFixed(1)}%`);
+as(Math.max(pHit, p2, p3, pHRm) - Math.min(pHit, p2, p3, pHRm) < 3.5, '単打・二塁打・三塁打・本塁打で、ミートが上がる確率は同じ（差は測定のぶれの範囲）');
 as(pHit > pBB, 'ヒットでミートが上がる確率は、四球より高い');
 as(pHRp > pHit, '本塁打でパワーが上がる確率は、ヒットでミートが上がる確率より高い');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

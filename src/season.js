@@ -558,7 +558,7 @@
       else S.prefNext = pref === S.pref ? null : pref;
     }
   };
-  BB.newYear = function (S) {
+  BB.beginNewYear = function (S) {
     if (S.phase !== 'retire') return null;
     S.year++;
     if (S.prefNext) { S.pref = S.prefNext; S.prefNext = null; }
@@ -577,7 +577,7 @@
       BB.logGrowth(p, S.year, '進級（' + p.grade + '年生に）', g, h0, w0);
       growth.push({ id: p.id, name: p.name, g: g });
     });
-    // 新入生（ポジションの不足を補う）
+    // 新入生：部員A〜Cの3セットをつくり、その中から1セットを選ぶ（ゲーム開始時と同じ）。ポジションの不足を補う
     // 引退した人数だけ1年生が入る（部員は常に10人）。不足している守備位置から埋める
     var need = BB.FIELD_POS.slice();
     S.players.forEach(function (p) { var i = need.indexOf(p.pos); if (i >= 0) need.splice(i, 1); });
@@ -586,19 +586,36 @@
     var pool = BB.FIELD_POS.concat(BB.FIELD_POS);
     BB.shuffle(pool);
     while (picks.length < count) picks.push(pool.pop());
-    var nc = picks.map(function (pos) {
-      var star = chance(0.1);
-      var p = BB.genPlayer({ grade: 1, pos: pos, base: 44 + (star ? 14 : 0), spread: 9, year: S.year, school: S.school, used: S.usedNames });
-      if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
-      S.players.push(p);
-      return p;
+    S.freshSets = [0, 1, 2].map(function () {
+      return picks.map(function (pos) {
+        var star = chance(0.1);
+        var p = BB.genPlayer({ grade: 1, pos: pos, base: 44 + (star ? 14 : 0), spread: 9, year: S.year, school: S.school, used: S.usedNames });
+        if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
+        return p;
+      });
     });
+    S.season = S.season || {};
+    S.springGrowthPending = growth;
+    S.phase = 'freshmen';   // 新入部員を選ぶ
+    S.pending = null;
+    return { growth: growth, sets: S.freshSets };
+  };
+  // 選んだ1セットを部員に加えて、新しい年度を始める
+  BB.chooseFreshmen = function (S, idx) {
+    if (S.phase !== 'freshmen' || !S.freshSets) return null;
+    var set = S.freshSets[idx] || S.freshSets[0], growth = S.springGrowthPending || [];
+    set.forEach(function (p) { S.players.push(p); });
     S.lineup = BB.autoLineup(S.players);
     BB.startSeason(S);
-    S.season.newcomers = nc.map(function (p) { return p.id; });
+    S.season.newcomers = set.map(function (p) { return p.id; });
     S.season.springGrowth = growth;
-    S.pending = null;
-    return { newcomers: nc, growth: growth };
+    S.freshSets = null; S.springGrowthPending = null;
+    return { newcomers: set, growth: growth };
+  };
+  // ヘッドレス用（テスト・シミュレーション）：1セット目を自動で選ぶ
+  BB.newYear = function (S) {
+    if (!BB.beginNewYear(S)) return null;
+    return BB.chooseFreshmen(S, 0);
   };
 
   // ---------- プロ野球シーズン生成 ----------

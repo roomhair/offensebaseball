@@ -50,11 +50,12 @@
     if (!S) return '';
     // 試合中は、その試合が何の試合か（県予選 2回戦、全国大会 準決勝 など）を書く
     if (UI.screen === 'match' && S.match && S.match.label) return S.year + '年度　' + ({ pref: '7月 ', nat: '8月 ' }[S.match.kind] || '') + S.match.label;
-    var m = { preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の県予選', nat: '8月 全国大会', over: '8月 大会終了', retire: '9月 引退・ドラフト' };
+    var m = { preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の県予選', nat: '8月 全国大会', over: '8月 大会終了', retire: '9月 引退・ドラフト', freshmen: '新入部員を選ぶ' };
     return S.year + '年度　' + (m[S.phase] || '');
   }
 
   function go(screen, param) {
+    if (S && S.phase === 'freshmen' && ['title', 'newyear', 'newgame', 'start'].indexOf(screen) < 0) screen = 'newyear'; // 新入部員を選ぶまで、ほかの画面へは進めない
     UI.screen = screen; UI.param = param || null;
     if (UI.fv) { UI.fv.destroy(); UI.fv = null; }
     render();
@@ -364,16 +365,16 @@
   };
 
   // ---------- 新規ゲーム ----------
-  function ngCards() {
-    var R = UI.ngRosters;
+  function ngCards(R, pick, act) {
+    R = R || UI.ngRosters; pick = R === UI.ngRosters || pick === undefined ? UI.ngPick : pick; act = act || 'ng-pick';
     var ab = { meet: 'ミ', power: 'パ', speed: '走', arm: '肩', field: '守', catch: '捕' };
     return R.map(function (r, i) {
       var rows = r.players.map(function (p) {
         return '<tr><td class="ngy">' + p.grade + '</td><td class="ngp">' + p.pos + '</td><td class="l ngn">' + pn(p) + '<div class="nmb">' + bodyTxt(p) + '</div></td><td>' + p.traj + '</td>' +
           BB.STAT_KEYS.map(function (k) { return '<td class="ngs">' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
       }).join('');
-      return '<div class="panel ng-card' + (UI.ngPick === i ? ' sel' : '') + '" data-act="ng-pick" data-v="' + i + '" style="cursor:pointer;padding:8px 6px;border:2px solid ' + (UI.ngPick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
-        '<div class="row" style="justify-content:space-between;padding:0 4px"><h3>部員 ' + 'ABC'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (UI.ngPick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
+      return '<div class="panel ng-card' + (pick === i ? ' sel' : '') + '" data-act="' + act + '" data-v="' + i + '" style="cursor:pointer;padding:8px 6px;border:2px solid ' + (pick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
+        '<div class="row" style="justify-content:space-between;padding:0 4px"><h3>部員 ' + 'ABC'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (pick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
         '<table class="t ngt"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:26%"><col style="width:6%">' + BB.STAT_KEYS.map(function () { return '<col style="width:9%">'; }).join('') + '</colgroup>' +
         '<tr><th>年</th><th>位</th><th class="l">選手</th><th>弾</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + ab[k] + '</th>'; }).join('') + '</tr>' + rows + '</table>' +
         '<div class="muted" style="font-size:10px;padding:2px 4px 0">弾=弾道　ミ=ミート　パ=パワー　走=走力　肩=肩力　守=守備力　捕=捕球</div></div>';
@@ -1209,7 +1210,25 @@
   };
 
   // ---------- 新年度 ----------
+  // 新入部員の選択（ゲーム開始時と同じ：部員A〜Cの3セットから1つ選ぶ）
+  function freshConfirmModal() {
+    var i = UI.frPick || 0, set = (S.freshSets || [])[i] || [];
+    var list = set.map(function (p) { return '<span class="sc-p"><span class="muted">' + p.grade + '年 ' + p.pos + '</span> ' + esc(p.name) + '</span>'; }).join('');
+    return { title: '迎えますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><dl class="kv"><dt>新入部員</dt><dd><b>部員 ' + 'ABC'[i] + '（' + set.length + '人）</b></dd></dl><div class="sc-list">' + list + '</div>' +
+      '<div class="row"><button class="btn primary" data-act="fr-yes">はい</button><button class="btn" data-act="modal-back">いいえ</button></div></div>' };
+  }
+  function freshmenScreen() {
+    var by = BB.byId(S), gr = S.springGrowthPending || [], sets = (S.freshSets || []).map(function (a) { return { players: a }; });
+    if (UI.frPick == null && UI.frPick !== 0) UI.frPick = null;
+    var spring = gr.map(function (g) { var p = by[g.id]; var parts = Object.keys(g.g).map(function (k) { return (BB.STAT_LABEL[k] || k) + '+' + g.g[k]; }).join(' '); return p ? '<div>' + pn(p) + '：' + (parts || '変化なし') + '</div>' : ''; }).join('');
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + S.year + '年度 新入部員を選ぶ</h2>' +
+      '<p class="muted" style="margin:0;font-size:13px">部員A〜Cの3セットから、迎える新入部員を1セット選んでください。選んだセットだけが入部します。</p>' +
+      '<div style="display:flex;flex-direction:column;gap:10px">' + ngCards(sets, UI.frPick, 'fr-pick') + '</div>' +
+      '<div class="row"><button class="btn primary" data-act="fr-start" id="fr-start"' + (UI.frPick == null ? ' disabled' : '') + '>このメンバーを迎える</button></div>' +
+      '<h3>進級による成長（冬のトレーニング）</h3><div style="font-size:13px;display:flex;flex-direction:column;gap:2px">' + spring + '</div></div>';
+  }
   SCREENS.newyear = function (p) {
+    if (S.phase === 'freshmen') return freshmenScreen();
     var by = BB.byId(S);
     var nc = (S.season.newcomers || []).map(function (id) { return by[id]; }).filter(Boolean);
     var gr = S.season.springGrowth || [];
@@ -1367,7 +1386,13 @@
       case 'go-retire': UI.draftRevealed = S.pending ? S.pending.retirees.length : 0; go('retire'); break;
       case 'draft-next': revealDraft(); break;
       case 'draft-all': UI.draftRevealed = S.pending.retirees.length; render(); break;
-      case 'do-newyear': if (S.phase === 'retire') { BB.newYear(S); save(); go('newyear'); } break;
+      case 'do-newyear': if (S.phase === 'retire') { BB.beginNewYear(S); UI.frPick = null; save(); go('newyear'); } break;
+      case 'fr-pick':
+        UI.frPick = +d.v; var fb = document.getElementById('fr-start'); if (fb) fb.disabled = false;
+        [].forEach.call(document.querySelectorAll('.ng-card'), function (el, i) { el.style.borderColor = i === UI.frPick ? 'var(--lamp, #e8702a)' : 'transparent'; el.querySelector('.ng-mark').textContent = i === UI.frPick ? '選択中' : 'タップで選ぶ'; });
+        break;
+      case 'fr-start': if (UI.frPick != null && S.phase === 'freshmen') openModal(freshConfirmModal); break;
+      case 'fr-yes': if (S.phase === 'freshmen' && UI.frPick != null) { BB.chooseFreshmen(S, UI.frPick); UI.frPick = null; save(); closeAllModals(); go('newyear'); } break;
     }
   }
   function revealDraft() {

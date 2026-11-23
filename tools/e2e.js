@@ -96,6 +96,9 @@ const shotDir = process.argv[2] || '/tmp';
   await click('[data-act="draft-all"]');
   await shot('11_retire');
   await click('[data-act="do-newyear"]');
+  // 新入部員を、部員A〜Cの3セットから選ぶ
+  await shot('12a_freshmen');
+  await click('.ng-card[data-v="2"]'); await click('#fr-start'); await click('[data-act="fr-yes"]');
   await shot('12_newyear');
   // 再読み込みで保持されるか
   const before = await page.evaluate(() => ({ y: BB.getState().year, n: BB.getState().players.length, h: BB.getState().history.length }));

@@ -559,7 +559,7 @@
     }
   };
   // 新入生の強さ：基準・ばらつき（能力ごと）・突出した選手の出現率と上乗せ。ばらつきを小さく、とても強い選手はごくまれ（6能力の平均が60以上は約1.5%＝部員候補9人×約10年に1人程度）
-  BB.FRESH = { base: 45, spread: 7, star: 0.03, bonus: 11 };
+  BB.FRESH = { base: 43.5, spread: 8, star: 0.03, bonus: 11 };
   BB.beginNewYear = function (S) {
     if (S.phase !== 'retire') return null;
     S.year++;

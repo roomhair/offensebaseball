@@ -1,4 +1,4 @@
-// 試合後の成長（公式戦）の大きさ（以前の1.1倍）、覚醒の仕様、イベントごとの能力の上がりやすさの確認   node tools/rules_growth17.js
+// 試合後の成長（公式戦）の大きさ（0.38の約1.32倍）、覚醒の仕様、イベントごとの能力の上がりやすさの確認   node tools/rules_growth17.js
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
 for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB; let ok = true; const as = (c, m) => { console.log(c ? 'ok  ' : 'NG  ', m); if (!c) ok = false; };
@@ -14,7 +14,7 @@ function avgGrowth(prob, n) {
 }
 const a = avgGrowth(0.38, 700), b = avgGrowth(BB.OFFICIAL_GROWTH, 700);
 console.log(`  1人・1試合あたりの能力の合計の上昇：以前の設定 ${a.toFixed(2)} → 今回 ${b.toFixed(2)}（${(b / a).toFixed(2)}倍）`);
-as(b / a > 1.0 && b / a < 1.22, '試合後の成長が約1.1倍');
+as(b / a > 1.2 && b / a < 1.45, '試合後の成長が（0.38のときの）約1.32倍＝0.418の1.2倍');
 // 覚醒
 let n = 0, trajUp = 0, bad = 0, ranges = { meet: [99, 0], power: [99, 0], speed: [99, 0] };
 for (let i = 0; i < 4000; i++) {

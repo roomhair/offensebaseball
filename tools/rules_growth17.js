@@ -1,4 +1,4 @@
-// 試合後の成長（公式戦）の大きさ、覚醒の仕様の確認   node tools/rules_growth17.js
+// 試合後の成長（公式戦）の大きさ（以前の1.1倍）、覚醒の仕様、イベントごとの能力の上がりやすさの確認   node tools/rules_growth17.js
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
 for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB; let ok = true; const as = (c, m) => { console.log(c ? 'ok  ' : 'NG  ', m); if (!c) ok = false; };
@@ -12,9 +12,9 @@ function avgGrowth(prob, n) {
   }
   BB.OFFICIAL_GROWTH = save; return sum / cnt;
 }
-const a = avgGrowth(0.38, 700), b = avgGrowth(0.646, 700);
+const a = avgGrowth(0.38, 700), b = avgGrowth(BB.OFFICIAL_GROWTH, 700);
 console.log(`  1人・1試合あたりの能力の合計の上昇：以前の設定 ${a.toFixed(2)} → 今回 ${b.toFixed(2)}（${(b / a).toFixed(2)}倍）`);
-as(b / a > 1.55 && b / a < 1.85, '試合後の成長が約1.7倍');
+as(b / a > 1.0 && b / a < 1.22, '試合後の成長が約1.1倍');
 // 覚醒
 let n = 0, trajUp = 0, bad = 0, ranges = { meet: [99, 0], power: [99, 0], speed: [99, 0] };
 for (let i = 0; i < 4000; i++) {
@@ -29,4 +29,22 @@ console.log(`  覚醒${n}人：弾道が上がった割合 ${(trajUp / n * 100).
 as(bad === 0, 'ミート・パワー・走力は必ず（100%）それぞれ5〜10上がる。ほかの能力は上がらない');
 as(Math.abs(trajUp / n - 0.5) < 0.04, '弾道は約50%で上がる');
 as(ranges.meet[0] === 5 && ranges.meet[1] === 10, '上がり幅は5〜10の全体にばらつく');
+// イベントごとの「その能力が上がる確率」：ヒットは四球より高い／本塁打のパワーはヒットのミートより高い
+function pUp(evt, stat, n) {
+  let up = 0;
+  for (let i = 0; i < n; i++) {
+    const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
+    BB.enterTournament(S); BB.startMatch(S, 'pref'); const mm = S.match; BB.simWhole(mm, 'smart');
+    const e = mm.us.lineup[Math.floor(Math.random() * 9)], p = S.players.find(x => x.id === e.pid);
+    for (const k in mm.box[e.pid]) if (typeof mm.box[e.pid][k] === 'number') mm.box[e.pid][k] = 0; mm.box[e.pid].seq = [];
+    p.meet = 45; p.power = 45; const bx = mm.box[e.pid]; Object.assign(bx, evt);
+    if (mm.dbox) mm.dbox[e.pid] = { PO: 0, GP: 0, E: 0, CSK: 0 };
+    const b0 = p[stat]; BB.applyGrowth(S, mm, true); if (p[stat] > b0) up++;
+  }
+  return up / n * 100;
+}
+const N = 3000, pBB = pUp({ BB: 1, PA: 1 }, 'meet', N), pHit = pUp({ H: 1, AB: 1, PA: 1 }, 'meet', N), pHRp = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'power', N), pHRm = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'meet', N);
+console.log(`  その能力が上がる確率：四球→ミート ${pBB.toFixed(1)}%　単打→ミート ${pHit.toFixed(1)}%　本塁打→ミート ${pHRm.toFixed(1)}%　本塁打→パワー ${pHRp.toFixed(1)}%`);
+as(pHit > pBB, 'ヒットでミートが上がる確率は、四球より高い');
+as(pHRp > pHit, '本塁打でパワーが上がる確率は、ヒットでミートが上がる確率より高い');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

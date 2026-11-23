@@ -3062,7 +3062,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     { key: '3B', label: '三塁打', gain: { meet: 2, power: 1, speed: 3 } },
     { key: 'HR', label: '本塁打', gain: { power: 12, meet: 1, traj: 1 } },
     { key: 'BB', label: '四死球', gain: { meet: 1 } },
-    { key: 'SB', label: '盗塁成功', gain: { speed: 2 } },
+    { key: 'SB', label: '盗塁成功', gain: { speed: 3 } },
     { key: 'SH', label: '犠打', gain: { meet: 1 } },
     { key: 'SF', label: '犠飛', gain: { power: 2 } }
   ];
@@ -3158,7 +3158,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         offRules.forEach(function (rule) {
           var n = counts[rule.key] || 0; if (!n) return;
           var parts = [];
-          var isOut = rule.key === 'OUT_C' || rule.key === 'OUT_P', isHit = !isOut && BB.GROWTH_RULES.indexOf(rule) >= 0;
+          var isOut = rule.key === 'OUT_C' || rule.key === 'OUT_P', isHit = !isOut && rule.key !== 'SB' && BB.GROWTH_RULES.indexOf(rule) >= 0; // 盗塁は、ヒットなどより小さくしない（走力がはっきり上がるように）
           var prO = BB.OFFICIAL_GROWTH * (isOut ? BB.OFFICIAL_OUT_SCALE : (isHit ? BB.OFFICIAL_HIT_SCALE : 1));
           for (var k in rule.gain) {
             var g = rule.gain[k] * n; if (!g) continue;

@@ -2153,7 +2153,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (isOut && kind === 'ground') { var dd0 = clamp(0.15 + (clamp(bb.decel || 1.3, 1.1, 2.7) - 1.1) / 1.6 * 0.35, 0.12, 0.5); ball.hang = clamp(Math.hypot(to[0], to[1]) / (bb.v / 3.6 * U * 0.95 * (1 - dd0 / 2)) * 1000, 500, 3600); } // 転がり抵抗でゆっくりになる分、到達までの時間は少し長い
     if (res.ball && res.ball.hit != null) ball.hit = res.ball.hit;
     // ヒットになる地上の打球で、野手が時間内に近づけそうなら、その野手が追う（まったく動かず抜けていく、をなくす）
-    if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || kind === 'line') && to[1] > 40) {
+    if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || (kind === 'line' && bb.D < 185 && bb.angle < 14)) && to[1] > 40) { // 外野へ飛ぶライナー・頭を越える打球には、内野手は動かない（打った瞬間に届かないと分かる）
       var nearPos = null, nl = 1e9, tn2 = to[0] / Math.max(to[1], 1);
       ['三', '遊', '二', '一'].forEach(function (pos2) { var sp2 = SPOT[pos2]; if (to[1] < sp2[1]) return; var lat2 = Math.abs(tn2 * sp2[1] - sp2[0]); if (lat2 < BB.fielderReachT(bb, sp2[1], pos2 === '三' || pos2 === '一') + 14 && lat2 < nl) { nl = lat2; nearPos = pos2; } });
       if (nearPos) ball.near = nearPos;

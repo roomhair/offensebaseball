@@ -1562,6 +1562,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // 盗塁の成否：走者の足（走力）、投手が投げた球の球速（速いほど刺されやすい）、捕手の肩と守備（肩・守備力）で決まる。
   //   kmh：その投球の球速。わからないとき（相手の盗塁など）は、守っている投手の最速から見積もる
+  BB.STEAL3_RATIO = 0.6;
   BB.stealProb = function (m, kmh) {
     var t = BB.stealTarget(m); if (!t) return 0;
     var d = defense(m);
@@ -1569,8 +1570,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var cat = d.byPos['捕'] || { arm: 50, field: 50 };
     if (kmh == null) { var pt = d.pitcher ? BB.pitOf(d.pitcher) : null; kmh = pt ? pt.v - 6 : 126; }
     var p = 0.70 + (t.runner.speed - 50) * 0.0065 - (d.catcherArm - 50) * 0.007 - (cat.field - 50) * 0.003 - (mid.catch - 50) * 0.002 - (kmh - 130) * 0.004;
-    if (t.to === 2) p -= 0.07;
-    return clamp(p, 0.12, 0.93);
+    p = clamp(p, 0.12, 0.93);
+    if (t.to === 2) p = Math.max(0.05, p * BB.STEAL3_RATIO); // 三盗の成功率は、二盗の約6割
+    return p;
   };
 
   function doSteal(m, prGiven, pitch) {

@@ -74,6 +74,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .pn { color: var(--ink); font: inherit; font-weight: 700; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; border-bottom: 1.5px dotted var(--ink-3); line-height: 1.3; }
 .pn:hover { color: var(--clay-d); border-bottom-color: var(--clay); }
 .nmb { display: block; font-size: 10.5px; color: var(--ink-3); line-height: 1.3; margin-top: 2px; font-family: var(--font-num); }
+.gdia { color: #2fa8ff; font-size: .72em; margin-left: 2px; vertical-align: super; line-height: 1; }
 .gstar { color: #f2b400; font-size: .72em; margin-left: 2px; vertical-align: super; line-height: 1; }
 
 /* ---------- 表 ---------- */
@@ -5199,7 +5200,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (S.match) { var o = BB.playerById(S.match, 'them', p.id); if (o) return o.genius || null; }
     return null;
   }
-  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + BB.GENIUS_LABEL[g] + '">★</span>' : ''); }
+  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + BB.GENIUS_LABEL[g] + '">★</span>' : '') + (p.awakened ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
   function rk(v) { var r = BB.rank(v); return '<span class="rk rk-' + r + '">' + r + '</span><span class="rankval' + (v > 100 ? ' ss' : '') + '">' + v + '</span>'; }
   // 打球方向の得意（引っ張り○%・流し○%）
   function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
@@ -5347,7 +5348,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       '<div class="panel"><div class="row" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
       (stats ? '<div class="panel"><h3>' + (f.type === 'alumni' ? '高校通算成績' : '通算成績') + '</h3>' + statsTable(stats) + '</div>' : '') +
       pitHtml + logHtml;
-    return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : ''), body: body };
+    return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : '') + (p.awakened ? ' <span class="gdia">◆</span>' : ''), body: body };
   }
 
   // 名前・投打の変更（部員のみ）

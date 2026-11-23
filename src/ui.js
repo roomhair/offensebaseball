@@ -18,7 +18,7 @@
     if (S.match) { var o = BB.playerById(S.match, 'them', p.id); if (o) return o.genius || null; }
     return null;
   }
-  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + BB.GENIUS_LABEL[g] + '">★</span>' : ''); }
+  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + BB.GENIUS_LABEL[g] + '">★</span>' : '') + (p.awakened ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
   function rk(v) { var r = BB.rank(v); return '<span class="rk rk-' + r + '">' + r + '</span><span class="rankval' + (v > 100 ? ' ss' : '') + '">' + v + '</span>'; }
   // 打球方向の得意（引っ張り○%・流し○%）
   function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
@@ -166,7 +166,7 @@
       '<div class="panel"><div class="row" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
       (stats ? '<div class="panel"><h3>' + (f.type === 'alumni' ? '高校通算成績' : '通算成績') + '</h3>' + statsTable(stats) + '</div>' : '') +
       pitHtml + logHtml;
-    return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : ''), body: body };
+    return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : '') + (p.awakened ? ' <span class="gdia">◆</span>' : ''), body: body };
   }
 
   // 名前・投打の変更（部員のみ）

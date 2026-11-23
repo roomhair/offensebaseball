@@ -122,6 +122,7 @@
   function showPlayer(pid) {
     var f = S ? BB.findAny(S, pid) : null;
     if (!f && !S && UI.ngRosters) UI.ngRosters.forEach(function (r) { r.players.forEach(function (p) { if (p.id === pid) f = { type: 'player', p: p }; }); });
+    if (!f && S && S.freshSets) S.freshSets.forEach(function (set) { set.forEach(function (p) { if (p.id === pid) f = { type: 'player', p: p }; }); }); // 新入部員の候補
     if (!f && S && S.match) {
       var op = BB.playerById(S.match, 'them', pid);
       if (op) f = { type: 'opp', p: op };
@@ -178,6 +179,7 @@
     if (f && f.type === 'player') return f.p;
     var r = null;
     if (!S && UI.ngRosters) UI.ngRosters.forEach(function (x) { x.players.forEach(function (p) { if (p.id === pid) r = p; }); });
+    if (!r && S && S.freshSets) S.freshSets.forEach(function (set) { set.forEach(function (p) { if (p.id === pid) r = p; }); });
     return r;
   }
   function editPlayerModal(pid) {

@@ -611,7 +611,7 @@
     BB.startSeason(S);
     S.season.newcomers = set.map(function (p) { return p.id; });
     S.season.springGrowth = growth;
-    S.freshSets = null; S.springGrowthPending = null;
+    S.freshSets = null; S.springGrowthPending = null; S.winterSeen = false;
     return { newcomers: set, growth: growth };
   };
   // ヘッドレス用（テスト・シミュレーション）：1セット目を自動で選ぶ

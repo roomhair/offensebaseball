@@ -96,6 +96,8 @@ const shotDir = process.argv[2] || '/tmp';
   await click('[data-act="draft-all"]');
   await shot('11_retire');
   await click('[data-act="do-newyear"]');
+  // 冬の成長の画面 → 新入生の入部へ
+  await shot('12_winter'); await click('[data-act="go-freshmen"]');
   // 新入部員を、部員A〜Cの3セットから選ぶ
   await shot('12a_freshmen');
   await click('.ng-card[data-v="2"]'); await click('#fr-start'); await click('[data-act="fr-yes"]');

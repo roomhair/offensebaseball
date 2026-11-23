@@ -50,12 +50,12 @@
     if (!S) return '';
     // 試合中は、その試合が何の試合か（県予選 2回戦、全国大会 準決勝 など）を書く
     if (UI.screen === 'match' && S.match && S.match.label) return S.year + '年度　' + ({ pref: '7月 ', nat: '8月 ' }[S.match.kind] || '') + S.match.label;
-    var m = { preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の県予選', nat: '8月 全国大会', over: '8月 大会終了', retire: '9月 引退・ドラフト', freshmen: '新入部員を選ぶ' };
+    var m = { freshmen: S.winterSeen ? '新入部員を選ぶ' : '冬の成長', preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の県予選', nat: '8月 全国大会', over: '8月 大会終了', retire: '9月 引退・ドラフト' };
     return S.year + '年度　' + (m[S.phase] || '');
   }
 
   function go(screen, param) {
-    if (S && S.phase === 'freshmen' && ['title', 'newyear', 'newgame', 'start'].indexOf(screen) < 0) screen = 'newyear'; // 新入部員を選ぶまで、ほかの画面へは進めない
+    if (S && S.phase === 'freshmen' && screen !== 'title' && screen !== 'newgame') screen = S.winterSeen ? 'newyear' : 'winter'; // 冬の成長を見て、新入部員を選ぶまで、ほかの画面へは進めない
     UI.screen = screen; UI.param = param || null;
     if (UI.fv) { UI.fv.destroy(); UI.fv = null; }
     render();
@@ -1066,14 +1066,14 @@
       var lines = [];
       ['traj'].concat(BB.STAT_KEYS).forEach(function (k) {
         var d = x.after[k] - x.before[k];
-        if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="up">(+' + d + ')</span></div>');
+        if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="' + (d > 0 ? 'up' : 'down') + '">(' + (d > 0 ? '+' : '') + d + ')</span></div>');
       });
       if (x.apt) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">守備適性</span><span class="num">' + x.apt.pos + '　<span class="rk rk-' + x.apt.from + '">' + x.apt.from + '</span> → <b class="up"><span class="rk rk-' + x.apt.to + '">' + x.apt.to + '</span></b></span><span class="up">(向上)</span></div>');
       var reasons = '';
       var pl = by[x.pid] || {};
       var info = [pl.grade ? pl.grade + '年' : '', pl.ht ? Math.round(pl.ht) + 'cm・' + Math.round(pl.wt) + 'kg' : '', pl.throws ? (pl.throws === 'L' ? '左' : '右') + (pl.bats === '両' ? '両' : pl.bats) : ''].filter(Boolean).join('　');
       return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="gc-head"><span class="gc-no">' + (x.no ? x.no + '番　' : '') + x.pos + '</span>' + pn(pl.id ? pl : { id: x.pid, name: x.name }) + '<span class="gc-info">' + info + '</span></div>' +
-        '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + '</div>' +
+        (x.seq ? '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + '</div>' : '') +
         (lines.length ? lines.join('') + reasons : '<div class="muted" style="font-size:13px">能力の変化なし</div>') + '</div>';
     }).join('');
   }
@@ -1219,15 +1219,30 @@
     return { title: '迎えますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><dl class="kv"><dt>新入部員</dt><dd><b>部員 ' + 'ABC'[i] + '（' + set.length + '人）</b></dd></dl><div class="sc-list">' + list + '</div>' +
       '<div class="row"><button class="btn primary" data-act="fr-yes">はい</button><button class="btn" data-act="modal-back">いいえ</button></div></div>' };
   }
+  // 冬の成長（夏が終わって、新入生を迎える前に、部員が冬の間にどれだけ伸びたかを一覧にする）
+  function winterEntries() {
+    var by = BB.byId(S);
+    return (S.springGrowthPending || []).map(function (g) {
+      var p = by[g.id]; if (!p) return null;
+      var before = { traj: p.traj }, after = { traj: p.traj };
+      BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; before[k] = p[k] - (g.g[k] || 0); });
+      return { pid: p.id, name: p.name, pos: p.pos, no: 0, seq: null, before: before, after: after };
+    }).filter(Boolean);
+  }
+  SCREENS.winter = function () {
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>冬の成長</h2>' +
+      '<p class="muted" style="margin:0;font-size:13px">夏の大会が終わり、3年生が引退しました。冬の間に、残った部員がこれだけ成長しました。</p>' +
+      '<div class="growth-grid">' + growthCards(winterEntries()) + '</div>' +
+      '<div class="row"><button class="btn primary" data-act="go-freshmen">新入生の入部へ</button></div></div>';
+  };
   function freshmenScreen() {
-    var by = BB.byId(S), gr = S.springGrowthPending || [], sets = (S.freshSets || []).map(function (a) { return { players: a }; });
+    var sets = (S.freshSets || []).map(function (a) { return { players: a }; });
     if (UI.frPick == null && UI.frPick !== 0) UI.frPick = null;
-    var spring = gr.map(function (g) { var p = by[g.id]; var parts = Object.keys(g.g).map(function (k) { return (BB.STAT_LABEL[k] || k) + '+' + g.g[k]; }).join(' '); return p ? '<div>' + pn(p) + '：' + (parts || '変化なし') + '</div>' : ''; }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + S.year + '年度 新入部員を選ぶ</h2>' +
       '<p class="muted" style="margin:0;font-size:13px">部員A〜Cの3セットから、迎える新入部員を1セット選んでください。選んだセットだけが入部します。</p>' +
       '<div style="display:flex;flex-direction:column;gap:10px">' + ngCards(sets, UI.frPick, 'fr-pick') + '</div>' +
       '<div class="row"><button class="btn primary" data-act="fr-start" id="fr-start"' + (UI.frPick == null ? ' disabled' : '') + '>このメンバーを迎える</button></div>' +
-      '<h3>冬の間の成長</h3><div style="font-size:13px;display:flex;flex-direction:column;gap:2px">' + spring + '</div></div>';
+      '</div>';
   }
   SCREENS.newyear = function (p) {
     if (S.phase === 'freshmen') return freshmenScreen();
@@ -1237,7 +1252,6 @@
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + S.year + '年度 新チーム始動</h2>' +
       '<h3>新入部員（' + nc.length + '人）</h3><div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th>守備</th><th>投打</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th></tr>' +
       nc.map(function (p) { return '<tr><td class="l">' + pn(p) + '</td><td>' + p.pos + '</td><td>' + (p.throws === 'L' ? '左' : '右') + (p.bats === '両' ? '両' : p.bats) + '</td><td>' + trajTxt(p.traj) + '</td>' + BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
-      '<h3>冬の間の成長</h3><div style="font-size:13px;display:flex;flex-direction:column;gap:2px">' + gr.map(function (g) { var p = by[g.id]; var parts = Object.keys(g.g).map(function (k) { return BB.STAT_LABEL[k] + '+' + g.g[k]; }); return '<div>' + (p ? pn(p) + '（' + p.grade + '年）' : esc(g.name)) + '：<span class="up">' + (parts.join(' ') || '変化なし') + '</span></div>'; }).join('') + '</div>' +
       '<div class="row"><button class="btn primary" data-act="go-home">ホームへ</button></div></div>';
   };
 
@@ -1388,7 +1402,8 @@
       case 'go-retire': UI.draftRevealed = S.pending ? S.pending.retirees.length : 0; go('retire'); break;
       case 'draft-next': revealDraft(); break;
       case 'draft-all': UI.draftRevealed = S.pending.retirees.length; render(); break;
-      case 'do-newyear': if (S.phase === 'retire') { BB.beginNewYear(S); UI.frPick = null; save(); go('newyear'); } break;
+      case 'do-newyear': if (S.phase === 'retire') { BB.beginNewYear(S); S.winterSeen = false; UI.frPick = null; save(); go('winter'); } break;
+      case 'go-freshmen': if (S.phase === 'freshmen') { S.winterSeen = true; save(); go('newyear'); } break;
       case 'fr-pick':
         UI.frPick = +d.v; var fb = document.getElementById('fr-start'); if (fb) fb.disabled = false;
         [].forEach.call(document.querySelectorAll('.ng-card'), function (el, i) { el.style.borderColor = i === UI.frPick ? 'var(--lamp, #e8702a)' : 'transparent'; el.querySelector('.ng-mark').textContent = i === UI.frPick ? '選択中' : 'タップで選ぶ'; });

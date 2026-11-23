@@ -94,7 +94,9 @@
       bb.arc = kind === 'pop' ? 1.2 : 1; bb.bounce = 0; bb.nb = 0; bb.decel = 1;
     }
     // 左右の曲がり：早いと引っ張り側へ巻き込み、遅いと逆方向へ切れる（飛んでいく途中で膨らむ。落下点はそのまま）
-    bb.curve = kind === 'ground' ? 0 : clamp(sgn * (c.tn || 0) * 0.045 * bb.D * (0.4 + (1 - c.q)), -0.1 * bb.D, 0.1 * bb.D);
+    // 左右の曲がり（横回転）：現実の打球はほとんど曲がらない。最大でも飛距離の約3%（フライ）／1.5%（ライナー）。ライン際は曲げない（フェアの打球がファウル側へ膨らまない）
+    var cmax = (kind === 'line' ? 0.015 : 0.03) * bb.D;
+    bb.curve = (kind === 'ground' || Math.abs(bb.dir) > 33) ? 0 : clamp(sgn * (c.tn || 0) * 0.012 * bb.D * (0.4 + (1 - c.q)), -cmax, cmax);
     var r = bb.dir * Math.PI / 180;
     bb.L = [Math.sin(r) * bb.D, Math.cos(r) * bb.D];
     return bb;

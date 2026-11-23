@@ -533,12 +533,22 @@
         // フライ・ホームランは高く打ち上がるので、水平方向はほぼ一定の速さ（最初に前へ急いで進まない）。
         // ゴロ・ライナーは打球が速く、はじかれた直後がいちばん速い
         var air = kind === 'fly' || kind === 'pop';
-        var k = isHit ? kr : (air ? 1 - Math.pow(1 - kr, 1.08) : 1 - Math.pow(1 - kr, ball.decel || (1.2 + 0.6 * q))); // ヒットは落ちる（抜ける）まで等速で、そのまま転がりへつなぐ（失速してまた加速、をなくす）。アウトは従来どおり減速 // フライは水平方向ほぼ等速（きれいな放物線）。ゴロ・ライナーは打球ごとの減速
+        // 水平方向の進み：ヒットは落ちるまで等速。ゴロのアウトは、転がり抵抗で速さが一定の割合でなめらかに落ちる（バウンドの前後で急に失速しない）。
+        //   フライ・ポップはほぼ等速。ライナーはやや減速
+        var dcl = ball.decel || 1.3, dd = kind === 'ground' ? Math.max(0.12, Math.min(0.5, 0.15 + (Math.min(2.7, Math.max(1.1, dcl)) - 1.1) / 1.6 * 0.35)) : 0;
+        var k = isHit ? kr : (air ? 1 - Math.pow(1 - kr, 1.08) : (kind === 'ground' ? (kr - dd * kr * kr / 2) / (1 - dd / 2) : (kr - 0.1 * kr * kr / 2) / (1 - 0.05)));
         var x = to[0] * k, y = to[1] * k;
         if (ball.curve && kind !== 'ground') x += ball.curve * Math.sin(Math.PI * Math.min(1, k)); // 左右への曲がり（早いと巻き込み、遅いと切れる）。落下点はそのまま
         // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
         var kz = air ? Math.pow(kr, 0.9) : kr; // 頂点はわずかに手前（空気抵抗）、落下点は影の位置にぴったり
-        var z = kind === 'ground' ? Math.abs(Math.sin(k * Math.PI * (ball.nb || 3))) * (ball.bounce != null ? ball.bounce : 3) * (1 - k) + 0.3 : 3 + maxH * 4 * kz * (1 - kz);
+        var z;
+        if (kind === 'ground') {
+          // バウンド：1回ごとの放物線。1バウンド目がいちばん高く長く、あとは回数ごとに低く短くなる（時間で決める。水平の速さとは独立）
+          var nbv = Math.max(1, ball.nb || 3), rr = 0.62, Ls = (1 - Math.pow(rr, nbv)) / (1 - rr), uu = Math.min(0.9999, kr) * Ls, ci = 0, cum = 0;
+          while (ci < nbv - 1 && uu >= cum + Math.pow(rr, ci)) { cum += Math.pow(rr, ci); ci++; }
+          var ww = (uu - cum) / Math.pow(rr, ci), hh = (ball.bounce != null ? ball.bounce : 3) * Math.pow(rr, 2 * ci);
+          z = 4 * hh * ww * (1 - ww) + 0.3;
+        } else z = 3 + maxH * 4 * kz * (1 - kz);
         var rk = ROLL ? Math.max(0, Math.min(1, (el1 - dur) / ROLL)) : 0;
         if (rk > 0) { // 落ちたあと：弾んで転がり、だんだん止まる
           var e = 1 - (1 - rk) * (1 - rk);

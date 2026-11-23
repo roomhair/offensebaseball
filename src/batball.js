@@ -276,7 +276,7 @@
     if (res.hitType === 'HR') ball.arc = 1.4;
     ball.hang = bb.hang; ball.peak = bb.peak; ball.bounce = bb.bounce; ball.nb = bb.nb; ball.decel = bb.decel; ball.curve = bb.curve;
     ball.sub = bb.sub; ball.tag = bb.tag; ball.v = Math.round(bb.v); ball.angle = Math.round(bb.angle); ball.dir = Math.round(bb.dir);
-    if (isOut && kind === 'ground') { ball.hang = clamp(Math.hypot(to[0], to[1]) / (bb.v / 3.6 * U * 0.95) * 1000, 500, 3000); }
+    if (isOut && kind === 'ground') { var dd0 = clamp(0.15 + (clamp(bb.decel || 1.3, 1.1, 2.7) - 1.1) / 1.6 * 0.35, 0.12, 0.5); ball.hang = clamp(Math.hypot(to[0], to[1]) / (bb.v / 3.6 * U * 0.95 * (1 - dd0 / 2)) * 1000, 500, 3600); } // 転がり抵抗でゆっくりになる分、到達までの時間は少し長い
     if (res.ball && res.ball.hit != null) ball.hit = res.ball.hit;
     // ヒットになる地上の打球で、野手が時間内に近づけそうなら、その野手が追う（まったく動かず抜けていく、をなくす）
     if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || kind === 'line') && to[1] > 40) {

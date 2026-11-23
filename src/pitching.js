@@ -9,12 +9,12 @@
   BB.GENIUS_CAP = 140;          // 天才の該当能力の上限
   BB.AWAKEN_CAP = 110;          // 覚醒による通常能力の上限
   BB.AWAKEN_PER_GAME = 1 / 20;  // 以前 1/15  // チーム全体で1試合あたりの覚醒人数の期待値
-  BB.OFFICIAL_GROWTH = 0.38;  // 試合後の成長の発生確率（以前 0.4→0.3→今回 0.38）
+  BB.OFFICIAL_GROWTH = 0.646;  // 試合後の成長の発生確率（以前 0.4→0.3→今回 0.38）
   BB.OFFICIAL_HIT_SCALE = 0.75;  // 公式戦のヒット・本塁打などの成長ポイントの倍率（確率に掛ける）
   BB.OFFICIAL_OUT_SCALE = 0.3;   // 公式戦の凡退（バットに当たった）の成長ポイントの倍率。ヒットより必ず小さい
   BB.TOKKUN_GROWTH = 1;   // 特訓で各成長ポイントが身につく確率（特訓の成長量は TOKKUN_RULES の数字どおり。体格の伸びやすさと上限は掛かる）
   BB.YEAR_GROWTH = function () { return BB.weighted([[0, 25], [1, 45], [2, 30]]); }; // 冬の間の伸び（以前 1〜3）
-  BB.AWAKEN_GAIN = [6, 14];  // 覚醒の上がり幅（以前 8〜18）
+  BB.AWAKEN_GAIN = [5, 10];  // 覚醒の上がり幅（ミート・パワー・走力それぞれ。以前 6〜14）
 
   // ボールの半径（ゾーンの半幅・半高さに対する比）：本塁の半幅21.6cm・ボール半径3.7cm、ゾーン半高さ約30cm
   BB.PITCH_SLOW = 1.3; // 投球の到達時間の倍率（大きいほど遅い）
@@ -223,22 +223,15 @@
     var pEach = BB.AWAKEN_PER_GAME / 9;
     m.us.lineup.forEach(function (e) {
       var p = by[e.pid]; if (!p || !chance(pEach)) return;
-      var n = BB.weighted([[1, 50], [2, 35], [3, 15]]);
-      var keys = BB.STAT_KEYS.slice(), ups = [];
-      for (var i = 0; i < n && keys.length; i++) {
-        var k = BB.weighted(keys.map(function (x) {
-          var w = 10 + Math.max(0, p[x] - 50) * 0.3;
-          if ((POS_LEAN[e.pos] || []).indexOf(x) >= 0) w += 8;
-          if (p.genius === x) w += 20;
-          return [x, w];
-        }));
-        keys.splice(keys.indexOf(k), 1);
+      // 覚醒：ミート・パワー・走力は必ず（100%）それぞれ5〜10上がる。弾道は50%で1段階上がる（上限4）
+      var ups = [];
+      ['meet', 'power', 'speed'].forEach(function (k) {
         var cap = p.genius === k ? BB.GENIUS_CAP : BB.AWAKEN_CAP;
         var before = p[k], g = BB.ri(BB.AWAKEN_GAIN[0], BB.AWAKEN_GAIN[1]);
         var after = Math.max(before, Math.min(cap, before + g));
         if (after > before) { p[k] = after; ups.push({ k: k, before: before, after: after }); if (BB.capUp) BB.capUp(p, k, after - before); }
-      }
-      if (ups.some(function (u) { return u.k === 'power'; }) && p.traj < 4 && chance(0.35)) { ups.push({ k: 'traj', before: p.traj, after: p.traj + 1 }); p.traj++; }
+      });
+      if (p.traj < 4 && chance(0.5)) { ups.push({ k: 'traj', before: p.traj, after: p.traj + 1 }); p.traj++; }
       if (ups.length) { p.awakened = (p.awakened || 0) + 1; list.push({ pid: p.id, name: p.name, pos: e.pos, ups: ups }); var aw = {}; ups.forEach(function (u) { aw[u.k] = u.after - u.before; }); if (BB.logGrowth) BB.logGrowth(p, S.year, '覚醒（' + m.label + '）', aw); }
     });
     return list;

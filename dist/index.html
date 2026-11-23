@@ -6475,16 +6475,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       '<div class="row"><button class="btn primary" data-act="fr-start" id="fr-start"' + (UI.frPick == null ? ' disabled' : '') + '>このメンバーを迎える</button></div>' +
       '</div>';
   }
-  SCREENS.newyear = function (p) {
-    if (S.phase === 'freshmen') return freshmenScreen();
-    var by = BB.byId(S);
-    var nc = (S.season.newcomers || []).map(function (id) { return by[id]; }).filter(Boolean);
-    var gr = S.season.springGrowth || [];
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + S.year + '年度 新チーム始動</h2>' +
-      '<h3>新入部員（' + nc.length + '人）</h3><div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th>守備</th><th>投打</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th></tr>' +
-      nc.map(function (p) { return '<tr><td class="l">' + pn(p) + '</td><td>' + p.pos + '</td><td>' + (p.throws === 'L' ? '左' : '右') + (p.bats === '両' ? '両' : p.bats) + '</td><td>' + trajTxt(p.traj) + '</td>' + BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
-      '<div class="row"><button class="btn primary" data-act="go-home">ホームへ</button></div></div>';
-  };
+  SCREENS.newyear = function () { return S && S.phase === 'freshmen' ? freshmenScreen() : SCREENS.home(); }; // 新入部員を選ぶ画面（選んだあとは、そのままホームへ）
 
   // ---------- 記録 ----------
   SCREENS.records = function () {
@@ -6551,7 +6542,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'go-title': if (S) save(); closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
       case 'new': UI.ngRosters = null; UI.ngSchool = null; UI.ngPref = null; go('newgame'); break;
       case 'ng-pick':
-        UI.ngPick = +d.v; var sb = document.getElementById('ng-start'); if (sb) sb.disabled = false;
+        UI.ngPick = UI.ngPick === +d.v ? null : +d.v; var sb = document.getElementById('ng-start'); if (sb) sb.disabled = UI.ngPick == null;   // 選択中のものをもう一度押すと、選択を取り消す（決定ボタンはグレーに戻る）
         [].forEach.call(document.querySelectorAll('.ng-card'), function (el, i) { el.style.borderColor = i === UI.ngPick ? 'var(--lamp, #e8702a)' : 'transparent'; el.querySelector('.ng-mark').textContent = i === UI.ngPick ? '選択中' : 'タップで選ぶ'; });
         break;
       case 'ng-redo':
@@ -6636,11 +6627,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'do-newyear': if (S.phase === 'retire') { BB.beginNewYear(S); S.winterSeen = false; UI.frPick = null; save(); go('winter'); } break;
       case 'go-freshmen': if (S.phase === 'freshmen') { S.winterSeen = true; save(); go('newyear'); } break;
       case 'fr-pick':
-        UI.frPick = +d.v; var fb = document.getElementById('fr-start'); if (fb) fb.disabled = false;
+        UI.frPick = UI.frPick === +d.v ? null : +d.v; var fb = document.getElementById('fr-start'); if (fb) fb.disabled = UI.frPick == null;   // もう一度押すと選択を取り消す
         [].forEach.call(document.querySelectorAll('.ng-card'), function (el, i) { el.style.borderColor = i === UI.frPick ? 'var(--lamp, #e8702a)' : 'transparent'; el.querySelector('.ng-mark').textContent = i === UI.frPick ? '選択中' : 'タップで選ぶ'; });
         break;
       case 'fr-start': if (UI.frPick != null && S.phase === 'freshmen') openModal(freshConfirmModal); break;
-      case 'fr-yes': if (S.phase === 'freshmen' && UI.frPick != null) { BB.chooseFreshmen(S, UI.frPick); UI.frPick = null; save(); closeAllModals(); go('newyear'); } break;
+      case 'fr-yes': if (S.phase === 'freshmen' && UI.frPick != null) { BB.chooseFreshmen(S, UI.frPick); UI.frPick = null; save(); closeAllModals(); go('home'); } break;
     }
   }
   function revealDraft() {

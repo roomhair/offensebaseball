@@ -980,9 +980,10 @@
     var mid = d.byPos[t.to === 1 ? '遊' : '三'] || { catch: 50 };
     var cat = d.byPos['捕'] || { arm: 50, field: 50 };
     if (kmh == null) { var pt = d.pitcher ? BB.pitOf(d.pitcher) : null; kmh = pt ? pt.v - 6 : 126; }
-    var p = 0.70 + (t.runner.speed - 50) * 0.0065 - (d.catcherArm - 50) * 0.007 - (cat.field - 50) * 0.003 - (mid.catch - 50) * 0.002 - (kmh - 130) * 0.004;
-    p = clamp(p, 0.12, 0.93);
-    if (t.to === 2) p = Math.max(0.05, p * BB.STEAL3_RATIO); // 三盗の成功率は、二盗の約6割
+    // 基準：平均的な守備・肩力の捕手（肩力・守備力50）と平均的な球速（125km/h）のとき、走力50で45%、走力80で70%。走力が1上がるごとに約0.83ポイントずつ均等に上がる（走力1で約4%、100で約87%、101以上もそのまま）
+    var p = 0.45 + (t.runner.speed - 50) * (0.25 / 30) - (d.catcherArm - 50) * 0.007 - (cat.field - 50) * 0.003 - (mid.catch - 50) * 0.002 - (kmh - 125) * 0.004;
+    p = clamp(p, 0.01, 0.99);
+    if (t.to === 2) p = Math.max(0.01, p * BB.STEAL3_RATIO); // 三盗の成功率は、二盗の約6割
     return p;
   };
 
@@ -1235,7 +1236,7 @@
       if (!m.stealDone && BB.canSteal(m)) {
         var t = BB.stealTarget(m);
         var p = BB.stealProb(m);
-        if (t.runner.speed >= 58 && p > 0.62 && m.outs < 2 && chance(0.16 + (t.runner.speed - 60) * 0.006)) {
+        if (t.runner.speed >= 58 && p > 0.5 && m.outs < 2 && chance(0.16 + (t.runner.speed - 60) * 0.006)) {
           var e = doSteal(m); evs.push(e); if (e.follow) { evs.push(e.follow); }
           if (e.change || e.end) break;
           continue;

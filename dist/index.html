@@ -1150,7 +1150,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // インフィールドフライ：無死・一死で走者一・二塁か満塁のとき、内野フライは落球しても打者はアウト
       if (kind === 'pop' && outs < 2 && bases[0] && bases[1]) { var ifr = popOut(m, b, pos); BB.shapeBall(ifr, bb, pos, true, d); return ifr; }
       if (usField) dboxOf(m, f.id).E++;
-      var er = reachOnError(m, b, kind, pos, f); BB.shapeBall(er, bb, pos, true, d); return er;
+      var er = reachOnError(m, b, kind, pos, f, bb); BB.shapeBall(er, bb, pos, true, d); return er;
     }
     var good = false;
     if (usField) { var db = dboxOf(m, f.id); db.PO++; if (pHit >= 0.3 && chance(0.6)) { db.GP++; good = true; } }
@@ -1272,7 +1272,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return res;
   }
 
-  function reachOnError(m, b, kind, pos, f) {
+  function reachOnError(m, b, kind, pos, f, bb) {
     var bs = m.bases, scored = [], nb = [null, null, null];
     var batR = runnerObj(b);
     // ツーアウトでは走者は打球と同時にスタートを切っているので、エラーがあるとかなり進む（特にフライ）。外野手のエラーも、走者は多めに進む
@@ -1291,9 +1291,16 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     var bad = kind === 'ground' && chance(0.4 + (50 - f.arm) * 0.006) ? '悪送球' : 'エラー';
     var batTo = 1;
-    if (bad === '悪送球' && !nb[1]) { nb[1] = batR; batTo = 2; }
-    else if (!nb[1] && (oF || (twoOut && air)) && chance(oF ? 0.5 : 0.35)) { nb[1] = batR; batTo = 2; }   // 打者も二塁へ
-    else nb[0] = batR;
+    var want = 0; // 打者走者が行ける塁（0＝一塁、1＝二塁、2＝三塁）
+    if (oF && air) {
+      // 外野フライのエラー（特に高いフライ）：打者走者はほとんど二塁まで進み、場合によっては三塁まで行く
+      var high = bb && bb.hang >= 3200;
+      if (chance(high ? 0.93 : 0.8)) want = chance(high ? 0.15 : 0.06) ? 2 : 1;
+    } else if (bad === '悪送球' && !nb[1]) want = 1;
+    else if (!nb[1] && (oF || (twoOut && air)) && chance(oF ? 0.5 : 0.35)) want = 1;   // 打者も二塁へ
+    if (want === 2 && (nb[2] || nb[1])) want = nb[2] ? 1 : 1;
+    if (want === 1 && nb[1]) { if (!nb[2]) { nb[2] = nb[1]; nb[1] = null; } else want = 0; } // 二塁の走者を三塁へ押し出せるときだけ
+    nb[want] = batR; batTo = want + 1;
     var label = { ground: 'ゴロ', line: 'ライナー', fly: 'フライ', pop: 'フライ' }[kind];
     return {
       text: DIR[pos] + label + '…' + DIR[pos] + 'の' + bad + '! 打者は' + batTo + '塁へ', short: DIR1[pos] + '失',

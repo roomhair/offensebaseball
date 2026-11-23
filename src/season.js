@@ -558,6 +558,8 @@
       else S.prefNext = pref === S.pref ? null : pref;
     }
   };
+  // 新入生の強さ：基準・ばらつき（能力ごと）・突出した選手の出現率と上乗せ。ばらつきを小さく、とても強い選手はごくまれ（6能力の平均が60以上は約1.5%＝部員候補9人×約10年に1人程度）
+  BB.FRESH = { base: 45, spread: 7, star: 0.03, bonus: 11 };
   BB.beginNewYear = function (S) {
     if (S.phase !== 'retire') return null;
     S.year++;
@@ -588,8 +590,8 @@
     while (picks.length < count) picks.push(pool.pop());
     S.freshSets = [0, 1, 2].map(function () {
       return picks.map(function (pos) {
-        var star = chance(0.1);
-        var p = BB.genPlayer({ grade: 1, pos: pos, base: 44 + (star ? 14 : 0), spread: 9, year: S.year, school: S.school, used: S.usedNames });
+        var star = chance(BB.FRESH.star);
+        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, year: S.year, school: S.school, used: S.usedNames });
         if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
         return p;
       });

@@ -261,8 +261,9 @@
     // 飛球・ライナーのヒットは、内野のすぐ前ではなく「内野を越えた先（外野の前）」に落とす（内野安打に見えないように）
     if (!isOut && (kind === 'fly' || kind === 'line') && res.hitType !== 'HR') { var hd = Math.hypot(to[0], to[1]); if (hd < 150) { var sc = (150 + rnd() * 18) / Math.max(hd, 1); to = [to[0] * sc, to[1] * sc]; } }
     if (isOut) {
-      if (kind === 'ground') { var xr = Math.tan(bb.dir * Math.PI / 180) * sp[1]; to = [xr, sp[1] + (rnd() - 0.5) * 8]; }
-      else if (kind === 'line' && '三遊二一投'.indexOf(pos) >= 0) { to = [Math.tan(bb.dir * Math.PI / 180) * sp[1], sp[1]]; }
+      // 内野手がさばく打球：野手が打球の速さに間に合う横の幅の中で捕る（野手が打球によって極端に速く動く、をなくす）
+      if (kind === 'ground') { var xr = Math.tan(bb.dir * Math.PI / 180) * sp[1], rt = BB.fielderReachT(bb, sp[1], pos === '三' || pos === '一') + 2; to = [sp[0] + clamp(xr - sp[0], -rt, rt), sp[1] + (rnd() - 0.5) * 8]; }
+      else if (kind === 'line' && '三遊二一投'.indexOf(pos) >= 0) { var xr2 = Math.tan(bb.dir * Math.PI / 180) * sp[1], rt2 = BB.fielderReachT(bb, sp[1], pos === '三' || pos === '一') + 2; to = [sp[0] + clamp(xr2 - sp[0], -rt2, rt2), sp[1]]; }
       else {
         var dx = to[0] - sp[0], dy = to[1] - sp[1], dist = Math.hypot(dx, dy), reach = Math.max(14, 0.9 * (26 + 14 * bb.hang / 1000));
         if (pos === '捕') to = [(rnd() - 0.5) * 12, -(5 + rnd() * 8)];

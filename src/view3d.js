@@ -509,7 +509,7 @@
     if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var nf = (ball.near && ball.near !== fielderPos && this.fielders[ball.near]) || null, nx0 = 0, ny0 = 0, nTx = 0, nfK = 1;
-    if (nf) { nf.ret = null; nx0 = nf.x; ny0 = nf.y; var tq = to[0] / Math.max(to[1], 1); nTx = nx0 + Math.max(-30, Math.min(30, tq * ny0 - nx0)); nfK = Math.max(0.08, Math.min(0.95, ny0 / Math.max(to[1], 1))); }
+    if (nf) { nf.ret = null; nx0 = nf.x; ny0 = nf.y; var tq = to[0] / Math.max(to[1], 1); nTx = nx0 + Math.max(-26, Math.min(26, tq * ny0 - nx0)); nfK = Math.max(0.08, Math.min(0.95, ny0 / Math.max(to[1], 1))); }
     var fieldGo = f && Math.hypot(to[0] - fx0, to[1] - fy0) < 170;
     // 本塁打：外野手は打球を追ってフェンスまで走り、スタンドに入るのを見送る
     var hrChase = hr && f && '左中右'.indexOf(fielderPos) >= 0, wallPt = null;
@@ -565,11 +565,11 @@
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
       if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
       self.ball = nb;
-      if (nf) { var kn = Math.min(1, k / nfK); nf.x = nx0 + (nTx - nx0) * kn * (2 - kn); nf.y = ny0; nf.moving = kn < 0.98; } // 近くの野手は、打球の通り道へ横に動いて追う（届かず抜けていく）
+      if (nf) { var kn = Math.min(1, k / nfK); nf.x = nx0 + (nTx - nx0) * kn; nf.y = ny0; nf.moving = kn < 0.98; } // 近くの野手は、打球の通り道へ横に動いて追う（届かず抜けていく）
       if (fieldGo && isHit) { // ヒット：打球が落ちる時点では届かず、転がるボールに追いつく
         var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
       } else if (hrChase) { var kc = Math.min(1, k * 1.25); kc = kc * (2 - kc); f.x = fx0 + (wallPt[0] - fx0) * kc; f.y = fy0 + (wallPt[1] - fy0) * kc; f.moving = true; // フェンスに着いても、その場で足を動かし続ける
-      } else if (fieldGo) { var kk = Math.min(1, k * 1.1) * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kk < 0.96; }
+      } else if (fieldGo) { var kt = Math.min(1, Math.max(0, (el1 / dur - 0.06) / 0.88)), kk = kt * 0.97; f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kt < 0.98; } // 野手は、打球の速さに関係なく、反応してから一定の速さで走る（打球の減速に合わせて急に速く動かない）
     }).then(function () {
       if (f && !hrChase) f.moving = false; // 本塁打を見送る外野手は、フェンス際で動き続ける
       if (nf) nf.moving = false;

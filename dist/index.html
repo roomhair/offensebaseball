@@ -5911,7 +5911,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
             '<td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td class="gold">' + f3(c.ops) + '</td></tr>';
         }).join('') + '</table>';
     }
-    var lastGames = S.season.games.slice(-3).reverse().map(function (g) {
+    var lastGames = S.season.games.filter(function (g) { return !/^特訓/.test(g.label || ''); }).slice(-3).reverse().map(function (g) {
       return '<div class="row" style="gap:6px;font-size:13px"><span class="' + (g.result === '勝' ? 'gold' : 'muted') + '">' + g.result + '</span><span>' + esc(g.label) + '</span><span class="num">' + g.us + '-' + g.them + '</span><span class="muted">' + esc(g.opp) + '</span></div>';
     }).join('');
     return topbar() + '<div class="home-grid">' +
@@ -6805,6 +6805,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>記録</h2><div class="row"><div class="tabs"><button data-act="rec-tab" data-v="history" class="' + (tab === 'history' ? 'on' : '') + '">年度別</button><button data-act="rec-tab" data-v="ob" class="' + (tab === 'ob' ? 'on' : '') + '">卒業生</button></div><button class="btn small" data-act="go-home">戻る</button></div></div>' + body + '</div>';
   };
   function gamesList(games) {
+    games = (games || []).filter(function (g) { return !/^特訓/.test(g.label || ''); });   // 特訓は試合ではないので載せない
     if (!games || !games.length) return '<div class="muted" style="font-size:12px">試合なし</div>';
     return '<div class="tbl-wrap"><table class="t">' + games.map(function (g) { return '<tr><td class="l">' + esc(g.label) + '</td><td class="l">' + esc(g.opp) + '</td><td class="' + (g.result === '勝' ? 'gold' : 'redt') + '">' + g.result + '</td><td class="num">' + g.us + ' - ' + g.them + '</td></tr>'; }).join('') + '</table></div>';
   }

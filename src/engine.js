@@ -628,7 +628,9 @@
       var dF = bb ? clamp(0.65 + 0.65 * (bb.D - 170) / 160, 0.3, 1.5) : 1, xr = rnd();
       var rch = bb ? BB.hitReach(bb) : 0; // 落ちたあとの転がりまで含めた到達距離（フェンスまで届くか）
       var ofSp = BB.SPOT[pos] || [0, 252], overHead = !!bb && bb.D >= Math.hypot(ofSp[0], ofSp[1]) + 12;   // 外野手の頭を越えた（その外野手の定位置より深く落ちる）
-      var isX = bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
+      var ofDep = Math.hypot(ofSp[0], ofSp[1]), frontOF = !!bb && !overHead && bb.D < ofDep - 5 && rch < 316;   // 外野手の前に落ちた打球
+      var isX = frontOF ? chance(clamp((b.speed - 62) * 0.004, 0, 0.1))   // 外野の前のヒットは基本的に単打。よほど足の速い打者だけ、低い確率で二塁打
+        : bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
       if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 300) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
       // ゴロが長打になるのは、線ぎわを抜けてフェンスまで転がったときだけ（三遊間・一二塁間を抜けたゴロは単打）
@@ -663,7 +665,7 @@
       // 単打
       if (bs[2]) scored.push(bs[2]);
       if (bs[1]) {
-        var p2 = isOF ? clamp(0.45 + (bs[1].speed - 50) * 0.014 - (ofArm - 50) * 0.007 + two + (m.hitRun ? 0.2 : 0), 0.04, 0.97) : 0.05; // 二塁走者が単打で本塁へ突入する確率（走力しだい）
+        var p2 = isOF ? clamp(0.45 + (bs[1].speed - 50) * 0.014 - (ofArm - 50) * 0.007 + two + (m.hitRun ? 0.2 : 0), 0.04, 0.97) : 0; // 二塁走者が単打で本塁へ突入する確率（走力しだい）
         // 本塁タッチアウトは従来の半分にし、減った分は三塁ストップと本塁生還に半々で回す
         var qOut = isOF ? clamp(0.07 + (ofArm - bs[1].speed) * 0.002, 0.01, 0.2) : 0;
         var pOut2 = p2 * qOut * 0.5, pScore2 = p2 * (1 - qOut) + p2 * qOut * 0.25, rr = rnd();

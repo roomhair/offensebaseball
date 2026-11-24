@@ -1708,9 +1708,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * BB.BAL.okMul }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
+  BB.INSIDE_POINT_MS = 28; // 内角の球（ゾーンの端で1.0）の適切なミートポイントを前にずらす量（ms）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   BB.swingOutcome = function (m, b, pitch, err) {
     err = err + BB.TIMING_SHIFT;
+    // 内角の球は、ミートポイントが前（早い側）：内角ほど、少し早めに振るのが「ちょうど」になる
+    var inS = pitch.inSide || (b.bats === '左' ? 1 : -1), inU = Math.max(0, Math.min(1.2, (pitch.zx || 0) * inS));
+    err += BB.INSIDE_POINT_MS * inU;
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
     var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.75 : 1); // 早めの空振りはやや少なく
     // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち

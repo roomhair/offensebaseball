@@ -961,7 +961,7 @@
       return;
     }
     // スイングのやり直し：スイングの直後は、短い猶予のあいだ画面（投球）を止める。猶予のあいだにもう一度タップすると、そのスイングを取り消す（そのあと、あらためてスイングできる）
-    if (mc.grace && act === 'swing') { cancelSwing(); return; }
+    if (mc.grace && act === 'swing') return;   // 振り終わりの間は、次のスイングを受け付けない（球がまだ来ていなければ、このあと構えに戻る）
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
       if (m.tokkun) return;
@@ -976,11 +976,11 @@
         inp.pre = BB.swingOutcome(m, BB.currentBatter(m), mc.pitch, inp.err);
         mc.input = inp; UI.fv.swing();
         if (inp.pre && (inp.pre.r === 'inplay' || inp.pre.r === 'foul')) { UI.fv.contact(); updateButtons(); keepInput(m, mc); }   // バットに当たったときは止めずに、その瞬間に打球を飛ばす
-        else { beginGrace(false, 6000); updateButtons(); }   // 空振り・見送りになるスイング：画面は止めない。猶予のあいだ（球が届くまで）にもう一度タップすれば取り消せる
+        else { beginGrace(false); updateButtons(); }   // 空振り・見送りになるスイング：画面は止めない。猶予のあいだ（球が届くまで）にもう一度タップすれば取り消せる
       }
       else if (mc.state === 'windup' || mc.state === 'idle') {
         if (performance.now() - (BB.lastSkip || -1e9) < 700) return; // 連打で待ち時間を飛ばした直後の押しっぱなしは空振りにしない
-        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); beginGrace(false, 6000); updateButtons();
+        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); beginGrace(false); updateButtons();
       }
     }
   }
@@ -990,8 +990,13 @@
     var mc = UI.mc, m = S.match; if (!mc) return;
     mc.grace = { freeze: !!freeze, tok: mc.token, at: performance.now() };
     if (freeze && UI.fv) UI.fv.pauseStart();
-    mc.grace.timer = setTimeout(function () { confirmSwing(); }, ms || BB.SWING_GRACE_MS);
-    var ig = document.getElementById('pitchinfo'); if (ig) ig.textContent = 'もう一度タップでやり直し';
+    mc.grace.timer = setTimeout(function () { graceEnd(); }, ms || BB.SWING_GRACE_MS);
+  }
+  // 振り終わり：球がまだ届いていなければ、構えに戻って、もう一度振れる状態にする。届いていれば、このスイングを確定する
+  function graceEnd() {
+    var mc = UI.mc, m = S && S.match; if (!mc || !mc.grace || !m) return;
+    var inp = mc.input, early = inp && !(inp.pre && (inp.pre.r === 'inplay' || inp.pre.r === 'foul')) && inp.act === 'swing' && (mc.state === 'windup' || mc.state === 'idle' || (mc.state === 'flight' && performance.now() < mc.tArrive));
+    if (early) cancelSwing(); else confirmSwing();
   }
   function endGrace() {
     var mc = UI.mc; if (!mc || !mc.grace) return 0;

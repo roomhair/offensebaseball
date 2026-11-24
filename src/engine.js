@@ -1138,7 +1138,7 @@
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
-    if (foulOnly) pc = locF >= 0.3 ? 1 : pc; // ファウルだけの幅では、バットが届く球は必ず当たる（空振りにならない）
+    if (locF >= 0.3) pc = 1; // バットが届く球は、バットに当たるタイミングなら（ちょうどの場合も含め）必ず当たる（空振りにならない）。届かない球だけ空振りがある
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);

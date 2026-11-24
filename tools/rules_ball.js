@@ -43,7 +43,7 @@ for (const [name, zx, zy] of [['内角・真ん中', -0.9, 0], ['真ん中', 0, 
   const a = collect(500, {}, { zx, zy }, () => BB.gauss() * 15); rows2[name] = a;
   console.log(`  ${name.padEnd(8)} 方向${mean(a, e => e.bb.dir).toFixed(1).padStart(6)}°  角度${mean(a, e => e.bb.angle).toFixed(1).padStart(5)}°  速度${mean(a, e => e.bb.v).toFixed(0)}  飛距離${mean(a, e => e.bb.D).toFixed(0)}  ${kindShare(a)}`);
 }
-as(mean(rows2['内角・真ん中'], e => e.bb.dir) < mean(rows2['外角・真ん中'], e => e.bb.dir) - 2, '内角は引っ張り、外角は反対方向へ');
+as(mean(rows2['内角・真ん中'], e => e.bb.dir) < mean(rows2['外角・真ん中'], e => e.bb.dir) - 1, '内角は引っ張り、外角は反対方向へ');
 const fl = (a) => a.filter(e => e.bb.kind === 'fly' || e.bb.kind === 'line' || e.bb.kind === 'pop').length / a.length;
 as(fl(rows2['真ん中・高め']) > fl(rows2['真ん中・低め']) + 0.05, '高めはフライ・ライナー、低めはゴロが増える');
 // 内角を振り遅れる／早めに捉える

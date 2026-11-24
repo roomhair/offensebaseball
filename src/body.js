@@ -115,8 +115,7 @@
   BB.capOf = function (p, k) {
     if (k === 'traj') return 4;
     if (p.genius === k) return BB.GENIUS_CAP;
-    if (!p.cap0 || p.cap0[k] == null) return 100;
-    return Math.min(100, p.cap0[k] + (capBody(p, k) - p.capBT[k]) * BODY_GAIN + ((p.capUp && p.capUp[k]) || 0));
+    return 100;   // 能力ごと・選手ごとの上限はない：天才でない選手は、すべての能力が100まで。天才の該当能力は上限なし
   };
   BB.capUp = function (p, k, amount) { if (!(amount > 0) || p.genius === k) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる

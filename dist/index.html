@@ -2297,8 +2297,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 調整用パラメータ ----------
   BB.GENIUS_RATE = 0.06;        // 新入生1人あたりの天才出現率（年3〜4人入部 → 5〜6年に1人程度）
   BB.GENIUS_MULT = 2.0;         // 天才の該当能力の成長倍率
-  BB.GENIUS_CAP = 140;          // 天才の該当能力の上限
-  BB.AWAKEN_CAP = 110;          // 覚醒による通常能力の上限
+  BB.GENIUS_CAP = 9999;         // 天才の該当能力の上限（実質なし）
+  BB.AWAKEN_CAP = 100;          // 覚醒による通常能力の上限（天才でない選手は100まで）
   BB.AWAKEN_PER_GAME = 1 / 20;  // 以前 1/15  // チーム全体で1試合あたりの覚醒人数の期待値
   BB.OFFICIAL_GROWTH = 0.502;  // 試合後の成長の発生確率（0.418の1.2倍。もとの0.38の約1.32倍）
   BB.OFFICIAL_HIT_SCALE = 0.75;  // 公式戦のヒット・本塁打などの成長ポイントの倍率（確率に掛ける）
@@ -2650,8 +2650,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.capOf = function (p, k) {
     if (k === 'traj') return 4;
     if (p.genius === k) return BB.GENIUS_CAP;
-    if (!p.cap0 || p.cap0[k] == null) return 100;
-    return Math.min(100, p.cap0[k] + (capBody(p, k) - p.capBT[k]) * BODY_GAIN + ((p.capUp && p.capUp[k]) || 0));
+    return 100;   // 能力ごと・選手ごとの上限はない：天才でない選手は、すべての能力が100まで。天才の該当能力は上限なし
   };
   BB.capUp = function (p, k, amount) { if (!(amount > 0) || p.genius === k) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる

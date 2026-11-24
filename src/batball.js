@@ -295,6 +295,7 @@
     }
     // ヒットの打球は、野手が届くところには落とさない（取れそうな打球が動かずヒットになる、をなくす）：野手の守備範囲に入っていたら、その外（間・頭上・手前）へずらす
     if (!isOut && res.hitType !== 'HR' && (kind === 'ground' || kind === 'line' || kind === 'fly')) to = BB.avoidFielders(to, kind, bb);
+    if (!isOut && res.hitType !== 'HR' && (kind === 'fly' || kind === 'line')) { var h2 = Math.hypot(to[0], to[1]); if (h2 < 172) { var s2 = (176 + rnd() * 8) / Math.max(h2, 1); to = [to[0] * s2, to[1] * s2]; } }   // 避けたあとも、内野の中には落とさない
     var ball = { to: to, arc: bb.arc, kind: kind === 'ground' || kind === 'line' || kind === 'fly' || kind === 'pop' ? kind : 'fly', q: clamp((bb.v - 55) / 110, 0.25, 1), bbq: bb.q };
     if (res.hitType === 'HR') ball.arc = 1.4;
     ball.hang = bb.hang; ball.peak = bb.peak; ball.bounce = bb.bounce; ball.nb = bb.nb; ball.decel = bb.decel; ball.curve = bb.curve;

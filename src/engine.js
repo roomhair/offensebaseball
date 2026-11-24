@@ -519,7 +519,7 @@
       if (weak) pHR *= 0.3;
       if (perfect) pHR = Math.min(0.7, pHR * 1.3);
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
-      if (pull) pHR *= pull > 0 ? 1 + 0.45 * pull : 1 + 0.3 * pull; // 差はあるが大きすぎない
+      if (pull) pHR *= pull > 0 ? 1 + 0.6 * pull : 1 + 0.3 * pull; // 差はあるが大きすぎない
       pHR *= Math.max(0.3, 1 + 0.6 * boost);
       pHR *= clamp(0.55 + 0.45 * bb.D / BB.FLY_DMEAN, 0.4, 1.7);
       pHR *= oppF * (K === BB.BAL_OPP ? K.hrMul : 1);
@@ -546,6 +546,7 @@
     if (perfect) pHit += 0.05;
     // 守備との位置関係：野手の正面・届く範囲ならアウトに、野手のいない所（間・頭上・手前）ならヒットになりやすい（平均は従来どおり）
     if (kind !== 'pop') pHit *= 0.12 + 0.88 * geo.g / BB.GMEAN[kind]; // 野手の正面・届く範囲（g≈0）ならほぼアウト、間や頭上（g≈1）ならヒットになりやすい。gの平均では1倍
+    if (pull > 0 && kind !== 'pop') pHit *= 1 + 0.12 * Math.min(1, pull);   // 引っ張った打球は、ヒットになりやすい
     if (rc && rc.fairPull) pHit *= 1.45;   // 早めに引っ張った良い当たり：ヒットになりやすい（ただし必ずではない）
     pHit = clamp(pHit * oppF, 0.005, 0.88);
     if (inf) {
@@ -588,7 +589,7 @@
   // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2.5割遠く、20で約1.4割手前）。引っ張りは遠く、流しは手前。ヒットにも同じように効く
   function distScale(res, b, kind, pull, boost, K) {
     if (!res || !res.ball || !(kind === 'fly' || kind === 'line')) return;
-    var fk = clamp(1 + (b.power - 50) * K.distPow, 0.6, 1.4) * (pull ? 1 + (pull > 0 ? 0.06 : 0.04) * pull : 1) * (1 + 0.06 * boost);
+    var fk = clamp(1 + (b.power - 50) * K.distPow, 0.6, 1.4) * (pull ? 1 + (pull > 0 ? 0.10 : 0.04) * pull : 1) * (1 + 0.06 * boost);
     var nt = [res.ball.to[0] * fk, res.ball.to[1] * fk], nd = Math.hypot(nt[0], nt[1]);
     if (nd > 360) { nt = [nt[0] * 360 / nd, nt[1] * 360 / nd]; } // フェンス手前まで
     res.ball.to = nt;

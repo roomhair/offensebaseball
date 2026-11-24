@@ -207,6 +207,7 @@
   V.destroy = function () { this.running = false; };
   // 野手の定位置。smooth=true のときは瞬間移動せず、定位置まで走って戻る（drawで時間に応じて動かす）
   V.resetFielders = function (smooth) {
+    if (this.pitcherF) { if (smooth) { this.pitcherF.moving = false; this.pitcherF.ret = [0, 60.5]; } else this.pitcherF = null; }
     if (!smooth || !this.fielders || !Object.keys(this.fielders).length) {
       this.fielders = {};
       for (var k in BB.SPOT) { if (k === '投' || k === '捕') continue; var s = BB.SPOT[k]; this.fielders[k] = { x: s[0], y: s[1] }; }
@@ -215,6 +216,8 @@
     for (var k2 in this.fielders) { var f = this.fielders[k2], h = BB.SPOT[k2]; f.moving = false; if (Math.hypot(f.x - h[0], f.y - h[1]) > 0.5) f.ret = [h[0], h[1]]; }
   };
   V.stepFielders = function (dt) {
+    var pf = this.pitcherF;
+    if (pf && pf.ret) { var px = pf.ret[0] - pf.x, py = pf.ret[1] - pf.y, pd = Math.hypot(px, py), ps = 75 * dt; if (pd <= ps) this.pitcherF = null; else { pf.x += px / pd * ps; pf.y += py / pd * ps; pf.moving = true; } }
     for (var k in this.fielders) {
       var f = this.fielders[k]; if (!f.ret) continue;
       var dx = f.ret[0] - f.x, dy = f.ret[1] - f.y, d = Math.hypot(dx, dy), st = 75 * dt; // 約23m/秒で戻る
@@ -285,7 +288,8 @@
     var items = [];
     var runPh = Math.floor(performance.now() / 110) % 2 ? 'run1' : 'run2';
     for (var k in this.fielders) { var fd = this.fielders[k]; items.push({ q: [fd.x, fd.y, 0], kind: 'fielder', team: this.fieldTeam, pose: fd.moving ? runPh : 'crouch', flip: fd.x > 0, k: PIT_SIZE * PLAYER_FT * 0.92 / 22 }); }
-    items.push({ q: [0, 60.5, 0.8], kind: 'pitcher', team: this.fieldTeam, pose: this.pitcherPoseNow(), flip: !!this.pitcherLefty, k: PIT_SIZE * PLAYER_FT / 37 });
+    var pf = this.pitcherF;
+    items.push({ q: [pf ? pf.x : 0, pf ? pf.y : 60.5, 0.8], kind: 'pitcher', team: this.fieldTeam, pose: pf ? (pf.moving ? runPh : 'crouch') : this.pitcherPoseNow(), flip: pf ? pf.x > 0 : !!this.pitcherLefty, k: PIT_SIZE * PLAYER_FT / 37 });
     this.runners.forEach(function (r) { items.push({ q: [r.x, r.y, 0], kind: 'fielder', team: self.batTeam, pose: runPh, k: PIT_SIZE * PLAYER_FT / 24 }); });
     items.forEach(function (it) { it.v = toCam(c, it.q); });
     items.sort(function (a, b) { return b.v[2] - a.v[2]; });
@@ -515,7 +519,7 @@
     var HOLD = 33; // 振り抜きの形とボールが打点に並ぶ一瞬（本家：1〜2コマ）
     var maxH = kind === 'ground' ? 0 : (kind === 'line' ? 10 + 8 * (1 - q) + Math.max(0, dist - 170) * 0.38 : (kind === 'pop' ? 110 : 25 + dist * 0.30 + 10 * (1 - q)) * (hr ? 1.15 : 1));
     if (ball.peak != null && kind !== 'ground') maxH = Math.min(ball.peak, kind === 'pop' ? 135 : 175) * (hr ? 1.1 : 1);   // 打球ごとの頂点の高さ
-    var f = fielderPos && this.fielders[fielderPos];
+    var f = fielderPos && (fielderPos === '投' ? (this.pitcherF = { x: 0, y: 60.5, moving: false }) : this.fielders[fielderPos]);   // 投手は専用の人物。打球を処理するときは、野手と同じように動く
     if (f) f.ret = null;
     var fx0 = f ? f.x : 0, fy0 = f ? f.y : 0;
     var nf = (ball.near && ball.near !== fielderPos && this.fielders[ball.near]) || null, nx0 = 0, ny0 = 0, nTx = 0, nfK = 1;

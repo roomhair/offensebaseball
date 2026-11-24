@@ -975,8 +975,8 @@
         var inp = { act: 'swing', err: now - mc.tArrive };
         inp.pre = BB.swingOutcome(m, BB.currentBatter(m), mc.pitch, inp.err);
         mc.input = inp; UI.fv.swing();
-        beginGrace(true);                              // 猶予：ボールの動きを止めて、取り消しを待つ。猶予が過ぎたら、このスイングを確定する（当たったときはそこで打球が飛ぶ）
-        updateButtons();
+        if (inp.pre && (inp.pre.r === 'inplay' || inp.pre.r === 'foul')) { UI.fv.contact(); updateButtons(); keepInput(m, mc); }   // バットに当たったときは止めずに、その瞬間に打球を飛ばす
+        else { beginGrace(true); updateButtons(); }   // 空振り・見送りになるスイングだけ、猶予のあいだ止めて、取り消しを待つ
       }
       else if (mc.state === 'windup' || mc.state === 'idle') {
         if (performance.now() - (BB.lastSkip || -1e9) < 700) return; // 連打で待ち時間を飛ばした直後の押しっぱなしは空振りにしない

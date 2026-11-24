@@ -198,7 +198,7 @@
         consider(pos, sig((R - dist) / 7), R - dist - (bb.D < 150 ? 40 : 0));
       });
     } else {
-      var shortBall = bb.D < 130, cand = ['左', '中', '右'].concat(INF.filter(function (x) { return shortBall || x !== '投'; }), ['捕']);
+      var shortBall = bb.D < 172, cand = ['左', '中', '右'].concat(INF.filter(function (x) { return shortBall || x !== '投'; }), ['捕']);
       cand.forEach(function (pos) {
         var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]) * (OFX[pos] || 1), R, bonus = 0;
         if ('左中右'.indexOf(pos) >= 0) R = 26 + 14 * bb.hang / 1000;
@@ -238,7 +238,7 @@
   // 打球ごとの上限（ヒットになる確率）で頭打ちになる分を補い、全ゴロの平均が基本確率になるようにそろえる係数（走力ごと。試合の実測でそろえた）
   BB.infNorm = function (speed) { var T = [[40, 1.83], [50, 2.16], [60, 2.47], [70, 2.76], [80, 3.07], [90, 3.56], [100, 4.39], [120, 5.7]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
   BB.infieldHitProb = function (speed, bb, geo, pos, f) { return BB.infieldBase(speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed); }; // ヒットになる確率を上限として使う（engine側）
-  BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.03, pop: 0.7 };
+  BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.021, pop: 0.7 };
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
   BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };
 
@@ -282,7 +282,7 @@
   BB.shapeBall = function (res, bb, pos, isOut, d) {
     var SPOT = BB.SPOT, kind = bb.kind === 'fly' && res.hitType === 'HR' ? 'fly' : bb.kind, to = bb.L.slice(), sp = SPOT[pos] || [0, 100];
     // 飛球・ライナーのヒットは、内野のすぐ前ではなく「内野を越えた先（外野の前）」に落とす（内野安打に見えないように）
-    if (!isOut && (kind === 'fly' || kind === 'line') && res.hitType !== 'HR') { var hd = Math.hypot(to[0], to[1]); if (hd < 150) { var sc = (150 + rnd() * 18) / Math.max(hd, 1); to = [to[0] * sc, to[1] * sc]; } }
+    if (!isOut && (kind === 'fly' || kind === 'line') && res.hitType !== 'HR') { var hd = Math.hypot(to[0], to[1]); if (hd < 172) { var sc = (176 + rnd() * 18) / Math.max(hd, 1); to = [to[0] * sc, to[1] * sc]; } }
     if (isOut) {
       // 内野手がさばく打球：野手が打球の速さに間に合う横の幅の中で捕る（野手が打球によって極端に速く動く、をなくす）
       if (kind === 'ground') { var xr = Math.tan(bb.dir * Math.PI / 180) * sp[1], rt = BB.fielderReachT(bb, sp[1], pos === '三' || pos === '一') + 2; to = [sp[0] + clamp(xr - sp[0], -rt, rt), sp[1] + (rnd() - 0.5) * 8]; }

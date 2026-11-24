@@ -17,9 +17,10 @@ as(mid.inplay === 0 && mid.foul / 4000 >= 0.99, '増えた幅の中は、イン�
 as(beyond.foul === 0 && beyond.inplay === 0, 'さらに外は空振り');
 as(inner.inplay > 0, '従来の当たる範囲の内側は、従来どおりインプレーも出る');
 // 早い側
-const oldE = w.ok * 1.75, extE = w.ok * BB.BAL.foulExt * 1.75;
-const midE = band(-(oldE + extE) / 2, 4000);
-as(midE.inplay === 0 && midE.foul / 4000 >= 0.99, '早い側も、増えた幅の中はほぼ全てファウル');
+const oldE = w.ok * 1.75, extE = w.ok * BB.BAL.foulExtEarly * 1.75;
+const midE = band(-(oldE + extE) / 2, 6000);
+console.log('   早い側のファウル帯', JSON.stringify(midE));
+as(midE.swing === 0 && Math.abs(midE.inplay / 6000 - 1 / 3) < 0.04, '早い側も、増えた幅の中は空振りがなく、ファウルか（約1/3は）引っ張りのフェアの良い打球になる');
 // 2) タイミングと向き
 let viol = 0, nf = 0; const kinds = {}, dist = { edge: 0, stand: 0, inf: 0, n: 0 }; let notFoul = 0;
 for (const sgnT of [-1, 1]) for (let i = 0; i < 30000; i++) {

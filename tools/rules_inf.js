@@ -14,6 +14,8 @@ function run(speed, n) {
   let g = 0, inf = 0, hit = 0, guard = 0;
   while (g < n && guard++ < 400000) {
     BB.startMatch(S, 'pref'); const m = S.match; m.usHome = false; m.half = 'top'; let k = 0;
+    // 相手の守備側：ゲームで当たる相手の強さの平均的な分布（強さ46±8）で毎試合つくる（走力ごとの平均内野安打率は、この平均的な守備側で基本確率になる）
+    { const str = Math.max(30, Math.min(62, Math.round(46 + BB.gauss() * 8))), o = BB.genTeam('相手', S.pref, str); m.them = { name: o.name, pref: o.pref, players: o.players, lineup: o.lineup, pitcher: BB.normalizeTeam(o).pitcher, str: o.str }; m._def = null; }
     while (!m.finished && BB.battingSide(m) === 'us' && k++ < 200 && g < n) {
       const p = BB.genPitch(m); const dd = Math.max(Math.abs(p.zx), Math.abs(p.zy));
       const sw = p.inZone ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dd < 1.5 ? 0.3 : 0.08);

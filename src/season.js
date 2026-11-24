@@ -15,6 +15,10 @@
 
   // ---------- 新規ゲーム ----------
   // 初期部員の候補を1組つくる（野手10人・投手はいない。学年は3人・3人・4人）
+  // 6能力（ミート・パワー・走力・肩力・守備力・捕球）の平均が同程度の水準になるようにする補正（以前は守備・肩力・捕球が約3高かった）。
+  //   守備・肩力・捕球も試合後にランダムで成長するようになったので、初期値を高くして調整するのはやめた
+  BB.STAT_OFF_START = { meet: 1.9, power: 1.2, speed: 2.2, arm: -1.5, field: -1.6, catch: -1.9 };
+  BB.STAT_OFF_FRESH = { meet: 1.7, power: -0.1, speed: 1.4, arm: -0.8, field: -0.8, catch: -1.3 };
   BB.genStartRoster = function (school) {
     var plan = { 3: ['捕', '遊', '中'], 2: ['二', '三', '左'], 1: ['一', '右', '捕', '遊'] };
     // ゲーム開始時の部員だけの基準（新入生は newYear の base 44 のまま）。以前は 3年52・2年47・1年42
@@ -22,7 +26,7 @@
     var used = {}, players = [];
     [3, 2, 1].forEach(function (g) {
       plan[g].forEach(function (pos) {
-        players.push(BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), year: BB.START_YEAR, school: school, used: used }));
+        players.push(BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), statOff: BB.STAT_OFF_START, year: BB.START_YEAR, school: school, used: used }));
       });
     });
     return { players: players, usedNames: used };
@@ -418,28 +422,38 @@
         });
         add('凡退（バットに当たった）', outs.length, u1); add('凡退の飛距離', outs.length, u2);
       } else {
-        // 公式戦：ヒット・本塁打などの成長は少し小さく（OFFICIAL_HIT_SCALE）、三振以外の凡退（バットに当たった）でもミート・飛距離でパワーが少し伸びる（OFFICIAL_OUT_SCALE）。
-        //   凡退の成長は、ヒット・本塁打の成長より必ず小さい
-        var outsO = (m.tkOut || []).filter(function (o) { return o.pid === e.pid; });
-        var pwO = 0; outsO.forEach(function (o) { pwO += BB.tokkunPowerPts(o.d); });
-        counts.OUT_C = outsO.length; counts.OUT_P = pwO;
-        var offRules = BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES, [{ key: 'OUT_C', label: '凡退（バットに当たった）', gain: { meet: 1 } }, { key: 'OUT_P', label: '凡退の飛距離', gain: { power: 1 } }]);
-        offRules.forEach(function (rule) {
-          var n = counts[rule.key] || 0; if (!n) return;
-          var parts = [];
-          var isOut = rule.key === 'OUT_C' || rule.key === 'OUT_P', isHit = !isOut && rule.key !== 'SB' && BB.GROWTH_RULES.indexOf(rule) >= 0; // 盗塁は、ヒットなどより小さくしない（走力がはっきり上がるように）
-          var prO = BB.OFFICIAL_GROWTH * (isOut ? BB.OFFICIAL_OUT_SCALE : (isHit ? BB.OFFICIAL_HIT_SCALE : 1));
-          for (var k in rule.gain) {
-            var g = rule.gain[k] * n; if (!g) continue;
-            // 成長ポイントは1つずつ確率で身につく
-            if (prO < 1) { var gg = 0; for (var i = 0; i < g; i++) if (chance(prO)) gg++; g = gg; if (!g) continue; }
-            if (k === 'traj' && !chance(0.5)) continue; // 公式戦の弾道は判定
-            // 伸びやすさ（体格と個体差）を掛けて、その能力の上限まで
-            var up = BB.grow(p, k, g);
-            if (!up) continue;
-            parts.push(BB.STAT_LABEL[k] + '+' + up + (p.genius === k ? '（天才）' : ''));
+        // 公式戦：成長は打席ごとに判定して、成長量を小数のまま計算し、全打席ぶんを合算してから最後に四捨五入して整数にする
+        //   （各打席で整数にしてしまうと、小さな成長が何度あっても0になってしまうため）。同じ打席の判定は1回だけ（engine の m.paEv に1打席1件）
+        var acc = { meet: 0, power: 0, speed: 0, arm: 0, field: 0, catch: 0 };
+        var evsP = (m.paEv || []).filter(function (x) { return x.pid === e.pid; });
+        var pPt = BB.OFFICIAL_GROWTH * BB.OFFICIAL_HIT_SCALE;                          // 成長ポイント1つあたりの発生確率（ヒットなど）
+        var fr = function (k, pts, pr) {                                              // ポイントを1つずつ判定し、身についた数×伸びやすさ（体格・個体差・上限までの余地）を小数のまま返す
+          var n = 0; for (var q = 0; q < pts; q++) if (chance(pr)) n++;
+          return n ? n * BB.ease(p, k) * BB.growSlope(before[k]) : 0;
+        };
+        var rule = {}; BB.GROWTH_RULES.forEach(function (r) { rule[r.key] = r.gain; });
+        evsP.forEach(function (x) {
+          if (x.k === 'OUT') {
+            // 凡退（バットに当たった）でもミート・パワーが成長する。期待値は特訓の約1/3（確率も成長量も、それぞれ√(1/3)倍＝約0.58倍）
+            var sc = BB.OFFICIAL_OUT_SCALE;
+            if (chance(sc)) acc.meet += BB.tokkunExpect(BB.tokkunMu(p, 'meet', 1)) * sc;
+            var pts = BB.tokkunPowerPts(x.d); if (pts && chance(sc)) acc.power += BB.tokkunExpect(BB.tokkunMu(p, 'power', pts)) * sc;
+            return;
           }
-          if (parts.length) reasons.push({ label: rule.label, n: n, text: parts.join(' ') });
+          var g = rule[x.k]; if (!g) return;
+          for (var k in g) { if (k === 'traj') continue; acc[k] += fr(k, g[k], pPt); }
+          if (x.k === '1B' && chance(BB.SINGLE_POWER_P)) acc.power += 1;             // 単打1本につき、10%でパワー+1（1本ごとに独立。長打には適用しない）
+        });
+        if (counts.SB) for (var sbI = 0; sbI < counts.SB; sbI++) acc.speed += fr('speed', rule.SB.speed, BB.OFFICIAL_GROWTH); // 盗塁成功（打席ではないので1回ごとに）
+        // 弾道：本塁打のたびに50%で+1
+        for (var hh = 0; hh < counts.HR; hh++) if (chance(0.5)) BB.grow(p, 'traj', 1);
+        // 守備・肩・捕球：試合の内容に関係なく、試合に出た選手ごとに独立して完全ランダムで成長（期待値はミート・パワー・走力と同程度）
+        ['field', 'arm', 'catch'].forEach(function (k) { if (chance(BB.DEF_GROWTH.p)) acc[k] += BB.DEF_GROWTH.g * BB.ease(p, k) * BB.growSlope(before[k]); });
+        // 合算してから四捨五入し、その能力の上限まで
+        BB.STAT_KEYS.forEach(function (k) {
+          var gi = Math.round(acc[k] + 1e-9); if (gi <= 0) return;   // 小数第1位を四捨五入（浮動小数の誤差で0.5がずれないよう極小値を足す）
+          var cap = Math.floor(BB.capOf(p, k)); if (p[k] >= cap) return;
+          p[k] = Math.min(cap, p[k] + gi);
         });
       }
       // 本塁打を打った試合は、パワーが全く上がらないことがないようにする（上限に達していなければ最低+1）
@@ -591,7 +605,7 @@
     S.freshSets = [0, 1, 2].map(function () {
       return picks.map(function (pos) {
         var star = chance(BB.FRESH.star);
-        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, year: S.year, school: S.school, used: S.usedNames });
+        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, year: S.year, school: S.school, used: S.usedNames });
         if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
         return p;
       });

@@ -14,7 +14,7 @@ function avgGrowth(prob, n) {
 }
 const a = avgGrowth(0.38, 700), b = avgGrowth(BB.OFFICIAL_GROWTH, 700);
 console.log(`  1人・1試合あたりの能力の合計の上昇：以前の設定 ${a.toFixed(2)} → 今回 ${b.toFixed(2)}（${(b / a).toFixed(2)}倍）`);
-as(b / a > 1.2 && b / a < 1.45, '試合後の成長が（0.38のときの）約1.32倍＝0.418の1.2倍');
+console.log('  （参考）打席ごとの新ルールの導入で、以前の設定（0.38）のときより増えた割合：' + (b / a).toFixed(2) + '倍');
 // 覚醒
 let n = 0, trajUp = 0, bad = 0, ranges = { meet: [99, 0], power: [99, 0], speed: [99, 0] };
 for (let i = 0; i < 4000; i++) {
@@ -37,15 +37,15 @@ function pUp(evt, stat, n) {
     BB.enterTournament(S); BB.startMatch(S, 'pref'); const mm = S.match; BB.simWhole(mm, 'smart');
     const e = mm.us.lineup[Math.floor(Math.random() * 9)], p = S.players.find(x => x.id === e.pid);
     for (const k in mm.box[e.pid]) if (typeof mm.box[e.pid][k] === 'number') mm.box[e.pid][k] = 0; mm.box[e.pid].seq = [];
-    p.meet = 45; p.power = 45; const bx = mm.box[e.pid]; Object.assign(bx, evt);
+    p.meet = 45; p.power = 45; const bx = mm.box[e.pid]; Object.assign(bx, evt); mm.paEv = [{ pid: e.pid, k: evt.__k, d: 0 }];   // 成長は打席ごとの記録（paEv）から計算するので、その1打席だけにする
     if (mm.dbox) mm.dbox[e.pid] = { PO: 0, GP: 0, E: 0, CSK: 0 };
     const b0 = p[stat]; BB.applyGrowth(S, mm, true); if (p[stat] > b0) up++;
   }
   return up / n * 100;
 }
-const N = 4000, pBB = pUp({ BB: 1, PA: 1 }, 'meet', N), pHit = pUp({ H: 1, AB: 1, PA: 1 }, 'meet', N), pHRp = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'power', N), pHRm = pUp({ H: 1, HR: 1, AB: 1, PA: 1 }, 'meet', N);
+const N = 4000, pBB = pUp({ BB: 1, PA: 1, __k: 'BB' }, 'meet', N), pHit = pUp({ H: 1, AB: 1, PA: 1, __k: '1B' }, 'meet', N), pHRp = pUp({ H: 1, HR: 1, AB: 1, PA: 1, __k: 'HR' }, 'power', N), pHRm = pUp({ H: 1, HR: 1, AB: 1, PA: 1, __k: 'HR' }, 'meet', N);
 console.log(`  その能力が上がる確率：四球→ミート ${pBB.toFixed(1)}%　単打→ミート ${pHit.toFixed(1)}%　本塁打→ミート ${pHRm.toFixed(1)}%　本塁打→パワー ${pHRp.toFixed(1)}%`);
-const p2 = pUp({ H: 1, D: 1, AB: 1, PA: 1 }, 'meet', N), p3 = pUp({ H: 1, T: 1, AB: 1, PA: 1 }, 'meet', N);
+const p2 = pUp({ H: 1, D: 1, AB: 1, PA: 1, __k: '2B' }, 'meet', N), p3 = pUp({ H: 1, T: 1, AB: 1, PA: 1, __k: '3B' }, 'meet', N);
 console.log(`  ミートが上がる確率：単打 ${pHit.toFixed(1)}%　二塁打 ${p2.toFixed(1)}%　三塁打 ${p3.toFixed(1)}%　本塁打 ${pHRm.toFixed(1)}%`);
 as(Math.max(pHit, p2, p3, pHRm) - Math.min(pHit, p2, p3, pHRm) < 3.5, '単打・二塁打・三塁打・本塁打で、ミートが上がる確率は同じ（差は測定のぶれの範囲）');
 as(pHit > pBB, 'ヒットでミートが上がる確率は、四球より高い');

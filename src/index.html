@@ -227,6 +227,15 @@ table.t tr.click:hover td { background: var(--green-l); }
 .hud-bl { position: absolute; left: 1.6cqw; top: 1.6cqw; background: rgba(47,38,30,.9); color: #fff; border-radius: 1.4cqw; padding: .8cqw 1.6cqw; border: 1px solid rgba(255,255,255,.18); max-width: 60%; font-size: clamp(9px, 2.1cqw, 14px); }
 .hud-bl:empty { display: none; }
 .hud-bl .hb-top { display: flex; align-items: center; gap: 1cqw; font-weight: 700; }
+.wait-ov { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.wt-top { position: absolute; top: 1.6cqw; left: 1.6cqw; right: 1.6cqw; background: rgba(47,38,30,.78); color: #f1e8d6; border-radius: 1.4cqw; padding: .8cqw 1.8cqw; font-size: clamp(9px, 2.2cqw, 13px); line-height: 1.35; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.4cqw; }
+.wt-top b { color: #fff; } .wt-top .wt-lb { color: #ffe08a; font-weight: 700; } .wt-top .wt-k { margin-right: 1cqw; } .wt-top .num, .wt-bot .num { font-style: normal; font-family: var(--font-num); }
+.wt-bot { position: absolute; bottom: 1.6cqw; left: 1.6cqw; right: 33cqw; background: rgba(47,38,30,.82); color: #fff; border-radius: 1.4cqw; padding: 1cqw 1.8cqw; font-size: clamp(9px, 2.4cqw, 14px); line-height: 1.4; display: flex; flex-direction: column; gap: .3cqw; border: 1px solid rgba(255,255,255,.18); }
+.fieldbox.lefty .wt-bot { left: 33cqw; right: 1.6cqw; }
+.wt-bot .wt-name { font-weight: 800; } .wt-bot .hb-no { background: var(--lamp); color: #222; font-family: var(--font-num); font-weight: 800; border-radius: .8cqw; padding: 0 1cqw; }
+.wt-bot .pn { color: #fff; border-bottom-color: rgba(255,255,255,.4); pointer-events: auto; } .wt-bot .muted { color: #d9c9a8 !important; font-weight: 400; }
+.wt-bot .wt-st { display: flex; flex-wrap: wrap; gap: 0 1.8cqw; color: #e8dfcc; } .wt-bot .wt-rec { color: #d9c9a8; font-size: .92em; }
+.wt-bot .wt-tap { align-self: flex-end; color: #ffe08a; font-weight: 800; animation: blink 1.2s steps(2) infinite; }
 .hud-bl .hb-no { background: var(--lamp); color: #222; font-family: var(--font-num); font-weight: 800; border-radius: .8cqw; padding: 0 1cqw; }
 .hud-bl .hb-pos { color: #d9c9a8; font-size: .85em; }
 .hud-bl .pn { color: #fff; border-bottom-color: rgba(255,255,255,.4); }

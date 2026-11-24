@@ -701,12 +701,12 @@
     var mine = !m.finished && BB.battingSide(m) === 'us' && mc.state !== 'defense';
     var acts = document.querySelectorAll('#actions .btn'); if (!acts.length) return;
     var st = mc.state;
-    acts[0].disabled = !mine || !(st === 'windup' || st === 'flight' || st === 'idle') || !!mc.input;
+    acts[0].disabled = !mine || !(st === 'windup' || st === 'flight' || st === 'idle' || st === 'wait') || !!mc.input;
     acts[1].hidden = !!m.tokkun;
     var ac = document.getElementById('actions'); if (ac) ac.classList.toggle('tk', !!m.tokkun);
     var as = document.getElementById('act-side'); if (as) as.hidden = !!m.tokkun;
-    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight') || (mc.input && mc.input.act === 'bunt');
-    var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup');
+    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight' || st === 'wait') || (mc.input && mc.input.act === 'bunt');
+    var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup' || st === 'wait');
     acts[2].disabled = !canSteal;
     acts[2].classList.toggle('primary', !!m.stealCall);
     var sp = document.getElementById('steal-p');
@@ -759,18 +759,68 @@
   function pitchLoop() {
     var mc = UI.mc, tok = mc.token, m = S.match;
     if (!alive(tok) || m.finished || BB.battingSide(m) !== 'us') return;
+    if (mc.grace) endGrace();
     mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
     // 投球中に押したタイム：投球の結果が出たらすぐ（間をあけずに）止める
     if (mc.timeCall && !UI.modalStack.length) { mc.timeCall = false; updateButtons(); openModal(pinchModal); }
-    var pause = 900 * speedMul();
+    // 新しい打者が打席に立つとき（前の打席が終わって次の打者、新しいイニングの先頭打者、代打で交代した打者）は、一度止めて、タップで打席を始める
+    if (needWait(m, mc)) { enterWait(tok); return; }
+    startReady(tok, 900 * speedMul());
+  }
+  function startReady(tok, pause0) {
+    var mc = UI.mc;
+    var pause = pause0;
     (function waitReady() {
       BB.swait(pause).then(function () {
         if (!alive(tok)) return;
         if (mc.timeCall && !UI.modalStack.length) { mc.timeCall = false; updateButtons(); openModal(pinchModal); }
         if (UI.modalStack.length || document.hidden) { pause = 300; return waitReady(); }
+        if (needWait(S.match, mc)) { enterWait(tok); return; }   // 待ち時間のあいだに打者が代わった（代打）：その打者で、もう一度待機画面から
         doPitch(tok);
       });
     })();
+  }
+
+  // ---------- 打席に入る前の待機画面（タップ待ち） ----------
+  function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half; }
+  function needWait(m, mc) {
+    if (!m || m.tokkun || m.finished || BB.battingSide(m) !== 'us') return false;
+    if (m.pendingPitch && m.pendingInput) return false;   // 再読み込みで、すでに振っていた球の続き
+    return mc.waitKey !== waitKeyOf(m);   // 同じ打者の打席中（投球と投球の間）は出さない。打者・打順・イニングが変わったときだけ
+  }
+  function pitcherInfoHtml(m) {
+    var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
+    var pit = BB.pitOf(pp), kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('');
+    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　' + kinds;
+  }
+  function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
+  function batterInfoHtml(m) {
+    var b = BB.currentBatter(m), rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
+    var st = (S.players.filter(function (p) { return p.id === b.id; })[0] || {}).stats, cs = st && st.PA ? BB.calc(st) : null, today = m.box[b.id] ? m.box[b.id].seq.join(' ') : '';
+    var idx = m.order.us % m.us.lineup.length;
+    return '<div class="wt-name"><span class="hb-no">' + (idx + 1) + '</span> ' + pn(b) + '<span class="muted">　' + m.us.lineup[idx].pos + (b.grade ? '・' + b.grade + '年' : '') + '　' + (b.bats === '両' ? '両' : b.bats) + '打</span></div>' +
+      '<div class="wt-st"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span></div>' +
+      '<div class="wt-rec">' + (cs ? '通算 <b class="num">' + f3(cs.avg) + '</b>（' + st.H + '安打 ' + st.HR + '本 ' + st.RBI + '打点）' : '通算 ―') + '　今日 ' + esc(today || '―') + '</div>';
+  }
+  function renderWait() {
+    var m = S.match, fb = document.getElementById('fieldbox'); if (!m || !fb) return;
+    var ov = document.getElementById('wait-ov');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'wait-ov'; ov.className = 'wait-ov'; fb.appendChild(ov); }
+    ov.innerHTML = '<div class="wt-top">' + pitcherInfoHtml(m) + '</div><div class="wt-bot">' + batterInfoHtml(m) + '<div class="wt-tap">▼ タップして打席開始</div></div>';
+  }
+  function enterWait(tok) {
+    var mc = UI.mc, m = S.match; if (!mc || !m) return;
+    mc.state = 'wait'; mc.waitDone = false; mc.waitTok = tok; mc.waitKeyPending = waitKeyOf(m);
+    renderWait(); updateButtons(); setupView();
+  }
+  function startFromWait() {
+    var mc = UI.mc, m = S && S.match; if (!mc || mc.state !== 'wait' || mc.waitDone || !m) return false;
+    mc.waitDone = true;   // タップ1回につき、打席開始は1回だけ（連打しても重複しない）
+    mc.waitKey = waitKeyOf(m); mc.state = 'idle';
+    var ov = document.getElementById('wait-ov'); if (ov) ov.remove();
+    var tok = mc.waitTok; updateButtons();
+    if (alive(tok)) startReady(tok, 250 * speedMul());
+    return true;
   }
   function doPitch(tok) {
     var mc = UI.mc, m = S.match, v = UI.fv;
@@ -791,6 +841,7 @@
       }
     }, 900).then(function () {
       if (!alive(tok)) return;
+      if (mc.grace) confirmSwing();   // 猶予が残っていても、確定させてから結果を出す（二重に判定しない）
       mc.state = 'resolving'; updateButtons();
       var input = mc.input || { act: 'take' };
       var batterId = BB.currentBatter(m).id;
@@ -901,14 +952,17 @@
     var m = S && S.match, mc = UI.mc; if (!m || !mc || m.finished || BB.battingSide(m) !== 'us') return;
     BB.Audio.init();
     var now = performance.now();
+    if (mc.state === 'wait' && act === 'swing') { startFromWait(); return; }   // 待機画面では「打つ」はスイングではなく、打席開始のタップ
     if (act === 'steal') {
-      if ((mc.state === 'idle' || mc.state === 'windup') && BB.canSteal(m) && !m.stealDone) { m.stealCall = !m.stealCall; BB.Audio.se('click'); updateButtons(); }
+      if ((mc.state === 'idle' || mc.state === 'windup' || mc.state === 'wait') && BB.canSteal(m) && !m.stealDone) { m.stealCall = !m.stealCall; BB.Audio.se('click'); updateButtons(); }
       return;
     }
+    // スイングのやり直し：スイングの直後は、短い猶予のあいだ画面（投球）を止める。猶予のあいだにもう一度タップすると、そのスイングを取り消す（そのあと、あらためてスイングできる）
+    if (mc.grace && act === 'swing') { cancelSwing(); return; }
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
       if (m.tokkun) return;
-      if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight') { mc.input = { act: 'bunt' }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); keepInput(m, mc); }
+      if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight' || mc.state === 'wait') { mc.input = { act: 'bunt' }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); keepInput(m, mc); }
       return;
     }
     if (act === 'swing') {
@@ -918,14 +972,47 @@
         var inp = { act: 'swing', err: now - mc.tArrive };
         inp.pre = BB.swingOutcome(m, BB.currentBatter(m), mc.pitch, inp.err);
         mc.input = inp; UI.fv.swing();
-        if (inp.pre.r === 'inplay' || inp.pre.r === 'foul') UI.fv.contact();
-        updateButtons(); keepInput(m, mc);
+        beginGrace(true);                              // 猶予：ボールの動きを止めて、取り消しを待つ。猶予が過ぎたら、このスイングを確定する（当たったときはそこで打球が飛ぶ）
+        updateButtons();
       }
       else if (mc.state === 'windup' || mc.state === 'idle') {
         if (performance.now() - (BB.lastSkip || -1e9) < 700) return; // 連打で待ち時間を飛ばした直後の押しっぱなしは空振りにしない
-        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); updateButtons(); keepInput(m, mc);
+        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); beginGrace(false); updateButtons();
       }
     }
+  }
+  // ---------- スイングのやり直し（誤タップの救済） ----------
+  BB.SWING_GRACE_MS = 400;   // 猶予時間（約0.3〜0.5秒）
+  function beginGrace(freeze) {
+    var mc = UI.mc, m = S.match; if (!mc) return;
+    mc.grace = { freeze: !!freeze, tok: mc.token, at: performance.now() };
+    if (freeze && UI.fv) UI.fv.pauseStart();
+    mc.grace.timer = setTimeout(function () { confirmSwing(); }, BB.SWING_GRACE_MS);
+    var ig = document.getElementById('pitchinfo'); if (ig) ig.textContent = 'もう一度タップでやり直し';
+  }
+  function endGrace() {
+    var mc = UI.mc; if (!mc || !mc.grace) return 0;
+    clearTimeout(mc.grace.timer);
+    var d = mc.grace.freeze && UI.fv ? UI.fv.pauseEnd() : 0;   // 止めていた時間
+    if (d) mc.tArrive += d;                                  // ボールの到達時刻も、止めたぶんだけ後ろへ（投球のタイミングはそのまま）
+    mc.grace = null;
+    var ig = document.getElementById('pitchinfo'); if (ig && ig.textContent === 'もう一度タップでやり直し') ig.textContent = '';
+    return d;
+  }
+  // 猶予が過ぎた：スイングを確定（判定に使うのは、最終的に確定したスイングだけ）
+  function confirmSwing() {
+    var mc = UI.mc, m = S && S.match; if (!mc || !mc.grace || !m) return;
+    var tok = mc.grace.tok; if (!alive(tok)) { mc.grace = null; return; }
+    var inp = mc.input; endGrace();
+    if (!inp) return;
+    if (inp.pre && (inp.pre.r === 'inplay' || inp.pre.r === 'foul')) UI.fv.contact();
+    updateButtons(); keepInput(m, mc);
+  }
+  function cancelSwing() {
+    var mc = UI.mc, m = S && S.match; if (!mc || !mc.grace) return;
+    endGrace(); mc.input = null; if (m) { m.pendingInput = null; }
+    if (UI.fv) UI.fv.cancelSwing();
+    updateButtons();
   }
   BB.matchInput = matchInput;
 
@@ -1381,7 +1468,7 @@
           else { tm.timeCall = false; if (!UI.modalStack.length) openModal(pinchModal); }
         }
         break;
-      case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); } break;
+      case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); if (UI.mc && UI.mc.state === 'wait') { UI.mc.waitKeyPending = waitKeyOf(S.match); renderWait(); } } break;
       case 'm-result':
         var res = BB.finishMatch(S); save();
         if (res) { BB.Audio.playBgm('main'); go('result', { res: res }); }
@@ -1437,6 +1524,8 @@
     loadSettings();
     document.addEventListener('click', onClick);
     document.addEventListener('pointerdown', function (e) {
+      // 打席に入る前の待機画面：画面のどこかを1回タップすると、打席が始まる（INFO・タイム・バント・盗塁・ホーム・開いている窓は、これまでどおり）
+      if (UI.screen === 'match' && UI.mc && UI.mc.state === 'wait' && !UI.modalStack.length && e.target && e.target.closest && !e.target.closest('[data-act="m-bunt"],[data-act="m-steal"],[data-act="m-time"],[data-act="info"],[data-act="go-home"],[data-act="go-title"],[data-act="m-lineup"],.modal,.pn,summary')) { if (e.target.closest('[data-act="m-swing"]') || true) { e.preventDefault(); startFromWait(); } return; }
       var el = e.target.closest && e.target.closest('[data-act="m-swing"],[data-act="m-bunt"],[data-act="m-steal"]');
       // 試合中、打席の画面や押せないボタンをタッチしたら、結果表示・チェンジなどの待ち時間を飛ばす
       if (UI.screen === 'match' && UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup' && (!el || el.disabled) && e.target.closest && e.target.closest('#fieldbox,#actions,.banner,#banner-slot')) BB.skipNow();
@@ -1449,7 +1538,7 @@
       if (UI.screen === 'match' && !UI.modalStack.length && !e.repeat) {
         var tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup') BB.skipNow(); matchInput('swing'); }
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (UI.mc && UI.mc.state === 'wait') { startFromWait(); return; } if (UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup') BB.skipNow(); matchInput('swing'); }
         else if (e.key === 'b' || e.key === 'B') matchInput('bunt');
         else if (e.key === 's' || e.key === 'S') matchInput('steal');
       }

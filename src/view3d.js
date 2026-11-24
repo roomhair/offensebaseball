@@ -376,11 +376,11 @@
     if (z <= a) return z;
     return a + (zm - a) * (1 - Math.exp(-(z - a) / Math.max(1, zm - a)));
   }
-  function tween(dur, fn, stop) {
+  function tween(dur, fn, stop, shift) {   // shift：いま止まっている（一時停止している）時間の合計(ms)。止めた時間のぶんだけ時計を進めない
     return new Promise(function (res) {
       if (dur <= 0) { fn(1); res(); return; }
       var t0 = performance.now();
-      function step(t) { if (stop && stop()) { res(); return; } var k = Math.min(1, (t - t0) / dur); fn(k); if (k < 1) requestAnimationFrame(step); else res(); }
+      function step(t) { if (stop && stop()) { res(); return; } var k = Math.min(1, (t - t0 - (shift ? shift() : 0)) / dur); fn(k); if (k < 1) requestAnimationFrame(step); else res(); }
       requestAnimationFrame(step);
     });
   }
@@ -433,8 +433,9 @@
       if (onRelease) onRelease(tArr);
       self.hitNow = false; self.pitching = true;
       // バットに当たったら（hitNow）その瞬間に投球を打ち切り、ボールはその場所から打球として飛び出す
+      self.pauseTotal = 0; self.pauseAt = null;
       return tween(pitch.dur + 200, function () {
-        var t = (performance.now() - t0) / pitch.dur;
+        var t = (performance.now() - t0 - self.pauseNow()) / pitch.dur;
         if (pitch.hbp && t > 1) t = 1; // 体に当たったボールは抜けていかない
         if (t > 1.3) { self.ball = null; return; }
         // 変化：球種ごとの形（膨らみ・手前で鋭く・揺れ）で曲げる
@@ -448,7 +449,7 @@
         var ff = Math.min(1.3, f), r = PW * (0.1 + 0.04 * ff);
         self.ball = { sx: x, sy: y, sr: r, shy: y + PW * (1.47 - 0.26 * ff), front: t > 0.97 };
         if (t <= 1.0) self.lastPitchPt = self.ball;
-      }, function () { return self.hitNow; }).then(function () {
+      }, function () { return self.hitNow; }, function () { return self.pauseNow(); }).then(function () {
         self.pitching = false;
         if (self.hitNow) { self.ball = self.lastPitchPt; return tArr; }
         self.ball = null; if (self.batPose === 'stride') self.batPose = 'stance'; return tArr;
@@ -456,6 +457,11 @@
     });
   };
   // スイング（本家のコマ割り）：踏み込みの形から途中のコマなしで一瞬で振り抜きの形になり、そのまま止まる
+  // スイングのやり直しの猶予：投球（ボールの動き）を一時停止して、止めたぶんだけ時計を進めない
+  V.pauseNow = function () { return (this.pauseTotal || 0) + (this.pauseAt != null ? performance.now() - this.pauseAt : 0); };
+  V.pauseStart = function () { if (this.pauseAt == null) this.pauseAt = performance.now(); };
+  V.pauseEnd = function () { if (this.pauseAt == null) return 0; var d = performance.now() - this.pauseAt; this.pauseTotal = (this.pauseTotal || 0) + d; this.pauseAt = null; return d; };
+  V.cancelSwing = function () { this.batPose = this.pitching ? 'stride' : 'stance'; this.swingAt = -1; };
   V.swing = function () { this.batPose = 'follow'; this.swingAt = performance.now(); };
   V.releaseSwing = function () {};
   // スイングがボールに当たった：投球をその場で止める（打者は振り抜きの形、ボールは打点に残り、次の打球の起点になる）

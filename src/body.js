@@ -164,6 +164,13 @@
     else s = r < 0.05 ? -2 : r < 0.25 ? -1 : r < 0.75 ? 0 : r < 0.95 ? 1 : 2;
     return Math.max(0, a + (Math.random() < f ? 1 : 0) + s);
   };
+  // 確率表（tokkunRoll）の期待値：μから、特訓で実際に出る成長量の平均を求める（0未満にならない分だけμより少し大きい）
+  BB.tokkunExpect = function (mu) {
+    if (mu <= 0) return 0;
+    var a = Math.floor(mu), f = mu - a, T = mu < 4 ? [[-1, 0.2], [0, 0.6], [1, 0.2]] : [[-2, 0.05], [-1, 0.2], [0, 0.5], [1, 0.2], [2, 0.05]], e = 0;
+    T.forEach(function (t) { e += t[1] * ((1 - f) * Math.max(0, a + t[0]) + f * Math.max(0, a + 1 + t[0])); });
+    return e;
+  };
   BB.tokkunGrow = function (p, k, base) {
     var cap = Math.floor(BB.capOf(p, k)), before = p[k];
     if (before >= cap) return 0;

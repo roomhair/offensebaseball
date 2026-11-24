@@ -32,8 +32,9 @@
     if (opt.pos === '捕' || opt.pos === '二' || opt.pos === '三' || opt.pos === '遊') p.throws = 'R';
     else p.throws = chance(opt.pos === '投' ? 0.3 : 0.2) ? 'L' : 'R'; // 投手は約3割が左腕
     if (p.throws === 'L' && p.bats === '右') p.bats = chance(0.7) ? '左' : '右';
+    var off = opt.statOff || {};   // 6能力が同程度の水準になるように、能力ごとに平均をそろえる補正（チーム結成時・新入生）
     BB.STAT_KEYS.forEach(function (k) {
-      p[k] = Math.round(clamp(base + (bias[k] || 0) + BB.gauss() * sp, 8, 99));
+      p[k] = Math.round(clamp(base + (bias[k] || 0) + (off[k] || 0) + BB.gauss() * sp, 8, 99));
     });
     var tr = (p.power - 45) / 18 + 1.6 + BB.gauss() * 0.6;
     p.traj = Math.round(clamp(tr, 1, 4));
@@ -418,6 +419,11 @@
       var bt = res.ball && res.ball.to, bd = bt ? (Array.isArray(bt) ? Math.hypot(bt[0], bt[1]) : Math.hypot(bt.x || 0, bt.y || 0)) : 0;
       (m.tkOut = m.tkOut || []).push({ pid: batter.id, d: Math.round(bd) });
     }
+    // 試合後の成長のための、打席ごとの結果（1打席につき1回だけ記録する）。成長の計算は打席ごとに行い、小数のまま合算する（season.js の applyGrowth）
+    if (bs === 'us' && !m.tokkun) {
+      var pek = res.hitType ? res.hitType : (res.kind === 'walk' ? 'BB' : (res.stat && res.stat.SH ? 'SH' : (res.stat && res.stat.SF ? 'SF' : (res.outsAdd > 0 && res.kind !== 'k' && res.kind !== 'bunt' ? 'OUT' : null))));
+      if (pek) { var pbt = res.ball && res.ball.to, pbd = pbt ? (Array.isArray(pbt) ? Math.hypot(pbt[0], pbt[1]) : Math.hypot(pbt.x || 0, pbt.y || 0)) : 0; (m.paEv = m.paEv || []).push({ pid: batter.id, k: pek, d: Math.round(pbd) }); }
+    }
     if (res.hitType) m.H[bs]++;
     if (res.error) m.E[BB.fieldingSide(m)]++;
     // 打者成績
@@ -495,11 +501,12 @@
     var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
     if (weak) { gb += 0.12; ln -= 0.05; }
     var wg = gb * Math.exp(-0.30 * zyc) * (1 + 0.18 * Math.max(0, tn)), wl = ln * Math.exp(0.08 * zyc), wf = Math.max(0.05, 1 - gb - ln) * Math.exp(0.30 * zyc) * (1 + 0.12 * Math.max(0, -tn));
+    if (rc && rc.fairPull) { wg = 0.40; wl = 0.28; wf = 0.32; }   // 早めに引っ張ったフェア：強いゴロ・ライナー・フライ（ポップにはしない）
     var r = rnd() * (wg + wl + wf), kind;
     if (r < wg) kind = 'ground';
     else if (r < wg + wl) kind = 'line';
-    else kind = chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * (1 + 0.2 * zyc)) ? 'pop' : 'fly';
-    var bb = BB.makeBall({ kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side });
+    else kind = (!(rc && rc.fairPull) && chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * (1 + 0.2 * zyc))) ? 'pop' : 'fly';
+    var bb = BB.makeBall({ kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, fairPull: !!(rc && rc.fairPull) });
     kind = bb.kind;
     var geo = BB.ballGeo(bb, d), pos = geo.pos;
     if (BB._calib) BB._calib(kind, geo, bb);
@@ -516,15 +523,16 @@
       pHR *= Math.max(0.3, 1 + 0.6 * boost);
       pHR *= clamp(0.55 + 0.45 * bb.D / BB.FLY_DMEAN, 0.4, 1.7);
       pHR *= oppF * (K === BB.BAL_OPP ? K.hrMul : 1);
+      if (rc && rc.fairPull) pHR *= 0.45;   // 早めに引っ張ったフェアからの本塁打は、低確率に
       if (chance(pHR)) {
-        var hb = BB.makeBall({ kind: 'fly', b: b, weak: false, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, hr: true });
+        var hb = BB.makeBall({ kind: 'fly', b: b, weak: false, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, hr: true, fairPull: !!(rc && rc.fairPull) });
         var hpos = hb.dir < -13 ? '左' : (hb.dir > 13 ? '右' : '中');
         var hrr = homeRun(m, b, hpos); BB.shapeBall(hrr, hb, hpos, false, d); return hrr;
       }
     }
     // エラー判定（アウトになりうる打球）
     var pHit;
-    var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
+    var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
       pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
@@ -538,6 +546,7 @@
     if (perfect) pHit += 0.05;
     // 守備との位置関係：野手の正面・届く範囲ならアウトに、野手のいない所（間・頭上・手前）ならヒットになりやすい（平均は従来どおり）
     if (kind !== 'pop') pHit *= 0.12 + 0.88 * geo.g / BB.GMEAN[kind]; // 野手の正面・届く範囲（g≈0）ならほぼアウト、間や頭上（g≈1）ならヒットになりやすい。gの平均では1倍
+    if (rc && rc.fairPull) pHit *= 1.45;   // 早めに引っ張った良い当たり：ヒットになりやすい（ただし必ずではない）
     pHit = clamp(pHit * oppF, 0.005, 0.88);
     if (inf) {
       // 内野安打：従来の「ゴロのヒットになる確率」（従来の内野安打＋通常のヒット）をそのままヒットの総数とし、そのうち内野安打になる分を、走力の基本確率と打球の状況で決める。
@@ -616,7 +625,7 @@
       // 打球が深いほど長打になりやすい（平均では1）。浅い打球は単打、フェンス際の深い打球は長打
       var dF = bb ? clamp(0.65 + 0.65 * (bb.D - 170) / 160, 0.3, 1.5) : 1, xr = rnd();
       var rch = bb ? BB.hitReach(bb) : 0; // 落ちたあとの転がりまで含めた到達距離（フェンスまで届くか）
-      var isX = bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 316) ? true : xr < (pTriple + pDouble) * dF * 0.56);
+      var isX = bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 316) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
       if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 316) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
       if (through && bb && (bb.D >= 280 || BB.hitReach(bb) >= 316)) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
@@ -849,12 +858,7 @@
       return { type: 'pitch', pitch: r.r === 'called' ? 'called' : 'swing', text: r.r === 'called' ? 'ストライク（見逃し）' : '空振り' };
     }
     if (r.r === 'foul') {
-      // ファウルチップ（バットをかすめて捕手が直接捕球）はストライク。2ストライク後なら三振
-      if (chance(0.09)) {
-        m.strikes++;
-        if (m.strikes >= 3) return applyPA(m, { text: 'ファウルチップ、三振', short: '三振', kind: 'k', newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0, stat: { SO: 1 } });
-        return { type: 'pitch', pitch: 'swing', text: 'ファウルチップ' };
-      }
+      // ファウルチップは発生させない（ファウルは、ファウルゾーンへ飛ぶ打球として処理する）
       // 2ストライク未満のファウルはストライク。2ストライク後はカウントそのまま
       if (m.strikes < 2) m.strikes++;
       var fb = battedFoul(b, r.pull, r, m); return { type: 'pitch', pitch: 'foul', text: 'ファウル' + (fb && fb.fshort ? '（' + fb.fshort + '）' : ''), ball: fb };
@@ -974,14 +978,22 @@
   // 盗塁の成否：走者の足（走力）、投手が投げた球の球速（速いほど刺されやすい）、捕手の肩と守備（肩・守備力）で決まる。
   //   kmh：その投球の球速。わからないとき（相手の盗塁など）は、守っている投手の最速から見積もる
   BB.STEAL3_RATIO = 0.6;
+  BB.STEAL_W = { kmh: 0.40, arm: 0.40, field: 0.15, mid: 0.05 };   // 守備側の影響度（合計100%）
+  BB.STEAL_KMH_PTS = 1.5;   // 球速1km/hを能力の何ポイント分として扱うか（125km/hが平均＝50）
+  BB.STEAL_C = 0.012;       // 阻止能力が1ポイント高いと、成功率が下がる割合（1.2ポイント）
   BB.stealProb = function (m, kmh) {
     var t = BB.stealTarget(m); if (!t) return 0;
     var d = defense(m);
-    var mid = d.byPos[t.to === 1 ? '遊' : '三'] || { catch: 50 };
+    // 二遊間の捕球能力：二盗は二塁手・遊撃手、三盗は三塁手
+    var mid = t.to === 1 ? ((d.byPos['二'] || { catch: 50 }).catch + (d.byPos['遊'] || { catch: 50 }).catch) / 2 : (d.byPos['三'] || { catch: 50 }).catch;
     var cat = d.byPos['捕'] || { arm: 50, field: 50 };
     if (kmh == null) { var pt = d.pitcher ? BB.pitOf(d.pitcher) : null; kmh = pt ? pt.v - 6 : 126; }
-    // 基準：平均的な守備・肩力の捕手（肩力・守備力50）と平均的な球速（125km/h）のとき、走力50で45%、走力80で70%。走力が1上がるごとに約0.83ポイントずつ均等に上がる（走力1で約4%、100で約87%、101以上もそのまま）
-    var p = 0.45 + (t.runner.speed - 50) * (0.25 / 30) - (d.catcherArm - 50) * 0.007 - (cat.field - 50) * 0.003 - (mid.catch - 50) * 0.002 - (kmh - 125) * 0.004;
+    // 攻撃側：走ってくるランナーの走力だけ（100%）。基準：平均的な守備側のとき、走力50で45%、走力80で70%。走力が1上がるごとに約0.83ポイントずつ均等に上がる
+    var p = 0.45 + (t.runner.speed - 50) * (0.25 / 30);
+    // 守備側：投手の球速40%・捕手の肩40%・捕手の守備力15%・二遊間の捕球5%の重みで合わせた「阻止能力」D（50が平均）。高いほど成功率が下がる
+    var W = BB.STEAL_W, vScore = 50 + (kmh - 125) * BB.STEAL_KMH_PTS;      // 球速も、ほかの能力と同じ目盛り（平均125km/hで50）に直す
+    var D = W.kmh * vScore + W.arm * d.catcherArm + W.field * cat.field + W.mid * mid;
+    p -= BB.STEAL_C * (D - 50);
     p = clamp(p, 0.01, 0.99);
     if (t.to === 2) p = Math.max(0.01, p * BB.STEAL3_RATIO); // 三盗の成功率は、二盗の約6割
     return p;
@@ -1063,7 +1075,7 @@
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, foulExtEarly: 1.6, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
     hrBase: 0.074, hrPow: 0.004, hrMin: 0.03, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.27, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
@@ -1086,6 +1098,7 @@
     if (kind === 'nat') { var N = BB.OPP_STR_F_NAT; return clamp(N.f0 + N.slope * (str - N.base), N.lo, N.hi); }
     var K = BB.OPP_STR_F; return clamp(1 + K.slope * (str - K.base), K.lo, K.hi);
   };
+  BB.PULL_FAIR_P = 1 / 3;   // 早めのスイングでファウルになる場合に、フェアの良い打球に変わる割合
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * BB.BAL.okMul }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
@@ -1100,7 +1113,7 @@
     // 引っ張りのタイミング（早め）：芯の外側でも、早めの範囲はバットに当たりやすい
     var pullZone = early && Math.abs(err) <= w.ok * 1.3;
     // 当たる範囲の外側に、ファウルだけになる幅を足す（際どい球を、わざとフェアにならないタイミングで振ってカットできる）
-    var foulOnly = a > w.ok && a <= w.ok * BB.BAL.foulExt;
+    var foulOnly = a > w.ok && a <= w.ok * (early ? BB.BAL.foulExtEarly : BB.BAL.foulExt);   // 早い側は、ファウルだけになる幅を遅い側より広く取る
     if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
     var perfect = Math.abs(err) <= w.perfect;
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
@@ -1122,7 +1135,11 @@
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
     var pitInfo = { zx: pitch.zx, zy: pitch.zy, type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
-    if (foulOnly || chance(pFoul)) return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo };
+    if (foulOnly || chance(pFoul)) {
+      // 早めのスイングでファウルになるタイミングのうち、約1/3は、ファウルではなく「引っ張り方向への良い打球（フェア）」にする（強いゴロ・ライン際・ライナー・長打・まれに本塁打）
+      if (early && chance(BB.PULL_FAIR_P)) return { r: 'inplay', weak: false, perfect: false, pull: Math.max(0.5, pull), boost: 0.7, tn: tnv, pit: pitInfo, fairPull: true };
+      return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo };
+    }
     var pl = Math.abs(err) <= 12 ? 0 : pull;
     // コースと打球方向の相性：内角は引っ張ると、外角は流すとよく飛ぶ。真ん中はどの方向でもよく飛ぶ
     var inSide = pitch.inSide || (b.bats === '左' ? 1 : -1), u = clamp(pitch.zx * inSide, -1.5, 1.5); // u>0：内角

@@ -194,11 +194,11 @@
         consider(pos, sig((R - dist) / 7), R - dist - (bb.D < 150 ? 40 : 0));
       });
     } else {
-      var cand = ['左', '中', '右'].concat(INF.filter(function (x) { return x !== '投'; }), ['捕']), shortBall = bb.D < 130;
+      var shortBall = bb.D < 130, cand = ['左', '中', '右'].concat(INF.filter(function (x) { return shortBall || x !== '投'; }), ['捕']);
       cand.forEach(function (pos) {
         var sp = SPOT[pos], f = F(pos), dist = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]) * (OFX[pos] || 1), R, bonus = 0;
         if ('左中右'.indexOf(pos) >= 0) R = 26 + 14 * bb.hang / 1000;
-        else if (shortBall) R = 36;
+        else if (shortBall) R = Math.max(36, 14 + 20 * bb.hang / 1000);   // 内野に上がったフライ：滞空時間のあいだに、内野手が走って追いつける範囲（時間が長いほど広い）
         else { R = 12; bonus = -60; }          // 深い飛球は内野手の守備範囲ではない
         if (pos === '捕') { R = bb.kind === 'pop' && bb.D < 34 ? 26 : 0; bonus = R > 0 ? 0 : -300; }
         consider(pos, R <= 0 ? 0 : sig((R - dist) / (bb.kind === 'pop' ? 5 : 7)), R - dist + bonus);
@@ -234,7 +234,7 @@
   // 打球ごとの上限（ヒットになる確率）で頭打ちになる分を補い、全ゴロの平均が基本確率になるようにそろえる係数（走力ごと。試合の実測でそろえた）
   BB.infNorm = function (speed) { var T = [[40, 1.83], [50, 2.16], [60, 2.47], [70, 2.76], [80, 3.07], [90, 3.56], [100, 4.39], [120, 5.7]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
   BB.infieldHitProb = function (speed, bb, geo, pos, f) { return BB.infieldBase(speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed); }; // ヒットになる確率を上限として使う（engine側）
-  BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.066, pop: 0.7 };
+  BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.03, pop: 0.7 };
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
   BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };
 

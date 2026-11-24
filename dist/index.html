@@ -6391,21 +6391,21 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         inp.pre = BB.swingOutcome(m, BB.currentBatter(m), mc.pitch, inp.err);
         mc.input = inp; UI.fv.swing();
         if (inp.pre && (inp.pre.r === 'inplay' || inp.pre.r === 'foul')) { UI.fv.contact(); updateButtons(); keepInput(m, mc); }   // バットに当たったときは止めずに、その瞬間に打球を飛ばす
-        else { beginGrace(false); updateButtons(); }   // 空振り・見送りになるスイング：画面は止めない。猶予のあいだ（球が届くまで）にもう一度タップすれば取り消せる
+        else { beginGrace(false, 6000); updateButtons(); }   // 空振り・見送りになるスイング：画面は止めない。猶予のあいだ（球が届くまで）にもう一度タップすれば取り消せる
       }
       else if (mc.state === 'windup' || mc.state === 'idle') {
         if (performance.now() - (BB.lastSkip || -1e9) < 700) return; // 連打で待ち時間を飛ばした直後の押しっぱなしは空振りにしない
-        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); beginGrace(false); updateButtons();
+        mc.input = { act: 'swing', err: -9999 }; UI.fv.swing(); beginGrace(false, 6000); updateButtons();
       }
     }
   }
   // ---------- スイングのやり直し（誤タップの救済） ----------
   BB.SWING_GRACE_MS = 400;   // 猶予時間（約0.3〜0.5秒）
-  function beginGrace(freeze) {
+  function beginGrace(freeze, ms) {
     var mc = UI.mc, m = S.match; if (!mc) return;
     mc.grace = { freeze: !!freeze, tok: mc.token, at: performance.now() };
     if (freeze && UI.fv) UI.fv.pauseStart();
-    mc.grace.timer = setTimeout(function () { confirmSwing(); }, BB.SWING_GRACE_MS);
+    mc.grace.timer = setTimeout(function () { confirmSwing(); }, ms || BB.SWING_GRACE_MS);
     var ig = document.getElementById('pitchinfo'); if (ig) ig.textContent = 'もう一度タップでやり直し';
   }
   function endGrace() {

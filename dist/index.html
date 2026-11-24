@@ -1227,10 +1227,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 打球が深いほど長打になりやすい（平均では1）。浅い打球は単打、フェンス際の深い打球は長打
       var dF = bb ? clamp(0.65 + 0.65 * (bb.D - 170) / 160, 0.3, 1.5) : 1, xr = rnd();
       var rch = bb ? BB.hitReach(bb) : 0; // 落ちたあとの転がりまで含めた到達距離（フェンスまで届くか）
-      var isX = bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 316) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
-      if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 316) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
+      var ofSp = BB.SPOT[pos] || [0, 252], overHead = !!bb && bb.D >= Math.hypot(ofSp[0], ofSp[1]) + 12;   // 外野手の頭を越えた（その外野手の定位置より深く落ちる）
+      var isX = bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
+      if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 300) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
-      if (through && bb && (bb.D >= 280 || BB.hitReach(bb) >= 316)) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
+      if (through && bb && (bb.D >= 280 || BB.hitReach(bb) >= 300)) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
       else if (through && (pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
       else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
@@ -6130,7 +6131,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     acts[1].hidden = !!m.tokkun;
     var ac = document.getElementById('actions'); if (ac) ac.classList.toggle('tk', !!m.tokkun);
     var as = document.getElementById('act-side'); if (as) as.hidden = !!m.tokkun;
-    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight' || st === 'wait') || (mc.input && mc.input.act === 'bunt');
+    var bunting = !!(mc.input && mc.input.act === 'bunt');
+    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight' || st === 'wait');   // バント中も押せる（もう一度押すと取り消し）
+    acts[1].innerHTML = bunting ? 'バント中<small>もう一度で取消</small>' : 'バント';
+    acts[1].classList.toggle('primary', bunting);
     var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup' || st === 'wait');
     acts[2].disabled = !canSteal;
     acts[2].classList.toggle('primary', !!m.stealCall);
@@ -6384,6 +6388,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     // スイングのやり直し：スイングの直後は、短い猶予のあいだ画面（投球）を止める。猶予のあいだにもう一度タップすると、そのスイングを取り消す（そのあと、あらためてスイングできる）
     if (mc.grace && act === 'swing') return;   // 振り終わりの間は、次のスイングを受け付けない（球がまだ来ていなければ、このあと構えに戻る）
+    if (act === 'bunt' && mc.input && mc.input.act === 'bunt') {   // バントの取り消し：普通の構えに戻り、打つ・バントがもう一度できる
+      mc.input = null; m.pendingInput = null; UI.fv.bunt(false); BB.Audio.se('click'); updateButtons(); save(); return;
+    }
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
       if (m.tokkun) return;

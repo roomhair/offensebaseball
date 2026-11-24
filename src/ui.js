@@ -708,7 +708,10 @@
     acts[1].hidden = !!m.tokkun;
     var ac = document.getElementById('actions'); if (ac) ac.classList.toggle('tk', !!m.tokkun);
     var as = document.getElementById('act-side'); if (as) as.hidden = !!m.tokkun;
-    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight' || st === 'wait') || (mc.input && mc.input.act === 'bunt');
+    var bunting = !!(mc.input && mc.input.act === 'bunt');
+    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight' || st === 'wait');   // バント中も押せる（もう一度押すと取り消し）
+    acts[1].innerHTML = bunting ? 'バント中<small>もう一度で取消</small>' : 'バント';
+    acts[1].classList.toggle('primary', bunting);
     var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup' || st === 'wait');
     acts[2].disabled = !canSteal;
     acts[2].classList.toggle('primary', !!m.stealCall);
@@ -962,6 +965,9 @@
     }
     // スイングのやり直し：スイングの直後は、短い猶予のあいだ画面（投球）を止める。猶予のあいだにもう一度タップすると、そのスイングを取り消す（そのあと、あらためてスイングできる）
     if (mc.grace && act === 'swing') return;   // 振り終わりの間は、次のスイングを受け付けない（球がまだ来ていなければ、このあと構えに戻る）
+    if (act === 'bunt' && mc.input && mc.input.act === 'bunt') {   // バントの取り消し：普通の構えに戻り、打つ・バントがもう一度できる
+      mc.input = null; m.pendingInput = null; UI.fv.bunt(false); BB.Audio.se('click'); updateButtons(); save(); return;
+    }
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
       if (m.tokkun) return;

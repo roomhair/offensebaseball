@@ -54,11 +54,14 @@
   function dirOf(o, c, kind) {
     var sgn = o.side === '右' ? -1 : 1;                    // 引っ張る向き（右打者は左へ）
     var pull = o.pull || 0;
+    if (pull > 0) pull = Math.min(1, pull * 1.7);   // 早めのスイングは、少し早いだけで引っ張り方向へ（方向だけ。打球の強さなどには影響しない）
     // 早めに引っ張ったフェア：引っ張り側（右打者は三塁方向・左打者は一塁方向）へ。約3割はライン際、残りは三遊間・一二塁間〜外野の引っ張り側の間
     if (o.fairPull) return sgn * (rnd() < 0.28 ? 35 + rnd() * 6.5 : 12 + rnd() * 22);
     var adj = clamp(pull + 0.4 * c.u + 0.25 * (o.b.spray || 0), -1.3, 1.3);
     // 打つタイミング・コース・得意な方向で中心が決まり、そのまわりに広くばらつく（ライン際から反対側のライン際まで）
-    var sd = (32 + 8 * (1 - c.q)) * (kind === 'ground' ? 1 : 1.3), d = sgn * 26 * adj + gauss() * sd;
+    var sd = (32 + 8 * (1 - c.q)) * (kind === 'ground' ? 1 : 1.3);
+    if (pull > 0.2) sd *= 1 - 0.62 * Math.min(1, pull);   // 早めに振った（引っ張るタイミング）ほど、方向のばらつきを小さくして、確実に引っ張り方向へ飛ぶようにする
+    var d = sgn * 26 * adj + gauss() * sd;
     for (var i = 0; i < 5 && Math.abs(d) > 42; i++) d = sgn * 26 * adj + gauss() * sd;
     return clamp(d, -42, 42);
   }

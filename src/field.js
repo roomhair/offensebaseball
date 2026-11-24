@@ -277,7 +277,8 @@
   // ---------- オーディオ ----------
   var AU = BB.Audio = { ctx: null, master: null, bgmGain: null, seGain: null, bgmTimer: null, track: null, settings: { bgm: 40, se: 70 } };
   AU.init = function () {
-    if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+    if (AU.ctx && AU.ctx.state === 'closed') { AU.ctx = null; AU.bgmNodes = []; if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; }   // 閉じられていたら作り直す
+    if (AU.ctx) { if (AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } return; }
     try {
       var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       AU.ctx = new C();
@@ -375,6 +376,19 @@
     schedule();
     AU.bgmTimer = setInterval(schedule, 250);
   };
+  // ブラウザやタブを行き来したあと、音が戻らないことがある（スマホでは、バックグラウンドで音声が止められる）：戻ってきたら音声を再開し、曲も流し直す
+  function recoverAudio() {
+    if (!AU.ctx) return;
+    var t = AU.track;
+    try { if (AU.ctx.state === 'closed') { AU.init(); } else { AU.ctx.resume(); } } catch (e) { }
+    if (t) setTimeout(function () { if (AU.ctx && AU.track === t) { AU.stopBgm(); AU.playBgm(t); } }, 150);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) recoverAudio(); });
+    window.addEventListener('pageshow', recoverAudio);
+    window.addEventListener('focus', recoverAudio);
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは操作のあとでないと再開できない）
+  }
   // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
   AU.stopBgm = function () {
     if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null;

@@ -42,7 +42,7 @@
     };
     // 部員（初期部員の候補）は選んだものをそのまま使う。なければここで作る
     var roster = candidate || BB.genStartRoster(school);
-    S.players = roster.players; S.usedNames = roster.usedNames;
+    S.players = roster.players; S.usedNames = roster.usedNames; BB.updateScout(S);
     S.players.forEach(function (p) { p.school = school; });
     S.lineup = BB.autoLineup(S.players);
     BB.startSeason(S);
@@ -222,6 +222,7 @@
   // ---------- 試合の開始 ----------
   BB.startMatch = function (S, kind, tokkunPid) {
     var opp, label, round = 0;
+    if (BB.lineupViolations(S, S.lineup).length) S.lineup = BB.enforceLineup(S, S.lineup); // 起用の制限に合わせる
     if (kind === 'practice') {
       // 特訓：選んだ1人が、投手と対戦する（アウトになるまで何打席でも）
       opp = BB.genTeam('特訓', S.pref, 46);
@@ -297,6 +298,7 @@
         } else {
           BB.completeBracket(T);
           S.phase = 'over';
+          BB.releaseSpecials(S);
           S.season.result = m.kind === 'nat' && T.champion ? 'champion' : 'lost';
           out.over = true;
         }
@@ -545,7 +547,7 @@
     });
     // 3) 年度記録
     S.history.push({
-      year: S.year, result: S.season.result === 'champion' ? '全国優勝' : BB.seasonResultText(S),
+      year: S.year, score: BB.seasonScore(S.season), result: S.season.result === 'champion' ? '全国優勝' : BB.seasonResultText(S),
       games: S.season.games.slice(), practice: S.season.practice,
       retirees: retireeData.map(function (r) { return { id: r.id, name: r.name, pos: r.pos, rank: r.rank, team: r.team || null }; })
     });
@@ -574,6 +576,102 @@
   };
   // 新入生の強さ：基準・ばらつき（能力ごと）・突出した選手の出現率と上乗せ。ばらつきを小さく、とても強い選手はごくまれ（6能力の平均が60以上は約1.5%＝部員候補9人×約10年に1人程度）
   BB.FRESH = { base: 43.5, spread: 8, star: 0.03, bonus: 11 };
+
+  // ---------- 強豪度・スカウトレベル・特殊な新入生（自校のみ。強豪度の数値そのものは画面に出さない） ----------
+  BB.SCOUT = {
+    order: ['E', 'D', 'C', 'B', 'A'],
+    thr: { A: 32, B: 20, C: 11, D: 4.5 },                 // 隠し：強豪度がこれ以上でそのレベル
+    starMul: { A: 1.5, B: 1.3, C: 1.15, D: 1.0, E: 0.9 }, // 通常の新入生の「ずば抜けた子」の出やすさにだけ小さく効く（天才の確率・基本の生成は不変）
+    // 特殊な新入生（C以上）：種類ごとの1年あたりの出現率。3種を合わせて A≈0.51 / B≈0.33 / C≈0.18 人/年
+    spP: { A: 0.17, B: 0.11, C: 0.06, D: 0, E: 0 },
+    types: ['スタメン確約', 'ショートスタメン確約', '4番確約'],
+    base: 4.5, decay: 0.65, proW: 0.8, proCap: 12
+  };
+  BB.SPECIAL_TYPES = BB.SCOUT.types;
+  // 1年の夏の結果から強豪度への加点（県予選の敗退ラウンド／全国大会の敗退ラウンド／優勝）
+  var SC_PREF = [-1, 0.5, 2.5, 5], SC_NAT = [8, 10, 12, 14];
+  BB.seasonScore = function (season) {
+    if (!season) return 0;
+    var T;
+    if (season.nat) { T = season.nat; if (T.champion) return 18; var r = T.finishedRound != null ? T.finishedRound : T.round; return SC_NAT[Math.max(0, Math.min(3, r))]; }
+    if (season.pref) { T = season.pref; var q = T.finishedRound != null ? T.finishedRound : T.round; return SC_PREF[Math.max(0, Math.min(3, q))]; }
+    return 0;
+  };
+  // 強豪度：自校の夏の成績（新しい年ほど重い）＋自校から出たプロ入りの累計。ほかの学校には関係しない
+  BB.calcPrestige = function (S) {
+    var C = BB.SCOUT, v = C.base, w = 1, i;
+    for (i = (S.history || []).length - 1; i >= 0; i--) { v += (S.history[i].score || 0) * w; w *= C.decay; }
+    v += C.proW * Math.min(C.proCap, (S.pros || []).length);
+    return Math.max(0, v);
+  };
+  BB.scoutLevelOf = function (v) { var C = BB.SCOUT; return v >= C.thr.A ? 'A' : v >= C.thr.B ? 'B' : v >= C.thr.C ? 'C' : v >= C.thr.D ? 'D' : 'E'; };
+  BB.updateScout = function (S) { S.prestige = BB.calcPrestige(S); S.scoutLevel = BB.scoutLevelOf(S.prestige); return S.scoutLevel; };
+  // 特殊な新入生：能力は役割とは無関係（ふつうの新入生と同じ分布で、別の守備位置の傾きで作ってから役割の守備位置を与える）。補正・下限・やり直しはしない
+  BB.genSpecial = function (S, type, usedPos) {
+    var fp = BB.pick(BB.FIELD_POS);
+    var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, year: S.year, school: S.school, used: S.usedNames });
+    if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
+    var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(BB.FIELD_POS);
+    if (pos !== p.pos) {
+      p.pos = pos;
+      if (p.throws === 'L' && ['捕', '二', '三', '遊'].indexOf(pos) >= 0) p.throws = 'R';
+      BB.genAptitude(p);
+    }
+    p.special = { type: type, locked: true, since: S.year };
+    return p;
+  };
+  BB.rollSpecials = function (S) {
+    var pr = BB.SCOUT.spP[S.scoutLevel] || 0, out = [];
+    if (pr <= 0) return out;
+    BB.SCOUT.types.forEach(function (t) { if (chance(pr)) out.push(t); });
+    return out;
+  };
+  // 起用の制限（入部した年の夏の大会がすべて終わるまで）
+  BB.lockedSpecials = function (players) { return players.filter(function (p) { return p.special && p.special.locked; }); };
+  BB.lineupViolations = function (S, lineup) {
+    var out = [], by = {};
+    lineup.forEach(function (e, i) { by[e.pid] = { e: e, i: i }; });
+    BB.lockedSpecials(S.players).forEach(function (p) {
+      var x = by[p.id], t = p.special.type;
+      if (!x) out.push(p.name + 'は、スタメンから外せません'); 
+      else if (t === 'ショートスタメン確約' && x.e.pos !== '遊') out.push(p.name + 'は、ショートで起用する決まりです');
+      else if (t === '4番確約' && x.i !== 3) out.push(p.name + 'は、4番で起用する決まりです');
+    });
+    return out;
+  };
+  // 制限に合うよう、オーダーを整える（おまかせ編成や、不整合の補正に使う）
+  BB.enforceLineup = function (S, lineup) {
+    var L = lineup.map(function (e) { return { pid: e.pid, pos: e.pos }; }), sp = BB.lockedSpecials(S.players), by = BB.byId(S);
+    var locked = {}; sp.forEach(function (p) { locked[p.id] = 1; });
+    function idx(pid) { for (var i = 0; i < L.length; i++) if (L[i].pid === pid) return i; return -1; }
+    function ovr(pid) { var p = by[pid]; return p ? (p.meet + p.power + p.speed) : 0; }
+    // 1) 全員をスタメンに：入っていない確約選手は、確約でない選手の枠（指名打者→いちばん打力の低い枠）に入れる
+    sp.forEach(function (p) {
+      if (idx(p.id) >= 0) return;
+      var c = -1, best = 1e9;
+      L.forEach(function (e, i) { if (locked[e.pid] || e.pos === '投') return; var v = ovr(e.pid) - (e.pos === '指' ? 1000 : 0); if (v < best) { best = v; c = i; } });
+      if (c >= 0) L[c].pid = p.id;
+    });
+    // 2) ショート確約：遊撃の枠に置く（枠の選手と守備位置を入れ替える）
+    sp.filter(function (p) { return p.special.type === 'ショートスタメン確約'; }).forEach(function (p) {
+      var a = idx(p.id), b = -1; L.forEach(function (e, i) { if (e.pos === '遊') b = i; });
+      if (a >= 0 && b >= 0 && a !== b) { var t = L[a].pos; L[a].pos = L[b].pos; L[b].pos = t; }
+    });
+    // 3) 4番確約：打順4番に置く（枠ごと入れ替える）
+    sp.filter(function (p) { return p.special.type === '4番確約'; }).forEach(function (p) {
+      var a = idx(p.id); if (a >= 0 && a !== 3 && L.length > 3) { var t = L[a]; L[a] = L[3]; L[3] = t; }
+    });
+    return L;
+  };
+  // 夏の大会が終わったら、その年に入部した確約選手の制限を解く（自動）。まだ続いている年は解かない
+  BB.releaseSpecials = function (S) {
+    var out = [];
+    S.players.forEach(function (p) {
+      if (p.special && p.special.locked) { p.special.locked = false; p.special.releasedYear = S.year; out.push(p.id); }
+    });
+    return out;
+  };
+
   BB.beginNewYear = function (S) {
     if (S.phase !== 'retire') return null;
     S.year++;
@@ -602,13 +700,22 @@
     var pool = BB.FIELD_POS.concat(BB.FIELD_POS);
     BB.shuffle(pool);
     while (picks.length < count) picks.push(pool.pop());
+    BB.updateScout(S);
+    var starP = BB.FRESH.star * (BB.SCOUT.starMul[S.scoutLevel] || 1);
     S.freshSets = [0, 1, 2].map(function () {
       return picks.map(function (pos) {
-        var star = chance(BB.FRESH.star);
+        var star = chance(starP);
         var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, year: S.year, school: S.school, used: S.usedNames });
         if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
         return p;
       });
+    });
+    // 特殊な新入生（スカウトレベルC以上）：3つのセットのどれかに、通常の1人と入れ替わる形で加わる（役割と能力は無関係）
+    BB.rollSpecials(S).forEach(function (t) {
+      var si = Math.floor(Math.random() * 3), set = S.freshSets[si], cand = [];
+      set.forEach(function (q, i) { if (!q.special) cand.push(i); });
+      if (!cand.length) return;
+      set[cand[Math.floor(Math.random() * cand.length)]] = BB.genSpecial(S, t);
     });
     S.season = S.season || {};
     S.springGrowthPending = growth;
@@ -621,7 +728,7 @@
     if (S.phase !== 'freshmen' || !S.freshSets) return null;
     var set = S.freshSets[idx] || S.freshSets[0], growth = S.springGrowthPending || [];
     set.forEach(function (p) { S.players.push(p); });
-    S.lineup = BB.autoLineup(S.players);
+    S.lineup = BB.enforceLineup(S, BB.autoLineup(S.players));
     BB.startSeason(S);
     S.season.newcomers = set.map(function (p) { return p.id; });
     S.season.springGrowth = growth;
@@ -793,6 +900,8 @@
   BB.migrate = function (S) {
     if (!S) return S;
     if (S.players) ourNoPitcher(S);
+    if (S.players && S.prestige == null) BB.updateScout(S);   // 古いセーブ：強豪度・スカウトレベルを成績から求める
+    if (S.players && !S.scoutLevel) S.scoutLevel = BB.scoutLevelOf(S.prestige);
     if (S.match) {
       S.match.us.lineup.forEach(function (e) { if (e.pos === '投') e.pos = '指'; });
       S.match.us.pitcher = null; S.match._def = null;

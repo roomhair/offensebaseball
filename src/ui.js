@@ -23,7 +23,8 @@
   // 打球方向の得意（引っ張り○%・流し○%）
   function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
   function bodyTxt(p) { return p && p.ht ? Math.round(p.ht) + 'cm・' + Math.round(p.wt) + 'kg' : ''; }
-  function nameCell(p) { return pn(p) + (p && p.ht ? '<span class="nmb">' + bodyTxt(p) + '</span>' : ''); }
+  function spTag(p) { return p && p.special && p.special.locked ? '<span class="nmb" style="color:#c9a227">' + esc(p.special.type) + '（入部1年目の夏まで）</span>' : (p && p.special && p.special.type ? '' : ''); }
+  function nameCell(p) { return pn(p) + spTag(p) + (p && p.ht ? '<span class="nmb">' + bodyTxt(p) + '</span>' : ''); }
   function handTxt(p) { return (p.throws === 'L' ? '左' : '右') + '投' + (p.bats === '両' ? '両' : p.bats) + '打'; }
   function brkLevel(k) { return Math.max(1, Math.min(7, 1 + Math.floor((k - 10) / 13))); }
   function brkChips(pit) { return pit.ps.map(function (x) { return '<span class="luball">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + ' <b>' + brkLevel(x.k) + '</b></span>'; }).join(''); }
@@ -478,7 +479,7 @@
     }).join('');
     return topbar() + '<div class="home-grid">' +
       '<div style="display:flex;flex-direction:column;gap:10px;min-width:0">' +
-      '<div class="panel"><div class="row" style="justify-content:space-between"><h2>部員一覧</h2><div class="tabs"><button data-act="tab" data-v="ability" class="' + (tab === 'ability' ? 'on' : '') + '">能力</button><button data-act="tab" data-v="stats" class="' + (tab === 'stats' ? 'on' : '') + '">通算成績</button></div></div>' +
+      '<div class="panel"><div class="row" style="justify-content:space-between"><h2>部員一覧</h2><span class="muted" style="font-size:12px">スカウトレベル <b>' + (S.scoutLevel || 'D') + '</b></span><div class="tabs"><button data-act="tab" data-v="ability" class="' + (tab === 'ability' ? 'on' : '') + '">能力</button><button data-act="tab" data-v="stats" class="' + (tab === 'stats' ? 'on' : '') + '">通算成績</button></div></div>' +
       '<div class="tbl-wrap">' + table + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">選手名を押すと詳細を表示します。</p></div></div>' +
       '<div class="home-side" style="display:flex;flex-direction:column;gap:10px">' +
       '<div class="panel next-card">' + nextActionHtml() + '</div>' +
@@ -517,10 +518,10 @@
     var rows = S.lineup.map(function (e, i) {
       var p = by[e.pid];
       var off = '';
-      return '<tr class="click' + (sel === 'L' + i ? ' sel' : '') + '" data-act="order-pick" data-k="L' + i + '"><td class="gold">' + (i + 1) + '</td><td>' + e.pos + off + '</td><td class="l">' + pn(p) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
+      return '<tr class="click' + (sel === 'L' + i ? ' sel' : '') + '" data-act="order-pick" data-k="L' + i + '"><td class="gold">' + (i + 1) + '</td><td>' + e.pos + off + '</td><td class="l">' + pn(p) + spTag(p) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
     }).join('');
     var brows = bench.map(function (p) {
-      return '<tr class="click' + (sel === 'B' + p.id ? ' sel' : '') + '" data-act="order-pick" data-k="B' + p.id + '"><td>-</td><td>-</td><td class="l">' + pn(p) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
+      return '<tr class="click' + (sel === 'B' + p.id ? ' sel' : '') + '" data-act="order-pick" data-k="B' + p.id + '"><td>-</td><td>-</td><td class="l">' + pn(p) + spTag(p) + '</td><td>' + p.grade + '年</td><td class="muted">' + p.pos + '</td>' + cells(p) + '</tr>';
     }).join('');
     var head = '<tr><th>打順</th><th>守備</th><th class="l">選手名</th><th>年</th><th>本職</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th><th>打</th></tr>';
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
@@ -535,7 +536,7 @@
     if (!UI.orderSel) { UI.orderSel = k; render(); return; }
     var a = UI.orderSel, b = k; UI.orderSel = null;
     if (a === b) { render(); return; }
-    var L = S.lineup;
+    var L = S.lineup, snap = L.map(function (e) { return { pid: e.pid, pos: e.pos }; });
     if (mode === 'pos') {
       if (a[0] === 'L' && b[0] === 'L') { var i = +a.slice(1), j = +b.slice(1); var t = L[i].pos; L[i].pos = L[j].pos; L[j].pos = t; }
       else toast('守備位置の入れ替えはスタメン同士で行います');
@@ -544,6 +545,8 @@
       else if (a[0] === 'B' && b[0] === 'B') toast('控え同士は入れ替えられません');
       else { var li = a[0] === 'L' ? +a.slice(1) : +b.slice(1); var bid = a[0] === 'B' ? a.slice(1) : b.slice(1); L[li].pid = bid; }
     }
+    var viol = BB.lineupViolations(S, L);
+    if (viol.length) { S.lineup = snap; toast(viol[0] + '（入部1年目の夏の大会が終わるまで）'); render(); return; } // 起用の制限に反する入れ替えは、元に戻す
     save(); render();
   }
 
@@ -1326,6 +1329,7 @@
     var sets = (S.freshSets || []).map(function (a) { return { players: a }; });
     if (UI.frPick == null && UI.frPick !== 0) UI.frPick = null;
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + S.year + '年度 新入部員を選ぶ</h2>' +
+      '<div class="muted" style="font-size:12px">スカウトレベル <b>' + (S.scoutLevel || 'D') + '</b>' + ((S.freshSets || []).some(function (st) { return st.some(function (q) { return q.special; }); }) ? '　— スカウトが推す有望な新入生が、今年は来ているようだ。' : '') + '</div>' +
       '<p class="muted" style="margin:0;font-size:13px">部員A〜Cの3セットから、迎える新入部員を1セット選んでください。選んだセットだけが入部します。</p>' +
       '<div style="display:flex;flex-direction:column;gap:10px">' + ngCards(sets, UI.frPick, 'fr-pick') + '</div>' +
       '<div class="row"><button class="btn primary" data-act="fr-start" id="fr-start"' + (UI.frPick == null ? ' disabled' : '') + '>このメンバーを迎える</button></div>' +
@@ -1422,7 +1426,7 @@
       case 'go-order': UI.orderSel = null; go('order'); break;
       case 'order-mode': UI.orderMode = d.v; UI.orderSel = null; render(); break;
       case 'order-pick': orderPick(d.k); break;
-      case 'order-auto': S.lineup = BB.autoLineup(S.players); save(); render(); toast('おまかせで編成しました'); break;
+      case 'order-auto': S.lineup = BB.enforceLineup(S, BB.autoLineup(S.players)); save(); render(); toast('おまかせで編成しました'); break;
       case 'go-records': go('records'); break;
       case 'rec-tab': UI.recTab = d.v; render(); break;
       case 'tk-pick': UI.tkSel = d.id; render(); break;
@@ -1432,6 +1436,7 @@
         if (S.match) {
           var M = S.match;
           if (!M.started) { // オーダー変更を反映
+            if (BB.lineupViolations(S, S.lineup).length) S.lineup = BB.enforceLineup(S, S.lineup); // 制限に合わないオーダーは、試合前に整える
             M.us.lineup = S.lineup.map(function (e) { return { pid: e.pid, pos: e.pos }; });
             M.us.players = S.players; M.box = {}; M.us.lineup.forEach(function (e) { M.box[e.pid] = BB.emptyStats(); M.box[e.pid].seq = []; });
             M._def = null;

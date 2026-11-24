@@ -1220,6 +1220,7 @@
     var idx = m.order.us % m.us.lineup.length, old = m.us.lineup[idx];
     var p = BB.playerById(m, 'us', pid); if (!p || !old) return false;
     if (m.us.lineup.some(function (e) { return e.pid === pid; }) || (m.us.usedOut || []).indexOf(pid) >= 0) return false;
+    var op = BB.playerById(m, 'us', old.pid); if (op && op.special && op.special.locked) return false; // 起用の制限中の確約選手は、交代できない
     m.us.usedOut = (m.us.usedOut || []).concat([old.pid]);
     m.us.lineup[idx] = { pid: pid, pos: old.pos };
     if (!m.box[pid]) { m.box[pid] = BB.emptyStats(); m.box[pid].seq = []; }

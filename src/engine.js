@@ -631,8 +631,9 @@
       var isX = bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
       if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 300) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
-      if (through && bb && (bb.D >= 280 || BB.hitReach(bb) >= 300)) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
-      else if (through && (pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
+      // ゴロが長打になるのは、線ぎわを抜けてフェンスまで転がったときだけ（三遊間・一二塁間を抜けたゴロは単打）
+      if (through && bb && Math.abs(bb.dir) >= 30 && (bb.D >= 280 || BB.hitReach(bb) >= 316)) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
+      else if (through && (pos === '三' || pos === '一') && bb && Math.abs(bb.dir) >= 30 && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
       else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
     var ofArm = isOF ? f.arm : 50;

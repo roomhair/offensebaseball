@@ -24,7 +24,7 @@
     var bias = POS_BIAS[opt.pos] || {};
     var p = {
       id: BB.uid(), name: BB.fullName(opt.used), grade: opt.grade, pos: opt.pos,
-      bats: BB.weighted([['右', 64], ['左', 31], ['両', 5]]),
+      bats: BB.weighted([['右', 64], ['左', 31], ['両', 1.7]]),
       throws: 'R',
       school: opt.school || '', enrollYear: opt.year - (opt.grade - 1),
       stats: BB.emptyStats(), log: []

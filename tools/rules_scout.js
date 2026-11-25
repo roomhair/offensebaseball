@@ -33,7 +33,7 @@ as(res.D.per === 0 && res.E.per === 0, 'D/E は特殊な新入生なし');
 as(res.A.per > res.B.per && res.B.per > res.C.per && res.C.per > 0, 'A>B>C>0: ' + [res.A.per, res.B.per, res.C.per].map(x => x.toFixed(2)).join('/'));
 as(res.A.multi > 0 || res.B.multi >= 0, '同じ年に複数');
 as(Object.values(res).every(r => r.ssOk === 1 && r.rightbad === 0), 'ショート確約はショート守備位置・右投げ、制限が付いている');
-as(res.A.gen > 0.03 && res.A.gen < 0.10, '特殊でない新入生の天才率はほぼ6%: ' + (res.A.gen * 100).toFixed(1) + '%');
+as(res.A.gen > 0.01 && res.A.gen < 0.07, '特殊でない新入生の天才率はほぼ3.2%: ' + (res.A.gen * 100).toFixed(1) + '%');
 // 3) 能力は役割と無関係：特殊と通常で平均が同じ（SS確約が守備型にならない）
 const stats = { special: [], normal: [] };
 for (let i = 0; i < 1500; i++) { const S = BB.newGame('A', '神奈川'); S.year = 2030; ['スタメン確約', 'ショートスタメン確約', '4番確約'].forEach(t => { const p = BB.genSpecial(S, t); stats.special.push({ t, meet: p.meet, power: p.power, speed: p.speed, arm: p.arm, field: p.field, catch: p.catch }); }); }
@@ -109,5 +109,5 @@ function starRate(level) {
   let st = 0, n = 0; for (let i = 0; i < 4000; i++) { const f = BB.FRESH.star * BB.SCOUT.starMul[level]; if (Math.random() < f) st++; n++; } return st / n;
 }
 console.log('ずば抜けた子の割合', ['A', 'B', 'C', 'D', 'E'].map(l => l + ':' + (starRate(l) * 100).toFixed(1) + '%').join(' '));
-as(BB.GENIUS_RATE === 0.06, '天才の確率は 6% のまま');
+as(BB.GENIUS_RATE === 0.032, '天才の確率は 3.2%（約10セットに1人）');
 console.log(ok ? '\nALL OK' : '\nFAILED'); process.exit(ok ? 0 : 1);

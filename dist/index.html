@@ -2489,7 +2489,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var hbp = zx * inSide > 1.55 && chance(0.08);
     if (hbp) { zx = inSide * 2.6; zy = -0.2 + rnd() * 0.9; }
     if (m.btest) {   // 打撃テスト：130キロのストレートを、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
-      var cz = { in: 0.75, mid: 0, out: -0.75 }[m.btest.course]; if (cz == null) cz = 0;
+      var cz = { in: 0.9, mid: 0, out: -0.9 }[m.btest.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角） if (cz == null) cz = 0;
       t = 'ストレート'; kmh = 130; k = 50; hbp = false; zx = inSide * cz; zy = 0;
       mv = movement('ストレート', 50, hand); dur = Math.round(475 * Math.pow(145 / 130, 2));
     }
@@ -4100,7 +4100,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.wait = function (ms) { return new Promise(function (r) { setTimeout(r, Math.max(0, ms)); }); };
   // タップで飛ばせる待ち時間（結果表示・チェンジなど）。BB.skipNow() で待っているものをすべて終わらせる
   var skippers = [];
-  BB.swait = function (ms) { return new Promise(function (r) { var done = false; function f() { if (done) return; done = true; skippers = skippers.filter(function (x) { return x !== f; }); r(); } skippers.push(f); setTimeout(f, Math.max(0, ms)); }); };
+  BB.swait = function (ms) { return new Promise(function (r) { if (BB.fastSkip) { r(); return; } var done = false; function f() { if (done) return; done = true; skippers = skippers.filter(function (x) { return x !== f; }); r(); } skippers.push(f); setTimeout(f, Math.max(0, ms)); }); };
   BB.skipNow = function () { var l = skippers.slice(); skippers = []; l.forEach(function (f) { f(); }); BB.lastSkip = performance.now(); };
 
   FV.animPitch = function (mul) {
@@ -5424,7 +5424,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
       } else if (hrChase) { var kc = Math.min(1, k * 1.25); kc = kc * (2 - kc); f.x = fx0 + (wallPt[0] - fx0) * kc; f.y = fy0 + (wallPt[1] - fy0) * kc; f.moving = true; // フェンスに着いても、その場で足を動かし続ける
       } else if (fieldGo) { var kt = Math.min(1, Math.max(0, (el1 / dur - 0.06) / (catchOut ? 0.8 : 0.88))), kk = kt * (catchOut ? 1 : 0.97); f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kt < 0.98; } // 野手は、打球の速さに関係なく、反応してから一定の速さで走る（打球の減速に合わせて急に速く動かない）
-    }).then(function () {
+    }, function () { return !!BB.fastSkip; }).then(function () {
       if (f && !hrChase) f.moving = false; // 本塁打を見送る外野手は、フェンス際で動き続ける
       if (catchOut) self.ball = null; // 捕った：ボールは野手のグラブの中
       if (nf) nf.moving = false;
@@ -6230,12 +6230,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var mc = UI.mc, tok = mc.token, m = S.match;
     if (!alive(tok) || m.finished || BB.battingSide(m) !== 'us') return;
     if (mc.grace) endGrace();
+    BB.fastSkip = false;   // 打撃テストの「結果を飛ばす」を解除
     mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
     // 投球中に押したタイム：投球の結果が出たらすぐ（間をあけずに）止める
     if (mc.timeCall && !UI.modalStack.length) { mc.timeCall = false; updateButtons(); openModal(pinchModal); }
     // 新しい打者が打席に立つとき（前の打席が終わって次の打者、新しいイニングの先頭打者、代打で交代した打者）は、一度止めて、タップで打席を始める
     if (needWait(m, mc)) { enterWait(tok); return; }
-    startReady(tok, 900 * speedMul());
+    startReady(tok, m.btest ? 120 : 900 * speedMul());
   }
   function startReady(tok, pause0) {
     var mc = UI.mc;
@@ -7026,6 +7027,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (UI.screen === 'match' && UI.mc && UI.mc.state === 'wait' && !UI.modalStack.length && e.target && e.target.closest && !e.target.closest('[data-act="m-bunt"],[data-act="m-steal"],[data-act="m-time"],[data-act="info"],[data-act="go-home"],[data-act="go-title"],[data-act="m-lineup"],.modal,.pn,summary')) { if (e.target.closest('[data-act="m-swing"]') || true) { e.preventDefault(); startFromWait(); } return; }
       var el = e.target.closest && e.target.closest('[data-act="m-swing"],[data-act="m-bunt"],[data-act="m-steal"]');
       // 試合中、打席の画面や押せないボタンをタッチしたら、結果表示・チェンジなどの待ち時間を飛ばす
+      // 打撃テスト：バットに当たったあと（結果の表示中）に画面をタップすると、打球の行方を待たずにすぐ次の打席へ
+      if (UI.btest && UI.screen === 'match' && UI.mc && UI.mc.state === 'resolving' && e.target.closest && !e.target.closest('[data-act^="bt-"],.modal,summary,[data-act="info"]')) { BB.fastSkip = true; BB.skipNow(); return; }
       if (UI.screen === 'match' && UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup' && (!el || el.disabled) && e.target.closest && e.target.closest('#fieldbox,#actions,.banner,#banner-slot')) BB.skipNow();
       if (!el || el.disabled) return;
       e.preventDefault();

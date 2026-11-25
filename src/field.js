@@ -195,7 +195,7 @@
   BB.wait = function (ms) { return new Promise(function (r) { setTimeout(r, Math.max(0, ms)); }); };
   // タップで飛ばせる待ち時間（結果表示・チェンジなど）。BB.skipNow() で待っているものをすべて終わらせる
   var skippers = [];
-  BB.swait = function (ms) { return new Promise(function (r) { var done = false; function f() { if (done) return; done = true; skippers = skippers.filter(function (x) { return x !== f; }); r(); } skippers.push(f); setTimeout(f, Math.max(0, ms)); }); };
+  BB.swait = function (ms) { return new Promise(function (r) { if (BB.fastSkip) { r(); return; } var done = false; function f() { if (done) return; done = true; skippers = skippers.filter(function (x) { return x !== f; }); r(); } skippers.push(f); setTimeout(f, Math.max(0, ms)); }); };
   BB.skipNow = function () { var l = skippers.slice(); skippers = []; l.forEach(function (f) { f(); }); BB.lastSkip = performance.now(); };
 
   FV.animPitch = function (mul) {

@@ -198,7 +198,7 @@
     var hbp = zx * inSide > 1.55 && chance(0.08);
     if (hbp) { zx = inSide * 2.6; zy = -0.2 + rnd() * 0.9; }
     if (m.btest) {   // 打撃テスト：130キロのストレートを、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
-      var cz = { in: 0.75, mid: 0, out: -0.75 }[m.btest.course]; if (cz == null) cz = 0;
+      var cz = { in: 0.9, mid: 0, out: -0.9 }[m.btest.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角） if (cz == null) cz = 0;
       t = 'ストレート'; kmh = 130; k = 50; hbp = false; zx = inSide * cz; zy = 0;
       mv = movement('ストレート', 50, hand); dur = Math.round(475 * Math.pow(145 / 130, 2));
     }

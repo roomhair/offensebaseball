@@ -597,7 +597,7 @@
         var kh = rk > 0 ? 0.72 + 0.28 * rk : Math.min(1, k) * 0.72; f.x = fx0 + (end[0] - fx0) * kh; f.y = fy0 + (end[1] - fy0) * kh; f.moving = kh < 0.99;
       } else if (hrChase) { var kc = Math.min(1, k * 1.25); kc = kc * (2 - kc); f.x = fx0 + (wallPt[0] - fx0) * kc; f.y = fy0 + (wallPt[1] - fy0) * kc; f.moving = true; // フェンスに着いても、その場で足を動かし続ける
       } else if (fieldGo) { var kt = Math.min(1, Math.max(0, (el1 / dur - 0.06) / (catchOut ? 0.8 : 0.88))), kk = kt * (catchOut ? 1 : 0.97); f.x = fx0 + (to[0] - fx0) * kk; f.y = fy0 + (to[1] - fy0) * kk; f.moving = kt < 0.98; } // 野手は、打球の速さに関係なく、反応してから一定の速さで走る（打球の減速に合わせて急に速く動かない）
-    }).then(function () {
+    }, function () { return !!BB.fastSkip; }).then(function () {
       if (f && !hrChase) f.moving = false; // 本塁打を見送る外野手は、フェンス際で動き続ける
       if (catchOut) self.ball = null; // 捕った：ボールは野手のグラブの中
       if (nf) nf.moving = false;

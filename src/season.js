@@ -71,8 +71,8 @@
   // ---------- 対戦校の生成 ----------
   // 対戦校の野手の能力のずらし（こちらの初期能力・成長を抑えた分の釣り合い。投手＝球速は変えない）
   BB.OPP_FIELDER_SHIFT = 0;
-  // 学校の強さ→先発投手の球速（平均）。強さ24で132、54で143（km/h）
-  BB.oppVelocity = function (str) { return 132 + (str - 24) * 0.367; };
+  // 学校の強さ→先発投手の球速（平均）。強さ24で132、54で143、62で約146（km/h）
+  BB.oppVelocity = function (str) { return 132 + (str - 24) * 0.367 - 0.6 * clamp((str - 30) / 24, 0, 1.2); };   // 強さ54で平均約143km/h（140超は伸びにくい分を補正）
   BB.genTeam = function (name, pref, str) {
     var used = {};
     // 対戦校：投手1人（打順の外）＋野手9人（守備8人と指名打者）
@@ -83,13 +83,13 @@
     });
     // 投手の球速：学校の強さの平均（強さ24＝132km/h、54＝143km/h、62＝約146km/h）に、個人差（もとの散らばりの8割）を足す
     var pv = BB.pitOf(players[0]);
-    if (pv) pv.v = Math.round(BB.oppVelocity(str) + 0.8 * (pv.v - (118 + (str - 24) * 0.645)));
+    if (pv) pv.v = Math.min(152, Math.round(BB.oppVelocity(str) + 0.8 * (pv.v - (118 + (str - 24) * 0.645))));   // 世代No.1（右腕153〜）より速い投手は出さない
     var lineup = BB.autoLineup(players);
     // 控え投手（継投用）：先発より少し遅い。強豪は控えも実力がある
     var relievers = [];
     for (var ri2 = 0; ri2 < 2; ri2++) {
       var rp = BB.genPlayer({ grade: BB.pick([1, 2, 3]), pos: '投', base: str + 2, spread: 8, year: 0, school: name, used: used });
-      var rv = BB.pitOf(rp); rv.v = Math.round(BB.oppVelocity(str) - (str >= 52 ? 2 : 3) - 2 * ri2 + BB.gauss() * 3);
+      var rv = BB.pitOf(rp); rv.v = Math.min(150, Math.round(BB.oppVelocity(str) - (str >= 52 ? 2 : 3) - 2 * ri2 + BB.gauss() * 3));
       players.push(rp); relievers.push(rp.id);
     }
     return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, relievers: relievers, str: str };

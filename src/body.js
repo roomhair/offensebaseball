@@ -119,6 +119,7 @@
   };
   BB.capUp = function (p, k, amount) { if (!(amount > 0) || p.genius === k) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる
+  BB.BODY_EASE_K = 1.4;
   BB.ease = function (p, k) {
     if (!p.ind || !p.ht) return 1;
     var z = p.ind[k] || 0, h = hz(p), zw = zW(p), under = underweight(p), b = 1;
@@ -129,6 +130,7 @@
       case 'meet': b = 1 - 0.07 * h; break;
       case 'field': case 'catch': b = 1 - 0.1 * h; break;
     }
+    b = 1 + (b - 1) * BB.BODY_EASE_K;   // 身長・体重による伸びやすさの差を大きくする（1.4倍）
     var g = Math.exp(0.32 * z) * b;
     if (p.genius === k) g *= BB.GENIUS_MULT;
     return clamp(g, 0.3, p.genius === k ? 9.5 : 2.6);

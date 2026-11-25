@@ -643,7 +643,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
     p.spray = Math.round(clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; // 打球方向の得意（＋引っ張り、−流し）
     p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
-    BB.genBody(p);
+    BB.genBody(p, opt.bodyOpt);
     BB.genAptitude(p);   // 守備位置ごとの適性（A〜G）
     BB.attachBody(p);    // 体格の能力への影響・伸びやすさ・上限（強奪高校野球と同じ）
     return p;
@@ -660,11 +660,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   var POS_BMI = { C: 1.0, '1B': 1.2, DH: 0.8, '3B': 0.4, SS: -0.5, '2B': -0.4, CF: -0.6, LF: 0.1, RF: 0.3, P: 0.2 };
   var POS_HT = { C: 0.5, '1B': 2.0, DH: 1.0, '3B': 0.8, SS: -1.5, '2B': -1.5, CF: -0.5, LF: 0.4, RF: 0.8, P: 0 };
   function bmiRef(g) { return JP_WT[g] * BODY_SCALE / Math.pow(JP_HT[g] * BODY_SCALE / 100, 2); }
-  BB.genBody = function (p) {
+  BB.genBody = function (p, o) {   // o：{ht：平均の身長への加算(cm)、sd：身長のばらつきの倍率}（新入生で使う）
+    o = o || {};
     var g = Math.min(3, Math.max(1, p.grade || 1)), key = POS_KEY[p.pos] || 'LF';
-    var refH = JP_HT[g] * BODY_SCALE + (key === 'P' ? 2.0 * BODY_SCALE : 0);
+    var refH = JP_HT[g] * BODY_SCALE + (key === 'P' ? 2.0 * BODY_SCALE : 0) + (o.ht || 0);
     var zt = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
-    var ht = Math.max(HT_MIN, refH + (POS_HT[key] || 0) * BODY_SCALE - HT_SHIFT + zt * (zt > 0 ? (Math.random() < HT_UP_WIDE_P ? HT_UP_WIDE_SD : HT_UP_SD) : HT_DOWN_SD));
+    var ht = Math.max(HT_MIN, refH + (POS_HT[key] || 0) * BODY_SCALE - HT_SHIFT + zt * (o.sd || 1) * (zt > 0 ? (Math.random() < HT_UP_WIDE_P ? HT_UP_WIDE_SD : HT_UP_SD) : HT_DOWN_SD));
     var bmi = bmiRef(g) + (POS_BMI[key] || 0) / BODY_SCALE + BB.gauss() * 2.0 / BODY_SCALE;
     var r = Math.random();
     p.ht = Math.round(ht * 10) / 10; p.wt = Math.round(bmi * Math.pow(ht / 100, 2) * 10) / 10;
@@ -2710,6 +2711,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   BB.capUp = function (p, k, amount) { if (!(amount > 0) || p.genius === k) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる
+  BB.BODY_EASE_K = 1.4;
   BB.ease = function (p, k) {
     if (!p.ind || !p.ht) return 1;
     var z = p.ind[k] || 0, h = hz(p), zw = zW(p), under = underweight(p), b = 1;
@@ -2720,6 +2722,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'meet': b = 1 - 0.07 * h; break;
       case 'field': case 'catch': b = 1 - 0.1 * h; break;
     }
+    b = 1 + (b - 1) * BB.BODY_EASE_K;   // 身長・体重による伸びやすさの差を大きくする（1.4倍）
     var g = Math.exp(0.32 * z) * b;
     if (p.genius === k) g *= BB.GENIUS_MULT;
     return clamp(g, 0.3, p.genius === k ? 9.5 : 2.6);
@@ -3462,6 +3465,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // 新入生の強さ：基準・ばらつき（能力ごと）・突出した選手の出現率と上乗せ。ばらつきを小さく、とても強い選手はごくまれ（6能力の平均が60以上は約1.5%＝部員候補9人×約10年に1人程度）
   BB.FRESH = { base: 41, spread: 8, star: 0.03, bonus: 11 };
+  BB.FRESH_BODY = { ht: 1.5, sd: 1.15 };   // 新入生の身長：平均を+1.5cm、ばらつきを1.15倍
 
   // ---------- 強豪度・スカウトレベル・特殊な新入生（自校のみ。強豪度の数値そのものは画面に出さない） ----------
   BB.SCOUT = {
@@ -3495,7 +3499,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // 特殊な新入生：能力は役割とは無関係（ふつうの新入生と同じ分布で、別の守備位置の傾きで作ってから役割の守備位置を与える）。補正・下限・やり直しはしない
   BB.genSpecial = function (S, type, usedPos) {
     var fp = BB.pick(BB.FIELD_POS);
-    var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, year: S.year, school: S.school, used: S.usedNames });
+    var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
     if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
     var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(BB.FIELD_POS);
     if (pos !== p.pos) {
@@ -3591,7 +3595,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     S.freshSets = [0, 1, 2].map(function () {
       return picks.map(function (pos) {
         var star = chance(starP);
-        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, year: S.year, school: S.school, used: S.usedNames });
+        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
         if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
         return p;
       });

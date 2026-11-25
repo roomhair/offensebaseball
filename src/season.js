@@ -590,6 +590,7 @@
   };
   // 新入生の強さ：基準・ばらつき（能力ごと）・突出した選手の出現率と上乗せ。ばらつきを小さく、とても強い選手はごくまれ（6能力の平均が60以上は約1.5%＝部員候補9人×約10年に1人程度）
   BB.FRESH = { base: 41, spread: 8, star: 0.03, bonus: 11 };
+  BB.FRESH_BODY = { ht: 1.5, sd: 1.15 };   // 新入生の身長：平均を+1.5cm、ばらつきを1.15倍
 
   // ---------- 強豪度・スカウトレベル・特殊な新入生（自校のみ。強豪度の数値そのものは画面に出さない） ----------
   BB.SCOUT = {
@@ -623,7 +624,7 @@
   // 特殊な新入生：能力は役割とは無関係（ふつうの新入生と同じ分布で、別の守備位置の傾きで作ってから役割の守備位置を与える）。補正・下限・やり直しはしない
   BB.genSpecial = function (S, type, usedPos) {
     var fp = BB.pick(BB.FIELD_POS);
-    var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, year: S.year, school: S.school, used: S.usedNames });
+    var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
     if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
     var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(BB.FIELD_POS);
     if (pos !== p.pos) {
@@ -719,7 +720,7 @@
     S.freshSets = [0, 1, 2].map(function () {
       return picks.map(function (pos) {
         var star = chance(starP);
-        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, year: S.year, school: S.school, used: S.usedNames });
+        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
         if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
         return p;
       });

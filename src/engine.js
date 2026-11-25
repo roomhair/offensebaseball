@@ -41,7 +41,7 @@
     p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
     p.spray = Math.round(clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; // 打球方向の得意（＋引っ張り、−流し）
     p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
-    BB.genBody(p);
+    BB.genBody(p, opt.bodyOpt);
     BB.genAptitude(p);   // 守備位置ごとの適性（A〜G）
     BB.attachBody(p);    // 体格の能力への影響・伸びやすさ・上限（強奪高校野球と同じ）
     return p;
@@ -58,11 +58,12 @@
   var POS_BMI = { C: 1.0, '1B': 1.2, DH: 0.8, '3B': 0.4, SS: -0.5, '2B': -0.4, CF: -0.6, LF: 0.1, RF: 0.3, P: 0.2 };
   var POS_HT = { C: 0.5, '1B': 2.0, DH: 1.0, '3B': 0.8, SS: -1.5, '2B': -1.5, CF: -0.5, LF: 0.4, RF: 0.8, P: 0 };
   function bmiRef(g) { return JP_WT[g] * BODY_SCALE / Math.pow(JP_HT[g] * BODY_SCALE / 100, 2); }
-  BB.genBody = function (p) {
+  BB.genBody = function (p, o) {   // o：{ht：平均の身長への加算(cm)、sd：身長のばらつきの倍率}（新入生で使う）
+    o = o || {};
     var g = Math.min(3, Math.max(1, p.grade || 1)), key = POS_KEY[p.pos] || 'LF';
-    var refH = JP_HT[g] * BODY_SCALE + (key === 'P' ? 2.0 * BODY_SCALE : 0);
+    var refH = JP_HT[g] * BODY_SCALE + (key === 'P' ? 2.0 * BODY_SCALE : 0) + (o.ht || 0);
     var zt = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
-    var ht = Math.max(HT_MIN, refH + (POS_HT[key] || 0) * BODY_SCALE - HT_SHIFT + zt * (zt > 0 ? (Math.random() < HT_UP_WIDE_P ? HT_UP_WIDE_SD : HT_UP_SD) : HT_DOWN_SD));
+    var ht = Math.max(HT_MIN, refH + (POS_HT[key] || 0) * BODY_SCALE - HT_SHIFT + zt * (o.sd || 1) * (zt > 0 ? (Math.random() < HT_UP_WIDE_P ? HT_UP_WIDE_SD : HT_UP_SD) : HT_DOWN_SD));
     var bmi = bmiRef(g) + (POS_BMI[key] || 0) / BODY_SCALE + BB.gauss() * 2.0 / BODY_SCALE;
     var r = Math.random();
     p.ht = Math.round(ht * 10) / 10; p.wt = Math.round(bmi * Math.pow(ht / 100, 2) * 10) / 10;

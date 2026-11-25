@@ -463,6 +463,8 @@
         for (var hh = 0; hh < counts.HR; hh++) if (chance(0.5)) BB.grow(p, 'traj', 1);
         // 守備・肩・捕球：試合の内容に関係なく、試合に出た選手ごとに独立して完全ランダムで成長（期待値はミート・パワー・走力と同程度）
         ['field', 'arm', 'catch'].forEach(function (k) { if (chance(BB.DEF_GROWTH.p)) acc[k] += BB.DEF_GROWTH.g * BB.ease(p, k) * BB.growSlope(before[k]); });
+        // 走力：安打・盗塁での成長に加えて、試合に出た選手ごとに独立してランダムでも成長（走力が伸びにくすぎたため）
+        if (chance(BB.SPEED_GROWTH.p)) acc.speed += BB.SPEED_GROWTH.g * BB.ease(p, 'speed') * BB.growSlope(before.speed);
         // 合算してから四捨五入し、その能力の上限まで
         BB.STAT_KEYS.forEach(function (k) {
           var gi = Math.round(acc[k] + 1e-9); if (gi <= 0) return;   // 小数第1位を四捨五入（浮動小数の誤差で0.5がずれないよう極小値を足す）

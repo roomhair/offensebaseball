@@ -631,7 +631,7 @@
       if (bb && bb.L) ['左', '中', '右'].forEach(function (q) { var sp = BB.SPOT[q], dd = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]); if (dd < nearD) { nearD = dd; nearOF = q; } });
       if (nearOF) { ofSp = BB.SPOT[nearOF]; }   // 落下点にいちばん近い外野手（右中間なら、中堅か右翼のうち近いほう）
       var overHead = !!bb && bb.D >= Math.hypot(ofSp[0], ofSp[1]) + 6;   // 外野手の頭を越えた（その外野手の定位置より深く落ちる）
-      var inGap = !!bb && bb.D >= 205 && nearD >= 48;   // 外野手と外野手の間（左中間・右中間）の深い打球
+      var inGap = !!bb && nearOF && bb.D >= Math.hypot(ofSp[0], ofSp[1]) - 6 && nearD >= 48;   // 外野手と外野手の間（左中間・右中間）で、外野手の定位置の深さまで届いた打球（定位置より手前なら、これまでどおり単打が多い）
       var ofDep = Math.hypot(ofSp[0], ofSp[1]), frontOF = !!bb && !overHead && !inGap && bb.D < ofDep - 5 && rch < 316;   // 外野手の前に落ちた打球
       var isX = frontOF ? chance(clamp((b.speed - 62) * 0.004, 0, 0.1))   // 外野の前のヒットは基本的に単打。よほど足の速い打者だけ、低い確率で二塁打
         : bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead || inGap) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));

@@ -788,7 +788,7 @@
   }
 
   // ---------- 打席に入る前の待機画面（タップ待ち） ----------
-  function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half; }
+  function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half + ':' + ((UI.mc && UI.mc.stealN) || 0); }   // 打者・打順・イニング・盗塁成功の回数（盗塁で塁上が変わったときも、待機画面を出す）
   function needWait(m, mc) {
     if (!m || m.tokkun || m.finished || BB.battingSide(m) !== 'us') return false;
     if (m.pendingPitch && m.pendingInput) return false;   // 再読み込みで、すでに振っていた球の続き
@@ -810,9 +810,9 @@
   }
   function renderWait() {
     var m = S.match, fb = document.getElementById('fieldbox'); if (!m || !fb) return;
-    var ov = document.getElementById('wait-ov');
+    var mc0 = UI.mc, ov = document.getElementById('wait-ov');
     if (!ov) { ov = document.createElement('div'); ov.id = 'wait-ov'; ov.className = 'wait-ov'; fb.appendChild(ov); }
-    ov.innerHTML = '<div class="wt-top">' + pitcherInfoHtml(m) + '</div><div class="wt-bot">' + batterInfoHtml(m) + '<div class="wt-tap">▼ タップして打席開始</div></div>';
+    ov.innerHTML = '<div class="wt-top">' + pitcherInfoHtml(m) + '</div><div class="wt-bot">' + batterInfoHtml(m) + '<div class="wt-tap">' + (mc0 && mc0.waitReason === 'steal' ? '▼ タップして再開' : '▼ タップして打席開始') + '</div></div>';
   }
   function enterWait(tok) {
     var mc = UI.mc, m = S.match; if (!mc || !m) return;
@@ -822,7 +822,7 @@
   function startFromWait() {
     var mc = UI.mc, m = S && S.match; if (!mc || mc.state !== 'wait' || mc.waitDone || !m) return false;
     mc.waitDone = true;   // タップ1回につき、打席開始は1回だけ（連打しても重複しない）
-    mc.waitKey = waitKeyOf(m); mc.state = 'idle';
+    mc.waitKey = waitKeyOf(m); mc.waitReason = null; mc.state = 'idle';
     var ov = document.getElementById('wait-ov'); if (ov) ov.remove();
     var tok = mc.waitTok; updateButtons();
     if (alive(tok)) startReady(tok, 250 * speedMul());
@@ -908,6 +908,7 @@
     }
     if (ev.type === 'steal') {
       BB.Audio.se(ev.success ? 'up' : 'out');
+      if (ev.success && ev.side === 'us' && UI.mc) { UI.mc.stealN = (UI.mc.stealN || 0) + 1; UI.mc.waitReason = 'steal'; }   // 盗塁成功：塁上の状況が変わったので、このあと待機画面（タップで再開）を出す
       updateMatchUI();
       v.flash(ev.success ? '盗塁成功' : '盗塁失敗', 900 * mul);
       return BB.swait(900 * mul);

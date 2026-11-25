@@ -43,7 +43,14 @@ for (const [name, zx, zy] of [['内角・真ん中', -0.9, 0], ['真ん中', 0, 
   const a = collect(500, {}, { zx, zy }, () => BB.gauss() * 15); rows2[name] = a;
   console.log(`  ${name.padEnd(8)} 方向${mean(a, e => e.bb.dir).toFixed(1).padStart(6)}°  角度${mean(a, e => e.bb.angle).toFixed(1).padStart(5)}°  速度${mean(a, e => e.bb.v).toFixed(0)}  飛距離${mean(a, e => e.bb.D).toFixed(0)}  ${kindShare(a)}`);
 }
-as(mean(rows2['内角・真ん中'], e => e.bb.dir) < mean(rows2['外角・真ん中'], e => e.bb.dir) - 1, '内角は引っ張り、外角は反対方向へ');
+// 最適なミートポイントはコースで前後する：内角（体に近い）は前（早め）、外角（体から遠い）は後ろ（遅め）。それぞれ最適な側で振ったほうが、当たりの質が高い
+{
+  const q = (zx, err) => mean(collect(3000, {}, { zx, zy: 0 }, () => err + BB.gauss() * 6), e => e.bb.q);
+  const inE = q(-0.9, -25), inL = q(-0.9, 25), outE = q(0.9, -25), outL = q(0.9, 25);
+  console.log(`  内角：早め質${inE.toFixed(2)}／遅め質${inL.toFixed(2)}　外角：早め質${outE.toFixed(2)}／遅め質${outL.toFixed(2)}`);
+  as(inE > inL, '内角は、前（早め）で捉えるほうが良い当たり');
+  as(outL > outE, '外角は、後ろ（遅め）で捉えるほうが良い当たり');
+}
 const fl = (a) => a.filter(e => e.bb.kind === 'fly' || e.bb.kind === 'line' || e.bb.kind === 'pop').length / a.length;
 as(fl(rows2['真ん中・高め']) > fl(rows2['真ん中・低め']) + 0.05, '高めはフライ・ライナー、低めはゴロが増える');
 // 内角を振り遅れる／早めに捉える

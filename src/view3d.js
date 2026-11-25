@@ -531,6 +531,20 @@
     if (hrChase) { var dl0 = Math.hypot(to[0], to[1]) || 1; wallPt = [to[0] / dl0 * (FENCE - 6), to[1] / dl0 * (FENCE - 6)]; fieldGo = false; }
     var t0 = performance.now();
     var hitPt = this.lastPitchPt || null, off = null, lastT = performance.now();
+    // 打球の出だし：バットに当たった位置（早く振ったときは、本塁の手前）から飛び出す。本塁の中心から出ると、いったん手前（下）へ動いてから飛んで見える
+    var st0 = [0, 0];
+    if (hitPt && hitPt.sx != null) {
+      var c0s = this.camera(), gx = 0, gy = 0, ok = true;
+      for (var it0 = 0; it0 < 8 && ok; it0++) {
+        var p0s = proj(c0s, [gx, gy, 3]); if (!p0s) { ok = false; break; }
+        var ex = hitPt.sx - p0s[0], ey = hitPt.sy - p0s[1]; if (Math.abs(ex) + Math.abs(ey) < 0.3) break;
+        var pxs = proj(c0s, [gx + 1, gy, 3]), pys = proj(c0s, [gx, gy + 1, 3]); if (!pxs || !pys) { ok = false; break; }
+        var a11 = pxs[0] - p0s[0], a21 = pxs[1] - p0s[1], a12 = pys[0] - p0s[0], a22 = pys[1] - p0s[1], det = a11 * a22 - a12 * a21;
+        if (Math.abs(det) < 1e-6) { ok = false; break; }
+        gx += (ex * a22 - ey * a12) / det; gy += (a11 * ey - a21 * ex) / det;
+      }
+      if (ok && isFinite(gx) && isFinite(gy)) st0 = [Math.max(-14, Math.min(14, gx)), Math.max(-8, Math.min(45, gy))];
+    }
 
     // ヒット：ボールは落ちた（抜けた）あと弾んで転がり、野手は少し遅れて追いつく（捕ったように見せない）
     var isHit = !!ball.hit && !hr && kind !== 'pop';
@@ -549,7 +563,7 @@
         //   フライ・ポップはほぼ等速。ライナーはやや減速
         var dcl = ball.decel || 1.3, dd = kind === 'ground' ? Math.max(0.12, Math.min(0.5, 0.15 + (Math.min(2.7, Math.max(1.1, dcl)) - 1.1) / 1.6 * 0.35)) : 0;
         var k = isHit ? kr : (air ? 1 - Math.pow(1 - kr, 1.08) : (kind === 'ground' ? (kr - dd * kr * kr / 2) / (1 - dd / 2) : (kr - 0.1 * kr * kr / 2) / (1 - 0.05)));
-        var x = to[0] * k, y = to[1] * k;
+        var x = st0[0] + (to[0] - st0[0]) * k, y = st0[1] + (to[1] - st0[1]) * k;
         if (ball.curve && kind !== 'ground') x += ball.curve * Math.sin(Math.PI * Math.min(1, k)); // 左右への曲がり（早いと巻き込み、遅いと切れる）。落下点はそのまま
         // 高さ：フライは空気抵抗で頂点がやや手前（上がりが速く、落ちはゆっくり）
         var kz = air ? Math.pow(kr, 0.9) : kr; // 頂点はわずかに手前（空気抵抗）、落下点は影の位置にぴったり
@@ -589,7 +603,7 @@
       var el1 = el0 - HOLD, P = posAt(el0), x = P[0], y = P[1], z = P[2], rk = P[3], k = P[4];
       var nb = { x: x, y: y, z: z, front: false };
       // 打点と打球の軌道の始点のずれ（数ピクセル）は、最初の0.12秒で消す。ボール自体は最初から打球の速さで飛ぶ
-      if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [0, 0, 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
+      if (hitPt && el1 < 120) { var c0 = self.camera(), pp = proj(c0, [x, y, z]), ps = proj(c0, [x, y, 0]); if (pp && ps) { if (!off) { var p0 = proj(c0, [st0[0], st0[1], 3]); off = p0 ? [hitPt.sx - p0[0], hitPt.sy - p0[1]] : [0, 0]; } var qq = 1 - el1 / 120; qq *= qq; nb.sx = pp[0] + off[0] * qq; nb.sy = pp[1] + off[1] * qq; nb.sr = Math.max(hitPt.sr * qq + Math.max(2.8, 0.55 * pp[2]) * (1 - qq), 2.8); nb.shy = ps[1]; } }
       if (catchOut && k > 0.86) { var cw = Math.min(1, (k - 0.86) / 0.1), gz = 9; nb.x += (f.x - nb.x) * cw; nb.y += (f.y - nb.y) * cw; nb.z += (gz - nb.z) * cw; } // 落ちる前に、野手のグラブへ収まる
       self.ball = nb;
       if (nf) { var kn = Math.min(1, k / nfK); nf.x = nx0 + (nTx - nx0) * kn; nf.y = ny0; nf.moving = kn < 0.98; } // 近くの野手は、打球の通り道へ横に動いて追う（届かず抜けていく）

@@ -54,14 +54,14 @@
   // ---------- 方向（度。マイナス＝三塁・左翼側、プラス＝一塁・右翼側。±43度がファウルライン） ----------
   function dirOf(o, c, kind) {
     var sgn = o.side === '右' ? -1 : 1;                    // 引っ張る向き（右打者は左へ）
-    var pull = o.pull || 0;                                // 最適なタイミングからのずれ（＋＝早い＝引っ張り側へ少しずれる、－＝遅い＝逆方向へ少しずれる）
+    var tnv = c.tn || 0, pull = tnv < 0 ? Math.min(2, -tnv / 1.15) : -Math.min(2, tnv / 1.5);   // 最適なタイミングからのずれ（＋＝早い＝引っ張り側へ、－＝遅い＝逆方向へ。大きくずれるほど大きくずれる）
     // 早めに引っ張ったフェア：引っ張り側（右打者は三塁方向・左打者は一塁方向）へ。約3割はライン際、残りは三遊間・一二塁間〜外野の引っ張
     if (o.fairPull) return sgn * (rnd() < 0.28 ? 35 + rnd() * 6.5 : 12 + rnd() * 22);
     // 最適なタイミングで捉えると、コースの方向へ強い打球：内角は引っ張り方向、真ん中はセンター方向、外角は逆方向。早いと引っ張り側へ、遅いと逆方向へ少しずれる
     var courseDir = clamp(c.u / 0.8, -1, 1);
-    var adj = clamp(courseDir + 0.5 * pull + 0.25 * (o.b.spray || 0), -1.4, 1.4);
+    var adj = clamp(courseDir + 1.0 * pull + 0.25 * (o.b.spray || 0), -1.5, 1.5);
     // ばらつきは、芯で捉えた当たりほど小さい（最適なタイミングなら、狙った方向へまとまって飛ぶ）
-    var sd = (14 + 30 * (1 - c.q)) * (kind === 'ground' ? 1 : 1.15), d = sgn * 26 * adj + gauss() * sd;
+    var sd = (14 + 30 * (1 - c.q)) * (kind === 'ground' ? 1 : 1.15) * (1 - 0.35 * Math.min(1, Math.abs(pull))), d = sgn * 26 * adj + gauss() * sd;
     for (var i = 0; i < 5 && Math.abs(d) > 42; i++) d = sgn * 26 * adj + gauss() * sd;
     return clamp(d, -42, 42);
   }

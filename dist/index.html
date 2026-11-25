@@ -1229,10 +1229,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 打球が深いほど長打になりやすい（平均では1）。浅い打球は単打、フェンス際の深い打球は長打
       var dF = bb ? clamp(0.65 + 0.65 * (bb.D - 170) / 160, 0.3, 1.5) : 1, xr = rnd();
       var rch = bb ? BB.hitReach(bb) : 0; // 落ちたあとの転がりまで含めた到達距離（フェンスまで届くか）
-      var ofSp = BB.SPOT[pos] || [0, 252], overHead = !!bb && bb.D >= Math.hypot(ofSp[0], ofSp[1]) + 12;   // 外野手の頭を越えた（その外野手の定位置より深く落ちる）
-      var ofDep = Math.hypot(ofSp[0], ofSp[1]), frontOF = !!bb && !overHead && bb.D < ofDep - 5 && rch < 316;   // 外野手の前に落ちた打球
+      var ofSp = BB.SPOT[pos] || [0, 252], nearOF = null, nearD = 1e9;
+      if (bb && bb.L) ['左', '中', '右'].forEach(function (q) { var sp = BB.SPOT[q], dd = Math.hypot(bb.L[0] - sp[0], bb.L[1] - sp[1]); if (dd < nearD) { nearD = dd; nearOF = q; } });
+      if (nearOF) { ofSp = BB.SPOT[nearOF]; }   // 落下点にいちばん近い外野手（右中間なら、中堅か右翼のうち近いほう）
+      var overHead = !!bb && bb.D >= Math.hypot(ofSp[0], ofSp[1]) + 6;   // 外野手の頭を越えた（その外野手の定位置より深く落ちる）
+      var inGap = !!bb && bb.D >= 205 && nearD >= 48;   // 外野手と外野手の間（左中間・右中間）の深い打球
+      var ofDep = Math.hypot(ofSp[0], ofSp[1]), frontOF = !!bb && !overHead && !inGap && bb.D < ofDep - 5 && rch < 316;   // 外野手の前に落ちた打球
       var isX = frontOF ? chance(clamp((b.speed - 62) * 0.004, 0, 0.1))   // 外野の前のヒットは基本的に単打。よほど足の速い打者だけ、低い確率で二塁打
-        : bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
+        : bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead || inGap) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
       if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 300) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
       // ゴロが長打になるのは、線ぎわを抜けてフェンスまで転がったときだけ（三遊間・一二塁間を抜けたゴロは単打）

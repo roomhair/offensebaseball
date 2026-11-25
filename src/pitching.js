@@ -163,6 +163,7 @@
     var info = pit.ps.filter(function (x) { return x.t === t; })[0];
     var k = info ? info.k : 50;
     var kmh = t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : Math.round(pit.v * info.r + BB.gauss() * 1.5);
+    var fpc = (m.oppPC || {})[pitcher.id] || 0; if (fpc > 80 && !m.tokkun && !m.btest) kmh -= (fpc - 80) * 0.1;   // 疲れ：80球を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
     var mv = movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）

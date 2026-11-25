@@ -24,9 +24,9 @@
       cands.forEach(function (c) { if ((c.p.throws === 'L' ? 'L' : 'R') !== h) return; var v = score(c); if (v > bs) { bs = v; best = c; } });
       if (!best) return;
       best.p.title = h === 'R' ? '世代No.1右腕' : '世代No.1左腕';
-      // 世代No.1の球速：右腕は毎年154km/h前後、左腕は151km/h前後（年によって上下）。右腕はおよそ10年に1人、160km/h
+      // 世代No.1の球速：右腕は毎年157〜158km/h前後、左腕は154〜155km/h前後（年によって上下）。右腕はおよそ10年に1人、163km/h
       var pit = BB.pitOf(best.p);
-      pit.v = h === 'R' ? (chance(0.1) ? BB.ri(159, 161) : Math.round(154 + BB.gauss() * 1.6)) : Math.round(151 + BB.gauss() * 1.6);
+      pit.v = h === 'R' ? (chance(0.1) ? BB.ri(162, 164) : Math.round(157.5 + BB.gauss() * 1.6)) : Math.round(154.5 + BB.gauss() * 1.6);
       aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
     });
     S.season.aces = aces;

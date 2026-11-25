@@ -778,6 +778,12 @@
     mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
     // 投球中に押したタイム：投球の結果が出たらすぐ（間をあけずに）止める
     if (mc.timeCall && !UI.modalStack.length) { mc.timeCall = false; updateButtons(); openModal(pinchModal); }
+    // 相手投手が交代したら、知らせる（そのあと待機画面で、新しい投手の情報を見られる）
+    if (m.pchange && !m.pchange.shown) {
+      var pcg = m.pchange; pcg.shown = true; save(); BB.Audio.se('click');
+      banner('相手投手交代　' + pcg.name + '（' + (pcg.throws === 'L' ? '左' : '右') + '）最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
+      return;
+    }
     // 新しい打者が打席に立つとき（前の打席が終わって次の打者、新しいイニングの先頭打者、代打で交代した打者）は、一度止めて、タップで打席を始める
     if (needWait(m, mc)) { enterWait(tok); return; }
     startReady(tok, m.btest ? 120 : 900 * speedMul());
@@ -797,7 +803,7 @@
   }
 
   // ---------- 打席に入る前の待機画面（タップ待ち） ----------
-  function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half + ':' + ((UI.mc && UI.mc.stealN) || 0); }   // 打者・打順・イニング・盗塁成功の回数（盗塁で塁上が変わったときも、待機画面を出す）
+  function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half + ':' + ((UI.mc && UI.mc.stealN) || 0) + ':' + (m.pitchChangeN || 0); }   // 打者・打順・イニング・盗塁成功の回数（盗塁で塁上が変わったときも、待機画面を出す）
   function needWait(m, mc) {
     if (!m || m.tokkun || m.finished || BB.battingSide(m) !== 'us') return false;
     if (m.pendingPitch && m.pendingInput) return false;   // 再読み込みで、すでに振っていた球の続き

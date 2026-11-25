@@ -911,6 +911,44 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var e = m[s].lineup[(m.order[s] + (k || 1)) % m[s].lineup.length];
     return BB.playerById(m, s, e.pid);
   };
+  // ---------- 相手投手の継投 ----------
+  // 調査したこと：高校野球では、①1週間500球の球数制限（日本高野連・2025年版特別規則）があり、球数が交代の最大の材料。②継投は、走者がいる途中より、
+  //   イニングの頭からが定石（途中は流れを変えるので控える。大量失点のときだけ例外）。③夏の甲子園で完投は約3〜5割（2018年46%・2019年29%）、
+  //   1試合に平均約2人が投げる。④エースは続投が多い。⑤大量リードのときは温存のために替える。
+  //   → 球数（疲れ）・前の回の失点・失点の合計・点差・エースかどうか、で替わる確率を決める。投手は疲れると球速が落ちる（80球を超えると、1球ごとに−0.1km/h）
+  BB.oppChange = function (m, mid) {
+    if (!m || m.tokkun || m.btest || m.finished || !m.them || BB.battingSide(m) !== 'us') return false;
+    var T = m.them, cur = T.pitcher; if (!cur) return false;
+    if (!m.oppStarter) { m.oppStarter = cur; m.oppUsed = {}; m.oppUsed[cur] = 1; }
+    var rel = (T.relievers || []).filter(function (id) { return !m.oppUsed[id] && id !== cur; });
+    if (!rel.length) return false;
+    var pl = BB.playerById(m, 'them', cur), isAce = !!(pl && pl.title);
+    if (!m.oppLimit) m.oppLimit = clamp(Math.round(102 + BB.gauss() * 12), 80, 130);   // 先発の球数の目安（監督ごとに違う）
+    var lim = cur === m.oppStarter ? m.oppLimit + (isAce ? 15 : 0) : 55 + (T.str >= 52 ? 10 : 0);
+    var pc = (m.oppPC || {})[cur] || 0, pr = (m.oppPR || {})[cur] || 0, inn = m.oppInnRuns || 0, last = m.oppLastInn || 0;
+    var lead = m.R.them - m.R.us, p = 0, why = '';
+    if (!mid) {
+      var tired = clamp((pc - (lim - 20)) / 25, 0, 1) * 0.9;
+      if (tired > 0) { p += tired; why = '球数がかさんだため'; }
+      if (last >= 3) { p += 0.35; why = why || '前の回に大量失点したため'; }
+      if (pr >= 6 && m.inning >= 4) { p += 0.3; why = why || '失点がかさんだため'; }
+      if (lead >= 7 && m.inning >= 6) { p += 0.4; why = why || '大量リードで投手を温存するため'; }
+      if (m.inning < 3) p *= 0.3;    // 序盤は替えにくい
+    } else {
+      if (pc >= lim + 15) { p = 0.8; why = '球数がかさんだため'; }
+      else if (inn >= 4) { p = 0.5; why = '大量失点で流れを変えるため'; }
+      else if (inn >= 3 && pc >= lim - 10) { p = 0.4; why = '打ち込まれたため'; }
+    }
+    if (isAce) p *= 0.6;
+    if (!chance(clamp(p, 0, 0.95))) return false;
+    var next = rel[0], np = BB.playerById(m, 'them', next); if (!np) return false;
+    m.oppUsed[next] = 1; T.pitcher = next; m._def = null; m.pitchChangeN = (m.pitchChangeN || 0) + 1;
+    var pit = BB.pitOf(np);
+    m.pchange = { from: cur, to: next, name: np.name, throws: np.throws, v: pit.v, why: why, inning: m.inning, shown: false };
+    m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' 相手投手交代：' + np.name + '（' + why + '）', side: 'them', runs: 0 });
+    return true;
+  };
+
   function defense(m) {
     var s = BB.fieldingSide(m);
     if (!m._def) m._def = {};
@@ -929,6 +967,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var s = BB.battingSide(m);
     var idx = m.inning - 1;
     // スコアボード：その回の0はスリーアウトで確定したときに入れる（得点はその時点で入る）
+    if (s === 'us' && !m.tokkun && !m.btest) { m.oppLastInn = m.oppInnRuns || 0; m.oppInnRuns = 0; }   // 前の回の失点を覚えておく（継投の判断に使う）
     // タイブレーク（10回以降：無死一・二塁から）
     if (m.inning >= 10) {
       var lu = m[s].lineup, o = m.order[s];
@@ -937,6 +976,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       m.bases[1] = runnerObj(p2); m.bases[0] = runnerObj(p1);
       m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' タイブレーク：無死一・二塁から', side: s });
     }
+    if (s === 'us') BB.oppChange(m, false);   // イニングの頭（ふつうの継投のタイミング）
   }
 
   // ---------- 試合終了判定・イニング進行 ----------
@@ -1078,8 +1118,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     m.order[bs]++;
     m.log.push({ t: (m.inning + '回' + (m.half === 'top' ? '表' : '裏')) + ' ' + batter.name + '：' + res.text + (counted.length ? '（' + counted.length + '点）' : ''), side: bs, runs: counted.length });
     m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: counted.length, inning: m.inning });
+    if (bs === 'us' && !m.tokkun && !m.btest && m.them) { var rpid = m.them.pitcher; m.oppPR = m.oppPR || {}; m.oppPR[rpid] = (m.oppPR[rpid] || 0) + counted.length; m.oppInnRuns = (m.oppInnRuns || 0) + counted.length; }   // 相手投手の失点
     if (checkWalkoff(m)) { ev.end = true; if (m.cold) ev.cold = true; else ev.walkoff = true; return ev; }
     if (m.outs >= 3) { var ch = endHalf(m); ev.change = true; if (ch.end) ev.end = true; }
+    else if (bs === 'us') BB.oppChange(m, true);   // イニング途中の継投（大量失点など）
     return ev;
   }
 
@@ -1678,6 +1720,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 
   // ---------- 投球の生成（タイミング打撃用） ----------
   BB.genPitch = function (m) {
+    if (!m.tokkun && !m.btest && m.them && BB.battingSide(m) === 'us') { m.oppPC = m.oppPC || {}; m.oppPC[m.them.pitcher] = (m.oppPC[m.them.pitcher] || 0) + 1; }   // 相手投手の球数（1球ごと）
     var d = defense(m);
     var pitcher = d.pitcher || { arm: 50, field: 50, catch: 50, pos: '投', grade: 2, throws: 'R' };
     return BB.genPitchFull(m, pitcher, d);
@@ -1856,6 +1899,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.userAction = function (m, act) {
     if (m.finished || BB.battingSide(m) !== 'us') return null;
     var ev;
+    if (!m.tokkun && !m.btest && m.them) { m.oppPC = m.oppPC || {}; m.oppPC[m.them.pitcher] = (m.oppPC[m.them.pitcher] || 0) + 1; }   // 試験用の自動の1球（相手投手の球数）
     if (act === 'swing') ev = doSwingPitch(m);
     else if (act === 'bunt') ev = doBunt(m);
     else if (act === 'steal') ev = BB.canSteal(m) ? doSteal(m) : null;
@@ -1867,6 +1911,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var evs = [];
     var startOrder = m.order[BB.battingSide(m)];
     var side = BB.battingSide(m);
+    if (side === 'us' && !m.tokkun && !m.btest && m.them && !m.finished) { m.oppPC = m.oppPC || {}; m.oppPC[m.them.pitcher] = (m.oppPC[m.them.pitcher] || 0) + BB.ri(3, 6); }   // 自動で進める打席（試験用）：1打席の球数の見積もり
     var guard = 0;
     var bunting = aiBunt(m);
     while (!m.finished && BB.battingSide(m) === side && m.order[side] === startOrder && guard++ < 40) {
@@ -2458,6 +2503,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var info = pit.ps.filter(function (x) { return x.t === t; })[0];
     var k = info ? info.k : 50;
     var kmh = t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : Math.round(pit.v * info.r + BB.gauss() * 1.5);
+    var fpc = (m.oppPC || {})[pitcher.id] || 0; if (fpc > 80 && !m.tokkun && !m.btest) kmh -= (fpc - 80) * 0.1;   // 疲れ：80球を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
     var mv = movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）
@@ -2896,6 +2942,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 対戦校の生成 ----------
   // 対戦校の野手の能力のずらし（こちらの初期能力・成長を抑えた分の釣り合い。投手＝球速は変えない）
   BB.OPP_FIELDER_SHIFT = 0;
+  // 学校の強さ→先発投手の球速（平均）。強さ24で132、54で143（km/h）
+  BB.oppVelocity = function (str) { return 132 + (str - 24) * 0.367; };
   BB.genTeam = function (name, pref, str) {
     var used = {};
     // 対戦校：投手1人（打順の外）＋野手9人（守備8人と指名打者）
@@ -2904,11 +2952,18 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var base = str + (pos === '投' ? 6 : BB.OPP_FIELDER_SHIFT);
       return BB.genPlayer({ grade: BB.pick([2, 3, 3]), pos: pos, base: base, spread: 8, year: 0, school: name, used: used });
     });
-    // 中位〜下位の学校の投手の球速を底上げ（強豪＝強さ52以上は、そのまま。弱いほど上乗せが大きく、強さ24で+8km/h）
-    var pv = BB.pitOf(players[0]), bonus = clamp((52 - str) * 0.286, 0, 8);
-    if (pv && bonus > 0) pv.v = Math.round(pv.v + bonus);
+    // 投手の球速：学校の強さの平均（強さ24＝132km/h、54＝143km/h、62＝約146km/h）に、個人差（もとの散らばりの8割）を足す
+    var pv = BB.pitOf(players[0]);
+    if (pv) pv.v = Math.round(BB.oppVelocity(str) + 0.8 * (pv.v - (118 + (str - 24) * 0.645)));
     var lineup = BB.autoLineup(players);
-    return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, str: str };
+    // 控え投手（継投用）：先発より少し遅い。強豪は控えも実力がある
+    var relievers = [];
+    for (var ri2 = 0; ri2 < 2; ri2++) {
+      var rp = BB.genPlayer({ grade: BB.pick([1, 2, 3]), pos: '投', base: str + 2, spread: 8, year: 0, school: name, used: used });
+      var rv = BB.pitOf(rp); rv.v = Math.round(BB.oppVelocity(str) - (str >= 52 ? 2 : 3) - 2 * ri2 + BB.gauss() * 3);
+      players.push(rp); relievers.push(rp.id);
+    }
+    return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, relievers: relievers, str: str };
   };
 
   BB.ourSide = function (S) {
@@ -3065,7 +3120,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     var m = BB.createMatch({
       kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
-      us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, str: opp.str }
+      us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
     });
     if (kind === 'practice') {
       m.tokkun = true; m.usHome = false; m.half = 'top';
@@ -3816,9 +3871,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       cands.forEach(function (c) { if ((c.p.throws === 'L' ? 'L' : 'R') !== h) return; var v = score(c); if (v > bs) { bs = v; best = c; } });
       if (!best) return;
       best.p.title = h === 'R' ? '世代No.1右腕' : '世代No.1左腕';
-      // 世代No.1の球速：右腕は毎年154km/h前後、左腕は151km/h前後（年によって上下）。右腕はおよそ10年に1人、160km/h
+      // 世代No.1の球速：右腕は毎年157〜158km/h前後、左腕は154〜155km/h前後（年によって上下）。右腕はおよそ10年に1人、163km/h
       var pit = BB.pitOf(best.p);
-      pit.v = h === 'R' ? (chance(0.1) ? BB.ri(159, 161) : Math.round(154 + BB.gauss() * 1.6)) : Math.round(151 + BB.gauss() * 1.6);
+      pit.v = h === 'R' ? (chance(0.1) ? BB.ri(162, 164) : Math.round(157.5 + BB.gauss() * 1.6)) : Math.round(154.5 + BB.gauss() * 1.6);
       aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
     });
     S.season.aces = aces;
@@ -6255,6 +6310,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     mc.state = 'idle'; mc.input = null; if (UI.fv && UI.fv.batPose !== 'bunt') UI.fv.batPose = 'stance'; updateMatchUI();
     // 投球中に押したタイム：投球の結果が出たらすぐ（間をあけずに）止める
     if (mc.timeCall && !UI.modalStack.length) { mc.timeCall = false; updateButtons(); openModal(pinchModal); }
+    // 相手投手が交代したら、知らせる（そのあと待機画面で、新しい投手の情報を見られる）
+    if (m.pchange && !m.pchange.shown) {
+      var pcg = m.pchange; pcg.shown = true; save(); BB.Audio.se('click');
+      banner('相手投手交代　' + pcg.name + '（' + (pcg.throws === 'L' ? '左' : '右') + '）最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
+      return;
+    }
     // 新しい打者が打席に立つとき（前の打席が終わって次の打者、新しいイニングの先頭打者、代打で交代した打者）は、一度止めて、タップで打席を始める
     if (needWait(m, mc)) { enterWait(tok); return; }
     startReady(tok, m.btest ? 120 : 900 * speedMul());
@@ -6274,7 +6335,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
 
   // ---------- 打席に入る前の待機画面（タップ待ち） ----------
-  function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half + ':' + ((UI.mc && UI.mc.stealN) || 0); }   // 打者・打順・イニング・盗塁成功の回数（盗塁で塁上が変わったときも、待機画面を出す）
+  function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half + ':' + ((UI.mc && UI.mc.stealN) || 0) + ':' + (m.pitchChangeN || 0); }   // 打者・打順・イニング・盗塁成功の回数（盗塁で塁上が変わったときも、待機画面を出す）
   function needWait(m, mc) {
     if (!m || m.tokkun || m.finished || BB.battingSide(m) !== 'us') return false;
     if (m.pendingPitch && m.pendingInput) return false;   // 再読み込みで、すでに振っていた球の続き

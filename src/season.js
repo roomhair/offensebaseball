@@ -71,6 +71,8 @@
   // ---------- 対戦校の生成 ----------
   // 対戦校の野手の能力のずらし（こちらの初期能力・成長を抑えた分の釣り合い。投手＝球速は変えない）
   BB.OPP_FIELDER_SHIFT = 0;
+  // 学校の強さ→先発投手の球速（平均）。強さ24で132、54で143（km/h）
+  BB.oppVelocity = function (str) { return 132 + (str - 24) * 0.367; };
   BB.genTeam = function (name, pref, str) {
     var used = {};
     // 対戦校：投手1人（打順の外）＋野手9人（守備8人と指名打者）
@@ -79,11 +81,18 @@
       var base = str + (pos === '投' ? 6 : BB.OPP_FIELDER_SHIFT);
       return BB.genPlayer({ grade: BB.pick([2, 3, 3]), pos: pos, base: base, spread: 8, year: 0, school: name, used: used });
     });
-    // 中位〜下位の学校の投手の球速を底上げ（強豪＝強さ52以上は、そのまま。弱いほど上乗せが大きく、強さ24で+8km/h）
-    var pv = BB.pitOf(players[0]), bonus = clamp((52 - str) * 0.286, 0, 8);
-    if (pv && bonus > 0) pv.v = Math.round(pv.v + bonus);
+    // 投手の球速：学校の強さの平均（強さ24＝132km/h、54＝143km/h、62＝約146km/h）に、個人差（もとの散らばりの8割）を足す
+    var pv = BB.pitOf(players[0]);
+    if (pv) pv.v = Math.round(BB.oppVelocity(str) + 0.8 * (pv.v - (118 + (str - 24) * 0.645)));
     var lineup = BB.autoLineup(players);
-    return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, str: str };
+    // 控え投手（継投用）：先発より少し遅い。強豪は控えも実力がある
+    var relievers = [];
+    for (var ri2 = 0; ri2 < 2; ri2++) {
+      var rp = BB.genPlayer({ grade: BB.pick([1, 2, 3]), pos: '投', base: str + 2, spread: 8, year: 0, school: name, used: used });
+      var rv = BB.pitOf(rp); rv.v = Math.round(BB.oppVelocity(str) - (str >= 52 ? 2 : 3) - 2 * ri2 + BB.gauss() * 3);
+      players.push(rp); relievers.push(rp.id);
+    }
+    return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, relievers: relievers, str: str };
   };
 
   BB.ourSide = function (S) {
@@ -240,7 +249,7 @@
     }
     var m = BB.createMatch({
       kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
-      us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, str: opp.str }
+      us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
     });
     if (kind === 'practice') {
       m.tokkun = true; m.usHome = false; m.half = 'top';

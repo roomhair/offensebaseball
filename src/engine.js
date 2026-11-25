@@ -309,6 +309,44 @@
     var e = m[s].lineup[(m.order[s] + (k || 1)) % m[s].lineup.length];
     return BB.playerById(m, s, e.pid);
   };
+  // ---------- 相手投手の継投 ----------
+  // 調査したこと：高校野球では、①1週間500球の球数制限（日本高野連・2025年版特別規則）があり、球数が交代の最大の材料。②継投は、走者がいる途中より、
+  //   イニングの頭からが定石（途中は流れを変えるので控える。大量失点のときだけ例外）。③夏の甲子園で完投は約3〜5割（2018年46%・2019年29%）、
+  //   1試合に平均約2人が投げる。④エースは続投が多い。⑤大量リードのときは温存のために替える。
+  //   → 球数（疲れ）・前の回の失点・失点の合計・点差・エースかどうか、で替わる確率を決める。投手は疲れると球速が落ちる（80球を超えると、1球ごとに−0.1km/h）
+  BB.oppChange = function (m, mid) {
+    if (!m || m.tokkun || m.btest || m.finished || !m.them || BB.battingSide(m) !== 'us') return false;
+    var T = m.them, cur = T.pitcher; if (!cur) return false;
+    if (!m.oppStarter) { m.oppStarter = cur; m.oppUsed = {}; m.oppUsed[cur] = 1; }
+    var rel = (T.relievers || []).filter(function (id) { return !m.oppUsed[id] && id !== cur; });
+    if (!rel.length) return false;
+    var pl = BB.playerById(m, 'them', cur), isAce = !!(pl && pl.title);
+    if (!m.oppLimit) m.oppLimit = clamp(Math.round(102 + BB.gauss() * 12), 80, 130);   // 先発の球数の目安（監督ごとに違う）
+    var lim = cur === m.oppStarter ? m.oppLimit + (isAce ? 15 : 0) : 55 + (T.str >= 52 ? 10 : 0);
+    var pc = (m.oppPC || {})[cur] || 0, pr = (m.oppPR || {})[cur] || 0, inn = m.oppInnRuns || 0, last = m.oppLastInn || 0;
+    var lead = m.R.them - m.R.us, p = 0, why = '';
+    if (!mid) {
+      var tired = clamp((pc - (lim - 20)) / 25, 0, 1) * 0.9;
+      if (tired > 0) { p += tired; why = '球数がかさんだため'; }
+      if (last >= 3) { p += 0.35; why = why || '前の回に大量失点したため'; }
+      if (pr >= 6 && m.inning >= 4) { p += 0.3; why = why || '失点がかさんだため'; }
+      if (lead >= 7 && m.inning >= 6) { p += 0.4; why = why || '大量リードで投手を温存するため'; }
+      if (m.inning < 3) p *= 0.3;    // 序盤は替えにくい
+    } else {
+      if (pc >= lim + 15) { p = 0.8; why = '球数がかさんだため'; }
+      else if (inn >= 4) { p = 0.5; why = '大量失点で流れを変えるため'; }
+      else if (inn >= 3 && pc >= lim - 10) { p = 0.4; why = '打ち込まれたため'; }
+    }
+    if (isAce) p *= 0.6;
+    if (!chance(clamp(p, 0, 0.95))) return false;
+    var next = rel[0], np = BB.playerById(m, 'them', next); if (!np) return false;
+    m.oppUsed[next] = 1; T.pitcher = next; m._def = null; m.pitchChangeN = (m.pitchChangeN || 0) + 1;
+    var pit = BB.pitOf(np);
+    m.pchange = { from: cur, to: next, name: np.name, throws: np.throws, v: pit.v, why: why, inning: m.inning, shown: false };
+    m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' 相手投手交代：' + np.name + '（' + why + '）', side: 'them', runs: 0 });
+    return true;
+  };
+
   function defense(m) {
     var s = BB.fieldingSide(m);
     if (!m._def) m._def = {};
@@ -327,6 +365,7 @@
     var s = BB.battingSide(m);
     var idx = m.inning - 1;
     // スコアボード：その回の0はスリーアウトで確定したときに入れる（得点はその時点で入る）
+    if (s === 'us' && !m.tokkun && !m.btest) { m.oppLastInn = m.oppInnRuns || 0; m.oppInnRuns = 0; }   // 前の回の失点を覚えておく（継投の判断に使う）
     // タイブレーク（10回以降：無死一・二塁から）
     if (m.inning >= 10) {
       var lu = m[s].lineup, o = m.order[s];
@@ -335,6 +374,7 @@
       m.bases[1] = runnerObj(p2); m.bases[0] = runnerObj(p1);
       m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' タイブレーク：無死一・二塁から', side: s });
     }
+    if (s === 'us') BB.oppChange(m, false);   // イニングの頭（ふつうの継投のタイミング）
   }
 
   // ---------- 試合終了判定・イニング進行 ----------
@@ -476,8 +516,10 @@
     m.order[bs]++;
     m.log.push({ t: (m.inning + '回' + (m.half === 'top' ? '表' : '裏')) + ' ' + batter.name + '：' + res.text + (counted.length ? '（' + counted.length + '点）' : ''), side: bs, runs: counted.length });
     m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: counted.length, inning: m.inning });
+    if (bs === 'us' && !m.tokkun && !m.btest && m.them) { var rpid = m.them.pitcher; m.oppPR = m.oppPR || {}; m.oppPR[rpid] = (m.oppPR[rpid] || 0) + counted.length; m.oppInnRuns = (m.oppInnRuns || 0) + counted.length; }   // 相手投手の失点
     if (checkWalkoff(m)) { ev.end = true; if (m.cold) ev.cold = true; else ev.walkoff = true; return ev; }
     if (m.outs >= 3) { var ch = endHalf(m); ev.change = true; if (ch.end) ev.end = true; }
+    else if (bs === 'us') BB.oppChange(m, true);   // イニング途中の継投（大量失点など）
     return ev;
   }
 
@@ -1076,6 +1118,7 @@
 
   // ---------- 投球の生成（タイミング打撃用） ----------
   BB.genPitch = function (m) {
+    if (!m.tokkun && !m.btest && m.them && BB.battingSide(m) === 'us') { m.oppPC = m.oppPC || {}; m.oppPC[m.them.pitcher] = (m.oppPC[m.them.pitcher] || 0) + 1; }   // 相手投手の球数（1球ごと）
     var d = defense(m);
     var pitcher = d.pitcher || { arm: 50, field: 50, catch: 50, pos: '投', grade: 2, throws: 'R' };
     return BB.genPitchFull(m, pitcher, d);
@@ -1254,6 +1297,7 @@
   BB.userAction = function (m, act) {
     if (m.finished || BB.battingSide(m) !== 'us') return null;
     var ev;
+    if (!m.tokkun && !m.btest && m.them) { m.oppPC = m.oppPC || {}; m.oppPC[m.them.pitcher] = (m.oppPC[m.them.pitcher] || 0) + 1; }   // 試験用の自動の1球（相手投手の球数）
     if (act === 'swing') ev = doSwingPitch(m);
     else if (act === 'bunt') ev = doBunt(m);
     else if (act === 'steal') ev = BB.canSteal(m) ? doSteal(m) : null;
@@ -1265,6 +1309,7 @@
     var evs = [];
     var startOrder = m.order[BB.battingSide(m)];
     var side = BB.battingSide(m);
+    if (side === 'us' && !m.tokkun && !m.btest && m.them && !m.finished) { m.oppPC = m.oppPC || {}; m.oppPC[m.them.pitcher] = (m.oppPC[m.them.pitcher] || 0) + BB.ri(3, 6); }   // 自動で進める打席（試験用）：1打席の球数の見積もり
     var guard = 0;
     var bunting = aiBunt(m);
     while (!m.finished && BB.battingSide(m) === side && m.order[side] === startOrder && guard++ < 40) {

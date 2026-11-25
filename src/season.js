@@ -79,6 +79,9 @@
       var base = str + (pos === '投' ? 6 : BB.OPP_FIELDER_SHIFT);
       return BB.genPlayer({ grade: BB.pick([2, 3, 3]), pos: pos, base: base, spread: 8, year: 0, school: name, used: used });
     });
+    // 中位〜下位の学校の投手の球速を底上げ（強豪＝強さ52以上は、そのまま。弱いほど上乗せが大きく、強さ24で+8km/h）
+    var pv = BB.pitOf(players[0]), bonus = clamp((52 - str) * 0.286, 0, 8);
+    if (pv && bonus > 0) pv.v = Math.round(pv.v + bonus);
     var lineup = BB.autoLineup(players);
     return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, str: str };
   };

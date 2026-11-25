@@ -34,7 +34,7 @@
     return '<span class="traj" title="弾道' + n + '"><svg viewBox="0 0 18 14" aria-hidden="true"><g transform="rotate(' + (-ang) + ' 2 12)"><line x1="2" y1="12" x2="14" y2="12"/><path d="M16.5 12 L12 9.6 V14.4Z"/></g></svg><b>' + n + '</b></span>';
   }
   function f3(v) { return BB.fmt3(v); }
-  function save() { if (S) BB.autosave(S); }
+  function save() { if (S && !UI.btest) BB.autosave(S); }   // 打撃テスト中は、セーブを上書きしない
   function toast(msg) {
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 1800);
@@ -326,7 +326,7 @@
     return topbar() + '<div class="title-screen">' +
       '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">白球の夏</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
       '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
-      '<div class="title-actions"><button class="btn primary" data-act="new">はじめる</button><button class="btn" data-act="continue"' + (hasSave ? '' : ' disabled') + '>続きから</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' +
+      '<div class="title-actions"><button class="btn primary" data-act="new">はじめる</button><button class="btn" data-act="continue"' + (hasSave ? '' : ' disabled') + '>続きから</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' +
       '<div class="panel"><h3>白球の夏とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };
 
@@ -751,6 +751,13 @@
   }
   function tokkunPanel() {
     var m = S.match; if (!m || !m.tokkun) return '';
+    if (m.btest) {   // 打撃テスト：コースの選択
+      var c = m.btest.course, bt = function (v, l) { return '<button class="btn' + (c === v ? ' primary' : '') + '" data-act="bt-course" data-v="' + v + '">' + l + '</button>'; };
+      var st = m.btest.n ? '打席 ' + m.btest.n + '　安打 ' + m.btest.h + '（' + (m.btest.h / m.btest.n).toFixed(3) + '）　本塁打 ' + m.btest.hr : '―';
+      return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます。打者：ミート60・パワー60（右打ち）</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap">' + bt('in', 'インコース') + bt('mid', '真ん中') + bt('out', 'アウトコース') + '</div>' +
+        '<div class="muted" style="font-size:13px;margin:8px 0">' + st + '</div><button class="btn" data-act="bt-exit">テストを終える</button>';
+    }
     var by = BB.byId(S), cur = m.finished ? null : BB.currentBatter(m);
     var rows = m.us.lineup.map(function (e, i) {
       var p = by[e.pid]; if (!p) return '';
@@ -937,6 +944,7 @@
   }
   function afterEvents(evs, tok) {
     var m = S.match; if (!m || !alive(tok)) return;
+    if (m.btest) evs.forEach(function (e) { if (e && e.type === 'play') { m.btest.n++; if (e.hitType) m.btest.h++; if (e.hr) m.btest.hr++; } });   // 打撃テストの集計
     save();
     var v = UI.fv;
     v.resetFielders(true); v.ball = null;
@@ -1443,6 +1451,15 @@
       case 'go-records': go('records'); break;
       case 'rec-tab': UI.recTab = d.v; render(); break;
       case 'tk-pick': UI.tkSel = d.id; render(); break;
+      case 'bt-start': {   // 打撃テスト：保存データとは別の、一時的な状態で行う
+        var TS = BB.newGame('テスト高校', '神奈川'); UI.btest = { prevS: S };
+        S = TS; var tp0 = S.players.filter(function (q) { return q.pos !== '投'; })[0];
+        tp0.meet = 60; tp0.power = 60; tp0.speed = 50; tp0.traj = 2; tp0.bats = '右'; tp0.spray = 0; tp0.throws = 'R'; tp0.genius = null;
+        BB.startMatch(S, 'practice', tp0.id); S.match.btest = { course: 'mid', n: 0, h: 0, hr: 0 }; S.match.started = true;
+        BB.Audio.init(); go('match'); break;
+      }
+      case 'bt-course': if (S && S.match && S.match.btest) { S.match.btest.course = d.v; updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-exit': { var PS = UI.btest && UI.btest.prevS; UI.btest = null; closeAllModals(); S = PS || null; BB.Audio.stopBgm(); go(S ? 'home' : 'title'); break; }
       case 'play-practice': if (S.phase === 'preseason' && !S.match && UI.tkSel) { BB.startMatch(S, 'practice', UI.tkSel); S.match.started = true; UI.tkSel = null; save(); go('match'); } break;
       case 'resume-match': go(S.match && S.match.started ? 'match' : 'preview'); break;
       case 'start-match':

@@ -457,7 +457,7 @@
     if (m.tokkun) {
       // 特訓：走者は置かない。アウトになるまで同じ打者が打ち続け、アウトで次の打者へ。全員が終わったら終了
       m.bases = [null, null, null]; m.outs = 0;
-      if ((res.outsAdd || 0) > 0) m.order[bs]++; // 打席数の上限はなし（アウトになるまで打ち続ける）
+      if ((res.outsAdd || 0) > 0 && !m.btest) m.order[bs]++; // 打席数の上限はなし（アウトになるまで打ち続ける）。打撃テストはアウトでも同じ打者のまま
       ev.outsAfter = ev.outsBefore; ev.basesAfter = [null, null, null];
       // サイクルヒット：単打・二塁打・三塁打・本塁打を1回の特訓で全部打つ
       if (res.hitType) {
@@ -470,7 +470,7 @@
       }
       m.log.push({ t: '特訓 ' + batter.name + '：' + res.text, side: bs, runs: 0 });
       m.paLog.push({ side: bs, pid: batter.id, short: res.short, runs: 0, inning: m.inning });
-      if (m.order[bs] >= m[bs].lineup.length) { finish(m); ev.end = true; }
+      if (!m.btest && m.order[bs] >= m[bs].lineup.length) { finish(m); ev.end = true; }
       return ev;
     }
     m.order[bs]++;

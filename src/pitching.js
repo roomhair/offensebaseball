@@ -197,6 +197,11 @@
     if (bt && bt.bats === '両') inSide = hand === 'L' ? -1 : 1; // 両打ちは投手と反対の打席
     var hbp = zx * inSide > 1.55 && chance(0.08);
     if (hbp) { zx = inSide * 2.6; zy = -0.2 + rnd() * 0.9; }
+    if (m.btest) {   // 打撃テスト：130キロのストレートを、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
+      var cz = { in: 0.75, mid: 0, out: -0.75 }[m.btest.course]; if (cz == null) cz = 0;
+      t = 'ストレート'; kmh = 130; k = 50; hbp = false; zx = inSide * cz; zy = 0;
+      mv = movement('ストレート', 50, hand); dur = Math.round(475 * Math.pow(145 / 130, 2));
+    }
     return {
       hbp: hbp, inSide: inSide,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,

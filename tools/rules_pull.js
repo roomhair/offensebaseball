@@ -23,7 +23,7 @@ as(Math.abs(fairC / (fairC + foulC) - 1 / 3) < 0.03, 'ファウルになるは�
 // 3) 遅いスイング・通常のタイミングは変わらない（遅い側にフェア変換なし）
 let lateFair = 0; for (let i = 0; i < 20000; i++) { const r = resolve(60 + Math.random() * 300); if (r.fairPull) lateFair++; }
 as(lateFair === 0, '遅めのスイングには、この変換は適用されない');
-const latePre = (() => { let f = 0; for (let i = 0; i < 4000; i++) if (resolve(w.ok * 1.2).r === 'foul') f++; return f; })();
+const latePre = (() => { let f = 0; for (let i = 0; i < 4000; i++) if (resolve(w.ok * 1.2 / (BB.LATE_MUL || 1)).r === "foul") f++; return f; })();
 as(latePre > 0, '遅い側の通常のファウルは引き続き発生する');
 // 4) 打球の質・方向（フェアになった打球だけを集計）
 const N = 30000, st = { n: 0, hit: 0, xbh: 0, hr: 0, out: 0, kinds: {}, left: 0, line: 0, v: 0, tot: 0 };

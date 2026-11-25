@@ -1109,6 +1109,7 @@
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.INSIDE_POINT_MS = 28; // 内角の球（ゾーンの端で+1.0）はミートポイントを前へ、外角の球（−1.0）は後ろへずらす量（ms）。真ん中は0
+  BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   BB.swingOutcome = function (m, b, pitch, err) {
     err = err + BB.TIMING_SHIFT;
@@ -1116,7 +1117,7 @@
     var inS = pitch.inSide || (b.bats === '左' ? 1 : -1), inU = Math.max(-1.2, Math.min(1.2, (pitch.zx || 0) * inS));
     err += BB.INSIDE_POINT_MS * inU;
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
-    var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.75 : 1); // 早めの空振りはやや少なく
+    var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.75 : 1 / BB.LATE_MUL);   // 遅い側は、当たる範囲をせまく（本塁を過ぎたボールには当たらない） // 早めの空振りはやや少なく
     // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち
     // 引っ張り側は少し早いだけで大きく引っ張る（センター・流しの範囲を狭く）
     var pull = Math.max(-1, Math.min(1, -err / (w.perfect * (err < 0 ? 1.15 : 1.5))));

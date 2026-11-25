@@ -848,7 +848,7 @@
     v.throwPitch(pitch, function (tArr) {
       mc.tArrive = tArr; mc.state = 'flight'; updateButtons();
       if (resumed && mc.input) { // 振っていた分のスイング動作を、保存した到達からのずれで再生する
-        var ri = mc.input, wait = ri.err <= -9000 ? 0 : Math.max(0, tArr + ri.err - performance.now());
+        var ri = mc.input, wait = ri.err <= -9000 ? 0 : Math.max(0, tArr + ri.err - BB.TAP_SHIFT_MS - performance.now());
         if (ri.act === 'bunt') UI.fv.bunt(true);
         else setTimeout(function () { if (alive(tok)) { UI.fv.swing(); if (ri.pre && (ri.pre.r === 'inplay' || ri.pre.r === 'foul')) UI.fv.contact(); } }, wait);
       }
@@ -987,7 +987,7 @@
       // スイングはいつでもできる。1球につき1回で、振ったらその球が終わるまで振り終わりの形で止まる
       if (mc.state === 'flight') {
         // 振った瞬間に当たったかを決める。当たれば打者が振り抜きの形になるのと同時に、ボールはその場所から飛び出す
-        var inp = { act: 'swing', err: now - mc.tArrive };
+        var inp = { act: 'swing', err: now - mc.tArrive + BB.TAP_SHIFT_MS };   // 打者はホームベースより前に立つので、ボールが本塁に届くより前（約0.09秒前）がちょうどのタイミング
         inp.pre = BB.swingOutcome(m, BB.currentBatter(m), mc.pitch, inp.err);
         mc.input = inp; UI.fv.swing();
         if (inp.pre && (inp.pre.r === 'inplay' || inp.pre.r === 'foul')) { UI.fv.contact(); updateButtons(); keepInput(m, mc); }   // バットに当たったときは止めずに、その瞬間に打球を飛ばす
@@ -1000,6 +1000,7 @@
     }
   }
   // ---------- スイングのやり直し（誤タップの救済） ----------
+  BB.TAP_SHIFT_MS = 90;   // タップの時刻を判定に使うとき、この分だけ遅れたものとして扱う（＝ちょうどのタイミングが、ボールが本塁に届く約0.09秒前になる）
   BB.SWING_GRACE_MS = 400;   // 猶予時間（約0.3〜0.5秒）
   function beginGrace(freeze, ms) {
     var mc = UI.mc, m = S.match; if (!mc) return;

@@ -9,7 +9,7 @@ const w = BB.timingWindow(b), shift = BB.TIMING_SHIFT;
 const P = { zx: 0, zy: 0, type: 'ストレート', kmh: 125, k: 50, inSide: -1, hand: 'R', inZone: true };
 // 1) 当たる幅：以前の範囲（okMul）の外側 foulExt まではファウルだけ（空振りはごく僅か）、それより外は空振り
 function band(errMs, n) { const r = { foul: 0, swing: 0, inplay: 0 }; for (let i = 0; i < n; i++) { const o = BB.swingOutcome(m, b, P, errMs - shift); r[o.r === 'foul' ? 'foul' : o.r === 'inplay' ? 'inplay' : 'swing']++; } return r; }
-const oldLate = w.ok, extLate = w.ok * BB.BAL.foulExt;
+const LM = BB.LATE_MUL || 1, oldLate = w.ok / LM, extLate = w.ok * BB.BAL.foulExt / LM;   // 遅い側は当たる範囲が 1/LATE_MUL
 const mid = band((oldLate + extLate) / 2, 4000), inner = band(oldLate * 0.5, 4000), beyond = band(extLate * 1.1, 4000);
 console.log(`  遅い側：当たる範囲±${oldLate.toFixed(0)}ms／ファウルだけの幅 ${oldLate.toFixed(0)}〜${extLate.toFixed(0)}ms`);
 console.log('   範囲内', JSON.stringify(inner), ' ファウル帯', JSON.stringify(mid), ' それより外', JSON.stringify(beyond));

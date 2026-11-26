@@ -343,20 +343,14 @@
   };
   // 投手の動き（本家のコマ割り）：セット → 足を上げる（リリース0.17秒前）→ リリース（前に倒れる）→
   //   フォロースルー → 投球の6割ほど進んだところで守備の構え。補間せずコマを切り替える
+  // 投手も打者と同じ3コマ（補間せずコマを切り替える）：構え → 足上げ（右投手は三塁側へ、左投手は一塁側へ）→ 投げたあと
   V.pitcherPoseNow = function () {
     var a = this.pAnim; if (!a) return 'set';
     var t = performance.now() - a.t0, wu = a.wu, dur = a.dur || 600;
-    // 投球動作の時間割（リリース＝wu）。連続写真のフェーズ：セット→足上げ→踏み出し→着地・コッキング→リリース→フォロースルー→守備の構え
-    //   各キーポーズを、なめらかに（イーズをかけて）つなぐ。足上げは投球のおよそ半分、着地からリリースまでは短い
-    var KT = [['set', 0], ['set', wu * 0.22], ['lift', wu * 0.56], ['stride', wu * 0.80], ['cock', wu * 0.93], ['release', wu], ['follow', wu + 190], ['ready', wu + 520]];
-    var end = wu + Math.max(520, dur * 0.7) + 700;
-    if (t >= end) { this.pAnim = null; return 'set'; }
-    if (t >= KT[KT.length - 1][1]) return 'ready';
-    for (var i = 0; i < KT.length - 1; i++) if (t < KT[i + 1][1]) {
-      var k = (t - KT[i][1]) / Math.max(1, KT[i + 1][1] - KT[i][1]); k = Math.max(0, Math.min(1, k)); k = k * k * (3 - 2 * k);
-      return KT[i][0] === KT[i + 1][0] ? KT[i][0] : { a: KT[i][0], b: KT[i + 1][0], k: k };
-    }
-    return 'ready';
+    if (t < wu * 0.40) return 'set';        // 構え
+    if (t < wu) return 'lift';              // 足を上げる（リリースまで）
+    if (t < wu + Math.max(600, dur * 0.8) + 300) return 'follow';   // 投げたあと
+    this.pAnim = null; return 'set';
   };
   // 打者：打席のカメラでは大きく、カメラが引くと同じ絵のまま連続して小さくなる
   V.batterScale = function (c) {

@@ -82,7 +82,15 @@
   }
 
   // 選手を作ったときに一度だけ：体格の個性を引き、入部時の補正を能力に足し、上限を決める
-  BB.attachBody = function (p) {
+  // 創設時・新入生だけ：低身長で高パワーを出にくくする（高身長の希少価値）。平均より低いほど、44を超えた分を強く縮める
+  BB.RARE_TALL = { thr: 44, cut: 0.62, hzFull: 1.0 };
+  function shortPowerCut(p, v) {
+    var h = hz(p), C = BB.RARE_TALL;
+    if (h >= 0 || v <= C.thr) return v;
+    var s = Math.min(1, -h / C.hzFull);
+    return C.thr + (v - C.thr) * (1 - C.cut * s);
+  }
+  BB.attachBody = function (p, opt) {
     if (!p.ht) BB.genBody(p);
     p.phys = clamp(gauss() * PHYS_SD, -2.6, 2.6);
     p.wtResp = clamp(0.8 + gauss() * 0.5, -0.2, 1.4);
@@ -93,7 +101,9 @@
     KEYS.forEach(function (k) {
       var off = offset(p, k); p.bodyOff[k] = off;
       var cap = BB.isG(p, k) ? BB.GENIUS_CAP : 100;
-      p[k] = Math.round(clamp(bodyFit(p, k, p[k] + off), 1, cap));
+      var nv = bodyFit(p, k, p[k] + off);
+      if (k === 'power' && opt && opt.rareTall) nv = shortPowerCut(p, nv);
+      p[k] = Math.round(clamp(nv, 1, cap));
     });
     p.initial = {}; KEYS.forEach(function (k) { p.initial[k] = p[k]; });
     BB.makeCaps(p);

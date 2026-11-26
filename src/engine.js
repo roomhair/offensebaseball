@@ -43,7 +43,7 @@
     p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
     BB.genBody(p, opt.bodyOpt);
     BB.genAptitude(p);   // 守備位置ごとの適性（A〜G）
-    BB.attachBody(p);    // 体格の能力への影響・伸びやすさ・上限（強奪高校野球と同じ）
+    BB.attachBody(p, { rareTall: !!opt.rareTall });    // 体格の能力への影響・伸びやすさ・上限（強奪高校野球と同じ）
     return p;
   };
 

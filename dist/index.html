@@ -6471,6 +6471,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   // 打撃テストの現在の球速（選んでいなければ、投手の最速／テスト投手の130km/h）
   function btKmh(m) { var bt = m.btest, pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null; return bt.kmh || (bt.gen && pit ? pit.v : 130); }
+  // 打撃テスト：打者の能力（ミート・パワーは10〜200を10刻み、弾道は1〜4）
+  function btBatterHtml(m) {
+    var b = BB.currentBatter(m), st = function (k, l) { return '<span class="muted" style="font-size:12px">' + l + '</span><button class="btn small" data-act="bt-stat" data-k="' + k + '" data-d="-10">−10</button><b class="num" style="min-width:2.6em;text-align:center">' + b[k] + '</b><button class="btn small" data-act="bt-stat" data-k="' + k + '" data-d="10">＋10</button>'; };
+    return '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px 0 4px">' + st('meet', 'ミート') + '<span style="width:8px"></span>' + st('power', 'パワー') + '</div>' +
+      '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px 0 4px"><span class="muted" style="font-size:12px">弾道</span>' + [1, 2, 3, 4].map(function (v) { return '<button class="btn small' + (b.traj === v ? ' primary' : '') + '" data-act="bt-traj" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>';
+  }
   // 「打つ」ボタンのすぐ下：球速（−5・−1・＋1・＋5）と球種の切り替え
   function btQuickHtml(m) {
     var bt = m.btest, pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null, sel = bt.pitch || 'ストレート';
@@ -6478,6 +6484,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var sp = function (d, l) { return '<button class="btn small" data-act="bt-speed" data-v="' + d + '">' + l + '</button>'; };
     return '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0 2px"><span class="muted" style="font-size:12px">球速</span>' + sp(-5, '−5') + sp(-1, '−1') + '<b class="num" style="min-width:4.6em;text-align:center">' + btKmh(m) + 'km/h</b>' + sp(1, '＋1') + sp(5, '＋5') + '</div>' +
       '<div class="row" style="gap:5px;flex-wrap:wrap;justify-content:center;margin:2px 0 4px">' + names.map(function (n) { return '<button class="btn small' + (sel === n ? ' primary' : '') + '"' + (BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : '') + ' data-act="bt-pitch" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
+      btBatterHtml(m) +
       '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px 0 4px"><span class="muted" style="font-size:12px">変化球の数字</span>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return '<button class="btn small' + ((bt.level || 0) === L ? ' primary' : '') + '" data-act="bt-level" data-v="' + L + '">' + (L ? L : '自動') + '</button>'; }).join('') + '</div>';
   }
   function tokkunPanel() {
@@ -7200,6 +7207,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         BB.Audio.init(); go('match'); break;
       }
       case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(170, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-stat': if (S && S.match && S.match.btest) { var tb2 = BB.currentBatter(S.match); tb2[d.k] = Math.max(10, Math.min(200, Math.round((tb2[d.k] + (+d.d)) / 10) * 10)); updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-traj': if (S && S.match && S.match.btest) { BB.currentBatter(S.match).traj = +d.v; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-level': if (S && S.match && S.match.btest) { S.match.btest.level = +d.v || null; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-pitch': if (S && S.match && S.match.btest) { S.match.btest.pitch = d.v; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-tester': if (S && S.match && S.match.btest) { var mt = S.match; mt.btest.gen = false; mt.btest.kmh = null; mt.btest.level = null; mt.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click'); } break;

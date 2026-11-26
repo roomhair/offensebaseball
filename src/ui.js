@@ -588,6 +588,13 @@
     if (BB.battingSide(m) === 'them') runDefense(); else pitchLoop();
   };
   function alive(tok) { return UI.screen === 'match' && UI.mc && UI.mc.token === tok && UI.fv && S && S.match; }
+  // 守備側の投手の利き手を、投球前から絵に反映する（左投手が一瞬右投手で出るのを防ぐ）
+  function syncPitcherHand() {
+    var m = S && S.match, v = UI.fv; if (!m || !v) return;
+    var side = BB.battingSide(m) === 'us' ? 'them' : 'us', pp = BB.playerById(m, side, m[side].pitcher);
+    if (pp) v.pitcherLefty = pp.throws === 'L';
+  }
+  UI.syncPitcherHand = syncPitcherHand;
   function setupView() {
     var m = S.match, v = UI.fv; if (!v) return;
     var mine = BB.battingSide(m) === 'us';
@@ -595,6 +602,7 @@
     v.fieldTeam = mine ? 'them' : 'us'; v.batTeam = mine ? 'us' : 'them';
     v.resetFielders(true); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
     v.hideBatter = m.finished;
+    syncPitcherHand();
     if (!m.finished) v.batHand = BB.currentBatter(m).bats === '左' ? '左' : (BB.currentBatter(m).bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : '右');
     var fb = document.getElementById('fieldbox'); if (fb) fb.classList.toggle('lefty', v.batHand === '左' && !m.finished);
   }
@@ -626,7 +634,7 @@
   function compactStats(b) {
     return '<div class="cstats"><span>弾道<b class="traj">' + b.traj + '</b></span>' + BB.STAT_KEYS.map(function (k) { var r = BB.rank(b[k]); return '<span>' + BB.STAT_LABEL[k].replace('守備力', '守備') + '<b class="rk rk-' + r + '">' + r + '</b><i class="num">' + b[k] + '</i></span>'; }).join('') + '</div>';
   }
-  function updateMatchUI() {
+  function updateMatchUI() { syncPitcherHand();
     var m = S.match; if (!m || !document.getElementById('sb')) return;
     document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">アウトになるまで打ち続けます</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
     var half = m.inning + (m.half === 'top' ? '表' : '裏');

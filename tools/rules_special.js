@@ -66,6 +66,14 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
   // 能力と連動しない：所持の有無で球速・制球に差がない
   const A = [], B = []; for (let i = 0; i < 30000; i++) { const p = BB.genTestPitcher(54), pit = BB.pitOf(p); ((pit.sp || []).length ? A : B).push(pit.v); }
   as(Math.abs(mean(A) - mean(B)) < 1.0, '特殊変化球の所持と球速は連動しない（所持 ' + mean(A).toFixed(1) + ' / 非所持 ' + mean(B).toFixed(1) + 'km/h）'); }
+// 火の玉ストレートを持つ投手は、必ず最速145km/h以上
+{ let n = 0, low = 0; for (let i = 0; i < 60000; i++) { const q = BB.genTestPitcher(54 + (i % 10)); if ((BB.pitOf(q).sp || []).includes('火の玉ストレート')) { n++; if (BB.pitOf(q).v < 145) low++; } }
+  as(n > 50 && low === 0, '火の玉ストレートを持つ投手（' + n + '人）は、全員 最速145km/h以上'); }
+// 球速を選べる：選んだ球速が、投げる球に反映される（特殊変化球も、その球速が基準）
+{ m.them.pitcher = m.them.players[0].id; m._def = null; m.btest.gen = false; m.btest.kmh = 150; const a = pitch('ストレート', 'mid'), c = pitch('高速カットボール', 'mid'), h = pitch('火の玉ストレート', 'mid'), cu = pitch('超チェンジアップ', 'mid'); m.btest.kmh = 110; const b2 = pitch('ストレート', 'mid');
+  as(a.kmh === 150 && h.kmh === 150 && c.kmh >= 146 && c.kmh <= 148 && b2.kmh === 110 && b2.dur > a.dur, '打撃テストで球速を選べる（150km/h→直球' + a.kmh + '・カット' + c.kmh + '・火の玉' + h.kmh + '、110km/h→直球' + b2.kmh + '。球速が遅いほど到達が遅い）'); m.btest.kmh = null; }
+// 高速カット・ツーシームの変化量は、以前より少し大きい
+{ const c = BB.SPECIAL_PITCHES['高速カットボール'].mv('R'), t = BB.SPECIAL_PITCHES['高速ツーシーム'].mv('R'); as(Math.abs(c.dx) >= 1.1 && Math.abs(t.dx) >= 1.0 && t.dy <= -0.7, '高速カットボール・高速ツーシームの変化量が大きくなっている（カット ' + Math.abs(c.dx) + '、ツーシーム ' + Math.abs(t.dx) + '／' + t.dy + '）'); }
 // 生成した投手の球種を打撃テストで投げられる
 { let p = null; for (let i = 0; i < 4000 && !p; i++) { const q = BB.genTestPitcher(62); if ((BB.pitOf(q).sp || []).length) p = q; }
   m.them.players.push(p); m.them.pitcher = p.id; m._def = null; m.btest.gen = true; const sp = BB.pitOf(p).sp[0]; const pp = pitch(sp, 'mid');

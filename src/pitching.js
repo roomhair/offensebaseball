@@ -138,10 +138,10 @@
   //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。直球に見えるのは手を離れた一瞬だけで、そこから自然に滑らかに減速していく（dec）。
   //   火の玉ストレート＝出だしから終わりまで、滑らかにわずかに加速して見える（prof：−は加速）。
   BB.SPECIAL_PITCHES = {
-    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 0.85, dy: -0.12, mode: 'late', start: 0.45, pow: 1.9 }; } },
+    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 1.15, dy: -0.15, mode: 'late', start: 0.45, pow: 1.9 }; } },
     '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', dec: { v0: 1.5, p: 3 } }; } },
     '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.34 }; } },
-    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 0.8, dy: -0.55, mode: 'late', start: 0.42, pow: 1.9 }; } }
+    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 1.05, dy: -0.72, mode: 'late', start: 0.42, pow: 1.9 }; } }
   };
   BB.SPECIAL_NAMES = ['高速カットボール', '超チェンジアップ', '火の玉ストレート', '高速ツーシーム'];
   // 画面の描画で使う、投球の進み具合（0→1）。prof があるときは、出だしと終わりの速さを変える（滑らかに）
@@ -163,6 +163,7 @@
       pit.sp.push(BB.pick(BB.SPECIAL_NAMES));
       if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }   // 2種類持つのは、そのうちの5%
     }
+    if (pit.sp.indexOf('火の玉ストレート') >= 0 && pit.v < 145) pit.v = 145 + BB.ri(0, 3);   // 火の玉ストレートを持つ投手は、必ず最速145km/h以上
     p.testStr = str;
     return p;
   };
@@ -237,11 +238,11 @@
     if (m.btest) {   // 打撃テスト：選んだ投手・球種を、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
       var bt0 = m.btest, cz = { in: 0.9, mid: 0, out: -0.9 }[bt0.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角）
       if (cz == null) cz = 0;
-      var sel = bt0.pitch || 'ストレート', base = bt0.gen ? pit.v : 130, spd = BB.SPECIAL_PITCHES[sel];
+      var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel];   // 球速は選べる（選んでいなければ、投手の最速／テスト投手の130km/h）
       t = sel; k = 50; hbp = false; zx = inSide * cz; zy = 0;
       if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand); }                                   // 特殊変化球（打撃テストだけ）
       else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
-      else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0]; k = inf0 ? inf0.k : 50; kmh = inf0 ? BB.pitchKmh(pit, sel) : base; mv = movement(sel, k, hand); }   // 生成した投手が持っている通常の球種
+      else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0]; k = inf0 ? inf0.k : 50; kmh = inf0 ? base * inf0.r : base; mv = movement(sel, k, hand); }   // 生成した投手が持っている通常の球種
       kmh = Math.round(kmh); dur = Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700));
     }
     return {

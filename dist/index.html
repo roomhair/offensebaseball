@@ -1762,7 +1762,18 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
+  // 球が打者の近くを通るときの速さ（相対）：投球の長さと、終盤の速さの変わり方（超チェンジの減速・火の玉の加速）から出す。基準は130km/hの直球
+  BB.arriveSpeedRatio = function (pitch) {
+    var D = pitch && pitch.dur; if (!D) return 1;
+    var ez = pitch.ease || 1.08, mv = pitch.mv, fe = (BB.pitchF(1, ez, mv) - BB.pitchF(0.99, ez, mv)) / 0.01;
+    var ref = (BB.pitchF(1, 1.08, null) - BB.pitchF(0.99, 1.08, null)) / 0.01 / 591;
+    return clamp(fe / D / ref, 0.45, 1.6);
+  };
   BB.swingOutcome = function (m, b, pitch, err) {
+    // タイミングのずれは「時間」ではなく、ボールがバットからどれだけ離れているか（距離）で決める：遅い球は同じ時間のずれでも距離は小さく、速い球は大きい。
+    //   ずれ（距離）＝ 時間のずれ × そのときの球の速さ。ちょうどの位置（本塁の手前の一定の距離）は、時間ではなく距離で決まっている
+    var TS = BB.TAP_SHIFT_MS || 0, ratio = BB.arriveSpeedRatio(pitch);
+    if (err > -9000) err = (err - TS) * ratio + TS;
     err = err + BB.TIMING_SHIFT;
     // 体に近い球（内角）ほど最適なミートポイントは前（早い側）、体から遠い球（外角）ほど後ろ（遅い側）：内角は早めに、外角は遅めに振るのが「ちょうど」になる
     var inS = pitch.inSide || (b.bats === '左' ? 1 : -1), inU = Math.max(-1.2, Math.min(1.2, (pitch.zx || 0) * inS));

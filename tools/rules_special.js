@@ -42,6 +42,14 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
 { const sig = n => JSON.stringify([P[n].kmh, P[n].mv.dx, P[n].mv.dy, P[n].mv.mode, P[n].mv.prof || 0]); const sigs = new Set(BB.SPECIAL_NAMES.map(sig).concat([sig('ストレート')])); as(sigs.size === 5, '球種名だけでなく、実際の挙動（球速・変化・速さ）が球種ごとに異なる'); }
 // 13) タイミング判定：到達時刻（dur）基準。ストライクゾーン判定・位置はふつうの球と同じ
 { for (const n of BB.SPECIAL_NAMES) { const p = P[n]; as(p.inZone === true && Math.abs(p.zx) < 1 && p.dur > 300 && p.dur < 1700 && Number.isFinite(p.ax), n + '：到達時間・位置・ストライク判定が正常（到達' + p.dur + 'ms）'); } }
+// 13b) 同じ「バットからの距離」なら、球種が違っても同じ結果になる（時間ではなく距離で決める）：空振りになる境目を調べる
+{ const b = S.players.find(p => p.pos !== '投'); b.bats = '右'; b.meet = 60; b.power = 60;
+  const edge = (p) => { for (let ms = 0; ms <= 900; ms += 4) { let c = 0; for (let i = 0; i < 60; i++) if (BB.swingOutcome(m, b, p, -ms).r !== 'swing') c++; if (c < 30) return ms; } return 900; };   // 早い側で、当たる（ファウル・インプレー）が半分を切る最初の位置
+  const rows = ['ストレート', ...BB.SPECIAL_NAMES].map(n => { const p = pitch(n, 'mid'); return { n, ms: edge(p), ratio: BB.arriveSpeedRatio(p), kmh: p.kmh }; });
+  console.log('空振りになる境目（早い側）：', rows.map(r => r.n + ' ' + r.ms.toFixed(0) + 'ms×速さ' + r.ratio.toFixed(2) + '＝' + (r.ms * r.ratio).toFixed(0)).join('　'));
+  const eq = rows.map(r => r.ms * r.ratio), spread = (Math.max(...eq) - Math.min(...eq)) / mean(eq);
+  as(spread < 0.12, '空振りになる境目は、時間ではなく距離（時間×球の速さ）でそろっている（ばらつき ' + (100 * spread).toFixed(1) + '%）');
+  as(rows.find(r => r.n === '超チェンジアップ').ms > rows[0].ms * 1.5 && rows.find(r => r.n === '火の玉ストレート').ms < rows[0].ms, '遅い球は時間では広く、速い球は時間では狭い（距離が同じなら同じ結果）'); }
 // 14) 打撃テスト以外には適用されない：通常の試合では特殊変化球が出ない／通常の投手生成は変わらない
 { const S2 = BB.newGame('B', '神奈川'); while (S2.phase === 'preseason') { BB.startMatch(S2, 'practice', S2.players[0].id); BB.simWhole(S2.match, 'smart'); BB.finishMatch(S2); }
   BB.enterTournament(S2); BB.startMatch(S2, S2.phase); const m2 = S2.match; const names = new Set(); for (let i = 0; i < 3000; i++) names.add(BB.genPitch(m2).type);

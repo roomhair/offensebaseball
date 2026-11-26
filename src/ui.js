@@ -683,8 +683,9 @@
   function todaySeq(side, b) {
     var m = S.match, st = side === 'us' && m && m.box[b.id];
     if (!st || !st.seq || !st.seq.length) return '';
-    return '<span class="hb-seq">' + st.seq.map(function (t) {
-      var c = /本$/.test(t) ? 'hr' : /[安二三]$/.test(t) ? 'h' : /四球|死球|失|野選/.test(t) ? 'w' : 'o';
+    return '<span class="hb-seq">' + st.seq.map(function (t, i) {
+      var rbi = (st.seqR && st.seqR[i]) || (/本$/.test(t) ? 1 : 0);   // 打点付きはオレンジ、打点のないヒット（単打・二塁打・三塁打）は黄色、四死球などは青、凡退はグレー
+      var c = rbi > 0 ? 'hr' : /(安|[23])$/.test(t) ? 'h' : /四球|死球|失|野選/.test(t) ? 'w' : 'o';
       return '<i class="hs-' + c + '">' + esc(t) + '</i>';
     }).join('') + '</span>';
   }
@@ -747,7 +748,7 @@
   // 打席結果のチップ（安打は色付き、凡退はグレー）
   function tkChips(seq) {
     return (seq || []).map(function (t) {
-      var c = /本$/.test(t) ? 'hr' : /[二三]$/.test(t) ? 'xb' : /安$/.test(t) ? 'h' : /四球|死球|失|野選/.test(t) ? 'w' : 'o';
+      var c = /本$/.test(t) ? 'hr' : /[23]$/.test(t) ? 'xb' : /安$/.test(t) ? 'h' : /四球|死球|失|野選/.test(t) ? 'w' : 'o';
       return '<span class="tk-r tk-' + c + '">' + esc(t) + '</span>';
     }).join('');
   }

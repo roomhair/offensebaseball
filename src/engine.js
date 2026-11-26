@@ -482,6 +482,7 @@
       ['BB', 'HBP', 'SO', 'SH', 'SF'].forEach(function (k) { if (s[k]) st[k]++; });
       if (!res.noRbi) st.RBI += counted.length;
       st.seq.push(res.short);
+      (st.seqR = st.seqR || []).length = st.seq.length - 1; st.seqR.push(res.noRbi ? 0 : counted.length);   // 打席ごとの打点（表示の色分けに使う）
     }
     if (res.ball && res.ball.to && res.ball.kind !== 'foul') res.ball.to = fairPoint(res.ball.to);
     var ev = {

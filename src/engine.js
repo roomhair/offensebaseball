@@ -564,7 +564,7 @@
       if (weak) pHR *= 0.3;
       if (perfect) pHR = Math.min(0.7, pHR * 1.3);
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
-      if (rc && rc.opt != null) pHR *= 0.85 + 0.6 * rc.opt;   // 最適なタイミングで捉えるほど、本塁打になりやすい（コースの方向・どの方向でも同じ）
+      if (rc && rc.opt != null) pHR *= (0.85 + 0.6 * rc.opt) * (1 + 0.5 * (rc.earlyIn || 0));   // 最適なタイミングで捉えるほど、本塁打になりやすい（コースの方向・どの方向でも同じ）
       else if (pull) pHR *= pull > 0 ? 1 + 0.6 * pull : 1 + 0.3 * pull; // 相手校の打撃：従来どおり
       pHR *= Math.max(0.3, 1 + 0.6 * boost);
       pHR *= clamp(0.55 + 0.45 * bb.D / BB.FLY_DMEAN, 0.4, 1.7);
@@ -592,7 +592,7 @@
     if (perfect) pHit += 0.05;
     // 守備との位置関係：野手の正面・届く範囲ならアウトに、野手のいない所（間・頭上・手前）ならヒットになりやすい（平均は従来どおり）
     if (kind !== 'pop') pHit *= 0.12 + 0.88 * geo.g / BB.GMEAN[kind]; // 野手の正面・届く範囲（g≈0）ならほぼアウト、間や頭上（g≈1）ならヒットになりやすい。gの平均では1倍
-    if (rc && rc.opt != null) { if (kind !== 'pop') pHit *= 0.94 + 0.12 * rc.opt; }   // 最適なタイミングで捉えた打球ほど、ヒットになりやすい
+    if (rc && rc.opt != null) { if (kind !== 'pop') pHit *= (0.94 + 0.12 * rc.opt) * (1 + 0.55 * (rc.earlyIn || 0)); }   // 最適なタイミングで捉えた打球ほど、ヒットになりやすい
     else if (pull > 0 && kind !== 'pop') pHit *= 1 + 0.12 * Math.min(1, pull);   // 相手校の打撃：従来どおり
     if (rc && rc.fairPull) pHit *= 1.45;   // 早めに引っ張った良い当たり：ヒットになりやすい（ただし必ずではない）
     pHit = clamp(pHit * oppF, 0.005, 0.88);
@@ -1218,8 +1218,9 @@
     // 打球の方向（引っ張り側が＋の角度。フェアゾーンは±42度）：コースの基準（内角＝引っ張り・外角＝逆方向）＋ ずれの位置 x（確実に当たる範囲を±1）× 42度 ＋ 小さなばらつき。
     //   ±42度を超えるとファウル：ライン際ぎりぎりのフェアと、ぎりぎりのファウルが、同じ角度の連続の中で自然に出る
     var xs = err < 0 ? Math.min(1.35, -err * BB.EARLY_MUL / (w.perfect * 1.5)) : -Math.min(1.35, err * BB.LATE_MUL / (w.perfect * 1.5));
-    var opt = 1 - Math.min(1, Math.abs(xs));   // そのコースの最適なタイミングにどれだけ近いか（1＝ちょうど、0＝当たる範囲の端）
-    var cdir = clamp(inU / 0.8, -1, 1), dir0 = 28 * cdir + 42 * xs + 3 * (b.spray || 0) + BB.gauss() * BB.DIR_SD;
+    var opt = 1 - Math.min(1, Math.abs(xs));
+    var earlyIn = xs > 0 ? Math.min(1, xs) * Math.max(0, clamp(inU / 0.8, -1, 1)) : 0;   // 内角を早めに振った度合い（早めの内角は、体の近くをうまくさばいた良い当たりになりやすい）   // そのコースの最適なタイミングにどれだけ近いか（1＝ちょうど、0＝当たる範囲の端）
+    var cdir = clamp(inU / 0.8, -1, 1), dir0 = 28 * cdir + 42 * xs + 3 * (b.spray || 0) + BB.gauss() * BB.DIR_SD - 9 * earlyIn;   // 早めの内角は、ライン際へ切れすぎない（ファウルが減り、フェアの良い当たりが増える）
     if (Math.abs(dir0) > BB.LINE_HUG.from && chance(BB.LINE_HUG.p)) dir0 = (dir0 > 0 ? 1 : -1) * (BB.LINE_HUG.mean + BB.gauss() * BB.LINE_HUG.sd);
     if (Math.abs(dir0) > BB.DIR_KNEE) dir0 = (dir0 > 0 ? 1 : -1) * (BB.DIR_KNEE + (Math.abs(dir0) - BB.DIR_KNEE) * BB.DIR_COMP);   // 引っ張り・逆方向の端は、角度の増え方をゆるめる（ライン際に打球が集まる）
     if (foulOnly || chance(pFoul)) {
@@ -1236,7 +1237,7 @@
     // 選手の得意な方向（spray>0：引っ張りが得意、<0：流しが得意）と打球方向が合えば、ヒットになりやすく飛ぶ
     var boost = clamp(0.5 * fit + 0.45 * pl * (b.spray || 0), -1, 1);
     var weakX = boost < -0.2 && chance(0.25);
-    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0, opt: opt };
+    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0, opt: opt, earlyIn: earlyIn };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
   // ゾーン外で振らずに当たれば死球

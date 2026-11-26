@@ -64,7 +64,7 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
   as(r[62].p < 0.08, '強豪でも特殊変化球だらけにならない（' + (100 * r[62].p).toFixed(1) + '%）');
   as(r[54].two < 0.12 && r[62].two < 0.12, '特殊変化球を2種類持つ投手は、所持投手のごく一部（' + (100 * r[54].two).toFixed(1) + '%）');
   // 能力と連動しない：所持の有無で球速・制球に差がない
-  const A = [], B = []; for (let i = 0; i < 30000; i++) { const p = BB.genTestPitcher(54), pit = BB.pitOf(p); ((pit.sp || []).length ? A : B).push(pit.v); }
+  const A = [], B = []; for (let i = 0; i < 30000; i++) { const p = BB.genTestPitcher(54), pit = BB.pitOf(p); if ((pit.sp || []).includes('火の玉ストレート')) continue; ((pit.sp || []).length ? A : B).push(pit.v); }   // 火の玉は「最速145km/h以上」の指定があるので除く
   as(Math.abs(mean(A) - mean(B)) < 1.0, '特殊変化球の所持と球速は連動しない（所持 ' + mean(A).toFixed(1) + ' / 非所持 ' + mean(B).toFixed(1) + 'km/h）'); }
 // 火の玉ストレートを持つ投手は、必ず最速145km/h以上
 { let n = 0, low = 0; for (let i = 0; i < 60000; i++) { const q = BB.genTestPitcher(54 + (i % 10)); if ((BB.pitOf(q).sp || []).includes('火の玉ストレート')) { n++; if (BB.pitOf(q).v < 145) low++; } }

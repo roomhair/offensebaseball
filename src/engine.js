@@ -1129,7 +1129,7 @@
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 32.143, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
     hrBase: 0.067, hrPow: 0.004, hrMin: 0.03, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.255, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
@@ -1161,11 +1161,12 @@
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   // 球が打者の近くを通るときの速さ（相対）：投球の長さと、終盤の速さの変わり方（超チェンジの減速・火の玉の加速）から出す。基準は130km/hの直球
+  BB.SPEED_RATIO_EXP = 0.75;
   BB.arriveSpeedRatio = function (pitch) {
     var D = pitch && pitch.dur; if (!D) return 1;
     var ez = pitch.ease || 1.08, mv = pitch.mv, fe = (BB.pitchF(1, ez, mv) - BB.pitchF(0.99, ez, mv)) / 0.01;
     var ref = (BB.pitchF(1, 1.08, null) - BB.pitchF(0.99, 1.08, null)) / 0.01 / 591;
-    return clamp(fe / D / ref, 0.45, 1.6);
+    return Math.pow(clamp(fe / D / ref, 0.45, 1.6), BB.SPEED_RATIO_EXP);   // 球が遅いほど許される時間は長く、速いほど短い（その差を少し小さくするため、指数でなだらかに）
   };
   BB.swingOutcome = function (m, b, pitch, err) {
     // タイミングのずれは「時間」ではなく、ボールがバットからどれだけ離れているか（距離）で決める：遅い球は同じ時間のずれでも距離は小さく、速い球は大きい。

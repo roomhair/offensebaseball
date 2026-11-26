@@ -15,26 +15,29 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
 // 6) 高速カット：球速−2〜3、途中からカット方向（利き手と逆＝dx＞0）、出だしは小さく後半で変化
 { const c = P['高速カットボール'], tot = c.mv.dx, mid = Math.abs(dev(c, 0.5) - dev(c, 0.0)), late = Math.abs(dev(c, 1.0) - dev(c, 0.75));
   as(st.kmh - c.kmh >= 2 && st.kmh - c.kmh <= 3.5, '高速カットボール：球速は直球より2〜3km/h遅い（' + (st.kmh - c.kmh) + '）');
-  as(BB.breakProgress(c.mv, 0.6) === 0 && BB.breakProgress(c.mv, 0.72) === 0 && BB.breakProgress(c.mv, 0.95) > 0.3 && BB.breakProgress(c.mv, 1) > 0.95, '高速カットボール：7割すぎまでは変化せず、後半に変化が現れる'); }
+  as(BB.breakProgress(c.mv, 0.3) === 0 && BB.breakProgress(c.mv, 0.45) === 0 && BB.breakProgress(c.mv, 0.7) > 0.1 && BB.breakProgress(c.mv, 0.9) > 0.5 && BB.breakProgress(c.mv, 1) > 0.95, '高速カットボール：序盤（4割強まで）は直球に近く、半ばから変化が現れ始める'); }
 // 9) 高速ツーシーム：同じく後半で変化、方向はカットと逆（dxの符号が逆）＋沈む（dy＜0）
 { const t = P['高速ツーシーム'], c = P['高速カットボール'];
   as(st.kmh - t.kmh >= 2 && st.kmh - t.kmh <= 3.5, '高速ツーシーム：球速は直球より2〜3km/h遅い（' + (st.kmh - t.kmh) + '）');
-  as(BB.breakProgress(t.mv, 0.65) === 0 && BB.breakProgress(t.mv, 0.95) > 0.3, '高速ツーシーム：途中までは直球に近く、後半に変化が現れる');
+  as(BB.breakProgress(t.mv, 0.3) === 0 && BB.breakProgress(t.mv, 0.42) === 0 && BB.breakProgress(t.mv, 0.7) > 0.1 && BB.breakProgress(t.mv, 0.95) > 0.6, '高速ツーシーム：序盤（4割強まで）は直球に近く、半ばから変化が現れ始める');
   as(Math.sign(t.mv.dx) === -Math.sign(c.mv.dx) && t.mv.dy < -0.3 && Math.abs(c.mv.dy) < 0.3, '高速カットボールと高速ツーシームは、変化の方向が逆（カットは横へ、ツーシームは反対側へ沈む）'); }
 // 左投手では左右が反転
 { const l = BB.SPECIAL_PITCHES['高速カットボール'].mv('L'), r = BB.SPECIAL_PITCHES['高速カットボール'].mv('R'); as(l.dx === -r.dx, '左投手では、変化の向きが左右反転する'); }
-// 7) 超チェンジ：通常のチェンジアップ(0.78〜0.85)よりさらに約10km/h遅い。出だしは速く、途中から滑らかに減速
+// 7) 超チェンジ：通常のチェンジアップ(0.78〜0.85)よりさらに約10km/h遅い。出だしは直球並み、そこから滑らかに自然に減速（急でない）
 { const c = P['超チェンジアップ'], reg = 130 * 0.815;
   as(Math.abs((reg - c.kmh) - 10) < 2.5, '超チェンジアップ：通常のチェンジアップ（約' + reg.toFixed(0) + 'km/h）よりさらに約10km/h遅い（' + c.kmh + 'km/h）');
-  const v0 = spd(c, 0.08), v1 = spd(c, 0.5), v2 = spd(c, 0.95), vs = spd(st, 0.08);
-  as(v0 > v1 && v1 > v2 && v2 > 0, '超チェンジアップ：出だしから終わりまで、速さが単調に（滑らかに）下がり、止まらない');
-  as(v0 / v2 > 2.5, '超チェンジアップ：出だしの速さは終盤の2.5倍以上（' + (v0 / v2).toFixed(1) + '倍）');
-  as(v0 / vs > 0.7 && v0 / vs < 1.3, '超チェンジアップ：出だしの見た目の速さは直球に近い（直球の' + (100 * v0 / vs).toFixed(0) + '%）'); }
+  let prev = spd(c, 0.02), mono = true, maxDrop = 0; for (let t = 0.05; t <= 0.98; t += 0.03) { const v = spd(c, t); if (v > prev + 1e-12) mono = false; maxDrop = Math.max(maxDrop, 1 - v / prev); prev = v; }
+  const v0 = spd(c, 0.02), v1 = spd(c, 0.3), v2 = spd(c, 0.6), v3 = spd(c, 0.95), vs = spd(st, 0.02);
+  as(mono && v3 > 0, '超チェンジアップ：速さは出だしから終わりまで単調に下がり続け、止まらない');
+  as(maxDrop < 0.12, '超チェンジアップ：減速は急でない（1刻み〈3%〉あたりの最大の落ち ' + (100 * maxDrop).toFixed(1) + '%）');
+  as(v0 / v3 < 3.0 && v0 / v3 > 1.6, '超チェンジアップ：出だしと終盤の速さの比は穏やか（' + (v0 / v3).toFixed(1) + '倍）');
+  as(Math.abs(v0 / vs - 1) < 0.1, '超チェンジアップ：手を離れた瞬間は直球並みの速さ（直球の' + (100 * v0 / vs).toFixed(0) + '%）');
+  as(v1 < v0 * 0.9 && v1 > v3 && v2 > v3, '超チェンジアップ：直球に見えるのは一瞬で、そこから連続的に遅くなる（0.3で出だしの' + (100 * v1 / v0).toFixed(0) + '%、0.6で' + (100 * v2 / v0).toFixed(0) + '%）'); }
 // 8) 火の玉：出だしから滑らかにわずかに加速（急変なし）
 { const h = P['火の玉ストレート']; let prev = spd(h, 0.05), mono = true, maxJump = 0; for (let t = 0.1; t <= 0.96; t += 0.05) { const v = spd(h, t); if (v < prev - 1e-9) mono = false; maxJump = Math.max(maxJump, v / prev - 1); prev = v; }
   const ratio = spd(h, 0.95) / spd(h, 0.05), rs = spd(st, 0.95) / spd(st, 0.05);
   as(mono && maxJump < 0.1, '火の玉ストレート：速さは滑らかに増え続ける（急に変わらない。1刻みの最大変化 ' + (100 * maxJump).toFixed(1) + '%）');
-  as(ratio > 1.3 && ratio < 2.0 && ratio > rs + 0.15, '火の玉ストレート：加速は「わずか」（終盤は出だしの' + ratio.toFixed(2) + '倍。直球は' + rs.toFixed(2) + '倍）'); }
+  as(ratio > 1.7 && ratio < 3.0 && ratio > rs + 0.4, '火の玉ストレート：加速は「わずか」（終盤は出だしの' + ratio.toFixed(2) + '倍。直球は' + rs.toFixed(2) + '倍）'); }
 // 12) 4種類は、球速・軌道・速さのプロファイルがそれぞれ異なる
 { const sig = n => JSON.stringify([P[n].kmh, P[n].mv.dx, P[n].mv.dy, P[n].mv.mode, P[n].mv.prof || 0]); const sigs = new Set(BB.SPECIAL_NAMES.map(sig).concat([sig('ストレート')])); as(sigs.size === 5, '球種名だけでなく、実際の挙動（球速・変化・速さ）が球種ごとに異なる'); }
 // 13) タイミング判定：到達時刻（dur）基準。ストライクゾーン判定・位置はふつうの球と同じ

@@ -135,19 +135,24 @@
   //   knuckle：左右に小さく揺れながら来る
   // ---------- 特殊変化球（打撃テストだけで使う。公式戦・通常の試合の球種には入っていない） ----------
   //   見た目の特徴：高速カットボール／高速ツーシーム＝直球に近い球速（−2〜3km/h）で、出だしは直球に近く、投球の後半（7割すぎ）から変化が現れる（カットは利き手と逆へ、ツーシームは利き手の方へ沈みながら）。
-  //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。出だしは直球並みの速さに見え、途中から滑らかに急減速する（prof：＋は減速）。
+  //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。直球に見えるのは手を離れた一瞬だけで、そこから自然に滑らかに減速していく（dec）。
   //   火の玉ストレート＝出だしから終わりまで、滑らかにわずかに加速して見える（prof：−は加速）。
   BB.SPECIAL_PITCHES = {
-    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 0.85, dy: -0.12, mode: 'late', start: 0.72, pow: 2.0 }; } },
-    '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: 0.8 }; } },
-    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.15 }; } },
-    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 0.8, dy: -0.55, mode: 'late', start: 0.70, pow: 2.0 }; } }
+    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 0.85, dy: -0.12, mode: 'late', start: 0.45, pow: 1.9 }; } },
+    '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', dec: { v0: 1.5, p: 3 } }; } },
+    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.34 }; } },
+    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 0.8, dy: -0.55, mode: 'late', start: 0.42, pow: 1.9 }; } }
   };
   BB.SPECIAL_NAMES = ['高速カットボール', '超チェンジアップ', '火の玉ストレート', '高速ツーシーム'];
   // 画面の描画で使う、投球の進み具合（0→1）。prof があるときは、出だしと終わりの速さを変える（滑らかに）
   BB.pitchF = function (t, ez, mv) {
+    if (mv && mv.dec) {   // 減速する球（超チェンジアップ）：速さ v(t)=vf+(v0−vf)(1−t)^p（出だしは直球並みの速さ、そこから滑らかに自然に落ちていく）
+      var v0 = mv.dec.v0, p = mv.dec.p, vf = (p + 1 - v0) / p;
+      return t <= 1 ? vf * t + (v0 - vf) * (1 - Math.pow(1 - t, p + 1)) / (p + 1) : 1 + (t - 1) * vf;
+    }
     var pr = (mv && mv.prof) || 0;
-    return t <= 1 ? Math.pow(t, ez) + pr * (t - t * t) : 1 + (t - 1) * (ez - pr);
+    var e = pr ? 1 : ez;   // 加速する球は、出だしから終わりまで滑らかに速さが変わるよう、基準を等速にして加える
+    return t <= 1 ? Math.pow(t, e) + pr * (t - t * t) : 1 + (t - 1) * (e - pr);
   };
   // 打撃テストの対戦投手：強い学校ほど、特殊変化球を持つ投手が（ごくまれに）出る。投手の能力・球速は、特殊変化球を持つかどうかと連動させない
   BB.testSpecialP = function (str) { return clamp(0.012 + (str - 24) * 0.0016, 0.012, 0.062); };

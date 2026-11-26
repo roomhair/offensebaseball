@@ -1129,7 +1129,7 @@
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, foulExtEarly: 1.6, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
     hrBase: 0.067, hrPow: 0.004, hrMin: 0.03, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.255, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
@@ -1157,6 +1157,7 @@
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.INSIDE_POINT_MS = 28; // 内角の球（ゾーンの端で+1.0）はミートポイントを前へ、外角の球（−1.0）は後ろへずらす量（ms）。真ん中は0
+  BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   BB.swingOutcome = function (m, b, pitch, err) {
@@ -1165,12 +1166,12 @@
     var inS = pitch.inSide || (b.bats === '左' ? 1 : -1), inU = Math.max(-1.2, Math.min(1.2, (pitch.zx || 0) * inS));
     err += BB.INSIDE_POINT_MS * inU;
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
-    var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.75 : 1 / BB.LATE_MUL);   // 遅い側は、当たる範囲をせまく（本塁を過ぎたボールには当たらない） // 早めの空振りはやや少なく
+    var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) * (early ? BB.EARLY_MUL : BB.LATE_MUL);   // 遅い側は、当たる範囲をせまく（本塁を過ぎたボールには当たらない） // 早めの空振りはやや少なく
     // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち
     // 引っ張り側は少し早いだけで大きく引っ張る（センター・流しの範囲を狭く）
     var pull = Math.max(-1, Math.min(1, -err / (w.perfect * (err < 0 ? 1.15 : 1.5))));
     // 引っ張りのタイミング（早め）：芯の外側でも、早めの範囲はバットに当たりやすい
-    var pullZone = early && Math.abs(err) <= w.ok * 1.3;
+    var pullZone = early && Math.abs(err) <= w.ok / BB.EARLY_MUL * 0.9;
     // 当たる範囲の外側に、ファウルだけになる幅を足す（際どい球を、わざとフェアにならないタイミングで振ってカットできる）
     var foulOnly = a > w.ok && a <= w.ok * (early ? BB.BAL.foulExtEarly : BB.BAL.foulExt);   // 早い側は、ファウルだけになる幅を遅い側より広く取る
     if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
@@ -1190,6 +1191,8 @@
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
     if (locF >= 0.3) pc = 1; // バットが届く球は、バットに当たるタイミングなら（ちょうどの場合も含め）必ず当たる（空振りにならない）。届かない球だけ空振りがある
+    // ちょうどの位置から離れるほど、バットが届きにくくなる（当たる範囲の端に近づくほど、少しずつ空振りが増え、端では空振り。早すぎ・遅すぎは自然に空振りになる）
+    if (!foulOnly && a > w.perfect * 1.5) pc *= clamp((w.ok - a) / (w.ok - w.perfect * 1.5), 0, 1);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);

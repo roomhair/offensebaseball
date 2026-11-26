@@ -1731,7 +1731,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, foulExtEarly: 1.6, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 32.143, winMeet: 6 / 7, okMul: 2.6, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
     hrBase: 0.067, hrPow: 0.004, hrMin: 0.03, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.255, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
@@ -1759,6 +1759,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.INSIDE_POINT_MS = 28; // 内角の球（ゾーンの端で+1.0）はミートポイントを前へ、外角の球（−1.0）は後ろへずらす量（ms）。真ん中は0
+  BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   BB.swingOutcome = function (m, b, pitch, err) {
@@ -1767,12 +1768,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var inS = pitch.inSide || (b.bats === '左' ? 1 : -1), inU = Math.max(-1.2, Math.min(1.2, (pitch.zx || 0) * inS));
     err += BB.INSIDE_POINT_MS * inU;
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
-    var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) / (early ? 1.75 : 1 / BB.LATE_MUL);   // 遅い側は、当たる範囲をせまく（本塁を過ぎたボールには当たらない） // 早めの空振りはやや少なく
+    var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) * (early ? BB.EARLY_MUL : BB.LATE_MUL);   // 遅い側は、当たる範囲をせまく（本塁を過ぎたボールには当たらない） // 早めの空振りはやや少なく
     // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち
     // 引っ張り側は少し早いだけで大きく引っ張る（センター・流しの範囲を狭く）
     var pull = Math.max(-1, Math.min(1, -err / (w.perfect * (err < 0 ? 1.15 : 1.5))));
     // 引っ張りのタイミング（早め）：芯の外側でも、早めの範囲はバットに当たりやすい
-    var pullZone = early && Math.abs(err) <= w.ok * 1.3;
+    var pullZone = early && Math.abs(err) <= w.ok / BB.EARLY_MUL * 0.9;
     // 当たる範囲の外側に、ファウルだけになる幅を足す（際どい球を、わざとフェアにならないタイミングで振ってカットできる）
     var foulOnly = a > w.ok && a <= w.ok * (early ? BB.BAL.foulExtEarly : BB.BAL.foulExt);   // 早い側は、ファウルだけになる幅を遅い側より広く取る
     if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
@@ -1792,6 +1793,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
     if (locF >= 0.3) pc = 1; // バットが届く球は、バットに当たるタイミングなら（ちょうどの場合も含め）必ず当たる（空振りにならない）。届かない球だけ空振りがある
+    // ちょうどの位置から離れるほど、バットが届きにくくなる（当たる範囲の端に近づくほど、少しずつ空振りが増え、端では空振り。早すぎ・遅すぎは自然に空振りになる）
+    if (!foulOnly && a > w.perfect * 1.5) pc *= clamp((w.ok - a) / (w.ok - w.perfect * 1.5), 0, 1);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
@@ -2476,19 +2479,24 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   //   knuckle：左右に小さく揺れながら来る
   // ---------- 特殊変化球（打撃テストだけで使う。公式戦・通常の試合の球種には入っていない） ----------
   //   見た目の特徴：高速カットボール／高速ツーシーム＝直球に近い球速（−2〜3km/h）で、出だしは直球に近く、投球の後半（7割すぎ）から変化が現れる（カットは利き手と逆へ、ツーシームは利き手の方へ沈みながら）。
-  //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。出だしは直球並みの速さに見え、途中から滑らかに急減速する（prof：＋は減速）。
+  //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。直球に見えるのは手を離れた一瞬だけで、そこから自然に滑らかに減速していく（dec）。
   //   火の玉ストレート＝出だしから終わりまで、滑らかにわずかに加速して見える（prof：−は加速）。
   BB.SPECIAL_PITCHES = {
-    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 0.85, dy: -0.12, mode: 'late', start: 0.72, pow: 2.0 }; } },
-    '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: 0.8 }; } },
-    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.15 }; } },
-    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 0.8, dy: -0.55, mode: 'late', start: 0.70, pow: 2.0 }; } }
+    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 0.85, dy: -0.12, mode: 'late', start: 0.45, pow: 1.9 }; } },
+    '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', dec: { v0: 1.5, p: 3 } }; } },
+    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.34 }; } },
+    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 0.8, dy: -0.55, mode: 'late', start: 0.42, pow: 1.9 }; } }
   };
   BB.SPECIAL_NAMES = ['高速カットボール', '超チェンジアップ', '火の玉ストレート', '高速ツーシーム'];
   // 画面の描画で使う、投球の進み具合（0→1）。prof があるときは、出だしと終わりの速さを変える（滑らかに）
   BB.pitchF = function (t, ez, mv) {
+    if (mv && mv.dec) {   // 減速する球（超チェンジアップ）：速さ v(t)=vf+(v0−vf)(1−t)^p（出だしは直球並みの速さ、そこから滑らかに自然に落ちていく）
+      var v0 = mv.dec.v0, p = mv.dec.p, vf = (p + 1 - v0) / p;
+      return t <= 1 ? vf * t + (v0 - vf) * (1 - Math.pow(1 - t, p + 1)) / (p + 1) : 1 + (t - 1) * vf;
+    }
     var pr = (mv && mv.prof) || 0;
-    return t <= 1 ? Math.pow(t, ez) + pr * (t - t * t) : 1 + (t - 1) * (ez - pr);
+    var e = pr ? 1 : ez;   // 加速する球は、出だしから終わりまで滑らかに速さが変わるよう、基準を等速にして加える
+    return t <= 1 ? Math.pow(t, e) + pr * (t - t * t) : 1 + (t - 1) * (e - pr);
   };
   // 打撃テストの対戦投手：強い学校ほど、特殊変化球を持つ投手が（ごくまれに）出る。投手の能力・球速は、特殊変化球を持つかどうかと連動させない
   BB.testSpecialP = function (str) { return clamp(0.012 + (str - 24) * 0.0016, 0.012, 0.062); };

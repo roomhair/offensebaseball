@@ -17,7 +17,7 @@ as(mid.inplay === 0 && mid.foul / 4000 >= 0.99, '増えた幅の中は、イン�
 as(beyond.foul === 0 && beyond.inplay === 0, 'さらに外は空振り');
 as(inner.inplay > 0, '従来の当たる範囲の内側は、従来どおりインプレーも出る');
 // 早い側
-const oldE = w.ok * 1.75, extE = w.ok * BB.BAL.foulExtEarly * 1.75;
+const EM = BB.EARLY_MUL || 1, oldE = w.ok / EM, extE = w.ok * BB.BAL.foulExtEarly / EM;
 const midE = band(-(oldE + extE) / 2, 6000);
 console.log('   早い側のファウル帯', JSON.stringify(midE));
 as(midE.swing === 0 && Math.abs(midE.inplay / 6000 - 1 / 3) < 0.04, '早い側も、増えた幅の中は空振りがなく、ファウルか（約1/3は）引っ張りのフェアの良い打球になる');

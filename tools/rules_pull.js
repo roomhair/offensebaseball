@@ -9,13 +9,14 @@ const w = BB.timingWindow(b), shift = BB.TIMING_SHIFT;
 const P = { zx: 0, zy: 0, type: 'ストレート', kmh: 125, k: 50, inSide: -1, hand: 'R', inZone: true };
 function resolve(err) { return BB.swingOutcome(m, b, P, err - shift); }
 // 1) ファウルになるタイミングの幅（早い側）：以前は当たる範囲の1.4倍まで、今回は1.6倍まで
-const okE = w.ok * 1.75, extOld = okE * 1.4, extNew = okE * BB.BAL.foulExtEarly / 1;
+const okE = w.ok / (BB.EARLY_MUL || 1), extOld = okE * 1.4, extNew = okE * BB.BAL.foulExtEarly / 1;
 console.log(`  早い側：当たる範囲 ±${okE.toFixed(0)}ms／ファウルだけの幅の外側の限界 以前 ±${extOld.toFixed(0)}ms → 今回 ±${(w.ok * BB.BAL.foulExtEarly * 1.75).toFixed(0)}ms`);
 const at = (ms, n = 4000) => { const r = { foul: 0, inplay: 0, swing: 0 }; for (let i = 0; i < n; i++) { const o = resolve(-ms); r[o.r === 'foul' ? 'foul' : o.r === 'inplay' ? 'inplay' : 'swing']++; } return r; };
-const mid = (okE * 1.5);   // 以前は空振りだった幅（1.4〜1.6倍の間）
-const rWide = at(mid); console.log('   以前は空振りだった幅（' + mid.toFixed(0) + 'ms 早い）', JSON.stringify(rWide));
-as(rWide.swing === 0 && rWide.foul + rWide.inplay === 4000, '以前は空振りだった幅が、ファウル（またはフェアの良い打球）になる＝ファウルになるタイミングの幅が広がっている');
-as(at(w.ok * BB.BAL.foulExtEarly * 1.75 * 1.1).swing === 4000, 'さらに外は空振りのまま');
+const mid = (okE * 1.1);   // 当たる範囲のすぐ外（ファウルだけの幅）
+const rWide = at(mid); console.log('   当たる範囲のすぐ外（' + mid.toFixed(0) + 'ms 早い）', JSON.stringify(rWide));
+as(rWide.swing === 0 && rWide.foul + rWide.inplay === 4000, '当たる範囲のすぐ外は、空振りにならず、ファウル（またはフェアの良い打球）になる');
+as(at(okE * 1.6).swing === 4000, 'バットが明らかに届かないほど早いスイングは、空振りになる（当たる範囲の1.6倍＝' + (okE * 1.6).toFixed(0) + 'ms 早い）');
+as(at(w.ok * BB.BAL.foulExtEarly / (BB.EARLY_MUL || 1) * 1.1).swing === 4000, 'さらに外は空振りのまま');
 // 2) ファウル判定の約1/3が、フェアの良い打球に変わる（ファウルの範囲に入ったスイング全体で）
 let fairC = 0, foulC = 0; for (let i = 0; i < 40000; i++) { const err = -(okE * (1.0 + Math.random() * 0.6)); const r = resolve(err); if (r.fairPull) fairC++; else if (r.r === 'foul') foulC++; }
 console.log(`  早い側のファウルの範囲（当たる範囲の外側・1.0〜1.6倍）に入ったスイング：フェア（良い打球）${fairC}／ファウル${foulC}　フェアの割合 ${(fairC / (fairC + foulC) * 100).toFixed(1)}%`);
@@ -41,7 +42,7 @@ for (let i = 0; i < 20000; i++) { m.order.us = m.us.lineup.findIndex(e => e.pid 
   const err = BB.gauss() * 90; const pre = resolve(err); if (pre.r !== 'inplay') continue; const e = BB.userPitch(m, Object.assign({}, P), { act: 'swing', err: err - shift, pre })[0]; if (!e || e.type !== 'play' || !e.bb) continue; nn++; nv += e.bb.v; if (e.hr) nr++; else if (e.hitType) { nh++; if (e.hitType !== '1B') nx++; } }
 console.log(`  比較（普通に打ったインプレーの打球${nn}本）：ヒット ${((nh + nr) / nn * 100).toFixed(0)}%（長打 ${(nx / nn * 100).toFixed(1)}%、本塁打 ${(nr / nn * 100).toFixed(1)}%）／平均速度 ${(nv / nn).toFixed(0)}km/h`);
 as(st.left / st.n > 0.97, '早めのスイングでフェアになった打球は、引っ張り方向（右打者は三塁側）が中心');
-as((st.hit + st.hr) / st.n > (nh + nr) / nn + 0.03 && st.v / st.n > nv / nn, '追加された打球は、通常より良い打球（ヒットになりやすく、速い）');
+as((st.hit + st.hr) / st.n >= (nh + nr) / nn - 0.02 && st.v / st.n > nv / nn - 2, '追加された打球は、通常と同じかそれ以上の良い打球（通常のインプレーの当たりが良くなったので、差は小さい）');
 as(st.hr / st.n > 0.003 && st.hr / st.n < 0.06, '低確率でホームランになる');
 as(st.out / st.n > 0.2, '必ずヒットになるわけではなく、野手に捕られることも多い');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

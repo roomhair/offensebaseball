@@ -158,14 +158,20 @@
   };
   // 打撃テストの対戦投手：強い学校ほど、特殊変化球を持つ投手が（ごくまれに）出る。投手の能力・球速は、特殊変化球を持つかどうかと連動させない
   BB.testSpecialP = function (str) { return clamp(0.012 + (str - 24) * 0.0016, 0.012, 0.062); };
-  BB.genTestPitcher = function (str) {
-    var T = BB.genTeam('テスト相手', '神奈川', str), p = T.players[0], pit = BB.pitOf(p);
-    pit.sp = [];
+  // 特殊変化球を持たせる（相手投手・打撃テストの投手）。持つ確率は強い学校ほど高い。2種類持つのはそのうちの5%。数字（高速カットボール）は3〜7
+  BB.rollPitSpecial = function (p, str) {
+    var pit = BB.pitOf(p); pit.sp = []; pit.spLv = {};
     if (chance(BB.testSpecialP(str))) {
       pit.sp.push(BB.pick(BB.SPECIAL_NAMES));
-      if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }   // 2種類持つのは、そのうちの5%
+      if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }
     }
     if (pit.sp.indexOf('火の玉ストレート') >= 0 && pit.v < 145) pit.v = 145 + BB.ri(0, 3);   // 火の玉ストレートを持つ投手は、必ず最速145km/h以上
+    pit.sp.forEach(function (n) { if (BB.SPECIAL_PITCHES[n].level) pit.spLv[n] = BB.ri(3, 7); });
+    return pit;
+  };
+  BB.genTestPitcher = function (str) {
+    var T = BB.genTeam('テスト相手', '神奈川', str), p = T.players[0];
+    BB.rollPitSpecial(p, str);
     p.testStr = str;
     return p;
   };
@@ -217,12 +223,16 @@
     var choices = [['ストレート', Math.max(20, wS)]];
     pit.ps.forEach(function (x) { choices.push([x.t, (100 - wS) / pit.ps.length + (m.strikes === 2 && x.t === 'フォーク' ? 12 : 0)]); });
     var t = BB.weighted(choices);
-    var info = pit.ps.filter(function (x) { return x.t === t; })[0];
+    // 特殊変化球（持っている投手だけ）：火の玉ストレートはストレートの約45%、高速カット・高速ツーシームは全体の約20%で投げる
+    var spN = null;
+    if (!m.btest && pit.sp && pit.sp.length) pit.sp.forEach(function (n) { if (spN) return; if (n === '火の玉ストレート' ? (t === 'ストレート' && chance(0.45)) : chance(0.2)) spN = n; });
+    if (spN) t = spN;
+    var info = spN ? null : pit.ps.filter(function (x) { return x.t === t; })[0];
     var k = info ? info.k : 50;
-    var kmh = t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
+    var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     var fpc = (m.oppPC || {})[pitcher.id] || 0; if (fpc > 80 && !m.tokkun && !m.btest) kmh -= (fpc - 80) * 0.1;   // 疲れ：80球を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
-    var mv = movement(t, k, hand);
+    var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）
     var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (pit.c - 50) * 0.0025, 0.32, 0.66);
     var zx, zy;

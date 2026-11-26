@@ -84,12 +84,14 @@
     // 投手の球速：学校の強さの平均（強さ24＝132km/h、54＝143km/h、62＝約146km/h）に、個人差（もとの散らばりの8割）を足す
     var pv = BB.pitOf(players[0]);
     if (pv) pv.v = Math.min(152, Math.round(BB.oppVelocity(str) + 0.8 * (pv.v - (118 + (str - 24) * 0.645))));   // 世代No.1（右腕153〜）より速い投手は出さない
+    BB.rollPitSpecial(players[0], str);
     var lineup = BB.autoLineup(players);
     // 控え投手（継投用）：先発より少し遅い。強豪は控えも実力がある
     var relievers = [];
     for (var ri2 = 0; ri2 < 2; ri2++) {
       var rp = BB.genPlayer({ grade: BB.pick([1, 2, 3]), pos: '投', base: str + 2, spread: 8, year: 0, school: name, used: used });
       var rv = BB.pitOf(rp); rv.v = Math.min(150, Math.round(BB.oppVelocity(str) - (str >= 52 ? 2 : 3) - 2 * ri2 + BB.gauss() * 3));
+      BB.rollPitSpecial(rp, str);
       players.push(rp); relievers.push(rp.id);
     }
     return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, relievers: relievers, str: str };

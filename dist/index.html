@@ -2541,14 +2541,20 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // 打撃テストの対戦投手：強い学校ほど、特殊変化球を持つ投手が（ごくまれに）出る。投手の能力・球速は、特殊変化球を持つかどうかと連動させない
   BB.testSpecialP = function (str) { return clamp(0.012 + (str - 24) * 0.0016, 0.012, 0.062); };
-  BB.genTestPitcher = function (str) {
-    var T = BB.genTeam('テスト相手', '神奈川', str), p = T.players[0], pit = BB.pitOf(p);
-    pit.sp = [];
+  // 特殊変化球を持たせる（相手投手・打撃テストの投手）。持つ確率は強い学校ほど高い。2種類持つのはそのうちの5%。数字（高速カットボール）は3〜7
+  BB.rollPitSpecial = function (p, str) {
+    var pit = BB.pitOf(p); pit.sp = []; pit.spLv = {};
     if (chance(BB.testSpecialP(str))) {
       pit.sp.push(BB.pick(BB.SPECIAL_NAMES));
-      if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }   // 2種類持つのは、そのうちの5%
+      if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }
     }
     if (pit.sp.indexOf('火の玉ストレート') >= 0 && pit.v < 145) pit.v = 145 + BB.ri(0, 3);   // 火の玉ストレートを持つ投手は、必ず最速145km/h以上
+    pit.sp.forEach(function (n) { if (BB.SPECIAL_PITCHES[n].level) pit.spLv[n] = BB.ri(3, 7); });
+    return pit;
+  };
+  BB.genTestPitcher = function (str) {
+    var T = BB.genTeam('テスト相手', '神奈川', str), p = T.players[0];
+    BB.rollPitSpecial(p, str);
     p.testStr = str;
     return p;
   };
@@ -2600,12 +2606,16 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var choices = [['ストレート', Math.max(20, wS)]];
     pit.ps.forEach(function (x) { choices.push([x.t, (100 - wS) / pit.ps.length + (m.strikes === 2 && x.t === 'フォーク' ? 12 : 0)]); });
     var t = BB.weighted(choices);
-    var info = pit.ps.filter(function (x) { return x.t === t; })[0];
+    // 特殊変化球（持っている投手だけ）：火の玉ストレートはストレートの約45%、高速カット・高速ツーシームは全体の約20%で投げる
+    var spN = null;
+    if (!m.btest && pit.sp && pit.sp.length) pit.sp.forEach(function (n) { if (spN) return; if (n === '火の玉ストレート' ? (t === 'ストレート' && chance(0.45)) : chance(0.2)) spN = n; });
+    if (spN) t = spN;
+    var info = spN ? null : pit.ps.filter(function (x) { return x.t === t; })[0];
     var k = info ? info.k : 50;
-    var kmh = t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
+    var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     var fpc = (m.oppPC || {})[pitcher.id] || 0; if (fpc > 80 && !m.tokkun && !m.btest) kmh -= (fpc - 80) * 0.1;   // 疲れ：80球を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
-    var mv = movement(t, k, hand);
+    var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）
     var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (pit.c - 50) * 0.0025, 0.32, 0.66);
     var zx, zy;
@@ -3085,12 +3095,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // 投手の球速：学校の強さの平均（強さ24＝132km/h、54＝143km/h、62＝約146km/h）に、個人差（もとの散らばりの8割）を足す
     var pv = BB.pitOf(players[0]);
     if (pv) pv.v = Math.min(152, Math.round(BB.oppVelocity(str) + 0.8 * (pv.v - (118 + (str - 24) * 0.645))));   // 世代No.1（右腕153〜）より速い投手は出さない
+    BB.rollPitSpecial(players[0], str);
     var lineup = BB.autoLineup(players);
     // 控え投手（継投用）：先発より少し遅い。強豪は控えも実力がある
     var relievers = [];
     for (var ri2 = 0; ri2 < 2; ri2++) {
       var rp = BB.genPlayer({ grade: BB.pick([1, 2, 3]), pos: '投', base: str + 2, spread: 8, year: 0, school: name, used: used });
       var rv = BB.pitOf(rp); rv.v = Math.min(150, Math.round(BB.oppVelocity(str) - (str >= 52 ? 2 : 3) - 2 * ri2 + BB.gauss() * 3));
+      BB.rollPitSpecial(rp, str);
       players.push(rp); relievers.push(rp.id);
     }
     return { name: name, pref: pref, players: players, lineup: lineup, pitcher: players[0].id, relievers: relievers, str: str };
@@ -6570,7 +6582,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function pitcherInfoHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('');
-    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　' + kinds;
+    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('');
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
   function batterInfoHtml(m) {

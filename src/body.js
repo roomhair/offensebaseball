@@ -49,7 +49,7 @@
   }
   // 体格に合わない能力をなだらかに寄せる（大きく重い選手のパワーが低すぎない／重い選手の走力が高すぎない）
   function bodyFit(p, k, v) {
-    if (p.genius === k) return v;
+    if (BB.isG(p, k)) return v;
     if (k === 'power') { var fl = 18 + 7.5 * Math.max(0, hz(p)) + 5 * Math.max(0, zW(p) - 0.3); if (v < fl) return fl - (fl - v) * 0.4; }
     else if (k === 'speed') { var top = 95 - 14 * Math.max(0, zW(p) - 0.4) - 5 * Math.max(0, hz(p) - 1.0); if (v > top) return top + (v - top) * 0.35; }
     return v;
@@ -92,7 +92,7 @@
     p.bodyOff = {};
     KEYS.forEach(function (k) {
       var off = offset(p, k); p.bodyOff[k] = off;
-      var cap = p.genius === k ? BB.GENIUS_CAP : 100;
+      var cap = BB.isG(p, k) ? BB.GENIUS_CAP : 100;
       p[k] = Math.round(clamp(bodyFit(p, k, p[k] + off), 1, cap));
     });
     p.initial = {}; KEYS.forEach(function (k) { p.initial[k] = p[k]; });
@@ -103,7 +103,7 @@
   BB.makeCaps = function (p) {
     p.cap0 = {}; p.capBT = {}; p.capUp = p.capUp || {};
     KEYS.forEach(function (k) {
-      if (p.genius === k) return;
+      if (BB.isG(p, k)) return;
       var ind = (p.ind && p.ind[k]) || 0, bt = capBody(p, k);
       var raw = CAP_BASE[k] + bt + 9 * ind + gauss() * 4, r = Math.random();
       if (r < 0.05) raw += 20; else if (r < 0.08) raw -= 15;
@@ -114,10 +114,10 @@
   };
   BB.capOf = function (p, k) {
     if (k === 'traj') return 4;
-    if (p.genius === k) return BB.GENIUS_CAP;
+    if (BB.isG(p, k)) return BB.GENIUS_CAP;
     return 100;   // 能力ごと・選手ごとの上限はない：天才でない選手は、すべての能力が100まで。天才の該当能力は上限なし
   };
-  BB.capUp = function (p, k, amount) { if (!(amount > 0) || p.genius === k) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
+  BB.capUp = function (p, k, amount) { if (!(amount > 0) || BB.isG(p, k)) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる
   BB.BODY_EASE_K = 1.4;
   BB.ease = function (p, k) {
@@ -132,8 +132,8 @@
     }
     b = 1 + (b - 1) * BB.BODY_EASE_K;   // 身長・体重による伸びやすさの差を大きくする（1.4倍）
     var g = Math.exp(0.32 * z) * b;
-    if (p.genius === k) g *= BB.GENIUS_MULT;
-    return clamp(g, 0.3, p.genius === k ? 9.5 : 2.6);
+    if (BB.isG(p, k)) g *= BB.GENIUS_MULT;
+    return clamp(g, 0.3, BB.isG(p, k) ? 9.5 : 2.6);
   };
   // 数字が低いほど伸びやすく、高くなるほど伸びにくい傾斜（50で1倍、20で約1.4倍、70で約0.7倍、90で約0.45倍、100で約0.35倍）
   BB.growSlope = function (v) { return clamp(1 + (50 - v) * 0.014, 0.35, 1.6); };
@@ -190,7 +190,7 @@
       var step = Math.max(-4, Math.min(8, d));
       p.bodyOff[k] = done + step;
       var whole = Math.round(step); if (!whole) return;
-      var before = p[k], cap = p.genius === k ? BB.GENIUS_CAP : 100;
+      var before = p[k], cap = BB.isG(p, k) ? BB.GENIUS_CAP : 100;
       p[k] = Math.round(clamp(bodyFit(p, k, p[k] + whole), 1, Math.max(before, whole > 0 ? Math.floor(BB.capOf(p, k)) : cap)));
       if (p[k] !== before) ch[k] = p[k] - before;
     });

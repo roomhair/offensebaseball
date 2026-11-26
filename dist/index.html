@@ -2345,7 +2345,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   var clamp = BB.clamp, chance = BB.chance, rnd = BB.rnd;
 
   // ---------- 調整用パラメータ ----------
-  BB.GENIUS_RATE = 0.032;       // 新入生1人あたりの天才出現率（1セット3〜4人 → 約10セットに1人が天才を含む）
+  BB.GENIUS_RATE = 0.032;       // 新入生1人あたりの「どれかの能力が天才」になる出現率（1セット3〜4人 → 約10セットに1人が天才を含む）
+  BB.GENIUS_KINDS = ['meet', 'power', 'speed'];
+  BB.GENIUS_RATE_EACH = 1 - Math.pow(1 - BB.GENIUS_RATE, 1 / 3);   // 能力ごとの天才の確率（3能力を独立に抽選して、どれかが天才になる確率が従来の GENIUS_RATE になる値）
   BB.GENIUS_MULT = 2.0;         // 天才の該当能力の成長倍率
   BB.GENIUS_CAP = 9999;         // 天才の該当能力の上限（実質なし）
   BB.AWAKEN_CAP = 100;          // 覚醒による通常能力の上限（天才でない選手は100まで）
@@ -2472,6 +2474,34 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   //   late  ：途中まではまっすぐ、打者の手前で鋭く曲がる（start 以降に pow 乗で効く）
   //   bulge ：膨らみ。出だしは曲がる方向と逆へ球が出て、弧を描いて曲がる（g = t^pow − b·sin(πt)、b が膨らみの大きさ）
   //   knuckle：左右に小さく揺れながら来る
+  // ---------- 特殊変化球（打撃テストだけで使う。公式戦・通常の試合の球種には入っていない） ----------
+  //   見た目の特徴：高速カットボール／高速ツーシーム＝直球に近い球速（−2〜3km/h）で、出だしは直球に近く、投球の後半（7割すぎ）から変化が現れる（カットは利き手と逆へ、ツーシームは利き手の方へ沈みながら）。
+  //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。出だしは直球並みの速さに見え、途中から滑らかに急減速する（prof：＋は減速）。
+  //   火の玉ストレート＝出だしから終わりまで、滑らかにわずかに加速して見える（prof：−は加速）。
+  BB.SPECIAL_PITCHES = {
+    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 0.85, dy: -0.12, mode: 'late', start: 0.72, pow: 2.0 }; } },
+    '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: 0.8 }; } },
+    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.15 }; } },
+    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 0.8, dy: -0.55, mode: 'late', start: 0.70, pow: 2.0 }; } }
+  };
+  BB.SPECIAL_NAMES = ['高速カットボール', '超チェンジアップ', '火の玉ストレート', '高速ツーシーム'];
+  // 画面の描画で使う、投球の進み具合（0→1）。prof があるときは、出だしと終わりの速さを変える（滑らかに）
+  BB.pitchF = function (t, ez, mv) {
+    var pr = (mv && mv.prof) || 0;
+    return t <= 1 ? Math.pow(t, ez) + pr * (t - t * t) : 1 + (t - 1) * (ez - pr);
+  };
+  // 打撃テストの対戦投手：強い学校ほど、特殊変化球を持つ投手が（ごくまれに）出る。投手の能力・球速は、特殊変化球を持つかどうかと連動させない
+  BB.testSpecialP = function (str) { return clamp(0.012 + (str - 24) * 0.0016, 0.012, 0.062); };
+  BB.genTestPitcher = function (str) {
+    var T = BB.genTeam('テスト相手', '神奈川', str), p = T.players[0], pit = BB.pitOf(p);
+    pit.sp = [];
+    if (chance(BB.testSpecialP(str))) {
+      pit.sp.push(BB.pick(BB.SPECIAL_NAMES));
+      if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }   // 2種類持つのは、そのうちの5%
+    }
+    p.testStr = str;
+    return p;
+  };
   function movement(t, k, hand) {
     var s = hand === 'L' ? -1 : 1, q = k / 100;
     switch (t) {
@@ -2540,10 +2570,15 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (bt && bt.bats === '両') inSide = hand === 'L' ? -1 : 1; // 両打ちは投手と反対の打席
     var hbp = zx * inSide > 1.55 && chance(0.08);
     if (hbp) { zx = inSide * 2.6; zy = -0.2 + rnd() * 0.9; }
-    if (m.btest) {   // 打撃テスト：130キロのストレートを、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
-      var cz = { in: 0.9, mid: 0, out: -0.9 }[m.btest.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角） if (cz == null) cz = 0;
-      t = 'ストレート'; kmh = 130; k = 50; hbp = false; zx = inSide * cz; zy = 0;
-      mv = movement('ストレート', 50, hand); dur = Math.round(475 * Math.pow(145 / 130, 2));
+    if (m.btest) {   // 打撃テスト：選んだ投手・球種を、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
+      var bt0 = m.btest, cz = { in: 0.9, mid: 0, out: -0.9 }[bt0.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角）
+      if (cz == null) cz = 0;
+      var sel = bt0.pitch || 'ストレート', base = bt0.gen ? pit.v : 130, spd = BB.SPECIAL_PITCHES[sel];
+      t = sel; k = 50; hbp = false; zx = inSide * cz; zy = 0;
+      if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand); }                                   // 特殊変化球（打撃テストだけ）
+      else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
+      else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0]; k = inf0 ? inf0.k : 50; kmh = inf0 ? BB.pitchKmh(pit, sel) : base; mv = movement(sel, k, hand); }   // 生成した投手が持っている通常の球種
+      kmh = Math.round(kmh); dur = Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700));
     }
     return {
       hbp: hbp, inSide: inSide,
@@ -2557,14 +2592,25 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
 
   // ---------- 天才 ----------
+  // 天才の能力：p.genius（最初の1つ）と p.geniusX（2つ目以降）。複数の能力が天才になることもある
+  BB.geniusKinds = function (p) { return p && p.genius ? [p.genius].concat(p.geniusX || []) : []; };
+  BB.isG = function (p, k) { return !!p && (p.genius === k || (p.geniusX || []).indexOf(k) >= 0); };
+  BB.geniusText = function (p) { return BB.geniusKinds(p).map(function (k) { return BB.GENIUS_LABEL[k]; }).join('・'); };
   BB.makeGenius = function (p, kind) {
-    kind = kind || BB.pick(['meet', 'power', 'speed']);
-    p.genius = kind;
+    kind = kind || BB.pick(BB.GENIUS_KINDS);
+    if (BB.isG(p, kind)) return p;
+    if (!p.genius) p.genius = kind; else p.geniusX = (p.geniusX || []).concat([kind]);
     p[kind] = Math.min(BB.GENIUS_CAP, p[kind] + BB.ri(12, 22));
     if (kind === 'power') p.traj = Math.max(p.traj, 3);
     return p;
   };
-  BB.statCap = function (p, k) { return p.genius === k ? BB.GENIUS_CAP : 100; };
+  // 天才の抽選：ミート・パワー・走力を、能力ごとに独立して抽選する（ある能力が天才になっても、ほかの能力の確率は変わらない。
+  //   2つ以上が同時に天才になる確率は、それぞれの確率の積になるので、重なるほど希少になる。重なったことによる特別な補正はない）
+  BB.rollGenius = function (p) {
+    BB.GENIUS_KINDS.forEach(function (k) { if (BB.chance(BB.GENIUS_RATE_EACH)) BB.makeGenius(p, k); });
+    return p;
+  };
+  BB.statCap = function (p, k) { return BB.isG(p, k) ? BB.GENIUS_CAP : 100; };
 
   // ---------- 覚醒 ----------
   var POS_LEAN = { '投': ['arm'], '捕': ['arm', 'catch'], '一': ['power'], '二': ['field', 'meet'], '三': ['power', 'arm'], '遊': ['field', 'speed'], '左': ['power', 'meet'], '中': ['speed', 'field'], '右': ['arm', 'power'] };
@@ -2576,7 +2622,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       // 覚醒：ミート・パワー・走力は必ず（100%）それぞれ5〜10上がる。弾道は50%で1段階上がる（上限4）
       var ups = [];
       ['meet', 'power', 'speed'].forEach(function (k) {
-        var cap = p.genius === k ? BB.GENIUS_CAP : BB.AWAKEN_CAP;
+        var cap = BB.isG(p, k) ? BB.GENIUS_CAP : BB.AWAKEN_CAP;
         var before = p[k], g = BB.ri(BB.AWAKEN_GAIN[0], BB.AWAKEN_GAIN[1]);
         var after = Math.max(before, Math.min(cap, before + g));
         if (after > before) { p[k] = after; ups.push({ k: k, before: before, after: after }); if (BB.capUp) BB.capUp(p, k, after - before); }
@@ -2641,7 +2687,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   // 体格に合わない能力をなだらかに寄せる（大きく重い選手のパワーが低すぎない／重い選手の走力が高すぎない）
   function bodyFit(p, k, v) {
-    if (p.genius === k) return v;
+    if (BB.isG(p, k)) return v;
     if (k === 'power') { var fl = 18 + 7.5 * Math.max(0, hz(p)) + 5 * Math.max(0, zW(p) - 0.3); if (v < fl) return fl - (fl - v) * 0.4; }
     else if (k === 'speed') { var top = 95 - 14 * Math.max(0, zW(p) - 0.4) - 5 * Math.max(0, hz(p) - 1.0); if (v > top) return top + (v - top) * 0.35; }
     return v;
@@ -2684,7 +2730,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     p.bodyOff = {};
     KEYS.forEach(function (k) {
       var off = offset(p, k); p.bodyOff[k] = off;
-      var cap = p.genius === k ? BB.GENIUS_CAP : 100;
+      var cap = BB.isG(p, k) ? BB.GENIUS_CAP : 100;
       p[k] = Math.round(clamp(bodyFit(p, k, p[k] + off), 1, cap));
     });
     p.initial = {}; KEYS.forEach(function (k) { p.initial[k] = p[k]; });
@@ -2695,7 +2741,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.makeCaps = function (p) {
     p.cap0 = {}; p.capBT = {}; p.capUp = p.capUp || {};
     KEYS.forEach(function (k) {
-      if (p.genius === k) return;
+      if (BB.isG(p, k)) return;
       var ind = (p.ind && p.ind[k]) || 0, bt = capBody(p, k);
       var raw = CAP_BASE[k] + bt + 9 * ind + gauss() * 4, r = Math.random();
       if (r < 0.05) raw += 20; else if (r < 0.08) raw -= 15;
@@ -2706,10 +2752,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   BB.capOf = function (p, k) {
     if (k === 'traj') return 4;
-    if (p.genius === k) return BB.GENIUS_CAP;
+    if (BB.isG(p, k)) return BB.GENIUS_CAP;
     return 100;   // 能力ごと・選手ごとの上限はない：天才でない選手は、すべての能力が100まで。天才の該当能力は上限なし
   };
-  BB.capUp = function (p, k, amount) { if (!(amount > 0) || p.genius === k) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
+  BB.capUp = function (p, k, amount) { if (!(amount > 0) || BB.isG(p, k)) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる
   BB.BODY_EASE_K = 1.4;
   BB.ease = function (p, k) {
@@ -2724,8 +2770,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     b = 1 + (b - 1) * BB.BODY_EASE_K;   // 身長・体重による伸びやすさの差を大きくする（1.4倍）
     var g = Math.exp(0.32 * z) * b;
-    if (p.genius === k) g *= BB.GENIUS_MULT;
-    return clamp(g, 0.3, p.genius === k ? 9.5 : 2.6);
+    if (BB.isG(p, k)) g *= BB.GENIUS_MULT;
+    return clamp(g, 0.3, BB.isG(p, k) ? 9.5 : 2.6);
   };
   // 数字が低いほど伸びやすく、高くなるほど伸びにくい傾斜（50で1倍、20で約1.4倍、70で約0.7倍、90で約0.45倍、100で約0.35倍）
   BB.growSlope = function (v) { return clamp(1 + (50 - v) * 0.014, 0.35, 1.6); };
@@ -2782,7 +2828,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var step = Math.max(-4, Math.min(8, d));
       p.bodyOff[k] = done + step;
       var whole = Math.round(step); if (!whole) return;
-      var before = p[k], cap = p.genius === k ? BB.GENIUS_CAP : 100;
+      var before = p[k], cap = BB.isG(p, k) ? BB.GENIUS_CAP : 100;
       p[k] = Math.round(clamp(bodyFit(p, k, p[k] + whole), 1, Math.max(before, whole > 0 ? Math.floor(BB.capOf(p, k)) : cap)));
       if (p[k] !== before) ch[k] = p[k] - before;
     });
@@ -3292,7 +3338,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (m.tokkun) {
         // 特訓：結果1回ごとに、指定量（平均的な選手の平均）を軸に、体格・個体差・上限までの余地の確率表で引く
         var outs = (m.tkOut || []).filter(function (o) { return o.pid === e.pid; });
-        var add = function (label, n, ups) { var t = Object.keys(ups).filter(function (k) { return ups[k]; }).map(function (k) { return BB.STAT_LABEL[k] + '+' + ups[k] + (p.genius === k ? '（天才）' : ''); }).join(' '); if (t) reasons.push({ label: label, n: n, text: t }); };
+        var add = function (label, n, ups) { var t = Object.keys(ups).filter(function (k) { return ups[k]; }).map(function (k) { return BB.STAT_LABEL[k] + '+' + ups[k] + (BB.isG(p, k) ? '（天才）' : ''); }).join(' '); if (t) reasons.push({ label: label, n: n, text: t }); };
         BB.TOKKUN_RULES.forEach(function (rule) {
           var n = rule.key === 'CYCLE' ? (m.tkCycle === e.pid ? 1 : 0) : (counts[rule.key] || 0); if (!n) return;
           var ups = {};
@@ -3348,7 +3394,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         });
       }
       // 本塁打を打った試合は、パワーが全く上がらないことがないようにする（上限に達していなければ最低+1）
-      if (!m.tokkun && counts.HR > 0 && p.power === before.power && p.power < Math.floor(BB.capOf(p, 'power'))) { p.power++; reasons.push({ label: '本塁打（最低保証）', n: counts.HR, text: 'パワー+1' + (p.genius === 'power' ? '（天才）' : '') }); }
+      if (!m.tokkun && counts.HR > 0 && p.power === before.power && p.power < Math.floor(BB.capOf(p, 'power'))) { p.power++; reasons.push({ label: '本塁打（最低保証）', n: counts.HR, text: 'パワー+1' + (BB.isG(p, 'power') ? '（天才）' : '') }); }
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);
@@ -3416,7 +3462,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var snapshot = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { snapshot[k] = p[k]; });
       var base = {
         id: p.id, name: p.name, pos: p.pos, bats: p.bats, throws: p.throws, school: S.school, gradYear: S.year,
-        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
+        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
       };
       if (x.rank) {
         var team;
@@ -3500,7 +3546,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.genSpecial = function (S, type, usedPos) {
     var fp = BB.pick(BB.FIELD_POS);
     var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
-    if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
+    BB.rollGenius(p);
     var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(BB.FIELD_POS);
     if (pos !== p.pos) {
       p.pos = pos;
@@ -3596,7 +3642,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       return picks.map(function (pos) {
         var star = chance(starP);
         var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
-        if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
+        BB.rollGenius(p);
         return p;
       });
     });
@@ -3636,21 +3682,51 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.proEntryAbility = function (snap) { var a = JSON.parse(JSON.stringify(snap)); BB.STAT_KEYS.forEach(function (k) { a[k] = Math.min(100, a[k]); }); return a; };
   function proBat(a) { return a.meet * 0.45 + a.power * 0.4 + a.speed * 0.15 + (a.traj - 2) * 3; }
   BB.proBat = proBat;
+  // ---------- プロ入り後の能力の変化（1年に1回） ----------
+  // 参考：野球チームメーカー（roomhair/baseball-statsquiz の team/js/ratings.js）の衰えの仕組み。
+  //   毎年、能力ひとつひとつについて「大きく伸びる／伸びる／ほぼ変わらず／落ちる／大きく落ちる」のくじを1回ずつ引く。
+  //   くじの出方は年齢と能力のグループ（脚・打・肩・技）で決まり、歳を取るほど「落ちる」側へ少しずつ寄る（若くても落ちることがあり、年寄りでも伸びることがある）。
+  //   グループごとに落ち始める年齢がちがう（脚＞肩＞打＞技の順に早い）。さらに「その年ぜんたいの当たり外れ」を1人1年に1回引いて全能力に同じだけ足す。
+  //   白球の夏では、全員が高卒でプロ入り（プロ入り時18歳、1年目は19歳）なので、くじの表は19歳から使う。能力のスケールが違うので、動く幅は0.5倍にしている。
+  //   成長と衰退は同じ1回のくじで決まる（別々に二重で足さない）。選手ごとに「老け方の個人差」（早熟・晩成：年齢の進み方、衰えやすさ）を持つ。
+  var PRO_STEP = { bigUp: [7, 14], up: [3, 7], flat: [-1, 2], down: [-4, -1], bigDown: [-11, -4] }, PRO_ORDER = ['bigUp', 'up', 'flat', 'down', 'bigDown'];
+  BB.PRO_AGING = { stepScale: 0.5, yearNoise: 1.0, noise: 0.6, potYoung: 0.5 };
+  var PRO_GROUP = { speed: 'legs', meet: 'bat', power: 'bat', arm: 'body', field: 'skill', catch: 'skill' };
+  var PRO_TABLE = {
+    legs: [[21, [0.260, 0.440, 0.220, 0.060, 0.020]], [24, [0.170, 0.400, 0.300, 0.110, 0.020]], [27, [0.045, 0.200, 0.530, 0.200, 0.025]], [29, [0.020, 0.110, 0.550, 0.280, 0.040]],
+      [31, [0.012, 0.060, 0.440, 0.420, 0.068]], [33, [0.008, 0.035, 0.330, 0.500, 0.127]], [36, [0.005, 0.020, 0.210, 0.545, 0.220]], [39, [0.003, 0.012, 0.120, 0.510, 0.355]], [99, [0.002, 0.006, 0.060, 0.400, 0.532]]],
+    bat: [[21, [0.270, 0.450, 0.210, 0.060, 0.010]], [24, [0.180, 0.410, 0.300, 0.100, 0.010]], [27, [0.070, 0.280, 0.470, 0.170, 0.010]], [29, [0.040, 0.190, 0.550, 0.205, 0.015]],
+      [32, [0.022, 0.120, 0.575, 0.265, 0.018]], [35, [0.012, 0.060, 0.440, 0.420, 0.068]], [38, [0.006, 0.030, 0.280, 0.500, 0.184]], [99, [0.003, 0.012, 0.140, 0.470, 0.375]]],
+    body: [[21, [0.240, 0.430, 0.260, 0.060, 0.010]], [24, [0.160, 0.390, 0.340, 0.100, 0.010]], [27, [0.060, 0.250, 0.520, 0.160, 0.010]], [29, [0.035, 0.160, 0.580, 0.210, 0.015]],
+      [31, [0.020, 0.100, 0.550, 0.310, 0.020]], [34, [0.012, 0.055, 0.420, 0.440, 0.073]], [37, [0.006, 0.030, 0.280, 0.500, 0.184]], [99, [0.003, 0.012, 0.150, 0.460, 0.375]]],
+    skill: [[21, [0.220, 0.420, 0.300, 0.050, 0.010]], [24, [0.150, 0.380, 0.380, 0.080, 0.010]], [27, [0.060, 0.260, 0.550, 0.120, 0.010]], [30, [0.040, 0.190, 0.610, 0.150, 0.010]],
+      [33, [0.025, 0.130, 0.635, 0.200, 0.010]], [36, [0.015, 0.080, 0.575, 0.310, 0.020]], [39, [0.008, 0.040, 0.400, 0.470, 0.082]], [99, [0.004, 0.020, 0.250, 0.530, 0.196]]]
+  };
+  // 1回のくじ（group：脚・打・肩・技、age：その年の年齢）。落ちる側の幅には衰えやすさ(dm)を掛ける
+  function proDraw(group, age, dm) {
+    var tbl = PRO_TABLE[group] || PRO_TABLE.skill, row = tbl[tbl.length - 1][1];
+    for (var i = 0; i < tbl.length; i++) if (age <= tbl[i][0]) { row = tbl[i][1]; break; }
+    var r = Math.random(), kind = PRO_ORDER[PRO_ORDER.length - 1];
+    for (var j = 0; j < row.length; j++) { r -= row[j]; if (r <= 0) { kind = PRO_ORDER[j]; break; } }
+    var st = PRO_STEP[kind], d = st[0] + Math.random() * (st[1] - st[0]);
+    return d < 0 ? d * dm : d;
+  }
+  // 選手ごとの老け方の個人差（初めて使うときに決めて保存。古いセーブにも後から付く）
+  //   pace：年齢の進み方（＋なら早熟＝早く伸びて早く衰える、−なら晩成＝長く伸びて長くもつ）。約±2歳のばらつき
+  //   decl：衰えやすさ（落ちる幅の倍率。0.7〜1.4）
+  function proAging(pro) {
+    if (pro.agePace == null) pro.agePace = Math.round(clamp(BB.gauss() * 2.0, -4, 4));
+    if (pro.agingDecl == null) pro.agingDecl = Math.round(clamp(Math.exp(BB.gauss() * 0.22), 0.7, 1.4) * 100) / 100;
+    return pro;
+  }
   function developPro(pro, age) {
-    var pot = pro.potential;
-    var a = pro.ability;
+    proAging(pro);
+    var A = BB.PRO_AGING, pot = pro.potential || 0, a = pro.ability, eff = age + pro.agePace;
+    var year = BB.gauss() * A.yearNoise;   // その年ぜんたいの当たり外れ（全能力に同じだけ）
     BB.STAT_KEYS.forEach(function (k) {
-      var d;
-      if (age <= 22) d = 1.8 + pot * 1.1;
-      else if (age <= 26) d = 0.9 + pot * 0.8;
-      else if (age <= 29) d = 0 + pot * 0.3;
-      else if (age <= 32) d = -1.0;
-      else if (age <= 35) d = -2.4;
-      else d = -4;
-      if (k === 'speed' && age >= 28) d -= 1.2;
-      if (k === 'power' && age >= 24 && age <= 30) d += 0.6;
-      d += BB.gauss() * 1.6;
-      var capP = pro.genius === k ? 110 : 100;
+      var d = proDraw(PRO_GROUP[k] || 'skill', eff, pro.agingDecl) * A.stepScale + year + BB.gauss() * A.noise;
+      if (age <= 24) d += pot * A.potYoung; else if (age <= 27) d += pot * A.potYoung * 0.5;   // 隠し素質：若いうちの伸びに効く
+      var capP = BB.isG(pro, k) ? 110 : 100;
       a[k] = Math.round(clamp(a[k] + d, 10, Math.max(capP, a[k])));
     });
     if (a.traj < 4 && a.power >= 75 && chance(0.25)) a.traj++;
@@ -5343,7 +5419,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0;
         var zyv = ay0 + mv.dy * g, tx = ARR[0] + (ax0 + mv.dx * g + wob) * PZW, ty = ARR[1] - (zyv >= 0 ? zyv * A.hu : zyv * A.hd);
         var ez = pitch.ease || 1.2;
-        var f = t <= 1 ? Math.pow(t, ez) : 1 + (t - 1) * ez; // 到達後は捕手の方へ抜けていく
+        var f = BB.pitchF(t, ez, mv); // 到達後は捕手の方へ抜けていく（特殊変化球は、出だしと終わりで速さが変わる）
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;
         // ボール：直径はベース幅の約0.2→0.28倍。影はボールの真下、ベース幅の約1.47→1.2倍の距離（本家の計測）
         var ff = Math.min(1.3, f), r = PW * (0.1 + 0.04 * ff);
@@ -5557,7 +5633,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (S.match) { var o = BB.playerById(S.match, 'them', p.id); if (o) return o.genius || null; }
     return null;
   }
-  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + BB.GENIUS_LABEL[g] + '">★</span>' : '') + (p.awakened ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
+  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + esc(BB.geniusText(p.genius !== undefined ? p : (BB.findAny(S, p.id) || { p: p }).p) || BB.GENIUS_LABEL[g]) + '">★</span>' : '') + (p.awakened ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
   function rk(v) { var r = BB.rank(v); return '<span class="rk rk-' + r + '">' + r + '</span><span class="rankval' + (v > 100 ? ' ss' : '') + '">' + v + '</span>'; }
   // 打球方向の得意（引っ張り○%・流し○%）
   function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
@@ -5696,7 +5772,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         p.log.slice().reverse().map(function (g) { return '<tr><td>' + g.year + '</td><td class="l">' + esc(g.label) + '</td><td class="l">' + esc(g.opp) + '</td><td class="l">' + esc(g.seq.join(' ')) + '</td><td>' + g.AB + '</td><td>' + g.H + '</td><td>' + g.HR + '</td><td>' + g.RBI + '</td></tr>'; }).join('') + '</table></div>';
     }
     var badges = '';
-    if (p.genius) badges += '<span class="badge gbadge">★ ' + BB.GENIUS_LABEL[p.genius] + '</span>';
+    if (p.genius) badges += '<span class="badge gbadge">★ ' + BB.geniusText(p) + '</span>';
     if (p.title) badges += '<span class="badge tbadge">' + esc(p.title) + '</span>';
     if (p.awakened) badges += '<span class="badge abadge">覚醒 ×' + p.awakened + '</span>';
     var pitHtml = '';
@@ -6288,6 +6364,18 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       return '<span class="tk-r tk-' + c + '">' + esc(t) + '</span>';
     }).join('');
   }
+  // 打撃テスト：相手投手（テスト投手／強さ別に生成）と、球種の選択
+  function btPitchPanel(m) {
+    var bt = m.btest, pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null, sel = bt.pitch || 'ストレート';
+    var names = ['ストレート'].concat(bt.gen && pit ? pit.ps.map(function (x) { return x.t; }) : [], bt.gen && pit ? (pit.sp || []) : BB.SPECIAL_NAMES);
+    var spBtn = function (n) { return BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''; };
+    var gens = [[28, '弱い学校'], [42, '普通'], [54, '強い学校'], [62, '強豪']];
+    var info = bt.gen && pit ? '<div class="muted" style="font-size:12px;margin:6px 0"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + ((pit.sp || []).length ? '　<b style="color:#c9a227">★' + esc(pit.sp.join('・')) + '</b>' : '') + '</div>'
+      : '<div class="muted" style="font-size:12px;margin:6px 0">テスト投手（ストレート130km/h）。特殊変化球4種を投げ分けられます。</div>';
+    return '<h3 style="margin-top:10px">相手投手</h3><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn' + (bt.gen ? '' : ' primary') + '" data-act="bt-tester">テスト投手</button>' +
+      gens.map(function (g) { return '<button class="btn" data-act="bt-gen" data-v="' + g[0] + '">' + g[1] + 'の投手を生成</button>'; }).join('') + '</div>' + info +
+      '<h3 style="margin-top:6px">球種</h3><div class="row" style="gap:6px;flex-wrap:wrap">' + names.map(function (n) { return '<button class="btn' + (sel === n ? ' primary' : '') + '"' + spBtn(n) + ' data-act="bt-pitch" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+  }
   function tokkunPanel() {
     var m = S.match; if (!m || !m.tokkun) return '';
     if (m.btest) {   // 打撃テスト：コースの選択
@@ -6296,6 +6384,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます。打者：ミート60・パワー60（右打ち／左打ちを選べます）</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap">' + bt('in', 'インコース') + bt('mid', '真ん中') + bt('out', 'アウトコース') + '</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + ['右', '左'].map(function (h) { return '<button class="btn' + ((m.btest.bats || '右') === h ? ' primary' : '') + '" data-act="bt-bats" data-v="' + h + '">' + h + '打ち</button>'; }).join('') + '</div>' +
+        btPitchPanel(m) +
         '<div class="muted" style="font-size:13px;margin:8px 0">' + st + '</div><button class="btn" data-act="bt-exit">テストを終える</button>';
     }
     var by = BB.byId(S), cur = m.finished ? null : BB.currentBatter(m);
@@ -7006,6 +7095,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         BB.startMatch(S, 'practice', tp0.id); S.match.btest = { course: 'mid', n: 0, h: 0, hr: 0 }; S.match.started = true;
         BB.Audio.init(); go('match'); break;
       }
+      case 'bt-pitch': if (S && S.match && S.match.btest) { S.match.btest.pitch = d.v; updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-tester': if (S && S.match && S.match.btest) { var mt = S.match; mt.btest.gen = false; mt.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-gen': if (S && S.match && S.match.btest) {   // 強さ別に対戦投手を生成（特殊変化球は、強いほど少しだけ出やすい）
+        var mg = S.match, gp = BB.genTestPitcher(+d.v); mg.them.players.push(gp); mg.them.pitcher = gp.id; mg._def = null;
+        mg.btest.gen = true; mg.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click');
+      } break;
       case 'bt-bats': if (S && S.match && S.match.btest) {   // 打席の向きをすぐ切り替える
         var tb = BB.currentBatter(S.match); tb.bats = d.v; S.match.btest.bats = d.v;
         if (UI.fv) UI.fv.batHand = d.v; var fbx = document.getElementById('fieldbox'); if (fbx) fbx.classList.toggle('lefty', d.v === '左');

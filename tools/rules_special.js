@@ -1,0 +1,63 @@
+// 特殊変化球（打撃テスト限定）と、特殊変化球を持つ対戦投手   node tools/rules_special.js
+globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
+for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
+const BB = globalThis.BB; let ok = true; const as = (c, m) => { console.log(c ? 'ok  ' : 'NG  ', m); if (!c) ok = false; };
+const S = BB.newGame('A', '神奈川'); BB.startMatch(S, 'practice', S.players.find(p => p.pos !== '投').id); const m = S.match; m.btest = { course: 'mid', n: 0, h: 0, hr: 0, pitch: 'ストレート', gen: false };
+const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+function pitch(name, course) { m.btest.pitch = name; if (course) m.btest.course = course; return BB.genPitch(m); }
+const hand = 'R', EZ = 1.08;
+// 軌跡：直球と同じ終点へ向かう線からの横のずれ（ゾーン単位）と、進み具合の速さ
+const dev = (p, t) => { const mv = p.mv, g = BB.breakProgress(mv, t), f = BB.pitchF(t, EZ, mv); return (mv.dx * (1 - g)) * f * -1 + 0; };
+const spd = (p, t) => (BB.pitchF(t + 0.01, EZ, p.mv) - BB.pitchF(t - 0.01, EZ, p.mv)) / 0.02 / p.dur;   // 単位時間あたりの進み（相対）
+const P = {}; for (const n of ['ストレート', ...BB.SPECIAL_NAMES]) P[n] = pitch(n, 'mid');
+const st = P['ストレート'];
+console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map(([n, p]) => n + ' ' + p.kmh + 'km/h/到達' + p.dur + 'ms').join('  '));
+// 6) 高速カット：球速−2〜3、途中からカット方向（利き手と逆＝dx＞0）、出だしは小さく後半で変化
+{ const c = P['高速カットボール'], tot = c.mv.dx, mid = Math.abs(dev(c, 0.5) - dev(c, 0.0)), late = Math.abs(dev(c, 1.0) - dev(c, 0.75));
+  as(st.kmh - c.kmh >= 2 && st.kmh - c.kmh <= 3.5, '高速カットボール：球速は直球より2〜3km/h遅い（' + (st.kmh - c.kmh) + '）');
+  as(BB.breakProgress(c.mv, 0.6) === 0 && BB.breakProgress(c.mv, 0.72) === 0 && BB.breakProgress(c.mv, 0.95) > 0.3 && BB.breakProgress(c.mv, 1) > 0.95, '高速カットボール：7割すぎまでは変化せず、後半に変化が現れる'); }
+// 9) 高速ツーシーム：同じく後半で変化、方向はカットと逆（dxの符号が逆）＋沈む（dy＜0）
+{ const t = P['高速ツーシーム'], c = P['高速カットボール'];
+  as(st.kmh - t.kmh >= 2 && st.kmh - t.kmh <= 3.5, '高速ツーシーム：球速は直球より2〜3km/h遅い（' + (st.kmh - t.kmh) + '）');
+  as(BB.breakProgress(t.mv, 0.65) === 0 && BB.breakProgress(t.mv, 0.95) > 0.3, '高速ツーシーム：途中までは直球に近く、後半に変化が現れる');
+  as(Math.sign(t.mv.dx) === -Math.sign(c.mv.dx) && t.mv.dy < -0.3 && Math.abs(c.mv.dy) < 0.3, '高速カットボールと高速ツーシームは、変化の方向が逆（カットは横へ、ツーシームは反対側へ沈む）'); }
+// 左投手では左右が反転
+{ const l = BB.SPECIAL_PITCHES['高速カットボール'].mv('L'), r = BB.SPECIAL_PITCHES['高速カットボール'].mv('R'); as(l.dx === -r.dx, '左投手では、変化の向きが左右反転する'); }
+// 7) 超チェンジ：通常のチェンジアップ(0.78〜0.85)よりさらに約10km/h遅い。出だしは速く、途中から滑らかに減速
+{ const c = P['超チェンジアップ'], reg = 130 * 0.815;
+  as(Math.abs((reg - c.kmh) - 10) < 2.5, '超チェンジアップ：通常のチェンジアップ（約' + reg.toFixed(0) + 'km/h）よりさらに約10km/h遅い（' + c.kmh + 'km/h）');
+  const v0 = spd(c, 0.08), v1 = spd(c, 0.5), v2 = spd(c, 0.95), vs = spd(st, 0.08);
+  as(v0 > v1 && v1 > v2 && v2 > 0, '超チェンジアップ：出だしから終わりまで、速さが単調に（滑らかに）下がり、止まらない');
+  as(v0 / v2 > 2.5, '超チェンジアップ：出だしの速さは終盤の2.5倍以上（' + (v0 / v2).toFixed(1) + '倍）');
+  as(v0 / vs > 0.7 && v0 / vs < 1.3, '超チェンジアップ：出だしの見た目の速さは直球に近い（直球の' + (100 * v0 / vs).toFixed(0) + '%）'); }
+// 8) 火の玉：出だしから滑らかにわずかに加速（急変なし）
+{ const h = P['火の玉ストレート']; let prev = spd(h, 0.05), mono = true, maxJump = 0; for (let t = 0.1; t <= 0.96; t += 0.05) { const v = spd(h, t); if (v < prev - 1e-9) mono = false; maxJump = Math.max(maxJump, v / prev - 1); prev = v; }
+  const ratio = spd(h, 0.95) / spd(h, 0.05), rs = spd(st, 0.95) / spd(st, 0.05);
+  as(mono && maxJump < 0.1, '火の玉ストレート：速さは滑らかに増え続ける（急に変わらない。1刻みの最大変化 ' + (100 * maxJump).toFixed(1) + '%）');
+  as(ratio > 1.3 && ratio < 2.0 && ratio > rs + 0.15, '火の玉ストレート：加速は「わずか」（終盤は出だしの' + ratio.toFixed(2) + '倍。直球は' + rs.toFixed(2) + '倍）'); }
+// 12) 4種類は、球速・軌道・速さのプロファイルがそれぞれ異なる
+{ const sig = n => JSON.stringify([P[n].kmh, P[n].mv.dx, P[n].mv.dy, P[n].mv.mode, P[n].mv.prof || 0]); const sigs = new Set(BB.SPECIAL_NAMES.map(sig).concat([sig('ストレート')])); as(sigs.size === 5, '球種名だけでなく、実際の挙動（球速・変化・速さ）が球種ごとに異なる'); }
+// 13) タイミング判定：到達時刻（dur）基準。ストライクゾーン判定・位置はふつうの球と同じ
+{ for (const n of BB.SPECIAL_NAMES) { const p = P[n]; as(p.inZone === true && Math.abs(p.zx) < 1 && p.dur > 300 && p.dur < 1700 && Number.isFinite(p.ax), n + '：到達時間・位置・ストライク判定が正常（到達' + p.dur + 'ms）'); } }
+// 14) 打撃テスト以外には適用されない：通常の試合では特殊変化球が出ない／通常の投手生成は変わらない
+{ const S2 = BB.newGame('B', '神奈川'); while (S2.phase === 'preseason') { BB.startMatch(S2, 'practice', S2.players[0].id); BB.simWhole(S2.match, 'smart'); BB.finishMatch(S2); }
+  BB.enterTournament(S2); BB.startMatch(S2, S2.phase); const m2 = S2.match; const names = new Set(); for (let i = 0; i < 3000; i++) names.add(BB.genPitch(m2).type);
+  as(![...names].some(n => BB.SPECIAL_NAMES.includes(n)), '通常の試合の投球に、特殊変化球は出ない（出た球種：' + [...names].join('・') + '）');
+  let spOwn = 0; for (let i = 0; i < 3000; i++) { const T = BB.genTeam('x', '神奈川', 60); if ((BB.pitOf(T.players[0]).sp || []).length) spOwn++; } as(spOwn === 0, '通常の対戦校の投手生成には、特殊変化球は含まれない'); }
+// 15〜19) 対戦投手の特殊変化球
+{ const rate = s => { let n = 0, two = 0, N = 40000; for (let i = 0; i < N; i++) { const p = BB.genTestPitcher(s), sp = BB.pitOf(p).sp || []; if (sp.length) n++; if (sp.length > 1) two++; } return { p: n / N, two: two / Math.max(1, n) }; };
+  const r = {}; [28, 42, 54, 62].forEach(s => r[s] = rate(s));
+  console.log('特殊変化球を持つ投手の割合：', Object.entries(r).map(([s, v]) => '強さ' + s + ' ' + (100 * v.p).toFixed(1) + '%（うち2種類 ' + (100 * v.two).toFixed(1) + '%）').join('　'));
+  as(r[28].p > 0 && r[28].p < 0.025, '弱い学校では非常に稀（' + (100 * r[28].p).toFixed(1) + '%）');
+  as(r[28].p < r[42].p && r[42].p < r[54].p && r[54].p <= r[62].p + 0.003, '強い学校ほど所持投手が出やすい（緩やかな増え方）');
+  as(r[62].p < 0.08, '強豪でも特殊変化球だらけにならない（' + (100 * r[62].p).toFixed(1) + '%）');
+  as(r[54].two < 0.12 && r[62].two < 0.12, '特殊変化球を2種類持つ投手は、所持投手のごく一部（' + (100 * r[54].two).toFixed(1) + '%）');
+  // 能力と連動しない：所持の有無で球速・制球に差がない
+  const A = [], B = []; for (let i = 0; i < 30000; i++) { const p = BB.genTestPitcher(54), pit = BB.pitOf(p); ((pit.sp || []).length ? A : B).push(pit.v); }
+  as(Math.abs(mean(A) - mean(B)) < 1.0, '特殊変化球の所持と球速は連動しない（所持 ' + mean(A).toFixed(1) + ' / 非所持 ' + mean(B).toFixed(1) + 'km/h）'); }
+// 生成した投手の球種を打撃テストで投げられる
+{ let p = null; for (let i = 0; i < 4000 && !p; i++) { const q = BB.genTestPitcher(62); if ((BB.pitOf(q).sp || []).length) p = q; }
+  m.them.players.push(p); m.them.pitcher = p.id; m._def = null; m.btest.gen = true; const sp = BB.pitOf(p).sp[0]; const pp = pitch(sp, 'mid');
+  as(pp.type === sp && Number.isFinite(pp.kmh), '特殊変化球を持つ投手は、その球種を打撃テストで投げられる（' + sp + ' ' + pp.kmh + 'km/h）');
+  const pit = BB.pitOf(p), normal = pit.ps[0] && pitch(pit.ps[0].t, 'mid'); as(!normal || normal.type === pit.ps[0].t, '持っている通常の球種も選べる'); }
+console.log(ok ? '\nALL OK' : '\nFAILED'); process.exit(ok ? 0 : 1);

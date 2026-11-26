@@ -18,7 +18,7 @@
     if (S.match) { var o = BB.playerById(S.match, 'them', p.id); if (o) return o.genius || null; }
     return null;
   }
-  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + BB.GENIUS_LABEL[g] + '">★</span>' : '') + (p.awakened ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
+  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + esc(BB.geniusText(p.genius !== undefined ? p : (BB.findAny(S, p.id) || { p: p }).p) || BB.GENIUS_LABEL[g]) + '">★</span>' : '') + (p.awakened ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
   function rk(v) { var r = BB.rank(v); return '<span class="rk rk-' + r + '">' + r + '</span><span class="rankval' + (v > 100 ? ' ss' : '') + '">' + v + '</span>'; }
   // 打球方向の得意（引っ張り○%・流し○%）
   function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
@@ -157,7 +157,7 @@
         p.log.slice().reverse().map(function (g) { return '<tr><td>' + g.year + '</td><td class="l">' + esc(g.label) + '</td><td class="l">' + esc(g.opp) + '</td><td class="l">' + esc(g.seq.join(' ')) + '</td><td>' + g.AB + '</td><td>' + g.H + '</td><td>' + g.HR + '</td><td>' + g.RBI + '</td></tr>'; }).join('') + '</table></div>';
     }
     var badges = '';
-    if (p.genius) badges += '<span class="badge gbadge">★ ' + BB.GENIUS_LABEL[p.genius] + '</span>';
+    if (p.genius) badges += '<span class="badge gbadge">★ ' + BB.geniusText(p) + '</span>';
     if (p.title) badges += '<span class="badge tbadge">' + esc(p.title) + '</span>';
     if (p.awakened) badges += '<span class="badge abadge">覚醒 ×' + p.awakened + '</span>';
     var pitHtml = '';
@@ -749,6 +749,18 @@
       return '<span class="tk-r tk-' + c + '">' + esc(t) + '</span>';
     }).join('');
   }
+  // 打撃テスト：相手投手（テスト投手／強さ別に生成）と、球種の選択
+  function btPitchPanel(m) {
+    var bt = m.btest, pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null, sel = bt.pitch || 'ストレート';
+    var names = ['ストレート'].concat(bt.gen && pit ? pit.ps.map(function (x) { return x.t; }) : [], bt.gen && pit ? (pit.sp || []) : BB.SPECIAL_NAMES);
+    var spBtn = function (n) { return BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''; };
+    var gens = [[28, '弱い学校'], [42, '普通'], [54, '強い学校'], [62, '強豪']];
+    var info = bt.gen && pit ? '<div class="muted" style="font-size:12px;margin:6px 0"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + ((pit.sp || []).length ? '　<b style="color:#c9a227">★' + esc(pit.sp.join('・')) + '</b>' : '') + '</div>'
+      : '<div class="muted" style="font-size:12px;margin:6px 0">テスト投手（ストレート130km/h）。特殊変化球4種を投げ分けられます。</div>';
+    return '<h3 style="margin-top:10px">相手投手</h3><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn' + (bt.gen ? '' : ' primary') + '" data-act="bt-tester">テスト投手</button>' +
+      gens.map(function (g) { return '<button class="btn" data-act="bt-gen" data-v="' + g[0] + '">' + g[1] + 'の投手を生成</button>'; }).join('') + '</div>' + info +
+      '<h3 style="margin-top:6px">球種</h3><div class="row" style="gap:6px;flex-wrap:wrap">' + names.map(function (n) { return '<button class="btn' + (sel === n ? ' primary' : '') + '"' + spBtn(n) + ' data-act="bt-pitch" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+  }
   function tokkunPanel() {
     var m = S.match; if (!m || !m.tokkun) return '';
     if (m.btest) {   // 打撃テスト：コースの選択
@@ -757,6 +769,7 @@
       return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます。打者：ミート60・パワー60（右打ち／左打ちを選べます）</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap">' + bt('in', 'インコース') + bt('mid', '真ん中') + bt('out', 'アウトコース') + '</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + ['右', '左'].map(function (h) { return '<button class="btn' + ((m.btest.bats || '右') === h ? ' primary' : '') + '" data-act="bt-bats" data-v="' + h + '">' + h + '打ち</button>'; }).join('') + '</div>' +
+        btPitchPanel(m) +
         '<div class="muted" style="font-size:13px;margin:8px 0">' + st + '</div><button class="btn" data-act="bt-exit">テストを終える</button>';
     }
     var by = BB.byId(S), cur = m.finished ? null : BB.currentBatter(m);
@@ -1467,6 +1480,12 @@
         BB.startMatch(S, 'practice', tp0.id); S.match.btest = { course: 'mid', n: 0, h: 0, hr: 0 }; S.match.started = true;
         BB.Audio.init(); go('match'); break;
       }
+      case 'bt-pitch': if (S && S.match && S.match.btest) { S.match.btest.pitch = d.v; updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-tester': if (S && S.match && S.match.btest) { var mt = S.match; mt.btest.gen = false; mt.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-gen': if (S && S.match && S.match.btest) {   // 強さ別に対戦投手を生成（特殊変化球は、強いほど少しだけ出やすい）
+        var mg = S.match, gp = BB.genTestPitcher(+d.v); mg.them.players.push(gp); mg.them.pitcher = gp.id; mg._def = null;
+        mg.btest.gen = true; mg.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click');
+      } break;
       case 'bt-bats': if (S && S.match && S.match.btest) {   // 打席の向きをすぐ切り替える
         var tb = BB.currentBatter(S.match); tb.bats = d.v; S.match.btest.bats = d.v;
         if (UI.fv) UI.fv.batHand = d.v; var fbx = document.getElementById('fieldbox'); if (fbx) fbx.classList.toggle('lefty', d.v === '左');

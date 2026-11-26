@@ -417,7 +417,7 @@
       if (m.tokkun) {
         // 特訓：結果1回ごとに、指定量（平均的な選手の平均）を軸に、体格・個体差・上限までの余地の確率表で引く
         var outs = (m.tkOut || []).filter(function (o) { return o.pid === e.pid; });
-        var add = function (label, n, ups) { var t = Object.keys(ups).filter(function (k) { return ups[k]; }).map(function (k) { return BB.STAT_LABEL[k] + '+' + ups[k] + (p.genius === k ? '（天才）' : ''); }).join(' '); if (t) reasons.push({ label: label, n: n, text: t }); };
+        var add = function (label, n, ups) { var t = Object.keys(ups).filter(function (k) { return ups[k]; }).map(function (k) { return BB.STAT_LABEL[k] + '+' + ups[k] + (BB.isG(p, k) ? '（天才）' : ''); }).join(' '); if (t) reasons.push({ label: label, n: n, text: t }); };
         BB.TOKKUN_RULES.forEach(function (rule) {
           var n = rule.key === 'CYCLE' ? (m.tkCycle === e.pid ? 1 : 0) : (counts[rule.key] || 0); if (!n) return;
           var ups = {};
@@ -473,7 +473,7 @@
         });
       }
       // 本塁打を打った試合は、パワーが全く上がらないことがないようにする（上限に達していなければ最低+1）
-      if (!m.tokkun && counts.HR > 0 && p.power === before.power && p.power < Math.floor(BB.capOf(p, 'power'))) { p.power++; reasons.push({ label: '本塁打（最低保証）', n: counts.HR, text: 'パワー+1' + (p.genius === 'power' ? '（天才）' : '') }); }
+      if (!m.tokkun && counts.HR > 0 && p.power === before.power && p.power < Math.floor(BB.capOf(p, 'power'))) { p.power++; reasons.push({ label: '本塁打（最低保証）', n: counts.HR, text: 'パワー+1' + (BB.isG(p, 'power') ? '（天才）' : '') }); }
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);
@@ -541,7 +541,7 @@
       var snapshot = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { snapshot[k] = p[k]; });
       var base = {
         id: p.id, name: p.name, pos: p.pos, bats: p.bats, throws: p.throws, school: S.school, gradYear: S.year,
-        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
+        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
       };
       if (x.rank) {
         var team;
@@ -625,7 +625,7 @@
   BB.genSpecial = function (S, type, usedPos) {
     var fp = BB.pick(BB.FIELD_POS);
     var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
-    if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
+    BB.rollGenius(p);
     var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(BB.FIELD_POS);
     if (pos !== p.pos) {
       p.pos = pos;
@@ -721,7 +721,7 @@
       return picks.map(function (pos) {
         var star = chance(starP);
         var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, year: S.year, school: S.school, used: S.usedNames });
-        if (chance(BB.GENIUS_RATE)) BB.makeGenius(p);
+        BB.rollGenius(p);
         return p;
       });
     });
@@ -761,21 +761,51 @@
   BB.proEntryAbility = function (snap) { var a = JSON.parse(JSON.stringify(snap)); BB.STAT_KEYS.forEach(function (k) { a[k] = Math.min(100, a[k]); }); return a; };
   function proBat(a) { return a.meet * 0.45 + a.power * 0.4 + a.speed * 0.15 + (a.traj - 2) * 3; }
   BB.proBat = proBat;
+  // ---------- プロ入り後の能力の変化（1年に1回） ----------
+  // 参考：野球チームメーカー（roomhair/baseball-statsquiz の team/js/ratings.js）の衰えの仕組み。
+  //   毎年、能力ひとつひとつについて「大きく伸びる／伸びる／ほぼ変わらず／落ちる／大きく落ちる」のくじを1回ずつ引く。
+  //   くじの出方は年齢と能力のグループ（脚・打・肩・技）で決まり、歳を取るほど「落ちる」側へ少しずつ寄る（若くても落ちることがあり、年寄りでも伸びることがある）。
+  //   グループごとに落ち始める年齢がちがう（脚＞肩＞打＞技の順に早い）。さらに「その年ぜんたいの当たり外れ」を1人1年に1回引いて全能力に同じだけ足す。
+  //   白球の夏では、全員が高卒でプロ入り（プロ入り時18歳、1年目は19歳）なので、くじの表は19歳から使う。能力のスケールが違うので、動く幅は0.5倍にしている。
+  //   成長と衰退は同じ1回のくじで決まる（別々に二重で足さない）。選手ごとに「老け方の個人差」（早熟・晩成：年齢の進み方、衰えやすさ）を持つ。
+  var PRO_STEP = { bigUp: [7, 14], up: [3, 7], flat: [-1, 2], down: [-4, -1], bigDown: [-11, -4] }, PRO_ORDER = ['bigUp', 'up', 'flat', 'down', 'bigDown'];
+  BB.PRO_AGING = { stepScale: 0.5, yearNoise: 1.0, noise: 0.6, potYoung: 0.5 };
+  var PRO_GROUP = { speed: 'legs', meet: 'bat', power: 'bat', arm: 'body', field: 'skill', catch: 'skill' };
+  var PRO_TABLE = {
+    legs: [[21, [0.260, 0.440, 0.220, 0.060, 0.020]], [24, [0.170, 0.400, 0.300, 0.110, 0.020]], [27, [0.045, 0.200, 0.530, 0.200, 0.025]], [29, [0.020, 0.110, 0.550, 0.280, 0.040]],
+      [31, [0.012, 0.060, 0.440, 0.420, 0.068]], [33, [0.008, 0.035, 0.330, 0.500, 0.127]], [36, [0.005, 0.020, 0.210, 0.545, 0.220]], [39, [0.003, 0.012, 0.120, 0.510, 0.355]], [99, [0.002, 0.006, 0.060, 0.400, 0.532]]],
+    bat: [[21, [0.270, 0.450, 0.210, 0.060, 0.010]], [24, [0.180, 0.410, 0.300, 0.100, 0.010]], [27, [0.070, 0.280, 0.470, 0.170, 0.010]], [29, [0.040, 0.190, 0.550, 0.205, 0.015]],
+      [32, [0.022, 0.120, 0.575, 0.265, 0.018]], [35, [0.012, 0.060, 0.440, 0.420, 0.068]], [38, [0.006, 0.030, 0.280, 0.500, 0.184]], [99, [0.003, 0.012, 0.140, 0.470, 0.375]]],
+    body: [[21, [0.240, 0.430, 0.260, 0.060, 0.010]], [24, [0.160, 0.390, 0.340, 0.100, 0.010]], [27, [0.060, 0.250, 0.520, 0.160, 0.010]], [29, [0.035, 0.160, 0.580, 0.210, 0.015]],
+      [31, [0.020, 0.100, 0.550, 0.310, 0.020]], [34, [0.012, 0.055, 0.420, 0.440, 0.073]], [37, [0.006, 0.030, 0.280, 0.500, 0.184]], [99, [0.003, 0.012, 0.150, 0.460, 0.375]]],
+    skill: [[21, [0.220, 0.420, 0.300, 0.050, 0.010]], [24, [0.150, 0.380, 0.380, 0.080, 0.010]], [27, [0.060, 0.260, 0.550, 0.120, 0.010]], [30, [0.040, 0.190, 0.610, 0.150, 0.010]],
+      [33, [0.025, 0.130, 0.635, 0.200, 0.010]], [36, [0.015, 0.080, 0.575, 0.310, 0.020]], [39, [0.008, 0.040, 0.400, 0.470, 0.082]], [99, [0.004, 0.020, 0.250, 0.530, 0.196]]]
+  };
+  // 1回のくじ（group：脚・打・肩・技、age：その年の年齢）。落ちる側の幅には衰えやすさ(dm)を掛ける
+  function proDraw(group, age, dm) {
+    var tbl = PRO_TABLE[group] || PRO_TABLE.skill, row = tbl[tbl.length - 1][1];
+    for (var i = 0; i < tbl.length; i++) if (age <= tbl[i][0]) { row = tbl[i][1]; break; }
+    var r = Math.random(), kind = PRO_ORDER[PRO_ORDER.length - 1];
+    for (var j = 0; j < row.length; j++) { r -= row[j]; if (r <= 0) { kind = PRO_ORDER[j]; break; } }
+    var st = PRO_STEP[kind], d = st[0] + Math.random() * (st[1] - st[0]);
+    return d < 0 ? d * dm : d;
+  }
+  // 選手ごとの老け方の個人差（初めて使うときに決めて保存。古いセーブにも後から付く）
+  //   pace：年齢の進み方（＋なら早熟＝早く伸びて早く衰える、−なら晩成＝長く伸びて長くもつ）。約±2歳のばらつき
+  //   decl：衰えやすさ（落ちる幅の倍率。0.7〜1.4）
+  function proAging(pro) {
+    if (pro.agePace == null) pro.agePace = Math.round(clamp(BB.gauss() * 2.0, -4, 4));
+    if (pro.agingDecl == null) pro.agingDecl = Math.round(clamp(Math.exp(BB.gauss() * 0.22), 0.7, 1.4) * 100) / 100;
+    return pro;
+  }
   function developPro(pro, age) {
-    var pot = pro.potential;
-    var a = pro.ability;
+    proAging(pro);
+    var A = BB.PRO_AGING, pot = pro.potential || 0, a = pro.ability, eff = age + pro.agePace;
+    var year = BB.gauss() * A.yearNoise;   // その年ぜんたいの当たり外れ（全能力に同じだけ）
     BB.STAT_KEYS.forEach(function (k) {
-      var d;
-      if (age <= 22) d = 1.8 + pot * 1.1;
-      else if (age <= 26) d = 0.9 + pot * 0.8;
-      else if (age <= 29) d = 0 + pot * 0.3;
-      else if (age <= 32) d = -1.0;
-      else if (age <= 35) d = -2.4;
-      else d = -4;
-      if (k === 'speed' && age >= 28) d -= 1.2;
-      if (k === 'power' && age >= 24 && age <= 30) d += 0.6;
-      d += BB.gauss() * 1.6;
-      var capP = pro.genius === k ? 110 : 100;
+      var d = proDraw(PRO_GROUP[k] || 'skill', eff, pro.agingDecl) * A.stepScale + year + BB.gauss() * A.noise;
+      if (age <= 24) d += pot * A.potYoung; else if (age <= 27) d += pot * A.potYoung * 0.5;   // 隠し素質：若いうちの伸びに効く
+      var capP = BB.isG(pro, k) ? 110 : 100;
       a[k] = Math.round(clamp(a[k] + d, 10, Math.max(capP, a[k])));
     });
     if (a.traj < 4 && a.power >= 75 && chance(0.25)) a.traj++;

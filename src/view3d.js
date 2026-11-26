@@ -447,7 +447,7 @@
         var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0;
         var zyv = ay0 + mv.dy * g, tx = ARR[0] + (ax0 + mv.dx * g + wob) * PZW, ty = ARR[1] - (zyv >= 0 ? zyv * A.hu : zyv * A.hd);
         var ez = pitch.ease || 1.2;
-        var f = t <= 1 ? Math.pow(t, ez) : 1 + (t - 1) * ez; // 到達後は捕手の方へ抜けていく
+        var f = BB.pitchF(t, ez, mv); // 到達後は捕手の方へ抜けていく（特殊変化球は、出だしと終わりで速さが変わる）
         var x = rp[0] + (tx - rp[0]) * f, y = rp[1] + (ty - rp[1]) * f;
         // ボール：直径はベース幅の約0.2→0.28倍。影はボールの真下、ベース幅の約1.47→1.2倍の距離（本家の計測）
         var ff = Math.min(1.3, f), r = PW * (0.1 + 0.04 * ff);

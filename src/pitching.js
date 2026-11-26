@@ -4,7 +4,9 @@
   var clamp = BB.clamp, chance = BB.chance, rnd = BB.rnd;
 
   // ---------- 調整用パラメータ ----------
-  BB.GENIUS_RATE = 0.032;       // 新入生1人あたりの天才出現率（1セット3〜4人 → 約10セットに1人が天才を含む）
+  BB.GENIUS_RATE = 0.032;       // 新入生1人あたりの「どれかの能力が天才」になる出現率（1セット3〜4人 → 約10セットに1人が天才を含む）
+  BB.GENIUS_KINDS = ['meet', 'power', 'speed'];
+  BB.GENIUS_RATE_EACH = 1 - Math.pow(1 - BB.GENIUS_RATE, 1 / 3);   // 能力ごとの天才の確率（3能力を独立に抽選して、どれかが天才になる確率が従来の GENIUS_RATE になる値）
   BB.GENIUS_MULT = 2.0;         // 天才の該当能力の成長倍率
   BB.GENIUS_CAP = 9999;         // 天才の該当能力の上限（実質なし）
   BB.AWAKEN_CAP = 100;          // 覚醒による通常能力の上限（天才でない選手は100まで）
@@ -131,6 +133,34 @@
   //   late  ：途中まではまっすぐ、打者の手前で鋭く曲がる（start 以降に pow 乗で効く）
   //   bulge ：膨らみ。出だしは曲がる方向と逆へ球が出て、弧を描いて曲がる（g = t^pow − b·sin(πt)、b が膨らみの大きさ）
   //   knuckle：左右に小さく揺れながら来る
+  // ---------- 特殊変化球（打撃テストだけで使う。公式戦・通常の試合の球種には入っていない） ----------
+  //   見た目の特徴：高速カットボール／高速ツーシーム＝直球に近い球速（−2〜3km/h）で、出だしは直球に近く、投球の後半（7割すぎ）から変化が現れる（カットは利き手と逆へ、ツーシームは利き手の方へ沈みながら）。
+  //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。出だしは直球並みの速さに見え、途中から滑らかに急減速する（prof：＋は減速）。
+  //   火の玉ストレート＝出だしから終わりまで、滑らかにわずかに加速して見える（prof：−は加速）。
+  BB.SPECIAL_PITCHES = {
+    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 0.85, dy: -0.12, mode: 'late', start: 0.72, pow: 2.0 }; } },
+    '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: 0.8 }; } },
+    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.15 }; } },
+    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 0.8, dy: -0.55, mode: 'late', start: 0.70, pow: 2.0 }; } }
+  };
+  BB.SPECIAL_NAMES = ['高速カットボール', '超チェンジアップ', '火の玉ストレート', '高速ツーシーム'];
+  // 画面の描画で使う、投球の進み具合（0→1）。prof があるときは、出だしと終わりの速さを変える（滑らかに）
+  BB.pitchF = function (t, ez, mv) {
+    var pr = (mv && mv.prof) || 0;
+    return t <= 1 ? Math.pow(t, ez) + pr * (t - t * t) : 1 + (t - 1) * (ez - pr);
+  };
+  // 打撃テストの対戦投手：強い学校ほど、特殊変化球を持つ投手が（ごくまれに）出る。投手の能力・球速は、特殊変化球を持つかどうかと連動させない
+  BB.testSpecialP = function (str) { return clamp(0.012 + (str - 24) * 0.0016, 0.012, 0.062); };
+  BB.genTestPitcher = function (str) {
+    var T = BB.genTeam('テスト相手', '神奈川', str), p = T.players[0], pit = BB.pitOf(p);
+    pit.sp = [];
+    if (chance(BB.testSpecialP(str))) {
+      pit.sp.push(BB.pick(BB.SPECIAL_NAMES));
+      if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }   // 2種類持つのは、そのうちの5%
+    }
+    p.testStr = str;
+    return p;
+  };
   function movement(t, k, hand) {
     var s = hand === 'L' ? -1 : 1, q = k / 100;
     switch (t) {
@@ -199,10 +229,15 @@
     if (bt && bt.bats === '両') inSide = hand === 'L' ? -1 : 1; // 両打ちは投手と反対の打席
     var hbp = zx * inSide > 1.55 && chance(0.08);
     if (hbp) { zx = inSide * 2.6; zy = -0.2 + rnd() * 0.9; }
-    if (m.btest) {   // 打撃テスト：130キロのストレートを、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
-      var cz = { in: 0.9, mid: 0, out: -0.9 }[m.btest.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角） if (cz == null) cz = 0;
-      t = 'ストレート'; kmh = 130; k = 50; hbp = false; zx = inSide * cz; zy = 0;
-      mv = movement('ストレート', 50, hand); dur = Math.round(475 * Math.pow(145 / 130, 2));
+    if (m.btest) {   // 打撃テスト：選んだ投手・球種を、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
+      var bt0 = m.btest, cz = { in: 0.9, mid: 0, out: -0.9 }[bt0.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角）
+      if (cz == null) cz = 0;
+      var sel = bt0.pitch || 'ストレート', base = bt0.gen ? pit.v : 130, spd = BB.SPECIAL_PITCHES[sel];
+      t = sel; k = 50; hbp = false; zx = inSide * cz; zy = 0;
+      if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand); }                                   // 特殊変化球（打撃テストだけ）
+      else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
+      else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0]; k = inf0 ? inf0.k : 50; kmh = inf0 ? BB.pitchKmh(pit, sel) : base; mv = movement(sel, k, hand); }   // 生成した投手が持っている通常の球種
+      kmh = Math.round(kmh); dur = Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700));
     }
     return {
       hbp: hbp, inSide: inSide,
@@ -216,14 +251,25 @@
   };
 
   // ---------- 天才 ----------
+  // 天才の能力：p.genius（最初の1つ）と p.geniusX（2つ目以降）。複数の能力が天才になることもある
+  BB.geniusKinds = function (p) { return p && p.genius ? [p.genius].concat(p.geniusX || []) : []; };
+  BB.isG = function (p, k) { return !!p && (p.genius === k || (p.geniusX || []).indexOf(k) >= 0); };
+  BB.geniusText = function (p) { return BB.geniusKinds(p).map(function (k) { return BB.GENIUS_LABEL[k]; }).join('・'); };
   BB.makeGenius = function (p, kind) {
-    kind = kind || BB.pick(['meet', 'power', 'speed']);
-    p.genius = kind;
+    kind = kind || BB.pick(BB.GENIUS_KINDS);
+    if (BB.isG(p, kind)) return p;
+    if (!p.genius) p.genius = kind; else p.geniusX = (p.geniusX || []).concat([kind]);
     p[kind] = Math.min(BB.GENIUS_CAP, p[kind] + BB.ri(12, 22));
     if (kind === 'power') p.traj = Math.max(p.traj, 3);
     return p;
   };
-  BB.statCap = function (p, k) { return p.genius === k ? BB.GENIUS_CAP : 100; };
+  // 天才の抽選：ミート・パワー・走力を、能力ごとに独立して抽選する（ある能力が天才になっても、ほかの能力の確率は変わらない。
+  //   2つ以上が同時に天才になる確率は、それぞれの確率の積になるので、重なるほど希少になる。重なったことによる特別な補正はない）
+  BB.rollGenius = function (p) {
+    BB.GENIUS_KINDS.forEach(function (k) { if (BB.chance(BB.GENIUS_RATE_EACH)) BB.makeGenius(p, k); });
+    return p;
+  };
+  BB.statCap = function (p, k) { return BB.isG(p, k) ? BB.GENIUS_CAP : 100; };
 
   // ---------- 覚醒 ----------
   var POS_LEAN = { '投': ['arm'], '捕': ['arm', 'catch'], '一': ['power'], '二': ['field', 'meet'], '三': ['power', 'arm'], '遊': ['field', 'speed'], '左': ['power', 'meet'], '中': ['speed', 'field'], '右': ['arm', 'power'] };
@@ -235,7 +281,7 @@
       // 覚醒：ミート・パワー・走力は必ず（100%）それぞれ5〜10上がる。弾道は50%で1段階上がる（上限4）
       var ups = [];
       ['meet', 'power', 'speed'].forEach(function (k) {
-        var cap = p.genius === k ? BB.GENIUS_CAP : BB.AWAKEN_CAP;
+        var cap = BB.isG(p, k) ? BB.GENIUS_CAP : BB.AWAKEN_CAP;
         var before = p[k], g = BB.ri(BB.AWAKEN_GAIN[0], BB.AWAKEN_GAIN[1]);
         var after = Math.max(before, Math.min(cap, before + g));
         if (after > before) { p[k] = after; ups.push({ k: k, before: before, after: after }); if (BB.capUp) BB.capUp(p, k, after - before); }

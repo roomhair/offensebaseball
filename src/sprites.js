@@ -203,49 +203,71 @@
     }
   }
 
-  // ---------- 投手（正面・関節つき。ポーズ間を補間して自然な投球動作にする）単位：高さ36 ----------
-  // T=投げる腕（右投手は画面の左側）、G=グラブの腕。st=軸足、fr=踏み出す足
-  // 実際の投球動作の区切りに合わせたキーポーズ（本塁側から見た右投手。左投手は左右反転）
-  //  set     : セット。本塁に対して横向きに立ち（肩幅が狭く見える）、胸の前でグラブに手を収める
-  //  lift    : 踏み出す足の膝を腰より上まで上げ、軸足一本で立つ
-  //  stride  : 踏み出し。腰が沈み、グラブは本塁方向、投げる腕は下から後ろへ
-  //  cock    : 踏み出し足の着地。胸が本塁を向き、肘は肩の高さ、前腕が立つ（最大外旋）
-  //  release : 体がグラブ側へ倒れ、腕が斜め上に伸びてリリース。軸足はつま先を引きずる
-  //  ready   : 投げ終えて正面を向き、足を開いて腰を落とす守備の構え
-  //  follow  : 腕が反対の膝の方へ振り下ろされ、上体が前に倒れ、軸足が後ろから跳ね上がる
-  //  ws=[肩の半幅, 投げる側の肩の上がり]
-  BB.PITCHER_POSE = {
-    set:     { head: [0, -33], sh: [0, -28], hip: [0, -17], ws: [3.3, 0], stK: [-1.5, -9], stF: [-1.8, 0], frK: [1.6, -9], frF: [2, 0], tE: [-3.6, -23], tH: [0.6, -22.4], gE: [3.9, -23.4], gH: [1.3, -22.4] },
-    lift:    { head: [-0.8, -33.6], sh: [-0.6, -28.6], hip: [-0.3, -17.2], ws: [3.3, 0], stK: [-1.6, -9], stF: [-1.8, 0], frK: [2.6, -20.8], frF: [0.6, -12.6], tE: [-3.9, -24.4], tH: [0.6, -24.6], gE: [3.8, -25], gH: [1.4, -24.6] },
-    stride:  { head: [0.6, -30.2], sh: [0.4, -25.4], hip: [0.6, -14.8], ws: [4.1, 0.4], stK: [-3.6, -8.6], stF: [-5.4, -0.4], frK: [3.6, -7.6], frF: [5.2, 1.4], tE: [-7.2, -22.4], tH: [-9.6, -18.4], gE: [5.6, -25], gH: [7.6, -25.6] },
-    cock:    { head: [1.2, -29.6], sh: [1.0, -24.8], hip: [0.8, -14.4], ws: [4.8, 0.3], stK: [-4.2, -8.4], stF: [-6.6, -0.8], frK: [4.2, -7.2], frF: [5.6, 1.6], tE: [-8.4, -25.4], tH: [-9, -32.2], gE: [5.8, -21.4], gH: [3.4, -19.8] },
-    release: { head: [2.8, -27.6], sh: [2.2, -23.6], hip: [1.2, -13.8], ws: [4.8, 1.7], stK: [-4.6, -7.6], stF: [-7.6, -1.8], frK: [4.6, -7], frF: [5.8, 1.6], tE: [-5.6, -29], tH: [-8.8, -34.4], gE: [6, -19.2], gH: [3.8, -17.6] },
-    ready:   { head: [0, -31], sh: [0, -26.4], hip: [0, -15.6], ws: [4.4, 0], stK: [-4.6, -8], stF: [-5.6, 0], frK: [4.6, -8], frF: [5.6, 0], tE: [-6, -20.4], tH: [-3.4, -16.6], gE: [6, -20.4], gH: [3.4, -16.6] },
-    follow:  { head: [3.4, -26.2], sh: [2.8, -21.6], hip: [1.4, -13.4], ws: [4.6, -1.2], stK: [-5, -9.6], stF: [-8.6, -5.6], frK: [4.6, -6.8], frF: [5.8, 1.6], tE: [2.4, -17.4], tH: [5.6, -12], gE: [6.6, -19.6], gH: [4.4, -21.4] }
+  // ---------- 投手（体の向き＝ヨーつきの関節モデル。右投手の連続写真を、フェーズごとに写し取ったキーポーズを補間する）単位：高さ36 ----------
+  // 本塁側（カメラ）から見た右投手。世界座標：X＝画面の右、up＝上、Z＝カメラ（本塁）の方向。
+  // 体の向き（ヨー）：0度＝三塁側（画面の左）に胸を向けた真横、90度＝胸が本塁（カメラ）の正面。腰（yH）と肩（yS）は別々に回り、腰が先に開いて肩が遅れて開く（連続写真のとおり）。
+  //   hip   ：腰の中心 [X, 高さ, Z]　　lean：上体が本塁側へ前傾する角度　　tl：投げる側の肩の上がり
+  //   pk/pf ：軸足（右足）の膝・足首の世界座標　　sk/sf：踏み出す足（左足）の膝・足首
+  //   tE/tH ：投げる腕の肘・手　　gE/gH：グラブの腕の肘・手（どちらも、肩の中心から見た [右, 上, 胸の向き]）
+  // フェーズ（写真の流れ）
+  //  set     ：セット。真横に立ち、胸の前でグラブに手を収める。顔だけ本塁を向く
+  //  lift    ：踏み出す足の膝を腰より上まで上げ、軸足一本でこらえる（手は胸の前のまま）
+  //  stride  ：踏み出す足が本塁へ伸びていく。腰が開き始め、両腕が左右に広がる（グラブは本塁へ、投げる腕は後ろへ）。肩はまだ閉じている
+  //  cock    ：踏み出した足が着地。腰が先に開き、肩が遅れて回る。肘は肩の高さ、前腕が立つ（最大外旋）
+  //  release ：胸が本塁を向き、上体が前に倒れ、腕が頭の上から前へ振り抜かれてリリース。グラブは胸へ引く。軸足は後ろに残る
+  //  follow  ：腕が反対側の膝の方へ振り下ろされ、上体がさらに前へ倒れる。軸足が後ろへ跳ね上がる
+  //  ready   ：投げ終えて正面を向き、足を開いて腰を落とす守備の構え
+  BB.PITCHER_KEYS = {
+    set:     { hip: [0, 17, 0], yH: 6, yS: 6, lean: 1, tl: 0, pk: [-1.6, 8.6, 0], pf: [-1.8, 0, 0], sk: [-1.0, 8.6, 1.2], sf: [-0.8, 0, 2.0], tE: [2.2, -4.2, 3.0], tH: [0.2, -3.2, 5.2], gE: [-2.2, -4.2, 3.0], gH: [-0.2, -3.2, 5.2] },
+    lift:    { hip: [-0.2, 17.2, 0], yH: 14, yS: 14, lean: -3, tl: 0, pk: [-1.6, 8.8, 0], pf: [-1.8, 0, 0], sk: [-3.4, 18.4, 2.4], sf: [-2.2, 10.6, 3.0], tE: [2.4, -3.6, 3.0], tH: [0.3, -2.4, 5.4], gE: [-2.4, -3.6, 3.0], gH: [-0.3, -2.4, 5.4] },
+    stride:  { hip: [-0.4, 16.2, 3.6], yH: 28, yS: 10, lean: 1, tl: 0.6, pk: [-2.2, 8.0, 1.2], pf: [-3.0, 0.4, -0.2], sk: [-1.0, 9.0, 6.4], sf: [-0.8, 1.0, 11.6], tE: [5.6, -0.6, -0.4], tH: [9.4, -3.4, -1.6], gE: [-4.4, 1.0, 1.0], gH: [-9.0, 2.4, 1.6] },
+    cock:    { hip: [-0.2, 14.6, 8.2], yH: 62, yS: 30, lean: 4, tl: 1.6, pk: [-2.8, 8.2, 4.4], pf: [-3.6, 0.2, 0.6], sk: [1.2, 8.2, 12.0], sf: [1.2, 0, 15.2], tE: [5.6, 0.4, 0.5], tH: [5.4, 6.8, 1.0], gE: [-4.6, -0.2, 1.8], gH: [-8.4, 1.2, 3.4] },
+    release: { hip: [0.4, 13.8, 10.4], yH: 84, yS: 82, lean: 26, tl: 2.2, pk: [-2.8, 8.0, 5.8], pf: [-3.8, 1.0, 1.0], sk: [2.6, 7.8, 13.4], sf: [2.2, 0, 15.8], tE: [1.8, 5.0, 4.4], tH: [0.6, 8.8, 8.0], gE: [-3.6, -3.2, 3.8], gH: [-1.8, -4.4, 5.4] },
+    follow:  { hip: [0.6, 13.4, 10.6], yH: 92, yS: 108, lean: 40, tl: -0.8, pk: [-3.2, 10.4, 4.6], pf: [-5.2, 7.6, -1.2], sk: [3.0, 7.6, 13.4], sf: [2.8, 0, 15.8], tE: [-2.8, -3.8, 5.2], tH: [-6.4, -10.0, 6.0], gE: [-6.0, -3.0, 2.8], gH: [-8.6, -4.4, 3.0] },
+    ready:   { hip: [0.4, 14.6, 10.2], yH: 90, yS: 90, lean: 10, tl: 0, pk: [-4.4, 8.0, 7.4], pf: [-5.4, 0, 8.4], sk: [4.4, 8.0, 12.4], sf: [5.4, 0, 12.8], tE: [4.6, -6.6, 3.6], tH: [2.6, -9.8, 6.0], gE: [-4.6, -6.6, 3.6], gH: [-2.6, -9.8, 6.0] }
   };
-  function mixPose(A, B, k) { var o = {}; for (var key in A) o[key] = [lerp(A[key][0], B[key][0], k), lerp(A[key][1], B[key][1], k)]; return o; }
+  // 旧い名前（ほかの画面から呼ばれる）：lift／release／follow／ready／set／crouch
+  function mixKeys(A, B, k) { var o = {}; for (var key in A) o[key] = typeof A[key] === 'number' ? lerp(A[key], B[key], k) : A[key].map(function (v, i) { return lerp(v, B[key][i], k); }); return o; }
   function pitcher(g, P, pose) {
-    var PP = BB.PITCHER_POSE, J;
-    if (typeof pose === 'string') J = PP[pose] || PP.set;
-    else J = mixPose(PP[pose.a] || PP.set, PP[pose.b] || PP.set, pose.k);
-    var ol = 0.9, pants = P.pants || P.uni;
-    function shoe(f) { ell(g, f[0], f[1] - 0.4, 2.7, 1.3, SHOE, ol); }
-    // 脚（軸足 → 踏み出す足）
-    limb(g, [[J.hip[0] - 1.8, J.hip[1]], J.stK, [J.stF[0], J.stF[1] - 1.2]], 3.3, pants, ol); shoe(J.stF);
-    limb(g, [[J.hip[0] + 1.8, J.hip[1]], J.frK, [J.frF[0], J.frF[1] - 1.2]], 3.3, pants, ol); shoe(J.frF);
-    // 胴
-    var w = J.ws[0], tl = J.ws[1], sT = [J.sh[0] - w, J.sh[1] - tl], sG = [J.sh[0] + w, J.sh[1] + tl], hw = 2.6 + w * 0.3;
-    limb(g, [[J.sh[0], J.sh[1] - 0.5], [J.head[0], J.head[1] + 2.5]], 1.9, P.skin, ol); // 首
-    shape(g, [sT, sG, [J.hip[0] + hw, J.hip[1] + 1.2], [J.hip[0] - hw, J.hip[1] + 1.2]], P.uni, ol);
-    // グラブの腕
-    limb(g, [[sG[0] - 0.4, sG[1] + 1], J.gE, J.gH], 2.5, P.uni, ol);
-    ell(g, J.gH[0], J.gH[1], 2.5, 2.5, GLOVE, ol);
-    // 頭・帽子
-    ell(g, J.head[0], J.head[1], 3.4, 3.6, P.skin, ol);
-    shape(g, [[J.head[0] - 3.7, J.head[1] - 1.3], [J.head[0] + 3.7, J.head[1] - 1.3], [J.head[0] + 3, J.head[1] - 4.8], [J.head[0] - 3, J.head[1] - 4.8]], P.main, ol);
-    // 投げる腕（いちばん手前）
-    limb(g, [[sT[0] + 0.4, sT[1] + 1], J.tE, J.tH], 2.5, P.uni, ol);
-    ell(g, J.tH[0], J.tH[1], 1.6, 1.6, P.skin, 0.7);
+    var KK = BB.PITCHER_KEYS, J;
+    if (typeof pose === 'string') J = KK[pose] || KK.set;
+    else J = mixKeys(KK[pose.a] || KK.set, KK[pose.b] || KK.set, pose.k);
+    var ol = 0.9, pants = P.pants || P.uni, D = Math.PI / 180, CAM = 0.30;   // CAM：カメラから見て、本塁側（手前）ほど画面の下に見える度合い
+    var sH = Math.sin(J.yH * D), cH = Math.cos(J.yH * D), sS = Math.sin(J.yS * D), cS = Math.cos(J.yS * D), L = J.lean * D;
+    function scr(X, up, Z) { return [X, -up + Z * CAM]; }
+    // 腰・肩の関節（右側＝投げる側。right ベクトル＝(−sinθ, −cosθ)）
+    var hipR = [J.hip[0] - 2.6 * sH, J.hip[1], J.hip[2] - 2.6 * cH], hipL = [J.hip[0] + 2.6 * sH, J.hip[1], J.hip[2] + 2.6 * cH];
+    function up(a, c, d) { var c2 = c * Math.cos(L) - d * Math.sin(L), d2 = d * Math.cos(L) + c * Math.sin(L); return [-a * sS - d2 * cS, c2, -a * cS + d2 * sS]; }   // 肩の中心から見た [右, 上, 胸の向き] → 世界の差
+    var o0 = up(0, 10.7, 0), sc = [J.hip[0] + o0[0], J.hip[1] + o0[1], J.hip[2] + o0[2]];
+    var shR = [sc[0] - 4.4 * sS, sc[1] + J.tl, sc[2] - 4.4 * cS], shL = [sc[0] + 4.4 * sS, sc[1] - J.tl, sc[2] + 4.4 * cS];
+    function arm(sh, e, h) { var E = up(e[0], e[1], e[2]), H = up(h[0], h[1], h[2]); return [sh, [sc[0] + E[0], sc[1] + E[1], sc[2] + E[2]], [sc[0] + H[0], sc[1] + H[1], sc[2] + H[2]]]; }
+    var aT = arm(shR, J.tE, J.tH), aG = arm(shL, J.gE, J.gH);
+    var o1 = up(0, 15.6, 0), head = [J.hip[0] + o1[0], J.hip[1] + o1[1], J.hip[2] + o1[2]];
+    var legP = [hipR, J.pk, J.pf], legS = [hipL, J.sk, J.sf];
+    // 描く順：奥（Zが小さい）から手前へ
+    var parts = [
+      { z: (hipR[2] + J.pf[2]) / 2 - 0.5, f: function () { leg(legP); } },
+      { z: (hipL[2] + J.sf[2]) / 2 - 0.5, f: function () { leg(legS); } },
+      { z: sc[2] - 0.2, f: torso },
+      { z: shL[2] + 0.1, f: function () { limbs(aG, 2.5, P.uni); glove(aG[2]); } },
+      { z: sc[2] + 0.05, f: headDraw },
+      { z: shR[2] + 0.1, f: function () { limbs(aT, 2.5, P.uni); var h = scr(aT[2][0], aT[2][1], aT[2][2]); ell(g, h[0], h[1], 1.6, 1.6, P.skin, 0.7); } }
+    ].sort(function (p, q) { return p.z - q.z; });
+    function limbs(pts, w, fill) { limb(g, pts.map(function (p) { return scr(p[0], p[1], p[2]); }), w, fill, ol); }
+    function leg(pts) { limbs(pts, 3.3, pants); var f = pts[2], q = scr(f[0], f[1], f[2]); ell(g, q[0], q[1] - 0.2, 2.7, 1.3, SHOE, ol); }
+    function glove(h) { var q = scr(h[0], h[1], h[2]); ell(g, q[0], q[1], 2.5, 2.5, GLOVE, ol); }
+    function torso() {
+      var a = scr(shR[0], shR[1], shR[2]), b = scr(shL[0], shL[1], shL[2]), c = scr(hipL[0], hipL[1], hipL[2]), d = scr(hipR[0], hipR[1], hipR[2]);
+      shape(g, [a, b, [c[0], c[1] + 1.1], [d[0], d[1] + 1.1]], P.uni, ol);
+      var n0 = scr(sc[0], sc[1] - 0.5, sc[2]), n1 = scr(head[0], head[1] - 3, head[2]); limb(g, [n0, n1], 1.9, P.skin, ol);   // 首
+    }
+    function headDraw() {
+      var h = scr(head[0], head[1], head[2]), tx = -Math.cos(Math.min(90, J.yS + 20) * D) * 1.2;   // 顔は、体より早く本塁（カメラ）の方を向く
+      ell(g, h[0], h[1], 3.4, 3.6, P.skin, ol);
+      shape(g, [[h[0] - 3.7, h[1] - 1.3], [h[0] + 3.7, h[1] - 1.3], [h[0] + 3, h[1] - 4.8], [h[0] - 3, h[1] - 4.8]], P.main, ol);
+      ell(g, h[0] + tx, h[1] - 1.1, 3.2, 0.9, P.mainD || P.main, ol);   // つば
+    }
+    parts.forEach(function (p) { p.f(); });
   }
 
   // ---------- 野手（構え／走る）単位：高さ22 ----------

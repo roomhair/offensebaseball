@@ -42,7 +42,7 @@ console.log(`  二塁打1本でパワーが上がる確率 ${pD.toFixed(1)}%（�
   const before = p.meet; BB.applyGrowth(S, fakeMatch(S, p, evs), true); Math.random = orig; BB.OFFICIAL_OUT_SCALE = scOrig;
   const gotMeet = p.meet - before - 0; // 守備などの別判定も0で成功するが、ミートには関係しない
   console.log(`  1打席の成長量 ${mu.toFixed(3)} × 4打席 = ${(mu * 4).toFixed(3)} → 最終 ${gotMeet}（各打席で整数化すると ${4 * Math.round(mu)}）`);
-  as(gotMeet === Math.round(mu * 4), '各打席の小数を保ったまま合算し、最後に四捨五入している');
+  as(gotMeet === Math.round(mu * 4 * BB.OFFICIAL_ALL_SCALE), '各打席の小数を保ったまま合算し、最後に四捨五入している');
   as(mu < 0.5 && gotMeet > 4 * Math.round(mu), '各打席の段階で整数化していない（小さな成長が消えない）');
   // 小数の例：0.4+0.3+0.6+0.2=1.5 → 2（四捨五入）
   as(Math.round(0.4 + 0.3 + 0.6 + 0.2 + 1e-9) === 2, '例の確認：0.4+0.3+0.6+0.2=1.5 → 2');

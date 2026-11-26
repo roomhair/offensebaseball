@@ -2395,6 +2395,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.AWAKEN_CAP = 100;          // 覚醒による通常能力の上限（天才でない選手は100まで）
   BB.AWAKEN_PER_GAME = 1 / 20;  // 以前 1/15  // チーム全体で1試合あたりの覚醒人数の期待値
   BB.OFFICIAL_GROWTH = 0.502;  // 試合後の成長の発生確率（0.418の1.2倍。もとの0.38の約1.32倍）
+  BB.OFFICIAL_ALL_SCALE = 0.85;  // 公式戦の試合後の成長の全体倍率（合算した成長量に掛けてから四捨五入）
   BB.OFFICIAL_HIT_SCALE = 0.75;  // 公式戦のヒット・本塁打などの成長ポイントの倍率（確率に掛ける）
   BB.OFFICIAL_OUT_SCALE = Math.sqrt(1 / 3);   // 公式戦の凡退（バットに当たった）の成長：確率にも成長量にも掛ける倍率（期待値は特訓の約1/3）
   BB.SPEED_GROWTH = { p: 0.22, g: 1.0 };   // 走力：試合に出た選手が、1試合ごとにこの確率で（成長量×伸びやすさ×傾斜）伸びる（安打・盗塁での成長に上乗せ）
@@ -3467,7 +3468,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (chance(BB.SPEED_GROWTH.p)) acc.speed += BB.SPEED_GROWTH.g * BB.ease(p, 'speed') * BB.growSlope(before.speed);
         // 合算してから四捨五入し、その能力の上限まで
         BB.STAT_KEYS.forEach(function (k) {
-          var gi = Math.round(acc[k] + 1e-9); if (gi <= 0) return;   // 小数第1位を四捨五入（浮動小数の誤差で0.5がずれないよう極小値を足す）
+          var gi = Math.round(acc[k] * BB.OFFICIAL_ALL_SCALE + 1e-9); if (gi <= 0) return;   // 小数第1位を四捨五入（浮動小数の誤差で0.5がずれないよう極小値を足す）
           var cap = Math.floor(BB.capOf(p, k)); if (p[k] >= cap) return;
           p[k] = Math.min(cap, p[k] + gi);
         });

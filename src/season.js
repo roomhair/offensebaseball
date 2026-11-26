@@ -467,7 +467,7 @@
         if (chance(BB.SPEED_GROWTH.p)) acc.speed += BB.SPEED_GROWTH.g * BB.ease(p, 'speed') * BB.growSlope(before.speed);
         // 合算してから四捨五入し、その能力の上限まで
         BB.STAT_KEYS.forEach(function (k) {
-          var gi = Math.round(acc[k] + 1e-9); if (gi <= 0) return;   // 小数第1位を四捨五入（浮動小数の誤差で0.5がずれないよう極小値を足す）
+          var gi = Math.round(acc[k] * BB.OFFICIAL_ALL_SCALE + 1e-9); if (gi <= 0) return;   // 小数第1位を四捨五入（浮動小数の誤差で0.5がずれないよう極小値を足す）
           var cap = Math.floor(BB.capOf(p, k)); if (p[k] >= cap) return;
           p[k] = Math.min(cap, p[k] + gi);
         });

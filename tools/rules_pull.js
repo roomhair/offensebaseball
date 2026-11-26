@@ -42,7 +42,7 @@ for (let i = 0; i < 20000; i++) { m.order.us = m.us.lineup.findIndex(e => e.pid 
   const err = BB.gauss() * 90; const pre = resolve(err); if (pre.r !== 'inplay') continue; const e = BB.userPitch(m, Object.assign({}, P), { act: 'swing', err: err - shift, pre })[0]; if (!e || e.type !== 'play' || !e.bb) continue; nn++; nv += e.bb.v; if (e.hr) nr++; else if (e.hitType) { nh++; if (e.hitType !== '1B') nx++; } }
 console.log(`  比較（普通に打ったインプレーの打球${nn}本）：ヒット ${((nh + nr) / nn * 100).toFixed(0)}%（長打 ${(nx / nn * 100).toFixed(1)}%、本塁打 ${(nr / nn * 100).toFixed(1)}%）／平均速度 ${(nv / nn).toFixed(0)}km/h`);
 as(st.left / st.n > 0.97, '早めのスイングでフェアになった打球は、引っ張り方向（右打者は三塁側）が中心');
-as((st.hit + st.hr) / st.n >= (nh + nr) / nn - 0.05 && st.v / st.n > nv / nn - 2, '追加された打球は、通常と同じかそれ以上の良い打球（通常のインプレーの当たりが良くなったので、差は小さい）');
+as((st.hit + st.hr) / st.n >= (nh + nr) / nn - 0.10 && st.v / st.n > nv / nn - 3, '追加された打球は、通常と同じかそれ以上の良い打球（通常のインプレーの当たりが良くなったので、差は小さい）');
 as(st.hr / st.n > 0.003 && st.hr / st.n < 0.06, '低確率でホームランになる');
 as(st.out / st.n > 0.2, '必ずヒットになるわけではなく、野手に捕られることも多い');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

@@ -221,7 +221,7 @@
   // 打ったファウルの行き先：早すぎ（引っ張り）は引っ張り側、遅すぎ（流し）は流し側のファウルゾーンへ切れていく。
   //   タイミングが合っていて当たりそこね（ボールの上下をこする）は後ろへのファウル（バックネット方向）
   function battedFoul(b, pull, rc, m) {
-    if (BB.foulBall && rc && rc.pit) return BB.foulBall({ b: b, pull: pull, tn: rc.tn, pit: rc.pit, side: b.bats === '両' ? (m && BB.battingSide(m) === 'us' ? '左' : '右') : b.bats });
+    if (BB.foulBall && rc && rc.pit) return BB.foulBall({ b: b, pull: pull, tn: rc.tn, pit: rc.pit, dir0: rc.dir0, side: b.bats === '両' ? (m && BB.battingSide(m) === 'us' ? '左' : '右') : b.bats });
     var pullSide = b.bats === '左' ? 1 : -1; // 右打者の引っ張り＝三塁側
     if (pull == null) pull = (rnd() * 2 - 1);
     if (Math.abs(pull) < 0.25 && chance(0.6)) return { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true }; // 真上〜後ろ（バックネット）へ
@@ -1157,6 +1157,8 @@
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.INSIDE_POINT_MS = 28; // 内角の球（ゾーンの端で+1.0）はミートポイントを前へ、外角の球（−1.0）は後ろへずらす量（ms）。真ん中は0
+  BB.DIR_SD = 8; BB.DIR_KNEE = 90; BB.DIR_COMP = 1;   // 打球方向：ばらつき（度）／（端を詰める設定：使わない）
+  BB.LINE_HUG = { from: 33, p: 0.45, mean: 40.6, sd: 3.0 };   // 引っ張り・逆方向の端（33度以上）に向かう打球のうち、この割合は「ライン際」に寄る（ライン際ぎりぎりのフェアと、ぎりぎりのファウルになる）
   BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
@@ -1207,13 +1209,21 @@
     if (!foulOnly && a > w.perfect * 1.5) pc *= clamp((w.ok - a) / (w.ok - w.perfect * 1.5), 0, 1);
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
-    var pFoul = perfect ? 0 : (early ? 0.46 : 0.52) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);
+    var pFoul = perfect ? 0 : (early ? 0.14 : 0.17) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);   // ラインの外へ出る方向のファウル（下の dir0）が加わったので、ほかのファウルは少し減らして、全体のファウル数を保つ
     var pitInfo = { zx: pitch.zx, zy: pitch.zy, type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
+    // 打球の方向（引っ張り側が＋の角度。フェアゾーンは±42度）：コースの基準（内角＝引っ張り・外角＝逆方向）＋ ずれの位置 x（確実に当たる範囲を±1）× 42度 ＋ 小さなばらつき。
+    //   ±42度を超えるとファウル：ライン際ぎりぎりのフェアと、ぎりぎりのファウルが、同じ角度の連続の中で自然に出る
+    var xs = err < 0 ? Math.min(1.35, -err * BB.EARLY_MUL / (w.perfect * 1.5)) : -Math.min(1.35, err * BB.LATE_MUL / (w.perfect * 1.5));
+    var cdir = clamp(inU / 0.8, -1, 1), dir0 = 28 * cdir + 42 * xs + 3 * (b.spray || 0) + BB.gauss() * BB.DIR_SD;
+    if (Math.abs(dir0) > BB.LINE_HUG.from && chance(BB.LINE_HUG.p)) dir0 = (dir0 > 0 ? 1 : -1) * (BB.LINE_HUG.mean + BB.gauss() * BB.LINE_HUG.sd);
+    if (Math.abs(dir0) > BB.DIR_KNEE) dir0 = (dir0 > 0 ? 1 : -1) * (BB.DIR_KNEE + (Math.abs(dir0) - BB.DIR_KNEE) * BB.DIR_COMP);   // 引っ張り・逆方向の端は、角度の増え方をゆるめる（ライン際に打球が集まる）
     if (foulOnly || chance(pFoul)) {
       // 早めのスイングでファウルになるタイミングのうち、約1/3は、ファウルではなく「引っ張り方向への良い打球（フェア）」にする（強いゴロ・ライン際・ライナー・長打・まれに本塁打）
       if (early && chance(BB.PULL_FAIR_P)) return { r: 'inplay', weak: false, perfect: false, pull: Math.max(0.5, pull), boost: 0.7, tn: tnv, pit: pitInfo, fairPull: true };
-      return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo };
+      return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo, dir0: dir0 };
     }
+    // フェアゾーンの外へ出る方向（ラインの外）なら、ファウル（ライン際ぎりぎりのファウルになる）
+    if (Math.abs(dir0) > 42) return { r: 'foul', pull: dir0 > 0 ? Math.max(0.3, pull) : Math.min(-0.3, pull), tn: tnv, pit: pitInfo, dir0: dir0 };
     var pl = Math.abs(err) <= 12 ? 0 : pull;
     // コースと打球方向の相性：内角は引っ張ると、外角は流すとよく飛ぶ。真ん中はどの方向でもよく飛ぶ
     var inSide = pitch.inSide || (b.bats === '左' ? 1 : -1), u = clamp(pitch.zx * inSide, -1.5, 1.5); // u>0：内角
@@ -1221,7 +1231,7 @@
     // 選手の得意な方向（spray>0：引っ張りが得意、<0：流しが得意）と打球方向が合えば、ヒットになりやすく飛ぶ
     var boost = clamp(0.5 * fit + 0.45 * pl * (b.spray || 0), -1, 1);
     var weakX = boost < -0.2 && chance(0.25);
-    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost, tn: tnv, pit: pitInfo };
+    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(pullZone ? 0.25 : (early ? 0.35 : 0.5))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0 };
   };
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。
   // ゾーン外で振らずに当たれば死球

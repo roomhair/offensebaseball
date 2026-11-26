@@ -25,4 +25,13 @@ as(sh(inn.th[1], pl) > 0.85 && sh(out.th[1], op) > 0.85, '最適なタイミン�
 as(sh(inn.th[0], pl) > sh(inn.th[2], pl) && sh(out.th[2], op) > sh(out.th[0], op), 'インコースは早いほど引っ張り、アウトコースは遅いほど逆方向');
 const finer = h => h.filter(x => x > 0).length; as(finer(inn.hist) >= 5 && finer(out.hist) >= 5, 'インコース・アウトコースも、複数の方向（ライン際〜センターなど）に細分化して飛ぶ（' + finer(inn.hist) + '・' + finer(out.hist) + '方向）');
 as(BB.INSIDE_POINT_MS > 0, '最適なミートポイントがコースで変わる仕様は継続（内角は前、外角は後ろ）');
+// ライン際（右翼線・左翼線きわきわ）のフェアと、ぎりぎりのファウル
+{ const lineStat = zx => { const pitch = { zx, zy: 0, type: 'ストレート', kmh: 130, k: 50, inSide: -1, hand: 'R' }, uu = -zx; let c = 0, fl = 0, fo = 0, left = 0, right = 0;
+    for (let i = 0; i < 40000; i++) { const dev = -Rl + Math.random() * (Re + Rl), err = -(BB.TIMING_SHIFT + BB.INSIDE_POINT_MS * uu) - dev, r = BB.swingOutcome(m, b, pitch, err); if (r.r === 'swing') continue; c++;
+      if (r.r === 'inplay') { const bb = BB.makeBall(Object.assign({ kind: 'fly', b: b, side: '右' }, r)); if (Math.abs(bb.dir) >= 37) { fl++; if (bb.dir < 0) left++; else right++; } }
+      else { const fb = BB.foulBall({ b: b, pull: r.pull, tn: r.tn, pit: r.pit, dir0: r.dir0, side: '右' }), a = Math.abs(Math.atan2(fb.to[0], fb.to[1]) * 57.3); if (fb.to[1] > 0 && a <= 52) fo++; } }
+    return { fl: fl / c, fo: fo / c, left, right }; };
+  const L = [0, -0.9, 0.9].map(lineStat); console.log('ライン際（37°以上）のフェア／ぎりぎりのファウル（真ん中・内角・外角）：' + L.map(x => (100 * x.fl).toFixed(0) + '%／' + (100 * x.fo).toFixed(0) + '%').join('　'));
+  as(L.every(x => x.fl > 0.07) && L.every(x => x.fo > 0.04), 'ライン際きわきわのフェアが7%以上、ぎりぎりのファウルが4%以上出る（真ん中・内角・外角とも）');
+  as(L[0].left > 0 && L[0].right > 0, 'レフト線・ライト線の両方に、きわきわの打球が飛ぶ（真ん中：左' + L[0].left + '・右' + L[0].right + '）'); }
 console.log(ok ? '\nALL OK' : '\nFAILED'); process.exit(ok ? 0 : 1);

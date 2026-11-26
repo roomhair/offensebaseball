@@ -60,6 +60,7 @@
     //   角度（引っ張り側が＋、フェアゾーン全体は±42度）＝ コースによる基準（最適なタイミングで打てたとき：内角は引っ張り、真ん中はセンター、外角は逆方向）＋ 42度×x
     //   → 真ん中の球なら、確実に当たる範囲を三等分すると、早い1/3は引っ張り側、ちょうどの1/3はセンター方向、遅い1/3は逆方向になる。
     //   ライン際・三遊間・左中間右中間・センターなどは、この連続した角度（と小さなばらつき）の中で自然に細分化される
+    if (o.dir0 != null) return clamp(sgn * clamp(o.dir0 + gauss() * 2.5 * (1 - c.q), -41.8, 41.8), -42, 42);   // スイングの結果で決まった角度（ライン際を含めて連続）
     // x：「確実に当たる範囲」（ちょうどの幅の1.5倍まで）を±1とした、ずれの位置（そこから外は、空振りが増えていく端の範囲）
     var tnv = c.tn || 0;
     var x = tnv < 0 ? Math.min(1.35, -tnv * (BB.EARLY_MUL || 1) / 1.5) : -Math.min(1.35, tnv * (BB.LATE_MUL || 1) / 1.5);
@@ -347,13 +348,16 @@
     var v = speedOf(o, c), zyn = clamp(c.zy, -1.2, 1.2);
     var pulled = pull >= 0, side = pulled ? sgn : -sgn, a = Math.min(1, Math.abs(pull));  // side：ファウルになる側（−＝三塁側、＋＝一塁側）
     var sname = side < 0 ? '三塁' : '一塁', ball;
-    var back = Math.abs(pull) < 0.25 && rnd() < 0.6;
+    var edgeDir = o.dir0 != null && Math.abs(o.dir0) > 42;   // 方向がラインの外に出た：ライン際ぎりぎりのファウルが多い（ラインから離れるほど、遠くへ切れていく）
+    if (edgeDir) { pulled = o.dir0 > 0; side = pulled ? sgn : -sgn; sname = side < 0 ? '三塁' : '一塁'; a = Math.min(1, (Math.abs(o.dir0) - 42) / 14 + 0.3); }
+    var back = !edgeDir && Math.abs(pull) < 0.25 && rnd() < 0.6;
     if (back) {
       ball = { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true, hang: 1100 + rnd() * 700, sub: '後ろへのファウルフライ', fshort: '後方' };
     } else {
       // 種類の重み（高めはフライ・ライナー、低めはゴロが増える。引っ張りで強く振れているほど、深く・ライン際に）
       var wGround = clamp(0.2 - 0.18 * zyn, 0.04, 0.4) * (pulled ? 1 : 1.2), wLine = clamp(0.2 - 0.1 * zyn, 0.08, 0.36);
       var wEdge = 0.17 + 0.1 * a, wStand = pulled ? 0.08 + 0.18 * a : 0.03 + 0.07 * a, wInf = 0.12, wFly = 0.3;
+      if (edgeDir) { var ex = Math.abs(o.dir0) - 42; wEdge = 3.2 * clamp(1 - ex / 18, 0.15, 1); }   // ラインのすぐ外ほど、ライン際ぎりぎりのファウル
       var tot = wGround + wLine + wEdge + wStand + wInf + wFly, r = rnd() * tot, kind;
       if ((r -= wGround) < 0) kind = 'ground'; else if ((r -= wLine) < 0) kind = 'line'; else if ((r -= wEdge) < 0) kind = 'edge'; else if ((r -= wStand) < 0) kind = 'stand'; else if ((r -= wInf) < 0) kind = 'inf'; else kind = 'fly';
       if (kind === 'ground') ball = { to: foulPt(side, 28 + rnd() * 40, 46 + 14 * a, 58 + 16 * a), arc: 0.05, kind: 'foul', hang: 900 + rnd() * 600, sub: 'ファウルになるゴロ', fshort: 'ゴロ' };
@@ -361,9 +365,9 @@
       else if (kind === 'edge') {
         // 一塁線・三塁線のぎりぎり外（ラインのすぐ外側）
         var ty = rnd();
-        if (ty < 0.4) ball = { to: foulPt(side, 50 + rnd() * 90, 43.9, 47), arc: 0.05, kind: 'foul', hang: 1000 + rnd() * 700, sub: sname + '線ぎりぎりのファウルゴロ', fshort: sname + '線ぎりぎり' };
-        else if (ty < 0.7) ball = { to: foulPt(side, 110 + rnd() * 110, 43.9, 47), arc: 0.3, kind: 'foul', hang: 1000 + rnd() * 500, sub: sname + '線ぎりぎりのファウルライナー', fshort: sname + '線ぎりぎり' };
-        else ball = { to: foulPt(side, 120 + rnd() * 140, 43.9, 47.5), arc: 0.8 + rnd() * 0.4, kind: 'foul', hang: 2200 + rnd() * 1800, sub: sname + '線ぎりぎりのファウルフライ', fshort: sname + '線ぎりぎり' };
+        if (ty < 0.4) ball = { to: foulPt(side, 50 + rnd() * 90, 45.6, 48.4), arc: 0.05, kind: 'foul', hang: 1000 + rnd() * 700, sub: sname + '線ぎりぎりのファウルゴロ', fshort: sname + '線ぎりぎり' };
+        else if (ty < 0.7) ball = { to: foulPt(side, 110 + rnd() * 110, 45.6, 48.4), arc: 0.3, kind: 'foul', hang: 1000 + rnd() * 500, sub: sname + '線ぎりぎりのファウルライナー', fshort: sname + '線ぎりぎり' };
+        else ball = { to: foulPt(side, 120 + rnd() * 140, 45.6, 48.8), arc: 0.8 + rnd() * 0.4, kind: 'foul', hang: 2200 + rnd() * 1800, sub: sname + '線ぎりぎりのファウルフライ', fshort: sname + '線ぎりぎり' };
       } else if (kind === 'stand') {
         // 外野のファウルスタンドに入る大きなファウル
         ball = { to: foulPt(side, 200 + rnd() * 110, 46 + 14 * a, 64), arc: 1.2 + rnd() * 0.4, kind: 'foul', hang: 3300 + rnd() * 1500, sub: sname + '側スタンドに入るファウル', fshort: sname + '側スタンド' };

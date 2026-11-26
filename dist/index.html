@@ -2523,7 +2523,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.SPECIAL_PITCHES = {
     // 高速カットボール：直球より2〜3km/h遅い。曲がり方はカットボールと同じ（レベル1〜7。いま投げている球はレベル5）
     '高速カットボール': { level: true, kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand, L) { return cutMv(hand, L || 5); } },
-    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.55 }; } },
+    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.45 }; } },
     '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 1.05, dy: -0.72, mode: 'late', start: 0.42, pow: 1.9 }; } }
   };
   BB.SPECIAL_NAMES = ['高速カットボール', '火の玉ストレート', '高速ツーシーム'];

@@ -113,6 +113,7 @@
   BB.pitchKmh = function (pit, t) {
     if (t === 'ストレート') return pit.v;
     var x = pit.ps.filter(function (q) { return q.t === t; })[0];
+    if (x && t === 'チェンジアップ') return Math.round(BB.changeKmh(pit.v, BB.breakLevel(x.k)));
     return x ? Math.round(pit.v * x.r) : pit.v;
   };
   BB.velocityClass = function (v) {
@@ -135,18 +136,18 @@
   //   knuckle：左右に小さく揺れながら来る
   // ---------- 特殊変化球（打撃テストだけで使う。公式戦・通常の試合の球種には入っていない） ----------
   //   見た目の特徴：高速カットボール／高速ツーシーム＝直球に近い球速（−2〜3km/h）で、出だしは直球に近く、投球の後半（7割すぎ）から変化が現れる（カットは利き手と逆へ、ツーシームは利き手の方へ沈みながら）。
-  //   超チェンジアップ＝通常のチェンジアップよりさらに約10km/h遅い。直球に見えるのは手を離れた一瞬だけで、そこから自然に滑らかに減速していく（dec）。
   //   火の玉ストレート＝出だしから終わりまで、滑らかにわずかに加速して見える（prof：−は加速）。
   BB.SPECIAL_PITCHES = {
-    '高速カットボール': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: s * 1.15, dy: -0.15, mode: 'late', start: 0.45, pow: 1.9 }; } },
-    '超チェンジアップ': { kmh: function (b) { return b * 0.815 - 10; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', dec: { v0: 1.5, p: 3 } }; } },
-    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.34 }; } },
+    // 高速カットボール：直球より2〜3km/h遅い。曲がり方はカットボールと同じ（レベル1〜7。いま投げている球はレベル5）
+    '高速カットボール': { level: true, kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand, L) { return cutMv(hand, L || 5); } },
+    '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.45 }; } },
     '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 1.05, dy: -0.72, mode: 'late', start: 0.42, pow: 1.9 }; } }
   };
-  BB.SPECIAL_NAMES = ['高速カットボール', '超チェンジアップ', '火の玉ストレート', '高速ツーシーム'];
+  BB.SPECIAL_NAMES = ['高速カットボール', '火の玉ストレート', '高速ツーシーム'];
+  BB.TEST_PITCH_NAMES = ['ストレート', 'カットボール', 'スライダー', 'カーブ', 'ツーシーム', 'シュート', 'シンカー', 'チェンジアップ', 'ナックル'];   // 打撃テストで選べる通常の球種（数字＝レベル1〜7も選べる）
   // 画面の描画で使う、投球の進み具合（0→1）。prof があるときは、出だしと終わりの速さを変える（滑らかに）
   BB.pitchF = function (t, ez, mv) {
-    if (mv && mv.dec) {   // 減速する球（超チェンジアップ）：速さ v(t)=vf+(v0−vf)(1−t)^p（出だしは直球並みの速さ、そこから滑らかに自然に落ちていく）
+    if (mv && mv.dec) {   // 減速する球（チェンジアップ）：速さ v(t)=vf+(v0−vf)(1−t)^p（出だしは直球並みの速さ、そこから滑らかに自然に落ちていく）
       var v0 = mv.dec.v0, p = mv.dec.p, vf = (p + 1 - v0) / p;
       return t <= 1 ? vf * t + (v0 - vf) * (1 - Math.pow(1 - t, p + 1)) / (p + 1) : 1 + (t - 1) * vf;
     }
@@ -167,17 +168,35 @@
     p.testStr = str;
     return p;
   };
+  // 変化球のステータス（レベル1〜7）：画面に出る数字。キレ・変化量 k から決まる
+  BB.breakLevel = function (k) { return Math.max(1, Math.min(7, 1 + Math.floor((k - 10) / 13))); };
+  BB.levelK = function (L) { return 10 + 13 * (clamp(Math.round(L), 1, 7) - 1) + 6; };   // レベルの真ん中あたりの k（打撃テストで数字を直接選ぶとき）
+  // カットボールの曲がり方：レベル5が基準（以前の「高速カットボール」の曲がり方）。数字が大きいほど強く（曲がりが大きく・早く始まる）、小さいほど弱い
+  function cutMv(hand, L) {
+    var s = hand === 'L' ? -1 : 1, f = 0.35 + 0.1625 * (L - 1);   // レベル1＝0.35倍、5＝1.0倍、7＝約1.33倍
+    return { dx: s * 1.15 * f, dy: -0.15 * f, mode: 'late', start: 0.45 + (5 - L) * 0.02, pow: 1.9 };
+  }
+  // チェンジアップ：レベル7が基準（以前の「超チェンジアップ」）＝手を離れた直後は直球並みの速さに見え、そこから滑らかに減速する遅い球。
+  //   数字が小さいほど、手を離れた直後から遅く（直球と見分けやすく）、球速も7より速くなっていく＝打ちやすい
+  function changeMv(L) { return { dx: 0, dy: 0, mode: 'none', dec: { v0: 1.0 + 0.5 * (L - 1) / 6, p: 3 } }; }
+  BB.changeKmh = function (base, L) { return base * 0.815 - 10 + (7 - L) * 3; };
+  function durOfKmh(kmh) { return Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700)); }
+  // 投球が打者に届くまでの時間。チェンジアップは、数字が小さいほど（球速表示は速くても）手を離れてからの運びが遅く見えるよう、到達までの時間を7の約0.985倍ずつ短くするだけにとどめる
+  BB.pitchDur = function (kmh, t, k, base) {
+    if (t !== 'チェンジアップ') return durOfKmh(kmh);
+    var L = BB.breakLevel(k); return Math.round(durOfKmh(BB.changeKmh(base, 7)) * (1 - (7 - L) * 0.015));
+  };
   function movement(t, k, hand) {
     var s = hand === 'L' ? -1 : 1, q = k / 100;
     switch (t) {
-      case 'カットボール': return { dx: s * (0.55 + q * 0.45) * 0.6, dy: -0.1 * 0.6, mode: 'late', start: 0.62, pow: 2.2 };
+      case 'カットボール': return cutMv(hand, BB.breakLevel(k));
+      case 'チェンジアップ': return changeMv(BB.breakLevel(k));
       case 'ツーシーム': return { dx: -s * (0.5 + q * 0.4) * 0.6, dy: -0.25 * 0.6, mode: 'late', start: 0.62, pow: 2.2 };
       case 'スライダー': return { dx: s * (2.0 + q * 1.2), dy: -0.25, mode: 'bulge', b: 0.18, pow: 2.6 };
       case 'シュート': return { dx: -s * (1.6 + q * 1.0), dy: -0.3, mode: 'bulge', b: 0.18, pow: 2.6 };
       case 'カーブ': return { dx: s * (1.4 + q * 0.9), dy: -(1.6 + q * 1.2), mode: 'bulge', b: 0.45, pow: 2.2 };
       case 'シンカー': return { dx: -s * (1.3 + q * 0.8), dy: -(1.2 + q * 1.0), mode: 'bulge', b: 0.42, pow: 2.2 };
       case 'ナックル': return { dx: 0, dy: -0.3, mode: 'knuckle', start: 0.5, pow: 2, wob: 0.45 + q * 0.35, ph: rnd() * Math.PI * 2, f: 1.8 + rnd() * 0.8 };
-      case 'チェンジアップ': return { dx: 0, dy: 0, mode: 'none' };  // ストレートと同じ軌道（遅いだけ）
       default: return { dx: 0, dy: 0, mode: 'none' };
     }
   }
@@ -199,7 +218,7 @@
     var t = BB.weighted(choices);
     var info = pit.ps.filter(function (x) { return x.t === t; })[0];
     var k = info ? info.k : 50;
-    var kmh = t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : Math.round(pit.v * info.r + BB.gauss() * 1.5);
+    var kmh = t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     var fpc = (m.oppPC || {})[pitcher.id] || 0; if (fpc > 80 && !m.tokkun && !m.btest) kmh -= (fpc - 80) * 0.1;   // 疲れ：80球を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
     var mv = movement(t, k, hand);
@@ -227,7 +246,7 @@
     // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
     // 画面上の到達時間：145km/hで0.475秒（これまでの見え方）。それより遅い球は、球速の差をより大きく感じるように
     //   （到達時間は球速の2乗に反比例）。速い球は球速にほぼ比例して速く
-    var dur = Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700));
+    var dur = BB.pitchDur(kmh, t, k, pit.v);
     var ease = 1.08; // 画面上の進み方（本家の計測：ほぼ等速）
     // 死球：打者の側（内角）へ大きく外れた球だけ。右打者は三塁側（画面の左＝zxがマイナス）、左打者は一塁側に立つ
     var bt = BB.currentBatter ? BB.currentBatter(m) : null;
@@ -238,12 +257,14 @@
     if (m.btest) {   // 打撃テスト：選んだ投手・球種を、指定したコース（インコース／真ん中／アウトコース）へ投げ続ける
       var bt0 = m.btest, cz = { in: 0.9, mid: 0, out: -0.9 }[bt0.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角）
       if (cz == null) cz = 0;
-      var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel];   // 球速は選べる（選んでいなければ、投手の最速／テスト投手の130km/h）
-      t = sel; k = 50; hbp = false; zx = inSide * cz; zy = 0;
-      if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand); }                                   // 特殊変化球（打撃テストだけ）
+      var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel], lvl = bt0.level || 0;   // 球速・数字（レベル1〜7）は選べる（選んでいなければ、投手の最速／テスト投手の130km/h、投手が持つ球ならその球の数字・持たなければ5）
+      t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50;
+      if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand, lvl || 5); }                                   // 特殊変化球（打撃テストだけ）
       else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
-      else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0]; k = inf0 ? inf0.k : 50; kmh = inf0 ? base * inf0.r : base; mv = movement(sel, k, hand); }   // 生成した投手が持っている通常の球種
-      kmh = Math.round(kmh); dur = Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700));
+      else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0], L0 = lvl || (inf0 ? BB.breakLevel(inf0.k) : 5); k = BB.levelK(L0);
+        var r0 = inf0 ? inf0.r : (PITCH_DEF[sel] ? (PITCH_DEF[sel].r[0] + PITCH_DEF[sel].r[1]) / 2 : (sel === 'ナックル' ? 0.7 : 0.9));
+        kmh = sel === 'チェンジアップ' ? BB.changeKmh(base, L0) : base * r0; mv = movement(sel, k, hand); }   // 通常の球種：どの球種・どの数字（レベル）でも試せる
+      kmh = Math.round(kmh); dur = BB.pitchDur(kmh, t, k, base);
     }
     return {
       hbp: hbp, inSide: inSide,

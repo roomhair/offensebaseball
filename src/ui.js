@@ -754,7 +754,7 @@
   // 打撃テスト：相手投手（テスト投手／強さ別に生成）と、球種の選択
   function btPitchPanel(m) {
     var bt = m.btest, pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null, sel = bt.pitch || 'ストレート';
-    var names = ['ストレート'].concat(bt.gen && pit ? pit.ps.map(function (x) { return x.t; }) : [], bt.gen && pit ? (pit.sp || []) : BB.SPECIAL_NAMES);
+    var names = BB.TEST_PITCH_NAMES.concat(BB.SPECIAL_NAMES);   // すべての球種（通常の球種＋特殊変化球）を、どの投手でも試せる
     var spBtn = function (n) { return BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''; };
     var gens = [[28, '弱い学校'], [42, '普通'], [54, '強い学校'], [62, '強豪']];
     var info = bt.gen && pit ? '<div class="muted" style="font-size:12px;margin:6px 0"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + ((pit.sp || []).length ? '　<b style="color:#c9a227">★' + esc(pit.sp.join('・')) + '</b>' : '') + '</div>'
@@ -768,10 +768,11 @@
   // 「打つ」ボタンのすぐ下：球速（−5・−1・＋1・＋5）と球種の切り替え
   function btQuickHtml(m) {
     var bt = m.btest, pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null, sel = bt.pitch || 'ストレート';
-    var names = ['ストレート'].concat(bt.gen && pit ? pit.ps.map(function (x) { return x.t; }) : [], bt.gen && pit ? (pit.sp || []) : BB.SPECIAL_NAMES);
+    var names = BB.TEST_PITCH_NAMES.concat(BB.SPECIAL_NAMES);
     var sp = function (d, l) { return '<button class="btn small" data-act="bt-speed" data-v="' + d + '">' + l + '</button>'; };
     return '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0 2px"><span class="muted" style="font-size:12px">球速</span>' + sp(-5, '−5') + sp(-1, '−1') + '<b class="num" style="min-width:4.6em;text-align:center">' + btKmh(m) + 'km/h</b>' + sp(1, '＋1') + sp(5, '＋5') + '</div>' +
-      '<div class="row" style="gap:5px;flex-wrap:wrap;justify-content:center;margin:2px 0 4px">' + names.map(function (n) { return '<button class="btn small' + (sel === n ? ' primary' : '') + '"' + (BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : '') + ' data-act="bt-pitch" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+      '<div class="row" style="gap:5px;flex-wrap:wrap;justify-content:center;margin:2px 0 4px">' + names.map(function (n) { return '<button class="btn small' + (sel === n ? ' primary' : '') + '"' + (BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : '') + ' data-act="bt-pitch" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
+      '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px 0 4px"><span class="muted" style="font-size:12px">変化球の数字</span>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return '<button class="btn small' + ((bt.level || 0) === L ? ' primary' : '') + '" data-act="bt-level" data-v="' + L + '">' + (L ? L : '自動') + '</button>'; }).join('') + '</div>';
   }
   function tokkunPanel() {
     var m = S.match; if (!m || !m.tokkun) return '';
@@ -1493,11 +1494,12 @@
         BB.Audio.init(); go('match'); break;
       }
       case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(170, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-level': if (S && S.match && S.match.btest) { S.match.btest.level = +d.v || null; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-pitch': if (S && S.match && S.match.btest) { S.match.btest.pitch = d.v; updateMatchUI(); BB.Audio.se('click'); } break;
-      case 'bt-tester': if (S && S.match && S.match.btest) { var mt = S.match; mt.btest.gen = false; mt.btest.kmh = null; mt.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-tester': if (S && S.match && S.match.btest) { var mt = S.match; mt.btest.gen = false; mt.btest.kmh = null; mt.btest.level = null; mt.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-gen': if (S && S.match && S.match.btest) {   // 強さ別に対戦投手を生成（特殊変化球は、強いほど少しだけ出やすい）
         var mg = S.match, gp = BB.genTestPitcher(+d.v); mg.them.players.push(gp); mg.them.pitcher = gp.id; mg._def = null;
-        mg.btest.gen = true; mg.btest.kmh = null; mg.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click');
+        mg.btest.gen = true; mg.btest.kmh = null; mg.btest.level = null; mg.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click');
       } break;
       case 'bt-bats': if (S && S.match && S.match.btest) {   // 打席の向きをすぐ切り替える
         var tb = BB.currentBatter(S.match); tb.bats = d.v; S.match.btest.bats = d.v;

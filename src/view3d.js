@@ -347,7 +347,7 @@
   V.pitcherPoseNow = function () {
     var a = this.pAnim; if (!a) return 'set';
     var t = performance.now() - a.t0, wu = a.wu, dur = a.dur || 600;
-    if (t < wu * 0.40) return 'set';        // 構え
+    if (t < wu * 0.50) return 'set';        // 構え
     if (t < wu) return 'lift';              // 足を上げる（リリースまで）
     if (t < wu + Math.max(600, dur * 0.8) + 300) return 'follow';   // 投げたあと
     this.pAnim = null; return 'set';

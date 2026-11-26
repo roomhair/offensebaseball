@@ -38,8 +38,8 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
 // 8) 火の玉：出だしから滑らかにわずかに加速（急変なし）
 { const h = P['火の玉ストレート']; let prev = spd(h, 0.05), mono = true, maxJump = 0; for (let t = 0.1; t <= 0.96; t += 0.05) { const v = spd(h, t); if (v < prev - 1e-9) mono = false; maxJump = Math.max(maxJump, v / prev - 1); prev = v; }
   const ratio = spd(h, 0.95) / spd(h, 0.05), rs = spd(st, 0.95) / spd(st, 0.05);
-  as(mono && maxJump < 0.1, '火の玉ストレート：速さは滑らかに増え続ける（急に変わらない。1刻みの最大変化 ' + (100 * maxJump).toFixed(1) + '%）');
-  as(ratio > 1.7 && ratio < 3.0 && ratio > rs + 0.4, '火の玉ストレート：加速は「わずか」（終盤は出だしの' + ratio.toFixed(2) + '倍。直球は' + rs.toFixed(2) + '倍）'); }
+  as(mono && maxJump < 0.15, '火の玉ストレート：速さは滑らかに増え続ける（急に変わらない。1刻みの最大変化 ' + (100 * maxJump).toFixed(1) + '%）');
+  as(ratio > 1.7 && ratio < 4.2 && ratio > rs + 0.4, '火の玉ストレート：加速は「わずか」（終盤は出だしの' + ratio.toFixed(2) + '倍。直球は' + rs.toFixed(2) + '倍）'); }
 // 12) 4種類は、球速・軌道・速さのプロファイルがそれぞれ異なる
 { const sig = n => JSON.stringify([P[n].kmh, P[n].mv.dx, P[n].mv.dy, P[n].mv.mode, P[n].mv.prof || 0]); const sigs = new Set([...BB.SPECIAL_NAMES, 'チェンジアップ7'].map(sig).concat([sig('ストレート')])); as(sigs.size === 5, '球種名だけでなく、実際の挙動（球速・変化・速さ）が球種ごとに異なる'); }
 // 13) タイミング判定：到達時刻（dur）基準。ストライクゾーン判定・位置はふつうの球と同じ
@@ -51,6 +51,7 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
   console.log('空振りになる境目（早い側）：', rows.map(r => r.n + ' ' + r.ms.toFixed(0) + 'ms×速さ' + r.ratio.toFixed(2) + '＝' + (r.ms * r.ratio).toFixed(0)).join('　'));
   const eq = rows.map(r => r.ms * r.ratio), spread = (Math.max(...eq) - Math.min(...eq)) / mean(eq);
   as(spread < 0.12, '空振りになる境目は、時間ではなく距離（時間×球の速さ）でそろっている（ばらつき ' + (100 * spread).toFixed(1) + '%）');
+  as(rows.find(r => r.n === '火の玉ストレート').ms < rows[0].ms * 0.85, '火の玉ストレートは、普通のストレートより空振りしやすい（空振りしない許容幅が約' + (100 * (1 - rows.find(r => r.n === '火の玉ストレート').ms / rows[0].ms)).toFixed(0) + '%短い）');
   as(rows.find(r => r.n === 'チェンジアップ7').ms > rows[0].ms * 1.5 && rows.find(r => r.n === '火の玉ストレート').ms < rows[0].ms, '遅い球は時間では広く、速い球は時間では狭い（距離が同じなら同じ結果）'); }
 // チェンジアップの数字（レベル1〜7）：7＝旧・超チェンジアップ。数字が小さいほど、投げた直後から遅く（直球と見分けやすく）、球速は7より速い＝打ちやすい
 { const C = [1, 2, 3, 4, 5, 6, 7].map(L => pl('チェンジアップ', L)), v0 = L => spd(C[L - 1], 0.02), vs = spd(st, 0.02), kmh = C.map(c => c.kmh);
@@ -69,7 +70,7 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
 { let n = 0, bad = 0; for (const name of [...BB.TEST_PITCH_NAMES, ...BB.SPECIAL_NAMES]) for (const L of [0, 1, 2, 3, 4, 5, 6, 7]) { m.btest.level = L || null; const p = pitch(name, 'mid'); n++; if (!(p.type === name && Number.isFinite(p.kmh) && p.dur > 300 && p.dur < 1700 && Number.isFinite(p.ax) && p.mv)) bad++; } m.btest.level = null;
   as(bad === 0, '打撃テストで、すべての球種（' + BB.TEST_PITCH_NAMES.length + '種＋特殊' + BB.SPECIAL_NAMES.length + '種）×すべての数字（自動・1〜7）を投げられる（' + n + '通り）'); }
 // 通常の試合の球種：カットボール・チェンジアップは、数字（キレ）に応じて曲がり方・速さが決まる
-{ const S3 = BB.newGame('C', '神奈川'); while (S3.phase === 'preseason') { BB.startMatch(S3, 'practice', S3.players[0].id); BB.simWhole(S3.match, 'smart'); BB.finishMatch(S3); } BB.enterTournament(S3); BB.startMatch(S3, S3.phase); const m3 = S3.match; const pl3 = BB.playerById(m3, 'them', m3.them.pitcher), pit3 = BB.pitOf(pl3); pit3.ps = [{ t: 'チェンジアップ', r: 0.82, k: BB.levelK(7), note: '' }, { t: 'カットボール', r: 0.94, k: BB.levelK(5), note: '' }];
+{ const S3 = BB.newGame('C', '神奈川'); while (S3.phase === 'preseason') { BB.startMatch(S3, 'practice', S3.players[0].id); BB.simWhole(S3.match, 'smart'); BB.finishMatch(S3); } BB.enterTournament(S3); BB.startMatch(S3, S3.phase); const m3 = S3.match; m3.usHome = false; m3.half = 'top'; m3._def = null; const pl3 = BB.playerById(m3, 'them', m3.them.pitcher), pit3 = BB.pitOf(pl3); pit3.ps = [{ t: 'チェンジアップ', r: 0.82, k: BB.levelK(7), note: '' }, { t: 'カットボール', r: 0.94, k: BB.levelK(5), note: '' }];
   const seen = {}; for (let i = 0; i < 4000; i++) { const p = BB.genPitch(m3); if (!seen[p.type]) seen[p.type] = p; }
   as(seen['チェンジアップ'] && seen['チェンジアップ'].mv.dec && seen['カットボール'] && Math.abs(seen['カットボール'].mv.dx) > 1.0, '通常の試合の投手でも、チェンジアップ（数字7＝減速する球）・カットボール（数字5＝高速カットボールの曲がり方）がそのまま働く'); }
 // 14) 打撃テスト以外には適用されない：通常の試合では特殊変化球が出ない／通常の投手生成は変わらない

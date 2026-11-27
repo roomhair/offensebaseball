@@ -80,6 +80,8 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
   as(![...names].some(n => BB.SPECIAL_NAMES.includes(n)), '特殊変化球を持たない投手は、通常の試合で特殊変化球を投げない（出た球種：' + [...names].join('・') + '）');
   pit2.sp = ['火の玉ストレート', '高速カットボール']; pit2.v = 148; pit2.spLv = { '高速カットボール': 5 }; const n2 = {}; for (let i = 0; i < 3000; i++) { const t = BB.genPitchFull(m2, pl2, {}).type; n2[t] = (n2[t] || 0) + 1; }
   as(n2['火の玉ストレート'] > 300 && n2['高速カットボール'] > 200 && !n2['高速ツーシーム'], '持っている特殊変化球だけを投げる（' + JSON.stringify(n2) + '）');
+  pit2.sp = ['火の玉ストレート']; const n3 = {}; for (let i = 0; i < 3000; i++) { const t = BB.genPitchFull(m2, pl2, {}).type; n3[t] = (n3[t] || 0) + 1; }
+  as(!n3['ストレート'] && n3['火の玉ストレート'] > 800, '火の玉ストレートを持つ投手は、ストレートを投げず、ストレートの代わりに火の玉ストレートを投げる（' + JSON.stringify(n3) + '）');
   let spOwn = 0, tot = 0; for (let i = 0; i < 1500; i++) { const T = BB.genTeam('x', '神奈川', 60); T.players.filter(p => p.pos === '投').forEach(p => { tot++; const pt = BB.pitOf(p); if ((pt.sp || []).length) { spOwn++; if (pt.sp.includes('火の玉ストレート')) as(pt.v >= 145, '火の玉ストレート持ちは最速145km/h以上'); } }); }
   as(spOwn > 0 && spOwn / tot < 0.15, '対戦校の投手のごく一部（' + (100 * spOwn / tot).toFixed(1) + '%）が特殊変化球を持つ'); }
 // 15〜19) 対戦投手の特殊変化球

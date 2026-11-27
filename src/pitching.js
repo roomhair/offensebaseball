@@ -227,9 +227,9 @@
     var choices = [['ストレート', Math.max(20, wS)]];
     pit.ps.forEach(function (x) { choices.push([x.t, (100 - wS) / pit.ps.length + (m.strikes === 2 && x.t === 'フォーク' ? 12 : 0)]); });
     var t = BB.weighted(choices);
-    // 特殊変化球（持っている投手だけ）：火の玉ストレートはストレートの約45%、高速カット・高速ツーシームは全体の約20%で投げる
+    // 特殊変化球（持っている投手だけ）：火の玉ストレートを持つ投手は、ストレートを投げず、ストレートの場面はすべて火の玉ストレート、高速カット・高速ツーシームは全体の約20%で投げる
     var spN = null;
-    if (!m.btest && pit.sp && pit.sp.length) pit.sp.forEach(function (n) { if (spN) return; if (n === '火の玉ストレート' ? (t === 'ストレート' && chance(0.45)) : chance(0.2)) spN = n; });
+    if (!m.btest && pit.sp && pit.sp.length) pit.sp.forEach(function (n) { if (spN) return; if (n === '火の玉ストレート' ? t === 'ストレート' : chance(0.2)) spN = n; });
     if (spN) t = spN;
     var info = spN ? null : pit.ps.filter(function (x) { return x.t === t; })[0];
     var k = info ? info.k : 50;

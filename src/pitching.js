@@ -87,10 +87,15 @@
       // 稀な個性
       if (t === 'スライダー' && chance(0.07)) { r = 0.91 + rnd() * 0.04; note = '高速スライダー'; }
       if (t === 'カーブ' && chance(0.08)) { r = 0.62 + rnd() * 0.07; note = 'スローカーブ'; }
-      var k = Math.round(clamp(30 + c * 0.3 + p.arm * 0.2 + BB.gauss() * 13, 15, 99)); // キレ・変化量
+      var k = Math.round(clamp(30 + c * 0.3 + p.arm * 0.2, 15, 99)); // キレ・変化量（あとで球種ごとに得意・苦手の差をつける）
       if (chance(0.06)) { k = Math.min(99, k + 20); note = note || ('キレ抜群の' + t); }
       ps.push({ t: t, r: Math.round(r * 1000) / 1000, k: k, note: note });
     }
+    // 球種ごとのキレ・変化量：投手ぜんたいの水準（制球・肩力）に、投手ごとの上下と、球種ごとの得意・苦手の差を足す。
+    //   得意な球種はレベル4、苦手な球種は1、ということもある（ふつうは差が大きい）。4と4のように近い投手も、一部いる（約25%）。複数の球種を持つ投手は、差の平均が0になるように振り分ける（得意と苦手に分かれる）
+    var common = BB.gauss() * 7, wide = chance(0.25) ? 5 : 28, devs = ps.map(function () { return BB.gauss() * wide; });
+    if (ps.length >= 2) { var dm = devs.reduce(function (a, b) { return a + b; }, 0) / devs.length; devs = devs.map(function (d) { return d - dm; }); }
+    ps.forEach(function (x, i) { x.k = Math.round(clamp(x.k + common + devs[i], 15, 99)); });
     // ナックル：エース（投手）だけ、ごくまれに。持っていれば決め球
     if (isP && chance(BB.KNUCKLE_RATE)) ps.push({ t: 'ナックル', r: Math.round(between(BB.KNUCKLE_DEF.r) * 1000) / 1000, k: Math.round(clamp(60 + BB.gauss() * 10, 40, 95)), note: '' });
     return { v: v, c: c, ps: ps };

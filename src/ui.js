@@ -1055,6 +1055,7 @@
   }
   // ---------- スイングのやり直し（誤タップの救済） ----------
   BB.TAP_SHIFT_MS = 65;   // タップの時刻を判定に使うとき、この分だけ遅れたものとして扱う（＝ちょうどのタイミングが、ボールが本塁に届く約0.065秒前になる）
+  BB.SWING_RESET_GAP_MS = 300;   // 振り終わってから構えに戻るまでの間（この間に球が届けば、振ったことになる）
   BB.SWING_GRACE_MS = 400;   // 猶予時間（約0.3〜0.5秒）
   function beginGrace(freeze, ms) {
     var mc = UI.mc, m = S.match; if (!mc) return;
@@ -1066,6 +1067,8 @@
   function graceEnd() {
     var mc = UI.mc, m = S && S.match; if (!mc || !mc.grace || !m) return;
     var inp = mc.input, early = inp && !(inp.pre && (inp.pre.r === 'inplay' || inp.pre.r === 'foul')) && inp.act === 'swing' && (mc.state === 'windup' || mc.state === 'idle' || (mc.state === 'flight' && performance.now() < mc.tArrive));
+    // 振り終わってから構えに戻るまで、少し間をあける。その間に球が届いたら、振ったことになる（空振りのストライク）
+    if (early && !mc.grace.ext) { mc.grace.ext = true; mc.grace.timer = setTimeout(graceEnd, BB.SWING_RESET_GAP_MS); return; }
     if (early) cancelSwing(); else confirmSwing();
   }
   function endGrace() {

@@ -683,8 +683,12 @@
         : bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead || inGap) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
       if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 300) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
-      // ゴロのヒットは必ず単打（内野の間・線ぎわを抜けても二塁打にはならない）
-      if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
+      // 内野手と内野手の間（一二塁間・二遊間・三遊間。打球方向は三塁手・一塁手の守備位置の角度＝約41度より内側）を抜けたゴロは必ず単打。
+      // 二塁打（まれに三塁打）になるのは、三塁線・一塁線ぎわ（約41度より外側）を抜けて、フェンス近くまで転がったときだけ
+      var lineHug = !!bb && Math.abs(bb.dir) >= 41;
+      if (through && lineHug && (bb.D >= 280 || BB.hitReach(bb) >= 316)) { hitType = chance(clamp(0.08 + (b.speed - 50) * 0.004, 0.02, 0.3)) ? '3B' : '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
+      else if (through && lineHug && (pos === '三' || pos === '一') && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
+      else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
     var ofArm = isOF ? f.arm : 50;
     var shallowLine = chance(0.6); // ライナーの単打も多くは外野手の前に落ちる

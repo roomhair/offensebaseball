@@ -855,7 +855,7 @@
     // 飛び出し併殺
     if (m.outs < 2 && (bs[0] || bs[1]) && chance(m.hitRun ? 0.35 : 0.1)) {
       var i = bs[1] ? 1 : 0, out = bs[i]; nb[i] = null;
-      return { text: DIR[pos] + 'ライナー、飛び出した走者も戻れずダブルプレー!', short: DIR1[pos] + '直', kind: 'line', fielder: pos, ball: ball, newBases: nb, scored: [], outsAdd: 2, batterTo: 0, outRunners: [out.pid] };
+      return { text: DIR[pos] + 'ライナー、飛び出した走者も戻れず、ランナーも飛び出してアウト!', short: DIR1[pos] + '直', kind: 'line', fielder: pos, ball: ball, newBases: nb, scored: [], outsAdd: 2, batterTo: 0, outRunners: [out.pid] };
     }
     return { text: DIR[pos] + 'ライナー', short: DIR1[pos] + '直', kind: 'line', fielder: pos, ball: ball, newBases: nb, scored: [], outsAdd: 1, batterTo: 0 };
   }
@@ -877,7 +877,7 @@
     // エンドランでスタートしていた走者は、フライで戻りきれずダブルプレーになることがある
     if (m.hitRun && outs < 2 && (bs[0] || bs[1]) && chance(isDeep ? 0.12 : 0.3)) {
       var hi = bs[1] ? 1 : 0, hr = bs[hi]; nb[hi] = null;
-      res.text = DIR[pos] + 'フライ、スタートを切っていた走者が戻れずダブルプレー!'; res.outsAdd = 2; res.outRunners = [hr.pid];
+      res.text = DIR[pos] + 'フライ、スタートを切っていた走者が戻れず、ランナーも飛び出してアウト!'; res.outsAdd = 2; res.outRunners = [hr.pid];
       return res;
     }
     if (outs < 2) {
@@ -1027,7 +1027,7 @@
     if (r < pPop) {
       var nb4 = bs.slice(), outsAdd = 1, outR = [];
       var t = 'バントは小フライ、' + DIR[fPos] + 'がキャッチ';
-      if (chance(0.3)) { var ri = bs[0] ? 0 : lead; outR.push(bs[ri].pid); nb4[ri] = null; outsAdd = 2; t += '、飛び出した走者も戻れずダブルプレー!'; }
+      if (chance(0.3)) { var ri = bs[0] ? 0 : lead; outR.push(bs[ri].pid); nb4[ri] = null; outsAdd = 2; t += '、飛び出した走者も戻れず、ランナーも飛び出してアウト!'; }
       return { bunt: true, text: t, short: DIR1[fPos] + '飛', kind: 'pop', fielder: fPos, ball: { to: ball.to, arc: 0.9, kind: 'pop' }, newBases: nb4, scored: [], outsAdd: outsAdd, batterTo: 0, outRunners: outR };
     }
     if (r < pPop + pFail) {

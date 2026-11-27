@@ -974,6 +974,8 @@
     if (/失/.test(ev.short || '')) return 'エラー';
     if (/犠/.test(ev.short || '')) return /飛/.test(ev.short) ? '犠牲フライ' : '送りバント';
     var oa = ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore;
+    // 外野フライ・ライナーで、飛び出した走者が戻れずアウトになったときは、ダブルプレーではなく「アウト」と、その下の行に「ランナーも飛び出してアウト」
+    if (oa >= 2 && (ev.kind === 'fly' || ev.kind === 'line' || ev.kind === 'pop') && ev.outRunners && ev.outRunners.length) return 'アウト\nランナーも飛び出してアウト';
     if (oa >= 2) return 'ダブルプレー';
     if (oa > 0) return 'アウト';
     return '';

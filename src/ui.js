@@ -72,7 +72,12 @@
 
   function render() {
     var fn = SCREENS[UI.screen] || SCREENS.title;
+    // 同じ画面の描き直し（選択など）では、横にスクロールした表の位置を保つ
+    var sc = null;
+    if (UI.lastRendered === UI.screen) sc = [].map.call($app.querySelectorAll('.tbl-wrap'), function (e) { return e.scrollLeft; });
     $app.innerHTML = fn(UI.param);
+    UI.lastRendered = UI.screen;
+    if (sc) [].forEach.call($app.querySelectorAll('.tbl-wrap'), function (e, i) { if (sc[i]) e.scrollLeft = sc[i]; });
     if (AFTER[UI.screen]) AFTER[UI.screen](UI.param);
   }
 

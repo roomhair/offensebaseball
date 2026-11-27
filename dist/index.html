@@ -6551,7 +6551,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // 相手投手が交代したら、知らせる（そのあと待機画面で、新しい投手の情報を見られる）
     if (m.pchange && !m.pchange.shown) {
       var pcg = m.pchange; pcg.shown = true; save(); BB.Audio.se('click');
-      banner('相手投手交代　' + pcg.name + '（' + (pcg.throws === 'L' ? '左' : '右') + '）最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
+      // まず「投手交代」を、ヒット・アウトなどと同じ場所に大きく出し、そのあと新しい投手の情報を知らせる
+      (UI.fv ? UI.fv.flash('投手交代', 1100 * speedMul()) : Promise.resolve()).then(function () {
+        if (!alive(tok)) return;
+        return banner('相手投手交代　' + pcg.name + '（' + (pcg.throws === 'L' ? '左' : '右') + '）最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
+      });
       return;
     }
     // 新しい打者が打席に立つとき（前の打席が終わって次の打者、新しいイニングの先頭打者、代打で交代した打者）は、一度止めて、タップで打席を始める

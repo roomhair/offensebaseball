@@ -52,7 +52,7 @@ for (const [name, zx, zy] of [['内角・真ん中', -0.9, 0], ['真ん中', 0, 
   as(outL > outE, '外角は、後ろ（遅め）で捉えるほうが良い当たり');
 }
 const fl = (a) => a.filter(e => e.bb.kind === 'fly' || e.bb.kind === 'line' || e.bb.kind === 'pop').length / a.length;
-as(fl(rows2['真ん中・高め']) > fl(rows2['真ん中・低め']) + 0.05, '高めはフライ・ライナー、低めはゴロが増える');
+as(Math.abs(fl(rows2['真ん中・高め']) - fl(rows2['真ん中・低め'])) < 0.05, '投球の高さ（縦方向の位置）は、打球の種類に影響しない（高さの概念はない）');
 // 内角を振り遅れる／早めに捉える
 const inLate = collect(600, {}, { zx: -1, zy: 0 }, () => 70 + BB.gauss() * 15), inEarly = collect(600, {}, { zx: -1, zy: 0 }, () => -35 + BB.gauss() * 10);
 console.log(`  内角を遅れて捉える: 速度${mean(inLate, e => e.bb.v).toFixed(0)} 質${mean(inLate, e => e.bb.q).toFixed(2)} 詰まり系${Math.round(100 * inLate.filter(e => /詰まった|根元/.test(e.bb.tag)).length / inLate.length)}%  / 内角を早めに捉える: 速度${mean(inEarly, e => e.bb.v).toFixed(0)} 方向${mean(inEarly, e => e.bb.dir).toFixed(0)}° 質${mean(inEarly, e => e.bb.q).toFixed(2)}`);

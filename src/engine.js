@@ -540,8 +540,8 @@
     var pullX = rc && rc.opt != null ? (rc.opt - 0.5) : pull;   // 二塁打などの出やすさ：最適なタイミングに近いほど長打が出やすい（相手校の打撃は従来どおり）
     // 打球の種類：弾道・ミートで決めた割合（従来どおり）を、投球の高さ（高め＝フライ・ライナー、低め＝ゴロ）と、
     //   タイミング（遅い＝ゴロ・詰まり、早い＝フライ寄り）で連続的に傾ける。傾きは平均では打ち消し合い、全体の割合は変えない
-    var zyc = pit && pit.zy != null ? clamp(pit.zy, -1.4, 1.4) : 0;
-    var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1];
+    var zyc = 0;   // 投球の高さ（高め・低め）の概念はない：ストライクゾーンは画面上の平面だけ。打球の種類には影響しない
+    var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1] * 0.95;   // 高さの概念をなくした分、全体の割合を元に戻す
     var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
     if (weak) { gb += 0.12; ln -= 0.05; }
     var wg = gb * Math.exp(-0.30 * zyc) * (1 + 0.18 * Math.max(0, tn)), wl = ln * Math.exp(0.08 * zyc), wf = Math.max(0.05, 1 - gb - ln) * Math.exp(0.30 * zyc) * (1 + 0.12 * Math.max(0, -tn));
@@ -549,7 +549,7 @@
     var r = rnd() * (wg + wl + wf), kind;
     if (r < wg) kind = 'ground';
     else if (r < wg + wl) kind = 'line';
-    else kind = (!(rc && rc.fairPull) && chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * (1 + 0.2 * zyc))) ? 'pop' : 'fly';
+    else kind = (!(rc && rc.fairPull) && chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * 1.15)) ? 'pop' : 'fly';
     var bb = BB.makeBall({ kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, fairPull: !!(rc && rc.fairPull) });
     kind = bb.kind;
     var geo = BB.ballGeo(bb, d), pos = geo.pos;
@@ -594,6 +594,7 @@
     if (rc && rc.opt != null) { if (kind !== 'pop') pHit *= (0.94 + 0.12 * rc.opt) * (1 + 0.55 * (rc.earlyIn || 0)); }   // 最適なタイミングで捉えた打球ほど、ヒットになりやすい
     else if (pull > 0 && kind !== 'pop') pHit *= 1 + 0.12 * Math.min(1, pull);   // 相手校の打撃：従来どおり
     if (rc && rc.fairPull) pHit *= 1.45;   // 早めに引っ張った良い当たり：ヒットになりやすい（ただし必ずではない）
+    if (kind === 'fly') pHit *= 0.92; else if (kind === 'ground') pHit *= 0.97;   // 高さの概念をなくした分（フライの落ち方が変わり、ヒットが増えた）を戻す
     pHit = clamp(pHit * oppF, 0.005, 0.88);
     if (kind === 'pop') pHit = 0;   // 内野に上がったポップフライは、内野手が追えるのでヒットにしない（外野手が追ってヒットになる不自然な打球をなくす）
     if (inf) {
@@ -883,13 +884,20 @@
           res.text = DIR[pos] + 'フライ、三塁走者タッチアップも' + DIR[pos] + 'の好返球で本塁タッチアウト!';
         }
       }
-      if (bs[1] && !nb[2] && res.outsAdd === 1 && (pos === '右' || pos === '中') && chance(isDeep ? 0.7 : 0.3)) {
+      // 二塁走者のタッチアップ（センター・ライトのフライ）：走者の走力と、捕球地点が三塁ベースからどれだけ遠いか（遠いほど送球が長く、進塁しやすい）で決まる。浅いフライでは進めない
+      var tagP = 0;
+      if (bs[1] && !nb[2] && res.outsAdd === 1 && (pos === '右' || pos === '中')) {
+        var Lp = bb && bb.L ? bb.L : ball.to, d3 = Math.hypot(Lp[0] + 63.6, Lp[1] - 63.6), dep = Math.hypot(Lp[0], Lp[1]);
+        tagP = clamp(0.02 + (d3 - 150) * 0.008 + (bs[1].speed - 50) * 0.011 - (f.arm - 50) * 0.004, 0, 0.97) * clamp((dep - 170) / 50, 0, 1);
+      }
+      if (tagP > 0 && chance(tagP)) {
         nb[2] = bs[1]; nb[1] = null; if (res.short.indexOf('犠飛') < 0) res.text += '、二塁走者はタッチアップで三塁へ';
       }
     }
     return res;
   }
 
+  BB._flyOut = flyOut;   // 試験用
   // ---------- 打者のアクション：打つ ----------
   function doSwingPitch(m) {
     var b = BB.currentBatter(m), d = defense(m);

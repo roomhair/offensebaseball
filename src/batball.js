@@ -18,12 +18,12 @@
 
   // ---------- 当たり方：打球の質 q と、バットのどこに当たったか ----------
   //   tn：タイミングのずれ（芯の幅で割った値。マイナス＝早い、プラス＝遅い）。連続値
-  //   u：内角（＋）・外角（−）。zy：高め（＋）・低め（−）。s：バットの根元寄り（＋）・先端寄り（−）
+  //   u：内角（＋）・外角（−）。s：バットの根元寄り（＋）・先端寄り（−）
   function contactOf(o) {
     var b = o.b, pit = o.pit || {}, tn = clamp(o.tn || 0, -3, 3);
     var inSide = pit.inSide || (o.side === '左' ? 1 : -1);
     var u = pit.zx != null ? clamp(pit.zx * inSide, -1.7, 1.7) : gauss() * 0.5;
-    var zy = pit.zy != null ? clamp(pit.zy, -1.6, 1.6) : gauss() * 0.5;
+    var zy = 0;   // 高さの概念はない（ゾーンは平面）。打球の角度・種類には投球位置の縦方向を使わない
     var kmh = pit.kmh || 125;
     var s = 0.5 * u + 0.2 * clamp(tn, -2, 2) + gauss() * 0.18;
     var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62);

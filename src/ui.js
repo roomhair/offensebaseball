@@ -341,28 +341,39 @@
   };
 
   // ---------- 優勝 ----------
-  SCREENS.champion = function () {
-    return topbar() + '<div class="splash"><h2>優勝、おめでとう！</h2><canvas id="champ-cv" aria-label="優勝を喜ぶ選手たち"></canvas><button class="push" data-act="go-tourney-end">PUSH</button></div>';
+  // kind: 'pref'＝地方大会（県予選）優勝／'nat'＝全国大会優勝。1タップで、その試合の結果へ進む
+  SCREENS.champion = function (p) {
+    var nat = p && p.kind === 'nat';
+    return topbar() + '<div class="champ ' + (nat ? 'champ-nat' : 'champ-pref') + '" data-act="champ-next"><canvas id="champ-cv" aria-label="優勝を喜ぶ選手たち"></canvas>' +
+      '<div class="champ-over"><div class="champ-sub">' + S.year + '年度　' + esc(S.school) + '</div>' +
+      '<h2 class="champ-title">' + (nat ? '全国大会優勝' : '地方大会優勝') + '</h2>' +
+      '<div class="champ-sub2">' + (nat ? '日本一の夏になった！' : '全国大会への切符をつかんだ！') + '</div>' +
+      '<div class="push" style="margin-top:14px">▼ タップで試合結果へ</div></div></div>';
   };
-  AFTER.champion = function () {
+  AFTER.champion = function (p) {
     var cv = document.getElementById('champ-cv'); if (!cv) return;
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = 480 * dpr; cv.height = 300 * dpr;
+    var nat = p && p.kind === 'nat';
+    var W = 480, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var t0 = performance.now();
-    var confetti = []; for (var i = 0; i < 70; i++) confetti.push([Math.random() * 480, Math.random() * 300, ['#f2c14e', '#e2604c', '#6fb4e6', '#fff'][i % 4], 0.5 + Math.random()]);
-    BB.Audio.se('hr');
+    var t0 = performance.now(), cols = nat ? ['#ffd34d', '#ff8a3d', '#fff', '#e2604c', '#6fb4e6'] : ['#f2c14e', '#6fb4e6', '#fff', '#8fe08a'];
+    var confetti = []; for (var i = 0; i < (nat ? 140 : 90); i++) confetti.push([Math.random() * W, Math.random() * H, cols[i % cols.length], 0.6 + Math.random() * 1.4, Math.random() * 6]);
+    BB.Audio.se('hr'); setTimeout(function () { if (UI.screen === 'champion') BB.Audio.se('draft'); }, 500);
     (function loop(t) {
       if (UI.screen !== 'champion') return;
       var k = (t - t0) / 1000;
-      ctx.fillStyle = '#4fc23b'; ctx.fillRect(0, 0, 480, 300);
-      ctx.fillStyle = '#f28a2c'; ctx.fillRect(0, 215, 480, 85);
-      ctx.fillStyle = '#2f6fb3'; ctx.fillRect(0, 0, 480, 70); ctx.fillStyle = '#4eaef0'; ctx.fillRect(0, 0, 480, 26);
+      var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, nat ? '#2a1a6b' : '#173e7a'); g.addColorStop(0.55, nat ? '#d9641f' : '#2f8fd0'); g.addColorStop(1, nat ? '#ffb43a' : '#4fc23b');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // 放射状の光
+      ctx.save(); ctx.translate(W / 2, H * 0.45); ctx.rotate(k * 0.25); ctx.fillStyle = 'rgba(255,255,255,.10)';
+      for (var r = 0; r < 12; r++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, -26); ctx.lineTo(W, 26); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = nat ? '#e2a23a' : '#4fc23b'; ctx.fillRect(0, H - 90, W, 90);
       for (var j = 0; j < 9; j++) {
-        var x = 50 + j * 48, jump = Math.abs(Math.sin(k * 5 + j)) * 30;
-        BB.drawFigure(ctx, 'pitcher', 'us', j % 2 ? 'lift' : 'release', x, 262 - jump, 2.4, j % 3 === 0);
+        var x = 36 + j * 51, jump = Math.abs(Math.sin(k * 5 + j * 0.8)) * 34;
+        BB.drawFigure(ctx, 'pitcher', 'us', j % 2 ? 'lift' : 'release', x, H - 36 - jump, 2.5, j % 3 === 0);
       }
-      confetti.forEach(function (c) { c[1] += c[3] * 1.5; if (c[1] > 300) c[1] = -5; ctx.fillStyle = c[2]; ctx.fillRect(c[0] + Math.sin(k * 3 + c[1] * 0.05) * 6, c[1], 4, 4); });
+      confetti.forEach(function (c) { c[1] += c[3] * 1.8; if (c[1] > H) { c[1] = -6; c[0] = Math.random() * W; } ctx.fillStyle = c[2]; ctx.save(); ctx.translate(c[0] + Math.sin(k * 3 + c[4]) * 8, c[1]); ctx.rotate(k * 3 + c[4]); ctx.fillRect(-3, -2, 6, 4); ctx.restore(); });
       requestAnimationFrame(loop);
     })(t0);
   };
@@ -1249,7 +1260,7 @@
     if (!S) return 'title';
     if (S.phase === 'summer' || S.phase === 'preseason') return 'home';
     if (S.phase === 'pref' || S.phase === 'nat') return 'bracket:' + S.phase;
-    if (S.phase === 'over') return S.season.result === 'champion' ? 'champion' : 'tourneyEnd';
+    if (S.phase === 'over') return 'tourneyEnd';
     return 'home';
   }
   function goNext() { var n = nextAfterMatch(); if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
@@ -1353,30 +1364,41 @@
   SCREENS.retire = function () {
     var P = S.pending;
     if (!P) return topbar() + '<div class="panel">データがありません <button class="btn" data-act="go-home">ホーム</button></div>';
-    var revealed = UI.draftRevealed || 0;
-    var list = P.retirees;
-    var rows = list.map(function (r, i) {
-      var c = BB.calc(r.stats);
-      var show = i < revealed;
-      var draft = show ? (r.rank ? '<span class="gold reveal">' + r.label + '</span><br><span class="reveal">' + esc(r.team) + '</span>' : '<span class="muted reveal">指名なし（引退）</span>') : '<span class="muted">？？？</span>';
-      var person = { id: r.id, name: r.name };
-      return '<tr class="draft-row"><td class="l">' + pn(person) + '</td><td>' + r.pos + '</td><td>' + trajTxt(r.ability.traj) + '</td>' +
-        BB.STAT_KEYS.map(function (k) { return '<td>' + rk(r.ability[k]) + '</td>'; }).join('') +
-        '<td>' + r.stats.G + '</td><td>' + f3(c.avg) + '</td><td>' + r.stats.HR + '</td><td>' + r.stats.RBI + '</td><td>' + r.stats.SB + '</td><td>' + f3(c.ops) + '</td>' +
-        '<td class="l">' + esc(r.evalLabel) + '</td><td class="l">' + draft + '</td></tr>';
+    var revealed = UI.draftRevealed || 0, n = P.retirees.length;
+    // 表示順：上位指名が上。発表は下（指名なし）から順に、最後に1位が出る
+    var list = P.retirees.slice().sort(function (a, b) { return (a.rank || 99) - (b.rank || 99) || (b.ev || 0) - (a.ev || 0); });
+    var started = revealed > 0, allShown = revealed >= n;
+    var shownCards = function (r, i) { return i >= n - revealed; };
+    var cards = list.map(function (r, i) {
+      var show = shownCards(r, i), isNew = show && UI.draftNew && i === n - revealed;
+      var c = BB.calc(r.stats), person = { id: r.id, name: r.name };
+      var cls = 'dr-card' + (show ? (r.rank === 1 ? ' dr-r1' : r.rank === 7 ? ' dr-ik' : r.rank ? ' dr-r' : ' dr-none') + (isNew ? ' dr-new' : '') : ' dr-hid');
+      var badge = !show ? '<div class="dr-badge">？</div>' : r.rank ? '<div class="dr-badge">' + (r.rank === 7 ? '育成' : r.rank + '位') + '</div>' : '<div class="dr-badge dr-badge-n">—</div>';
+      var team = !show ? '<span class="dr-q">発表を待っています…</span>' : r.rank ? '<span class="dr-team">' + esc(r.team) + '</span><span class="dr-lab">' + esc(r.label) + '</span>' : '<span class="dr-lab">指名なし</span><span class="dr-sub">高校野球はここまで。お疲れさま！</span>';
+      var abil = BB.STAT_KEYS.map(function (k) { return '<span class="dr-ab"><i>' + BB.STAT_LABEL[k] + '</i>' + rk(r.ability[k]) + '</span>'; }).join('');
+      return '<div class="' + cls + '">' + badge + '<div class="dr-main"><div class="dr-who">' + pn(person) + '<span class="dr-pos">' + r.pos + '</span><span class="dr-eval">' + esc(r.evalLabel) + '</span></div>' +
+        '<div class="dr-abil">' + abil + '</div>' +
+        '<div class="dr-stat">通算 ' + r.stats.G + '試合　打率 <b>' + f3(c.avg) + '</b>　本塁打 <b>' + r.stats.HR + '</b>　打点 <b>' + r.stats.RBI + '</b>　盗塁 <b>' + r.stats.SB + '</b>　OPS <b>' + f3(c.ops) + '</b></div>' +
+        '<div class="dr-res">' + team + '</div></div></div>';
     }).join('');
-    var allShown = revealed >= list.length;
     var pr = P.proReport || [];
     var proHtml = '';
     if (allShown && pr.length) {
       proHtml = '<div class="panel"><h3>プロ野球 ' + P.year + '年シーズン 成績確定（OB）</h3><div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th class="l">球団</th><th>年目</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th class="l">備考</th></tr>' +
         pr.map(function (x) { return '<tr><td class="l">' + pn({ id: x.id, name: x.name }) + '</td><td class="l">' + esc(x.team) + (x.ikusei ? '（育成）' : '') + '</td><td>' + x.n + '</td><td>' + x.G + '</td><td>' + (x.G ? f3(x.avg) : '-') + '</td><td>' + x.HR + '</td><td>' + x.RBI + '</td><td>' + x.SB + '</td><td>' + (x.G ? f3(x.ops) : '-') + '</td><td class="l">' + esc(x.note || (x.G ? '' : '一軍出場なし')) + '</td></tr>'; }).join('') + '</table></div></div>';
     }
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
-      '<h2>' + P.year + '年度 3年生 引退式</h2><div class="muted">' + esc(P.result) + '　お疲れさまでした。</div>' +
-      '<div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th>守備</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th class="l">評価</th><th class="l">進路</th></tr>' + (rows || '<tr><td colspan="17" class="muted">3年生はいません</td></tr>') + '</table></div>' +
-      '<div class="row">' + (allShown ? '<button class="btn primary" data-act="do-newyear">' + (P.year + 1) + '年度へ進む</button>' : '<button class="btn primary" data-act="draft-next">ドラフト会議の結果を見る</button><button class="btn" data-act="draft-all">すべて表示</button>') + '</div>' +
-      '</div>' + proHtml;
+    var picked = P.retirees.filter(function (r) { return r.rank; }), top1 = P.retirees.filter(function (r) { return r.rank === 1; }).length;
+    var tally = allShown ? '<div class="dr-tally"><div><b>' + n + '</b><span>卒業</span></div><div class="dr-t-g"><b>' + picked.length + '</b><span>プロ入り</span></div><div><b>' + top1 + '</b><span>1位指名</span></div><div><b>' + (n - picked.length) + '</b><span>指名なし</span></div></div>' : '';
+    var head = '<div class="dr-head"><div class="dr-en">DRAFT</div><h2>' + P.year + '年　ドラフト会議</h2><div class="dr-sub0">' + esc(S.school) + '　' + esc(P.result) + '　— 3年生' + n + '人の旅立ち</div>' +
+      (started && !allShown ? '<div class="dr-prog"><i style="width:' + Math.round(100 * revealed / n) + '%"></i></div><div class="dr-sub0">' + revealed + ' / ' + n + ' 人 発表済み</div>' : '') + '</div>';
+    var btns = allShown ? '<button class="btn primary" data-act="do-newyear">' + (P.year + 1) + '年度へ進む</button>'
+      : (started ? '<button class="btn primary" data-act="draft-next">次の発表</button><button class="btn" data-act="draft-all">すべて表示</button>'
+        : '<button class="btn primary dr-start" data-act="draft-next">ドラフト会議を始める</button><button class="btn" data-act="draft-all">すべて表示</button>');
+    return topbar() + '<div class="panel dr-panel">' + head + tally + (list.length ? '<div class="dr-list">' + cards + '</div>' : '<div class="muted">3年生はいませんでした。</div>') +
+      '<div class="row dr-btns">' + btns + '</div></div>' + proHtml;
+  };
+  AFTER.retire = function () {
+    var el = document.querySelector('.dr-new'); if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); } }
   };
 
   // ---------- 新年度 ----------
@@ -1579,15 +1601,22 @@
       case 'pinch-pick': if (S.match && BB.pinchHit(S.match, d.id)) { save(); closeAllModals(); updateMatchUI(); setupView(); toast('代打を送りました'); if (UI.mc && UI.mc.state === 'wait') { UI.mc.waitKeyPending = waitKeyOf(S.match); renderWait(); } } break;
       case 'm-result':
         var res = BB.finishMatch(S); save();
-        if (res) { BB.Audio.playBgm('main'); go('result', { res: res }); }
+        if (res) {
+          BB.Audio.playBgm('main');
+          // 地方大会（県予選）か全国大会で優勝したときは、まず優勝の演出画面。1タップで試合結果へ
+          if (res.rec && res.rec.kind === 'pref' && res.advance === 'nat') go('champion', { kind: 'pref', res: res });
+          else if (res.over && S.season.result === 'champion') go('champion', { kind: 'nat', res: res });
+          else go('result', { res: res });
+        }
         break;
       case 'go-growth': go('growth'); break;
       case 'go-tourney-end': go('tourneyEnd'); break;
       case 'go-champion': go('champion'); break;
-      case 'do-retire': if (S.phase === 'over') { BB.retireSeniors(S); save(); } UI.draftRevealed = 0; go('retire'); break;
+      case 'champ-next': if (UI.param && UI.param.res) go('result', { res: UI.param.res }); else go('home'); break;
+      case 'do-retire': if (S.phase === 'over') { BB.retireSeniors(S); save(); } UI.draftRevealed = 0; UI.draftNew = false; go('retire'); break;
       case 'go-retire': UI.draftRevealed = S.pending ? S.pending.retirees.length : 0; go('retire'); break;
       case 'draft-next': revealDraft(); break;
-      case 'draft-all': UI.draftRevealed = S.pending.retirees.length; render(); break;
+      case 'draft-all': if (UI.draftTimer) { clearTimeout(UI.draftTimer); UI.draftTimer = null; } UI.draftNew = false; UI.draftRevealed = S.pending.retirees.length; render(); break;
       case 'do-newyear': if (S.phase === 'retire') { BB.beginNewYear(S); S.winterSeen = false; UI.frPick = null; save(); go('winter'); } break;
       case 'go-freshmen': if (S.phase === 'freshmen') { S.winterSeen = true; save(); go('newyear'); } break;
       case 'fr-pick':
@@ -1601,13 +1630,17 @@
   function revealDraft() {
     var P = S.pending; if (!P) return;
     var n = P.retirees.length;
+    var order = P.retirees.slice().sort(function (a, b) { return (a.rank || 99) - (b.rank || 99) || (b.ev || 0) - (a.ev || 0); });
+    if (UI.draftTimer) { clearTimeout(UI.draftTimer); UI.draftTimer = null; }
     function step() {
-      if (UI.screen !== 'retire') return;
-      UI.draftRevealed = (UI.draftRevealed || 0) + 1;
-      var r = P.retirees[UI.draftRevealed - 1];
-      if (r && r.rank) BB.Audio.se('draft');
+      if (UI.screen !== 'retire' || (UI.draftRevealed || 0) >= n) return;
+      UI.draftRevealed = (UI.draftRevealed || 0) + 1; UI.draftNew = true;
+      var r = order[n - UI.draftRevealed];   // 下から順に発表
+      if (r && r.rank === 1) { BB.Audio.se('hr'); setTimeout(function () { BB.Audio.se('draft'); }, 350); }
+      else if (r && r.rank) BB.Audio.se('draft');
+      else BB.Audio.se('click');
       render();
-      if (UI.draftRevealed < n) setTimeout(step, 900);
+      if (UI.draftRevealed < n) { var nx = order[n - UI.draftRevealed - 1]; UI.draftTimer = setTimeout(step, nx && nx.rank && nx.rank <= 2 ? 2200 : 1300); }
     }
     step();
   }

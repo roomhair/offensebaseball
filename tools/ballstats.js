@@ -15,7 +15,7 @@ while (st.PA < N && g++ < 4000) {
   BB.startMatch(S, 'pref'); const m = S.match; m.usHome = false; m.half = 'top';
   let n = 0;
   while (!m.finished && BB.battingSide(m) === 'us' && n++ < 200 && st.PA < N) {
-    const p = BB.genPitch(m); const dist = Math.max(Math.abs(p.zx), Math.abs(p.zy));
+    const p = BB.genPitch(m); const dist = Math.max(Math.abs(p.cx != null ? p.cx : p.zx), Math.abs(p.cy != null ? p.cy : p.zy));
     const swing = p.inZone ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dist < 1.5 ? 0.3 : 0.08);
     const evs = BB.userPitch(m, p, swing ? { act: 'swing', err: BB.gauss() * SD } : { act: 'take' });
     evs.forEach(e => {

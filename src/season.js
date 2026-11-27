@@ -365,10 +365,9 @@
   // 成長履歴：いつ・何で・身長と体重・能力の変化を、選手ごとに残す（個人画面の「成長履歴」）
   // プロでの伸び（隠し）：高校での伸びやすさ（体格と個体差）からそのまま決める
   BB.proPotential = function (p) {
-    if (!p.ind) return p.potential || 0;
     var ks = BB.bodyKeys || ['meet', 'power', 'speed'], sum = 0;
     ks.forEach(function (k) { sum += Math.log(BB.ease(p, k)) / 0.32; });
-    return BB.clamp(sum / ks.length * 0.9 + BB.gauss() * 0.3, -2.2, 2.4);
+    return BB.clamp(sum / ks.length * 0.9, -2.2, 2.4);   // 体格と天才かどうかだけで決まる（乱数なし）
   };
   BB.logGrowth = function (p, year, label, s, h0, w0) {
     var keys = Object.keys(s || {}).filter(function (k) { return s[k]; });

@@ -20,15 +20,16 @@
   function hz(p) { return (p.ht - refHt(p)) / HT_SD; }
   function bmi(p) { var h = p.ht / 100; return p.wt / (h * h); }
   function zW(p) { return (bmi(p) - bmiRef(p.grade)) / BMI_SD; }
-  function indF(p, k) { return clamp(1 + 0.2 * ((p.ind && p.ind[k]) || 0), 0.7, 1.45); }
+  // 個体差（能力ごとの体格の効き方・体重への反応）は持たない。成長のしやすさは、体格と天才かどうかだけで決まる。旧データの選手だけ、体の変化の差分を合わせるために旧式で計算する
+  function indF(p, k, legacy) { return legacy ? clamp(1 + 0.2 * ((p.ind && p.ind[k]) || 0), 0.7, 1.45) : 1; }
   function underweight(p) { return Math.max(0, -0.3 - zW(p)); }
   function gBat(z) { return z <= 1.0 ? z : 1.0 - 0.3 * (z - 1.0); }
   function penSpeed(z) { return Math.max(0, z - 1.0); }
   function penField(z) { return Math.max(0, z - 0.9); }
   function clampAbs(v, c) { return Math.max(-c, Math.min(c, v)); }
   function roomFactor(p, k) { var b = p.initial && p.initial[k] != null ? p.initial[k] : p[k]; return 1 + Math.max(0, Math.min(1, (0.5 - b / 100) / 0.5)); }
-  function weightOffset(p, k) {
-    var z = zW(p), z0 = p.zW0 == null ? z : p.zW0, resp = p.wtResp == null ? 0.8 : p.wtResp;
+  function weightOffset(p, k, legacy) {
+    var z = zW(p), z0 = p.zW0 == null ? z : p.zW0, resp = legacy && p.wtResp != null ? p.wtResp : 0.8;
     var soft = function (d) { return d < 0 ? d * 0.3 : d; };
     var dB = soft(gBat(z) - gBat(z0)), v = 0;
     if (k === 'power') v = clampAbs(resp * 14.0 * dB, 18);
@@ -44,8 +45,8 @@
     var base0 = (k === 'arm' || k === 'field' || k === 'catch') ? 0 : h0;
     return OFF_K * (base0 * (DIR_H[k] || 0) + (h - h0) * (DIR_G[k] || 0) + (p.phys || 0) / PHYS_SD);
   }
-  function offset(p, k) {
-    return clampAbs((heightPhysOffset(p, k) + weightOffset(p, k)) * indF(p, k), OFF_CAP) + ((p.tilt && p.tilt[k]) || 0);
+  function offset(p, k, legacy) {
+    return clampAbs((heightPhysOffset(p, k) + weightOffset(p, k, legacy)) * indF(p, k, legacy), OFF_CAP) + ((p.tilt && p.tilt[k]) || 0);
   }
   // 体格に合わない能力をなだらかに寄せる（大きく重い選手のパワーが低すぎない／重い選手の走力が高すぎない）
   function bodyFit(p, k, v) {
@@ -93,8 +94,7 @@
   BB.attachBody = function (p, opt) {
     if (!p.ht) BB.genBody(p);
     p.phys = clamp(gauss() * PHYS_SD, -2.6, 2.6);
-    p.wtResp = clamp(0.8 + gauss() * 0.5, -0.2, 1.4);
-    p.ind = {}; KEYS.forEach(function (k) { p.ind[k] = clamp(gauss() * (Math.random() < 0.06 ? 2.2 : 1), -3.2, 3.2); });
+    p.bodyV2 = 1;
     p.hz0 = hz(p); p.zW0 = zW(p);
     p.tilt = rollTilt(p.hz0);
     p.bodyOff = {};
@@ -114,8 +114,8 @@
     p.cap0 = {}; p.capBT = {}; p.capUp = p.capUp || {};
     KEYS.forEach(function (k) {
       if (BB.isG(p, k)) return;
-      var ind = (p.ind && p.ind[k]) || 0, bt = capBody(p, k);
-      var raw = CAP_BASE[k] + bt + 9 * ind + gauss() * 4, r = Math.random();
+      var bt = capBody(p, k);
+      var raw = CAP_BASE[k] + bt + gauss() * 4, r = Math.random();
       if (r < 0.05) raw += 20; else if (r < 0.08) raw -= 15;
       p.cap0[k] = Math.min(108, Math.max(raw, p[k] + Math.floor(Math.random() * 4)));
       p.capBT[k] = bt;
@@ -131,8 +131,8 @@
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる
   BB.BODY_EASE_K = 1.4;
   BB.ease = function (p, k) {
-    if (!p.ind || !p.ht) return 1;
-    var z = p.ind[k] || 0, h = hz(p), zw = zW(p), under = underweight(p), b = 1;
+    if (!p.ht) return 1;
+    var h = hz(p), zw = zW(p), under = underweight(p), b = 1;
     switch (k) {
       case 'power': b = 1 + 0.12 * h - 0.3 * under; break;
       case 'arm': b = 1 + 0.14 * h - 0.25 * under; break;
@@ -141,7 +141,7 @@
       case 'field': case 'catch': b = 1 - 0.1 * h; break;
     }
     b = 1 + (b - 1) * BB.BODY_EASE_K;   // 身長・体重による伸びやすさの差を大きくする（1.4倍）
-    var g = Math.exp(0.32 * z) * b;
+    var g = b * 1.07;   // 個体差をなくした分（個体差の平均が約1.07倍だった）を戻し、全体の成長量を変えない
     if (BB.isG(p, k)) g *= BB.GENIUS_MULT;
     return clamp(g, 0.3, BB.isG(p, k) ? 9.5 : 2.6);
   };
@@ -194,6 +194,7 @@
   BB.applyBodyChange = function (p) {
     if (!p.bodyOff) return {};
     var ch = {};
+    if (!p.bodyV2) { KEYS.forEach(function (k) { p.bodyOff[k] = (p.bodyOff[k] || 0) + offset(p, k) - offset(p, k, true); }); p.bodyV2 = 1; }   // 旧データ：旧式の補正との差をそろえ、能力が急に動かないようにする
     KEYS.forEach(function (k) {
       var target = offset(p, k), done = p.bodyOff[k] || 0, d = target - done;
       // 1年に上がるのは多くて+8、下がるのは多くて−4まで（体重のぶれで能力が急に大きく動かないように）
@@ -276,9 +277,8 @@
   BB.ensureBody = function (p) {
     if (!p) return p;
     if (!p.ht) BB.genBody(p);
-    if (!p.ind) {
-      p.phys = clamp(gauss(), -2.6, 2.6); p.wtResp = clamp(0.8 + gauss() * 0.5, -0.2, 1.4);
-      p.ind = {}; KEYS.forEach(function (k) { p.ind[k] = clamp(gauss(), -3.2, 3.2); });
+    if (p.hz0 == null) {
+      p.phys = clamp(gauss(), -2.6, 2.6); p.bodyV2 = 1;
       p.hz0 = hz(p); p.zW0 = zW(p); p.tilt = null;
       p.bodyOff = {}; KEYS.forEach(function (k) { p.bodyOff[k] = offset(p, k); });
       p.initial = {}; KEYS.forEach(function (k) { p.initial[k] = p[k]; });

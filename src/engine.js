@@ -38,7 +38,6 @@
     });
     var tr = (p.power - 45) / 18 + 1.6 + BB.gauss() * 0.6;
     p.traj = Math.round(clamp(tr, 1, 4));
-    p.potential = clamp(BB.gauss(), -2.2, 2.4); // 隠し素質（プロでの伸び）
     p.spray = Math.round(clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; // 打球方向の得意（＋引っ張り、−流し）
     p.pit = BB.genPitching(p); // 投手としての能力（球速・制球・球種）
     BB.genBody(p, opt.bodyOpt);

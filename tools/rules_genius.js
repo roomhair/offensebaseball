@@ -21,7 +21,7 @@ as(c.three <= c.multi / 10, '3つ重なるのは、2つ重なるよりさらに�
 { const p = BB.genPlayer({ grade: 1, pos: '左', base: 50, spread: 8, year: 2030, school: 'x', used: {} }); BB.makeGenius(p, 'meet'); BB.makeGenius(p, 'power');
   as(BB.capOf(p, 'meet') === BB.GENIUS_CAP && BB.capOf(p, 'power') === BB.GENIUS_CAP && BB.capOf(p, 'speed') === 100, '天才の能力（ミート・パワー）は上限なし、天才でない能力（走力）は100まで');
   // 同じ選手・同じ能力で、天才かどうかだけを切り替えて比べる（体格・個体差の影響を除く）
-  const ratio = k => { const q1 = JSON.parse(JSON.stringify(p)), q0 = JSON.parse(JSON.stringify(p)); q1.ind[k] = 0; q0.ind[k] = 0; q0.genius = null; q0.geniusX = []; if (k === 'meet') { q1.genius = 'meet'; q1.geniusX = ['power']; } else { q1.genius = 'meet'; q1.geniusX = ['power']; } return BB.ease(q1, k) / BB.ease(q0, k); };
+  const ratio = k => { const q1 = JSON.parse(JSON.stringify(p)), q0 = JSON.parse(JSON.stringify(p)); q0.genius = null; q0.geniusX = []; if (k === 'meet') { q1.genius = 'meet'; q1.geniusX = ['power']; } else { q1.genius = 'meet'; q1.geniusX = ['power']; } return BB.ease(q1, k) / BB.ease(q0, k); };
   as(Math.abs(ratio('meet') - BB.GENIUS_MULT) < 0.01 && Math.abs(ratio('power') - BB.GENIUS_MULT) < 0.01, '天才の能力の成長倍率（×' + BB.GENIUS_MULT + '）が、それぞれの能力に掛かる（ミート ×' + ratio('meet').toFixed(2) + '、パワー ×' + ratio('power').toFixed(2) + '）'); }
 // 新入生生成：天才を含む新入生が正常に生成され、複数でも壊れない
 { let bad = 0, multi = 0; for (let t = 0; t < 60; t++) { const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }

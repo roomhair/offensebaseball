@@ -356,6 +356,13 @@ table.t tr.click:hover td { background: var(--green-l); }
 .awaken-btn { animation: blink 1s steps(2) infinite; }
 .push { background: none; border: 0; color: #fff; font-family: var(--font-num); font-weight: 800; font-size: 20px; letter-spacing: .3em; animation: blink 1s steps(2) infinite; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
 @keyframes blink { 50% { opacity: .35; } }
+/* ---- セーブ・ロードのスロット（縦並び） ---- */
+.slot-list { display: flex; flex-direction: column; gap: 10px; }
+.slot-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
+.slot-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.slot-info { text-align: right; font-size: 14px; }
+.slot-btns { gap: 8px; }
+.slot-btns .btn { min-width: 110px; }
 /* ---- 優勝の演出 ---- */
 .champ { position: relative; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); cursor: pointer; min-height: 360px; background: #173e7a; }
 .champ canvas { display: block; width: 100%; height: auto; min-height: 360px; object-fit: cover; }

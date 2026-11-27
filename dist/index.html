@@ -356,6 +356,13 @@ table.t tr.click:hover td { background: var(--green-l); }
 .awaken-btn { animation: blink 1s steps(2) infinite; }
 .push { background: none; border: 0; color: #fff; font-family: var(--font-num); font-weight: 800; font-size: 20px; letter-spacing: .3em; animation: blink 1s steps(2) infinite; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
 @keyframes blink { 50% { opacity: .35; } }
+/* ---- セーブ・ロードのスロット（縦並び） ---- */
+.slot-list { display: flex; flex-direction: column; gap: 10px; }
+.slot-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
+.slot-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.slot-info { text-align: right; font-size: 14px; }
+.slot-btns { gap: 8px; }
+.slot-btns .btn { min-width: 110px; }
 /* ---- 優勝の演出 ---- */
 .champ { position: relative; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); cursor: pointer; min-height: 360px; background: #173e7a; }
 .champ canvas { display: block; width: 100%; height: auto; min-height: 360px; object-fit: cover; }
@@ -6266,12 +6273,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function saveLoadModal() {
     var slots = [1, 2, 3].map(function (n) {
       var m = BB.slotMeta(n);
-      return '<tr><td>スロット' + n + '</td><td class="l">' + (m ? esc(m.school) + '　' + m.year + '年度　' + new Date(m.at).toLocaleString('ja-JP') : '<span class="muted">空き</span>') + '</td>' +
-        '<td><button class="btn small" data-act="slot-save" data-n="' + n + '"' + (S && S.match ? ' disabled' : '') + '>セーブ</button></td>' +
-        '<td><button class="btn small" data-act="slot-load" data-n="' + n + '"' + (m ? '' : ' disabled') + '>ロード</button></td></tr>';
+      // スマホでも、ボタンが画面の外に出ないように、情報の下にボタンを並べる縦並びにする
+      return '<div class="slot-card"><div class="slot-h"><b>スロット' + n + '</b>' + (m ? '<span class="slot-info">' + esc(m.school) + '　' + m.year + '年度<br><span class="muted">' + new Date(m.at).toLocaleString('ja-JP') + '</span></span>' : '<span class="muted">空き</span>') + '</div>' +
+        '<div class="row slot-btns"><button class="btn small" data-act="slot-save" data-n="' + n + '"' + (S && S.match ? ' disabled' : '') + '>セーブ</button>' +
+        '<button class="btn small primary" data-act="slot-load" data-n="' + n + '"' + (m ? '' : ' disabled') + '>ロード</button></div></div>';
     }).join('');
     return {
-      title: 'セーブ・ロード', body: '<div class="panel"><h3>セーブスロット</h3><div class="tbl-wrap"><table class="t">' + slots + '</table></div>' +
+      title: 'セーブ・ロード', body: '<div class="panel"><h3>セーブスロット</h3><div class="slot-list">' + slots + '</div>' +
         (S && S.match ? '<p class="muted" style="font-size:12px">試合中はスロットにセーブできません（自動セーブは有効です）。</p>' : '') + '</div>' +
         '<div class="panel"><h3>セーブデータの書き出し・読み込み</h3><p class="muted" style="font-size:12px;margin:0 0 6px">別のブラウザや端末に引き継ぐときは、書き出したコードをコピーして、読み込み欄に貼り付けてください。</p>' +
         '<div class="row"><button class="btn small" data-act="export">コードを書き出す</button><button class="btn small" data-act="copy-export">コピー</button></div>' +

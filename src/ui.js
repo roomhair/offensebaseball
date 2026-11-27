@@ -294,12 +294,13 @@
   function saveLoadModal() {
     var slots = [1, 2, 3].map(function (n) {
       var m = BB.slotMeta(n);
-      return '<tr><td>スロット' + n + '</td><td class="l">' + (m ? esc(m.school) + '　' + m.year + '年度　' + new Date(m.at).toLocaleString('ja-JP') : '<span class="muted">空き</span>') + '</td>' +
-        '<td><button class="btn small" data-act="slot-save" data-n="' + n + '"' + (S && S.match ? ' disabled' : '') + '>セーブ</button></td>' +
-        '<td><button class="btn small" data-act="slot-load" data-n="' + n + '"' + (m ? '' : ' disabled') + '>ロード</button></td></tr>';
+      // スマホでも、ボタンが画面の外に出ないように、情報の下にボタンを並べる縦並びにする
+      return '<div class="slot-card"><div class="slot-h"><b>スロット' + n + '</b>' + (m ? '<span class="slot-info">' + esc(m.school) + '　' + m.year + '年度<br><span class="muted">' + new Date(m.at).toLocaleString('ja-JP') + '</span></span>' : '<span class="muted">空き</span>') + '</div>' +
+        '<div class="row slot-btns"><button class="btn small" data-act="slot-save" data-n="' + n + '"' + (S && S.match ? ' disabled' : '') + '>セーブ</button>' +
+        '<button class="btn small primary" data-act="slot-load" data-n="' + n + '"' + (m ? '' : ' disabled') + '>ロード</button></div></div>';
     }).join('');
     return {
-      title: 'セーブ・ロード', body: '<div class="panel"><h3>セーブスロット</h3><div class="tbl-wrap"><table class="t">' + slots + '</table></div>' +
+      title: 'セーブ・ロード', body: '<div class="panel"><h3>セーブスロット</h3><div class="slot-list">' + slots + '</div>' +
         (S && S.match ? '<p class="muted" style="font-size:12px">試合中はスロットにセーブできません（自動セーブは有効です）。</p>' : '') + '</div>' +
         '<div class="panel"><h3>セーブデータの書き出し・読み込み</h3><p class="muted" style="font-size:12px;margin:0 0 6px">別のブラウザや端末に引き継ぐときは、書き出したコードをコピーして、読み込み欄に貼り付けてください。</p>' +
         '<div class="row"><button class="btn small" data-act="export">コードを書き出す</button><button class="btn small" data-act="copy-export">コピー</button></div>' +

@@ -392,8 +392,10 @@ table.t tr.click:hover td { background: var(--green-l); }
 .dr-stat { font-size: 12px; } .dr-stat b { font-family: var(--font-num); }
 .dr-res { display: flex; flex-direction: column; gap: 1px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .dr-team { font-size: 20px; font-weight: 900; } .dr-lab { font-weight: 800; color: var(--gold); } .dr-sub { font-size: 12px; color: var(--muted, #667); } .dr-q { color: var(--muted, #667); animation: blink 1.2s steps(2) infinite; }
-.dr-hid { background: repeating-linear-gradient(135deg, #f1f1f4 0 10px, #e8e8ee 10px 20px); }
-.dr-hid .pn, .dr-hid .dr-abil, .dr-hid .dr-stat, .dr-hid .dr-eval, .dr-hid .dr-pos { filter: blur(6px); pointer-events: none; user-select: none; }
+.dr-hid { background: var(--card); }
+.dr-tap { cursor: pointer; }
+.dr-hid .dr-res { background: repeating-linear-gradient(135deg, #eceef4 0 8px, #e3e6ee 8px 16px); border-radius: 8px; padding: 8px; }
+.dr-hid .dr-q { font-weight: 800; }
 .dr-r { border-color: #7fb0e6; background: linear-gradient(180deg, #fff, #eaf3ff); } .dr-r .dr-badge { background: linear-gradient(180deg, #7fb6f2, #3f84d6); color: #fff; }
 .dr-ik .dr-badge { background: linear-gradient(180deg, #b6d8b0, #6faa68); color: #fff; font-size: 17px; } .dr-none { opacity: .8; }
 .dr-r1 { border: 2px solid #f2b400; background: linear-gradient(180deg, #fffbe6, #ffe9a0); box-shadow: 0 0 0 3px rgba(242,180,0,.25), 0 6px 22px rgba(242,150,0,.35); }

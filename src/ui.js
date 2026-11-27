@@ -1370,22 +1370,22 @@
   SCREENS.retire = function () {
     var P = S.pending;
     if (!P) return topbar() + '<div class="panel">データがありません <button class="btn" data-act="go-home">ホーム</button></div>';
-    var revealed = UI.draftRevealed || 0, n = P.retirees.length;
+    var shownSet = UI.draftSet || {}, n = P.retirees.length, revealed = P.retirees.filter(function (r) { return shownSet[r.id]; }).length;   // 名前・能力・成績は最初から見える。指名の有無と順位だけが、タップするまで隠れている
     // 表示順：上位指名が上。発表は下（指名なし）から順に、最後に1位が出る
     var list = P.retirees.slice().sort(function (a, b) { return (a.rank || 99) - (b.rank || 99) || (b.ev || 0) - (a.ev || 0); });
     var started = revealed > 0, allShown = revealed >= n;
-    var shownCards = function (r, i) { return i >= n - revealed; };
     var cards = list.map(function (r, i) {
-      var show = shownCards(r, i), isNew = show && UI.draftNew && i === n - revealed;
+      var show = !!shownSet[r.id], isNew = show && UI.draftNew === r.id;
       var c = BB.calc(r.stats), person = { id: r.id, name: r.name };
       var cls = 'dr-card' + (show ? (r.rank === 1 ? ' dr-r1' : r.rank === 7 ? ' dr-ik' : r.rank ? ' dr-r' : ' dr-none') + (isNew ? ' dr-new' : '') : ' dr-hid');
-      var badge = !show ? '<div class="dr-badge">？</div>' : r.rank ? '<div class="dr-badge">' + (r.rank === 7 ? '育成' : r.rank + '位') + '</div>' : '<div class="dr-badge dr-badge-n">—</div>';
-      var team = !show ? '<span class="dr-q">発表を待っています…</span>' : r.rank ? '<span class="dr-team">' + esc(r.team) + '</span><span class="dr-lab">' + esc(r.label) + '</span>' : '<span class="dr-lab">指名なし</span>';
+      var tapAttr = show ? '' : ' data-act="draft-card" data-id="' + esc(r.id) + '"';
+      var badge = !show ? '<div class="dr-badge dr-tap"' + tapAttr + '>？</div>' : r.rank ? '<div class="dr-badge">' + (r.rank === 7 ? '育成' : r.rank + '位') + '</div>' : '<div class="dr-badge dr-badge-n">—</div>';
+      var team = !show ? '<span class="dr-q">タップして指名結果を見る</span>' : r.rank ? '<span class="dr-team">' + esc(r.team) + '</span><span class="dr-lab">' + esc(r.label) + '</span>' : '<span class="dr-lab">指名なし</span>';
       var abil = BB.STAT_KEYS.map(function (k) { return '<span class="dr-ab"><i>' + BB.STAT_LABEL[k] + '</i>' + rk(r.ability[k]) + '</span>'; }).join('');
       return '<div class="' + cls + '">' + badge + '<div class="dr-main"><div class="dr-who">' + pn(person) + '<span class="dr-pos">' + r.pos + '</span><span class="dr-eval">' + esc(r.evalLabel) + '</span></div>' +
         '<div class="dr-abil">' + abil + '</div>' +
         '<div class="dr-stat">通算 ' + r.stats.G + '試合　打率 <b>' + f3(c.avg) + '</b>　本塁打 <b>' + r.stats.HR + '</b>　打点 <b>' + r.stats.RBI + '</b>　盗塁 <b>' + r.stats.SB + '</b>　OPS <b>' + f3(c.ops) + '</b></div>' +
-        '<div class="dr-res">' + team + '</div></div></div>';
+        '<div class="dr-res' + (show ? '' : ' dr-tap') + '"' + tapAttr + '>' + team + '</div></div></div>';
     }).join('');
     var pr = P.proReport || [];
     var proHtml = '';
@@ -1619,10 +1619,11 @@
       case 'go-tourney-end': go('tourneyEnd'); break;
       case 'go-champion': go('champion'); break;
       case 'champ-next': if (UI.param && UI.param.res) go('result', { res: UI.param.res }); else go('home'); break;
-      case 'do-retire': if (S.phase === 'over') { BB.retireSeniors(S); save(); } UI.draftRevealed = 0; UI.draftNew = false; go('retire'); break;
-      case 'go-retire': UI.draftRevealed = S.pending ? S.pending.retirees.length : 0; go('retire'); break;
+      case 'do-retire': if (S.phase === 'over') { BB.retireSeniors(S); save(); } UI.draftSet = {}; UI.draftNew = null; go('retire'); break;
+      case 'go-retire': UI.draftSet = {}; if (S.pending) S.pending.retirees.forEach(function (r) { UI.draftSet[r.id] = true; }); go('retire'); break;
       case 'draft-next': revealDraft(); break;
-      case 'draft-all': if (UI.draftTimer) { clearTimeout(UI.draftTimer); UI.draftTimer = null; } UI.draftNew = false; UI.draftRevealed = S.pending.retirees.length; render(); break;
+      case 'draft-card': revealDraft(d.id); break;
+      case 'draft-all': UI.draftNew = null; UI.draftSet = {}; S.pending.retirees.forEach(function (r) { UI.draftSet[r.id] = true; }); render(); break;
       case 'do-newyear': if (S.phase === 'retire') { BB.beginNewYear(S); S.winterSeen = false; UI.frPick = null; save(); go('winter'); } break;
       case 'go-freshmen': if (S.phase === 'freshmen') { S.winterSeen = true; save(); go('newyear'); } break;
       case 'fr-pick':
@@ -1633,21 +1634,18 @@
       case 'fr-yes': if (S.phase === 'freshmen' && UI.frPick != null) { BB.chooseFreshmen(S, UI.frPick); UI.frPick = null; save(); closeAllModals(); go('home'); } break;
     }
   }
-  function revealDraft() {
-    var P = S.pending; if (!P) return;
-    var n = P.retirees.length;
-    var order = P.retirees.slice().sort(function (a, b) { return (a.rank || 99) - (b.rank || 99) || (b.ev || 0) - (a.ev || 0); });
-    if (UI.draftTimer) { clearTimeout(UI.draftTimer); UI.draftTimer = null; }
-    function step() {
-      if (UI.screen !== 'retire' || (UI.draftRevealed || 0) >= n) return;
-      UI.draftRevealed = (UI.draftRevealed || 0) + 1; UI.draftNew = true;
-      var r = order[n - UI.draftRevealed];   // 下から順に発表
-      if (r && r.rank === 1) { BB.Audio.se('hr'); setTimeout(function () { BB.Audio.se('draft'); }, 350); }
-      else if (r && r.rank) BB.Audio.se('draft');
-      else BB.Audio.se('click');
-      render();
-    }
-    step();
+  // 指名結果を1人ぶん出す（id を渡せばその選手、なければ下位（指名なし）から順に次の1人）。1タップにつき1人
+  function revealDraft(id) {
+    var P = S.pending; if (!P || UI.screen !== 'retire') return;
+    UI.draftSet = UI.draftSet || {};
+    var order = P.retirees.slice().sort(function (a, b) { return (b.rank || 99) - (a.rank || 99) || (a.ev || 0) - (b.ev || 0); });   // 指名なし → 下位 → 1位の順
+    var r = id ? order.filter(function (x) { return x.id === id; })[0] : order.filter(function (x) { return !UI.draftSet[x.id]; })[0];
+    if (!r || UI.draftSet[r.id]) return;
+    UI.draftSet[r.id] = true; UI.draftNew = r.id;
+    if (r.rank === 1) { BB.Audio.se('hr'); setTimeout(function () { BB.Audio.se('draft'); }, 350); }
+    else if (r.rank) BB.Audio.se('draft');
+    else BB.Audio.se('click');
+    render();
   }
   function lineupModal() {
     var m = S.match;

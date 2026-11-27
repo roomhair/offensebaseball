@@ -290,6 +290,7 @@
   // 変化の進み具合（0→1）。画面の描画で使う
   BB.breakProgress = function (mv, t) {
     var tc = Math.min(1, t);
+    if (t > 1 && mv.mode && mv.mode !== 'none') return 1 + (t - 1) * 0.5;   // 本塁を過ぎたあとは、横へ大きく流れ続けない（真ん中を通った球が、画面の端まで飛んでいかない）
     if (mv.mode === 'bulge') return Math.pow(Math.min(1.2, t), mv.pow) - mv.b * Math.sin(Math.PI * tc);
     if (mv.mode === 'late' || mv.mode === 'knuckle') return t <= mv.start ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow);
     if (mv.mode === 'none') return 0;

@@ -23,7 +23,7 @@ function outGainTokkun(trials, nOut, d) { let m = 0, pw = 0; for (let i = 0; i <
 const oo = outGainOfficial(6000, 3, 230), tt = outGainTokkun(6000, 3, 230);   // 打数が少ない（成長で能力が動かない）範囲で比べる
 console.log(`  凡退1回あたりの平均：公式戦 ミート+${oo.meet.toFixed(3)} パワー+${oo.power.toFixed(3)}　特訓 ミート+${tt.meet.toFixed(3)} パワー+${tt.power.toFixed(3)}　比 ミート${(oo.meet / tt.meet).toFixed(2)} パワー${(oo.power / tt.power).toFixed(2)}`);
 as(oo.meet > 0 && oo.power > 0, '公式戦でも、凡退でミート・パワーが成長する');
-as(Math.abs(oo.meet / tt.meet - 1 / 3) < 0.07 && Math.abs(oo.power / tt.power - 1 / 3) < 0.07, '凡退による成長の期待値は、特訓の約1/3');
+as(Math.abs(oo.meet / tt.meet - BB.OFFICIAL_ALL_SCALE * BB.OFFICIAL_STAT_SCALE.meet / 3) < 0.07 && Math.abs(oo.power / tt.power - BB.OFFICIAL_ALL_SCALE * BB.OFFICIAL_STAT_SCALE.power / 3) < 0.07, '凡退による成長の期待値は、特訓の約1/3（全体倍率・能力別倍率を掛けたもの）');
 console.log(`  凡退の成長の確率・成長量の倍率：それぞれ ${BB.OFFICIAL_OUT_SCALE.toFixed(3)}（積 ${(BB.OFFICIAL_OUT_SCALE ** 2).toFixed(3)}）`);
 as(Math.abs(BB.OFFICIAL_OUT_SCALE ** 2 - 1 / 3) < 1e-9 && BB.OFFICIAL_OUT_SCALE < 1, '確率と成長量の両方を同じ割合で下げている（片方だけではない）');
 // --- 2-2) 単打1本で10%パワー+1。1本ごとに独立。二塁打・三塁打・本塁打には適用しない

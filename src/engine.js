@@ -322,7 +322,8 @@
     if (!rel.length) return false;
     var pl = BB.playerById(m, 'them', cur), isAce = !!(pl && pl.title);
     if (!m.oppLimit) m.oppLimit = clamp(Math.round(102 + BB.gauss() * 12), 80, 130);   // 先発の球数の目安（監督ごとに違う）
-    var lim = cur === m.oppStarter ? m.oppLimit + (isAce ? 15 : 0) : 55 + (T.str >= 52 ? 10 : 0);
+    var sta0 = pl ? BB.pitOf(pl).sta : 50;   // スタミナが低い投手ほど、早めに替えられる
+    var lim = cur === m.oppStarter ? m.oppLimit + (isAce ? 15 : 0) + (sta0 - 50) * 0.5 : 55 + (T.str >= 52 ? 10 : 0) + (sta0 - 50) * 0.3;
     var pc = (m.oppPC || {})[cur] || 0, pr = (m.oppPR || {})[cur] || 0, inn = m.oppInnRuns || 0, last = m.oppLastInn || 0;
     var lead = m.R.them - m.R.us, p = 0, why = '';
     if (!mid) {

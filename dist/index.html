@@ -987,7 +987,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (!rel.length) return false;
     var pl = BB.playerById(m, 'them', cur), isAce = !!(pl && pl.title);
     if (!m.oppLimit) m.oppLimit = clamp(Math.round(102 + BB.gauss() * 12), 80, 130);   // 先発の球数の目安（監督ごとに違う）
-    var lim = cur === m.oppStarter ? m.oppLimit + (isAce ? 15 : 0) : 55 + (T.str >= 52 ? 10 : 0);
+    var sta0 = pl ? BB.pitOf(pl).sta : 50;   // スタミナが低い投手ほど、早めに替えられる
+    var lim = cur === m.oppStarter ? m.oppLimit + (isAce ? 15 : 0) + (sta0 - 50) * 0.5 : 55 + (T.str >= 52 ? 10 : 0) + (sta0 - 50) * 0.3;
     var pc = (m.oppPC || {})[cur] || 0, pr = (m.oppPR || {})[cur] || 0, inn = m.oppInnRuns || 0, last = m.oppLastInn || 0;
     var lead = m.R.them - m.R.us, p = 0, why = '';
     if (!mid) {
@@ -2607,7 +2608,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     ps.forEach(function (x, i) { x.k = Math.round(clamp(x.k + common + devs[i], 15, 99)); });
     // ナックル：エース（投手）だけ、ごくまれに。持っていれば決め球
     if (isP && chance(BB.KNUCKLE_RATE)) ps.push({ t: 'ナックル', r: Math.round(between(BB.KNUCKLE_DEF.r) * 1000) / 1000, k: Math.round(clamp(60 + BB.gauss() * 10, 40, 95)), note: '' });
-    var pitRes = { v: v, c: c, ps: ps };
+    var sta = Math.round(clamp(45 + (p.arm - 50) * 0.2 + BB.gauss() * 14 + (isP ? 0 : -12), 15, 99));   // スタミナ（疲れにくさ）
+    var pitRes = { v: v, c: c, sta: sta, ps: ps };
     BB.shapeByStrength(pitRes, isP);
     return pitRes;
   };
@@ -2635,7 +2637,34 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return pit;
   }
   BB.noFork = noFork;
-  BB.pitOf = function (p) { if (!p.pit) p.pit = BB.genPitching(p); return noFork(p.pit); };
+  BB.pitOf = function (p) {
+    if (!p.pit) p.pit = BB.genPitching(p);
+    if (p.pit.sta == null) p.pit.sta = Math.round(clamp(45 + ((p.arm || 50) - 50) * 0.2 + BB.gauss() * 14 + (p.pos === '投' ? 0 : -12), 15, 99));   // 以前のデータの投手にスタミナを付ける
+    return noFork(p.pit);
+  };
+  // 疲れ：球数が「疲れ始める球数」を超えた分。スタミナが低いほど、疲れ始めが早く（スタミナ20で約62球、50で80球、80で約98球）、落ち方も速い。
+  //   疲れると、球速（1球ごとに−0.1km/h）に加えて、制球（−0.35）と変化球のキレ・変化量（−0.5）も落ちる（いずれも上限−30）
+  BB.fatigueOf = function (pit, pc) {
+    var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta;
+    return Math.max(0, (pc || 0) - onset) * (1 + (50 - sta) * 0.012);
+  };
+  // 世代No.1投手：制球・スタミナ・変化球（3種類以上、すべてレベル6〜7）も、トップクラスにする（球速は別に決める）
+  BB.makeElite = function (pl) {
+    var pit = BB.pitOf(pl), used = pit.ps.map(function (x) { return x.t; }), pool = Object.keys(PITCH_DEF).filter(function (t) { return used.indexOf(t) < 0; });
+    while (pit.ps.filter(function (x) { return x.t !== 'ナックル'; }).length < 3 && pool.length) {
+      var t = BB.weighted(pool.map(function (k) { return [k, PITCH_DEF[k].w]; })); pool.splice(pool.indexOf(t), 1);
+      pit.ps.push({ t: t, r: Math.round(between(PITCH_DEF[t].r) * 1000) / 1000, k: 80, note: '' });
+    }
+    pit.ps.forEach(function (x) { if (x.t !== 'ナックル') x.k = clamp(Math.max(x.k, 80 + Math.round(BB.gauss() * 5 + 5)), 80, 99); });   // レベル6〜7（80以上）
+    pit.c = Math.max(pit.c, 88 + BB.ri(0, 8)); pit.sta = Math.max(pit.sta == null ? 0 : pit.sta, 88 + BB.ri(0, 8));
+    pit.raw = null; return pl;
+  };
+  // 世代No.1投手の総合力（球速・制球・スタミナ・変化球）
+  BB.pitcherTotal = function (pit) {
+    var ks = pit.ps.map(function (x) { return x.k; }).sort(function (a, b) { return b - a; });
+    var k = ks.length ? (ks[0] + (ks[1] || ks[0] - 15) + (ks[2] || ks[0] - 20)) / 3 + 3 * Math.min(3, ks.length) : 35;
+    return (pit.v - 125) * 1.2 + (pit.c - 50) * 0.6 + ((pit.sta == null ? 50 : pit.sta) - 50) * 0.5 + (k - 50) * 0.6;
+  };
   BB.pitcherRating = function (pit) {
     var ks = pit.ps.map(function (x) { return x.k; }).sort(function (a, b) { return b - a; });
     var k = ks.length ? (ks[0] + (ks[1] || ks[0] - 15)) / 2 : 35;
@@ -2761,15 +2790,16 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (!m.btest && pit.sp && pit.sp.length) pit.sp.forEach(function (n) { if (spN) return; if (n === '火の玉ストレート' ? t === 'ストレート' : chance(0.2)) spN = n; });
     if (spN) t = spN;
     var info = spN ? null : pit.ps.filter(function (x) { return x.t === t; })[0];
-    var k = info ? info.k : 50;
+    var fpc0 = (m.oppPC || {})[pitcher.id] || 0, F = (!m.tokkun && !m.btest) ? BB.fatigueOf(pit, fpc0) : 0;   // 疲れ（球速・制球・変化球に効く）
+    var k = info ? info.k : 50; if (info && F > 0) k = Math.max(15, k - Math.min(30, F * 0.5));
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
-    var fpc = (m.oppPC || {})[pitcher.id] || 0; if (fpc > 80 && !m.tokkun && !m.btest) kmh -= (fpc - 80) * 0.1;   // 疲れ：80球を超えると、1球ごとに球速が落ちる
+    if (F > 0) kmh -= F * 0.1;   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）
     //   制球が良い投手：ゾーンに入る率は少しだけ高い。ストライクもボールも、ゾーンの端ぎりぎりの際どい球が多い。スリーボールからは、ボールを投げる確率がかなり低い
     //   制球が悪い投手：真ん中に甘く入る球と、明らかなボール球が多い
-    var cc = pit.c;
+    var cc = Math.max(5, pit.c - Math.min(30, F * 0.35));   // 疲れると制球も落ちる
     var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (cc - 50) * 0.0012, 0.32, 0.66);
     if (m.balls >= 3) zoneP = clamp(0.555 - 0.035 * m.strikes + (cc - 50) * 0.0085, 0.42, 0.95);   // スリーボール：制球80でボール球は約14%、制球50で約40%、制球20以下で約50%
     var zx, zy;
@@ -3304,11 +3334,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var oi = mt.a === T.usIdx ? mt.b : mt.a, last = BB.lastRound(T), r = Math.min(T.round, 3);
     var P = BB.OPP_STRONG_P[T.stage] || BB.OPP_STRONG_P.pref, p = P[r];
     if (T.round === last && !T.metStrong) p = 1;
-    var want = chance(p), cur = T.teams[oi];
-    if (!want && cur.aceKey) { // 世代No.1の学校が弱い枠に当たる場合は、その学校を別の枠へ移す（確率どおりにする）
-      var alt = []; T.teams.forEach(function (t, i) { if (i !== oi && !t.us && !t.aceKey && !t.strong) alt.push(i); });
-      if (alt.length) { var ai = alt[Math.floor(Math.random() * alt.length)], tmp = T.teams[ai]; T.teams[ai] = cur; T.teams[oi] = tmp; cur = tmp; }
-    }
+    var cur = T.teams[oi], want = chance(p) || !!cur.aceKey;   // 世代No.1の学校は、必ずこのラウンドで当たる
     if (!!cur.strong !== want && !cur.aceKey) {
       var used = {}; T.teams.forEach(function (t) { used[t.name] = 1; });
       var nat = T.stage === 'nat', str;
@@ -3371,6 +3397,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var pa = 1 / (1 + Math.pow(10, (teamStr(B) - teamStr(A)) / 18));
     if (A.strong && !B.strong) pa = Math.max(pa, 0.95); else if (B.strong && !A.strong) pa = Math.min(pa, 0.05); // 強豪は格下にまず負けない（決勝までに強豪と当たる、が崩れないように）
     var aw = chance(pa);
+    if (A.aceKey && !B.aceKey) aw = true; else if (B.aceKey && !A.aceKey) aw = false;   // 世代No.1の学校は、自校と当たるまで負けない
     var w = aw ? mt.a : mt.b;
     var ws = ri(2, 9), ls = ri(0, ws - 1);
     mt.w = w; mt.sa = aw ? ws : ls; mt.sb = aw ? ls : ws;
@@ -4266,7 +4293,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     S.players.forEach(function (p) { delete p.title; });
     S.players.filter(function (p) { return p.pos === '投'; }).forEach(function (p) { cands.push({ p: p, school: S.school, pref: S.pref, str: 0, ours: true }); });
-    function score(c) { return BB.pitcherRating(BB.pitOf(c.p)) + (c.p.grade - 3) * 1.5; }
+    function score(c) { return BB.pitcherTotal(BB.pitOf(c.p)) + (c.p.grade - 3) * 1.5; }   // 球速・制球・スタミナ・変化球の総合力
     var aces = {};
     ['R', 'L'].forEach(function (h) {
       var best = null, bs = -1e9;
@@ -4274,7 +4301,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (!best) return;
       best.p.title = h === 'R' ? '世代No.1右腕' : '世代No.1左腕';
       // 世代No.1の球速：右腕は153〜157km/h前後（中心155）、左腕は150〜153km/h前後（中心151.5）。右腕・左腕とも、およそ10年に1人は突き抜けて、右腕160km/h・左腕156km/h前後
-      var pit = BB.pitOf(best.p); if (!best.ours) BB.weakenBreaks(best.p);   // 他校のエースの変化球も、ほかの相手投手と同じだけ弱くする
+      var pit = BB.pitOf(best.p); if (!best.ours) BB.makeElite(best.p);   // 他校の世代No.1は、球速だけでなく制球・スタミナ・変化球もすべてトップクラス
       pit.v = h === 'R' ? (chance(0.1) ? BB.ri(159, 161) : clamp(Math.round(155 + BB.gauss() * 1.3), 152, 158)) : (chance(0.1) ? BB.ri(155, 157) : clamp(Math.round(151.5 + BB.gauss() * 0.9), 149, 154));
       aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
     });
@@ -4282,20 +4309,22 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return aces;
   };
 
-  // トーナメント表へ世代No.1投手の所属校を組み込む
+  // トーナメント表へ世代No.1投手の所属校を組み込む：県予選では当たらず、全国大会で必ずどこかのラウンドで当たる（右腕と左腕は別のラウンド）。
+  //   （勝ち上がれば。ほかの学校に負けないよう、組み合わせの消化（simOther）でも、世代No.1の学校は必ず勝ち上がる）
   BB.placeAces = function (S, T, stage) {
-    var aces = S.season.aces || {};
+    if (stage !== 'nat') return;
+    var aces = S.season.aces || {}, usedRound = {};
     ['R', 'L'].forEach(function (h) {
       var a = aces[h]; if (!a || a.ours) return;
-      var inPref = a.pref === S.pref;
-      if ((stage === 'pref') !== inPref) return;
-      var idx = -1;
-      // 世代No.1の学校も、1回戦ではごく僅か、後のラウンドほど当たりやすい枠に入れる
-      var gr = BB.oppGroups(T.teams.length, T.usIdx), w = gr.map(function (g, r) { var free = g.filter(function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; }).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; });
-      var tot = w.reduce(function (x, y) { return x + y; }, 0);
-      if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; }); if (fr.length) idx = fr[BB.ri(0, fr.length - 1)]; }
+      if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
+      var isFree = function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; };
+      var gr = BB.oppGroups(T.teams.length, T.usIdx);
+      var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; }); };
+      var w = weights(true); if (!w.some(function (x) { return x > 0; })) w = weights(false);
+      var tot = w.reduce(function (x, y) { return x + y; }, 0), idx = -1;
+      if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(isFree); if (fr.length) { idx = fr[BB.ri(0, fr.length - 1)]; usedRound[r] = 1; } }
       if (idx < 0) return;
-      T.teams[idx] = { name: a.school, pref: a.pref, str: Math.max(a.str, stage === 'pref' ? 52 : 58), aceKey: h, strong: true };
+      T.teams[idx] = { name: a.school, pref: a.pref, str: Math.max(a.str, 58), aceKey: h, strong: true };
     });
   };
   BB.attachAce = function (S, t) {
@@ -6087,7 +6116,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return '<div class="abg">' + html + '</div>';
   }
   function pitchCard(pit) {
-    return '<dl class="kv"><dt>最速</dt><dd><b class="num">' + pit.v + 'km/h</b></dd><dt>制球</dt><dd>' + rk(pit.c) + '</dd>' +
+    return '<dl class="kv"><dt>最速</dt><dd><b class="num">' + pit.v + 'km/h</b></dd><dt>制球</dt><dd>' + rk(pit.c) + '</dd><dt>スタミナ</dt><dd>' + rk(pit.sta) + '</dd>' +
       '<dt>変化球</dt><dd>' + (pit.ps.length ? pit.ps.map(function (x) { return '<span class="luball">' + esc(x.note || x.t) + ' <b>' + brkLevel(x.k) + '</b></span>'; }).join(' ') : 'ストレートのみ') + '</dd></dl>';
   }
   function diffTxt(d) { if (!d) return ''; return d > 0 ? '<span class="up">+' + d + '</span>' : '<span class="redt">' + d + '</span>'; }
@@ -6439,9 +6468,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     function one(h) {
       var a = A[h]; if (!a) return '';
       var best = a.pit.ps.slice().sort(function (x, y) { return y.k - x.k; })[0];
-      return '<div style="font-size:13px"><span class="badge tbadge">' + a.title + '</span> ' + (a.ours ? pn(BB.byId(S)[a.pid] || { id: a.pid, name: a.name }) : esc(a.name)) + '<br><span class="muted">' + esc(a.school) + '（' + esc(a.pref) + '）' + a.grade + '年　最速' + a.pit.v + 'km/h' + (best ? '・' + esc(best.note || best.t) : '') + '</span></div>';
+      return '<div style="font-size:13px"><span class="badge tbadge">' + a.title + '</span> ' + (a.ours ? pn(BB.byId(S)[a.pid] || { id: a.pid, name: a.name }) : esc(a.name)) + '<br><span class="muted">' + esc(a.school) + '（' + esc(a.pref) + '）' + a.grade + '年　最速' + a.pit.v + 'km/h　制球' + a.pit.c + '　スタミナ' + a.pit.sta + (best ? '・' + esc(best.note || best.t) : '') + '</span></div>';
     }
-    return '<div class="panel"><h3>' + S.year + '年 世代No.1投手</h3><div style="display:flex;flex-direction:column;gap:6px">' + one('R') + one('L') + '</div></div>';
+    return '<div class="panel"><h3>' + S.year + '年 世代No.1投手</h3><div style="display:flex;flex-direction:column;gap:6px">' + one('R') + one('L') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">県予選では当たりません。全国大会で、勝ち進めばどこかで必ず当たります。</p></div>';
   }
   SCREENS.home = function () {
     var by = BB.byId(S);
@@ -6460,8 +6489,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
             BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
         }).join('') + '</table>';
       var pits = S.players.filter(function (p) { return p.pos === '投'; });
-      if (pits.length) table += '<h3 style="margin-top:14px">投手</h3><table class="t"><tr><th>年</th><th class="l">選手</th><th>役割</th><th>利き</th><th>球速</th><th>制球</th><th class="l">変化球</th></tr>' +
-        pits.map(function (p) { var o = order[p.id]; var pit = BB.pitOf(p); return '<tr><td>' + p.grade + '</td><td class="l">' + nameCell(p) + (p.title ? ' <span class="badge tbadge">' + esc(p.title) + '</span>' : '') + '</td><td>' + (o && o.pos === '投' ? '先発' : '控え') + '</td><td class="muted" style="font-size:11px">' + handTxt(p) + '</td><td><b class="num">' + pit.v + '</b></td><td>' + rk(pit.c) + '</td><td class="l">' + brkChips(pit) + '</td></tr>'; }).join('') + '</table>';
+      if (pits.length) table += '<h3 style="margin-top:14px">投手</h3><table class="t"><tr><th>年</th><th class="l">選手</th><th>役割</th><th>利き</th><th>球速</th><th>制球</th><th>スタミナ</th><th class="l">変化球</th></tr>' +
+        pits.map(function (p) { var o = order[p.id]; var pit = BB.pitOf(p); return '<tr><td>' + p.grade + '</td><td class="l">' + nameCell(p) + (p.title ? ' <span class="badge tbadge">' + esc(p.title) + '</span>' : '') + '</td><td>' + (o && o.pos === '投' ? '先発' : '控え') + '</td><td class="muted" style="font-size:11px">' + handTxt(p) + '</td><td><b class="num">' + pit.v + '</b></td><td>' + rk(pit.c) + '</td><td>' + rk(pit.sta) + '</td><td class="l">' + brkChips(pit) + '</td></tr>'; }).join('') + '</table>';
     } else {
       table = '<table class="t"><tr><th>学年</th><th class="l">選手名</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>二塁打</th><th>三塁打</th><th>本塁打</th><th>打点</th><th>得点</th><th>四球</th><th>死球</th><th>三振</th><th>犠打</th><th>犠飛</th><th>盗塁</th><th>盗塁死</th><th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th></tr>' +
         players.map(function (p) {
@@ -6855,7 +6884,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function pitcherInfoHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('');
-    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('');
+    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('');
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
   function batterInfoHtml(m) {

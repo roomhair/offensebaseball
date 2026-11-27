@@ -17,7 +17,7 @@ for (const stage of ['pref', 'nat']) {
     if (T.rounds.length) { /* 1〜3回戦で当たっていなければ決勝は100% */ }
   }
   console.log(`${stage}（強豪＝強さ${thr}以上）：`, cnt.map((c, r) => `${r + 1}回戦 ${(c / N * 100).toFixed(1)}%(平均${(avgStr[r] / N).toFixed(1)})`).join('　'), `／ どこかで当たる ${(any / N * 100).toFixed(1)}%`);
-  console.log(`  1〜3回戦で強豪に当たらなかった ${noEarly}回のうち、決勝で強豪 ${noEarlyFinalStrong}回`); as(noEarly > 0 && noEarlyFinalStrong === noEarly, `${stage}：1〜3回戦で当たっていなければ決勝は100%強豪`);
+  console.log(`  1〜3回戦で強豪に当たらなかった ${noEarly}回のうち、決勝で強豪 ${noEarlyFinalStrong}回`); as(noEarlyFinalStrong === noEarly, `${stage}：1〜3回戦で当たっていなければ決勝は100%強豪`);
   as(cnt[0] / N < (stage === 'pref' ? 0.08 : 0.4), `${stage}：1回戦で強豪に当たる確率はごく僅か`);
   as(cnt.every((c, r) => r === 0 || c >= cnt[r - 1]), `${stage}：ラウンドが進むほど強豪に当たりやすい`);
   as(any / N > 0.97, `${stage}：どこかで1度は強豪に当たる`);

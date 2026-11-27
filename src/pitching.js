@@ -119,7 +119,8 @@
     ps.forEach(function (x, i) { x.k = Math.round(clamp(x.k + common + devs[i], 15, 99)); });
     // ナックル：エース（投手）だけ、ごくまれに。持っていれば決め球
     if (isP && chance(BB.KNUCKLE_RATE)) ps.push({ t: 'ナックル', r: Math.round(between(BB.KNUCKLE_DEF.r) * 1000) / 1000, k: Math.round(clamp(60 + BB.gauss() * 10, 40, 95)), note: '' });
-    var pitRes = { v: v, c: c, ps: ps };
+    var sta = Math.round(clamp(45 + (p.arm - 50) * 0.2 + BB.gauss() * 14 + (isP ? 0 : -12), 15, 99));   // スタミナ（疲れにくさ）
+    var pitRes = { v: v, c: c, sta: sta, ps: ps };
     BB.shapeByStrength(pitRes, isP);
     return pitRes;
   };
@@ -147,7 +148,34 @@
     return pit;
   }
   BB.noFork = noFork;
-  BB.pitOf = function (p) { if (!p.pit) p.pit = BB.genPitching(p); return noFork(p.pit); };
+  BB.pitOf = function (p) {
+    if (!p.pit) p.pit = BB.genPitching(p);
+    if (p.pit.sta == null) p.pit.sta = Math.round(clamp(45 + ((p.arm || 50) - 50) * 0.2 + BB.gauss() * 14 + (p.pos === '投' ? 0 : -12), 15, 99));   // 以前のデータの投手にスタミナを付ける
+    return noFork(p.pit);
+  };
+  // 疲れ：球数が「疲れ始める球数」を超えた分。スタミナが低いほど、疲れ始めが早く（スタミナ20で約62球、50で80球、80で約98球）、落ち方も速い。
+  //   疲れると、球速（1球ごとに−0.1km/h）に加えて、制球（−0.35）と変化球のキレ・変化量（−0.5）も落ちる（いずれも上限−30）
+  BB.fatigueOf = function (pit, pc) {
+    var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta;
+    return Math.max(0, (pc || 0) - onset) * (1 + (50 - sta) * 0.012);
+  };
+  // 世代No.1投手：制球・スタミナ・変化球（3種類以上、すべてレベル6〜7）も、トップクラスにする（球速は別に決める）
+  BB.makeElite = function (pl) {
+    var pit = BB.pitOf(pl), used = pit.ps.map(function (x) { return x.t; }), pool = Object.keys(PITCH_DEF).filter(function (t) { return used.indexOf(t) < 0; });
+    while (pit.ps.filter(function (x) { return x.t !== 'ナックル'; }).length < 3 && pool.length) {
+      var t = BB.weighted(pool.map(function (k) { return [k, PITCH_DEF[k].w]; })); pool.splice(pool.indexOf(t), 1);
+      pit.ps.push({ t: t, r: Math.round(between(PITCH_DEF[t].r) * 1000) / 1000, k: 80, note: '' });
+    }
+    pit.ps.forEach(function (x) { if (x.t !== 'ナックル') x.k = clamp(Math.max(x.k, 80 + Math.round(BB.gauss() * 5 + 5)), 80, 99); });   // レベル6〜7（80以上）
+    pit.c = Math.max(pit.c, 88 + BB.ri(0, 8)); pit.sta = Math.max(pit.sta == null ? 0 : pit.sta, 88 + BB.ri(0, 8));
+    pit.raw = null; return pl;
+  };
+  // 世代No.1投手の総合力（球速・制球・スタミナ・変化球）
+  BB.pitcherTotal = function (pit) {
+    var ks = pit.ps.map(function (x) { return x.k; }).sort(function (a, b) { return b - a; });
+    var k = ks.length ? (ks[0] + (ks[1] || ks[0] - 15) + (ks[2] || ks[0] - 20)) / 3 + 3 * Math.min(3, ks.length) : 35;
+    return (pit.v - 125) * 1.2 + (pit.c - 50) * 0.6 + ((pit.sta == null ? 50 : pit.sta) - 50) * 0.5 + (k - 50) * 0.6;
+  };
   BB.pitcherRating = function (pit) {
     var ks = pit.ps.map(function (x) { return x.k; }).sort(function (a, b) { return b - a; });
     var k = ks.length ? (ks[0] + (ks[1] || ks[0] - 15)) / 2 : 35;
@@ -273,15 +301,16 @@
     if (!m.btest && pit.sp && pit.sp.length) pit.sp.forEach(function (n) { if (spN) return; if (n === '火の玉ストレート' ? t === 'ストレート' : chance(0.2)) spN = n; });
     if (spN) t = spN;
     var info = spN ? null : pit.ps.filter(function (x) { return x.t === t; })[0];
-    var k = info ? info.k : 50;
+    var fpc0 = (m.oppPC || {})[pitcher.id] || 0, F = (!m.tokkun && !m.btest) ? BB.fatigueOf(pit, fpc0) : 0;   // 疲れ（球速・制球・変化球に効く）
+    var k = info ? info.k : 50; if (info && F > 0) k = Math.max(15, k - Math.min(30, F * 0.5));
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
-    var fpc = (m.oppPC || {})[pitcher.id] || 0; if (fpc > 80 && !m.tokkun && !m.btest) kmh -= (fpc - 80) * 0.1;   // 疲れ：80球を超えると、1球ごとに球速が落ちる
+    if (F > 0) kmh -= F * 0.1;   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）
     //   制球が良い投手：ゾーンに入る率は少しだけ高い。ストライクもボールも、ゾーンの端ぎりぎりの際どい球が多い。スリーボールからは、ボールを投げる確率がかなり低い
     //   制球が悪い投手：真ん中に甘く入る球と、明らかなボール球が多い
-    var cc = pit.c;
+    var cc = Math.max(5, pit.c - Math.min(30, F * 0.35));   // 疲れると制球も落ちる
     var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (cc - 50) * 0.0012, 0.32, 0.66);
     if (m.balls >= 3) zoneP = clamp(0.555 - 0.035 * m.strikes + (cc - 50) * 0.0085, 0.42, 0.95);   // スリーボール：制球80でボール球は約14%、制球50で約40%、制球20以下で約50%
     var zx, zy;

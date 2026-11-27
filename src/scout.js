@@ -17,7 +17,7 @@
     }
     S.players.forEach(function (p) { delete p.title; });
     S.players.filter(function (p) { return p.pos === '投'; }).forEach(function (p) { cands.push({ p: p, school: S.school, pref: S.pref, str: 0, ours: true }); });
-    function score(c) { return BB.pitcherRating(BB.pitOf(c.p)) + (c.p.grade - 3) * 1.5; }
+    function score(c) { return BB.pitcherTotal(BB.pitOf(c.p)) + (c.p.grade - 3) * 1.5; }   // 球速・制球・スタミナ・変化球の総合力
     var aces = {};
     ['R', 'L'].forEach(function (h) {
       var best = null, bs = -1e9;
@@ -25,7 +25,7 @@
       if (!best) return;
       best.p.title = h === 'R' ? '世代No.1右腕' : '世代No.1左腕';
       // 世代No.1の球速：右腕は153〜157km/h前後（中心155）、左腕は150〜153km/h前後（中心151.5）。右腕・左腕とも、およそ10年に1人は突き抜けて、右腕160km/h・左腕156km/h前後
-      var pit = BB.pitOf(best.p); if (!best.ours) BB.weakenBreaks(best.p);   // 他校のエースの変化球も、ほかの相手投手と同じだけ弱くする
+      var pit = BB.pitOf(best.p); if (!best.ours) BB.makeElite(best.p);   // 他校の世代No.1は、球速だけでなく制球・スタミナ・変化球もすべてトップクラス
       pit.v = h === 'R' ? (chance(0.1) ? BB.ri(159, 161) : clamp(Math.round(155 + BB.gauss() * 1.3), 152, 158)) : (chance(0.1) ? BB.ri(155, 157) : clamp(Math.round(151.5 + BB.gauss() * 0.9), 149, 154));
       aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
     });
@@ -33,20 +33,22 @@
     return aces;
   };
 
-  // トーナメント表へ世代No.1投手の所属校を組み込む
+  // トーナメント表へ世代No.1投手の所属校を組み込む：県予選では当たらず、全国大会で必ずどこかのラウンドで当たる（右腕と左腕は別のラウンド）。
+  //   （勝ち上がれば。ほかの学校に負けないよう、組み合わせの消化（simOther）でも、世代No.1の学校は必ず勝ち上がる）
   BB.placeAces = function (S, T, stage) {
-    var aces = S.season.aces || {};
+    if (stage !== 'nat') return;
+    var aces = S.season.aces || {}, usedRound = {};
     ['R', 'L'].forEach(function (h) {
       var a = aces[h]; if (!a || a.ours) return;
-      var inPref = a.pref === S.pref;
-      if ((stage === 'pref') !== inPref) return;
-      var idx = -1;
-      // 世代No.1の学校も、1回戦ではごく僅か、後のラウンドほど当たりやすい枠に入れる
-      var gr = BB.oppGroups(T.teams.length, T.usIdx), w = gr.map(function (g, r) { var free = g.filter(function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; }).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; });
-      var tot = w.reduce(function (x, y) { return x + y; }, 0);
-      if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; }); if (fr.length) idx = fr[BB.ri(0, fr.length - 1)]; }
+      if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
+      var isFree = function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; };
+      var gr = BB.oppGroups(T.teams.length, T.usIdx);
+      var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; }); };
+      var w = weights(true); if (!w.some(function (x) { return x > 0; })) w = weights(false);
+      var tot = w.reduce(function (x, y) { return x + y; }, 0), idx = -1;
+      if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(isFree); if (fr.length) { idx = fr[BB.ri(0, fr.length - 1)]; usedRound[r] = 1; } }
       if (idx < 0) return;
-      T.teams[idx] = { name: a.school, pref: a.pref, str: Math.max(a.str, stage === 'pref' ? 52 : 58), aceKey: h, strong: true };
+      T.teams[idx] = { name: a.school, pref: a.pref, str: Math.max(a.str, 58), aceKey: h, strong: true };
     });
   };
   BB.attachAce = function (S, t) {

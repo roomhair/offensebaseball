@@ -120,11 +120,7 @@
     var oi = mt.a === T.usIdx ? mt.b : mt.a, last = BB.lastRound(T), r = Math.min(T.round, 3);
     var P = BB.OPP_STRONG_P[T.stage] || BB.OPP_STRONG_P.pref, p = P[r];
     if (T.round === last && !T.metStrong) p = 1;
-    var want = chance(p), cur = T.teams[oi];
-    if (!want && cur.aceKey) { // 世代No.1の学校が弱い枠に当たる場合は、その学校を別の枠へ移す（確率どおりにする）
-      var alt = []; T.teams.forEach(function (t, i) { if (i !== oi && !t.us && !t.aceKey && !t.strong) alt.push(i); });
-      if (alt.length) { var ai = alt[Math.floor(Math.random() * alt.length)], tmp = T.teams[ai]; T.teams[ai] = cur; T.teams[oi] = tmp; cur = tmp; }
-    }
+    var cur = T.teams[oi], want = chance(p) || !!cur.aceKey;   // 世代No.1の学校は、必ずこのラウンドで当たる
     if (!!cur.strong !== want && !cur.aceKey) {
       var used = {}; T.teams.forEach(function (t) { used[t.name] = 1; });
       var nat = T.stage === 'nat', str;
@@ -187,6 +183,7 @@
     var pa = 1 / (1 + Math.pow(10, (teamStr(B) - teamStr(A)) / 18));
     if (A.strong && !B.strong) pa = Math.max(pa, 0.95); else if (B.strong && !A.strong) pa = Math.min(pa, 0.05); // 強豪は格下にまず負けない（決勝までに強豪と当たる、が崩れないように）
     var aw = chance(pa);
+    if (A.aceKey && !B.aceKey) aw = true; else if (B.aceKey && !A.aceKey) aw = false;   // 世代No.1の学校は、自校と当たるまで負けない
     var w = aw ? mt.a : mt.b;
     var ws = ri(2, 9), ls = ri(0, ws - 1);
     mt.w = w; mt.sa = aw ? ws : ls; mt.sb = aw ? ls : ws;

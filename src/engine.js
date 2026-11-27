@@ -1279,7 +1279,7 @@
     var pq = defense(m).pitcherQ;
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
-    else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
+    else if (pitch.type !== 'ストレート') { var KR = pitch.type === 'チェンジアップ' ? BB.KIRE.chg : BB.KIRE.other; typeF = clamp(1 - ((pitch.k || 50) - 40) * KR.typeSlope + (b.meet - 50) * 0.002, KR.lo, 1.1); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
     if (locF >= 0.3) pc = 1; // バットが届く球は、バットに当たるタイミングなら（ちょうどの場合も含め）必ず当たる（空振りにならない）。届かない球だけ空振りがある
     // ちょうどの位置から離れるほど、バットが届きにくくなる（当たる範囲の端に近づくほど、少しずつ空振りが増え、端では空振り。早すぎ・遅すぎは自然に空振りになる）

@@ -262,24 +262,28 @@
   // チェンジアップ：レベル7が基準（以前の「超チェンジアップ」）＝手を離れた直後は直球並みの速さに見え、そこから滑らかに減速する遅い球。
   //   数字が小さいほど、手を離れた直後から遅く（直球と見分けやすく）、球速も7より速くなっていく＝打ちやすい
   function changeMv(L) { return { dx: 0, dy: 0, mode: 'none', dec: { v0: 1.0 + 0.5 * (L - 1) / 6, p: 3 } }; }
-  BB.changeKmh = function (base, L) { return base * 0.815 - 10 + (7 - L) * 3; };
+  BB.changeKmh = function (base, L) { return base * 0.815 - 10 + (7 - L) * 0.8; };   // 球速差（＝変化量）は、数字でほとんど変わらない（数字は「キレ」）
   function durOfKmh(kmh) { return Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700)); }
   // 投球が打者に届くまでの時間。チェンジアップは、数字が小さいほど（球速表示は速くても）手を離れてからの運びが遅く見えるよう、到達までの時間を7の約0.985倍ずつ短くするだけにとどめる
   BB.pitchDur = function (kmh, t, k, base) {
     if (t !== 'チェンジアップ') return durOfKmh(kmh);
-    var L = BB.breakLevel(k); return Math.round(durOfKmh(BB.changeKmh(base, 7)) * (1 - (7 - L) * 0.015));
+    var L = BB.breakLevel(k); return Math.round(durOfKmh(BB.changeKmh(base, 7)) * (1 - (7 - L) * 0.004));
   };
+  // 変化球の数字（レベル1〜7）：チェンジアップは「キレ」が大きく変わる（変化量＝球速差・減速はほとんど変わらない）。
+  //   それ以外の球種は「変化量」がガッツリ変わる（レベル1＝0.35倍、5＝1.0倍、7＝約1.33倍）のに加えて、「キレ」も少し変わる（打者の打ちにくさ。BB.KIRE）。
+  function lvF(L) { return 0.35 + 0.1625 * (L - 1); }
+  BB.KIRE = { chg: { typeSlope: 0.009, q: 2.0, lo: 0.6 }, other: { typeSlope: 0.0014, q: 0.4, lo: 0.7 } };   // キレの効き（空振り・当たりの質）：チェンジアップは大きく、ほかは少し
   function movement(t, k, hand) {
-    var s = hand === 'L' ? -1 : 1, q = k / 100;
+    var s = hand === 'L' ? -1 : 1, q = k / 100, L = BB.breakLevel(k), f = lvF(L);
     switch (t) {
-      case 'カットボール': return cutMv(hand, BB.breakLevel(k));
-      case 'チェンジアップ': return changeMv(BB.breakLevel(k));
-      case 'ツーシーム': return { dx: -s * (0.5 + q * 0.4) * 0.6, dy: -0.25 * 0.6, mode: 'late', start: 0.62, pow: 2.2 };
-      case 'スライダー': return { dx: s * (2.0 + q * 1.2), dy: -0.25, mode: 'bulge', b: 0.18, pow: 2.6 };
-      case 'シュート': return { dx: -s * (1.6 + q * 1.0), dy: -0.3, mode: 'bulge', b: 0.18, pow: 2.6 };
-      case 'カーブ': return { dx: s * (1.4 + q * 0.9), dy: -(1.6 + q * 1.2), mode: 'bulge', b: 0.45, pow: 2.2 };
-      case 'シンカー': return { dx: -s * (1.3 + q * 0.8), dy: -(1.2 + q * 1.0), mode: 'bulge', b: 0.42, pow: 2.2 };
-      case 'ナックル': return { dx: 0, dy: -0.3, mode: 'knuckle', start: 0.5, pow: 2, wob: 0.45 + q * 0.35, ph: rnd() * Math.PI * 2, f: 1.8 + rnd() * 0.8 };
+      case 'カットボール': return cutMv(hand, L);
+      case 'チェンジアップ': return changeMv(L);
+      case 'ツーシーム': return { dx: -s * 0.46 * f, dy: -0.15 * f, mode: 'late', start: 0.62, pow: 2.2 };
+      case 'スライダー': return { dx: s * 2.6 * f, dy: -0.25 * f, mode: 'bulge', b: 0.18, pow: 2.6 };
+      case 'シュート': return { dx: -s * 2.2 * f, dy: -0.3 * f, mode: 'bulge', b: 0.18, pow: 2.6 };
+      case 'カーブ': return { dx: s * 1.9 * f, dy: -(2.3 * f), mode: 'bulge', b: 0.45, pow: 2.2 };
+      case 'シンカー': return { dx: -s * 1.7 * f, dy: -(1.7 * f), mode: 'bulge', b: 0.42, pow: 2.2 };
+      case 'ナックル': return { dx: 0, dy: -0.3, mode: 'knuckle', start: 0.5, pow: 2, wob: 0.15 + 0.6 * f, ph: rnd() * Math.PI * 2, f: 1.8 + rnd() * 0.8 };
       default: return { dx: 0, dy: 0, mode: 'none' };
     }
   }

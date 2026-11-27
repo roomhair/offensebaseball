@@ -1944,7 +1944,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var pq = defense(m).pitcherQ;
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
-    else if (pitch.type !== 'ストレート') typeF = clamp(1 - ((pitch.k || 50) - 40) * 0.004 + (b.meet - 50) * 0.002, 0.7, 1.05);
+    else if (pitch.type !== 'ストレート') { var KR = pitch.type === 'チェンジアップ' ? BB.KIRE.chg : BB.KIRE.other; typeF = clamp(1 - ((pitch.k || 50) - 40) * KR.typeSlope + (b.meet - 50) * 0.002, KR.lo, 1.1); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
     var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
     if (locF >= 0.3) pc = 1; // バットが届く球は、バットに当たるタイミングなら（ちょうどの場合も含め）必ず当たる（空振りにならない）。届かない球だけ空振りがある
     // ちょうどの位置から離れるほど、バットが届きにくくなる（当たる範囲の端に近づくほど、少しずつ空振りが増え、端では空振り。早すぎ・遅すぎは自然に空振りになる）
@@ -2159,7 +2159,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62);
     var q = base + 0.0014 * (b.meet - 50) - 0.06 * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;
     // 変化の大きい球は芯を外しやすい（ミートが高いほど対応できる）
-    if (pit.type && pit.type !== 'ストレート') { var brk = pit.k != null ? (pit.k - 40) / 60 : 0; q -= clamp(0.05 * brk * (1.2 - (b.meet - 50) / 100), -0.04, 0.08); }
+    if (pit.type && pit.type !== 'ストレート') { var brk = pit.k != null ? (pit.k - 40) / 60 : 0, kq = pit.type === 'チェンジアップ' ? BB.KIRE.chg.q : BB.KIRE.other.q; q -= kq * clamp(0.05 * brk * (1.2 - (b.meet - 50) / 100), -0.04, 0.08); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
     if (!o.weak && (o.pull || 0) > 0) q += 0.07 * Math.min(1, o.pull);   // 引っ張りのタイミング：芯に近い、少し良い当たりになりやすい
     if (o.perfect) q = clamp(q, 0.8, 1); else if (o.weak) q = clamp(q, 0.1, 0.5); else q = clamp(q, 0.42, 0.93);
     if (o.fairPull) { q = clamp(0.66 + rnd() * 0.26 + 0.0014 * (b.meet - 50), 0.6, 0.95); s = 0; }   // 早めに引っ張ったフェア：芯に近い良い当たり
@@ -2791,24 +2791,28 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // チェンジアップ：レベル7が基準（以前の「超チェンジアップ」）＝手を離れた直後は直球並みの速さに見え、そこから滑らかに減速する遅い球。
   //   数字が小さいほど、手を離れた直後から遅く（直球と見分けやすく）、球速も7より速くなっていく＝打ちやすい
   function changeMv(L) { return { dx: 0, dy: 0, mode: 'none', dec: { v0: 1.0 + 0.5 * (L - 1) / 6, p: 3 } }; }
-  BB.changeKmh = function (base, L) { return base * 0.815 - 10 + (7 - L) * 3; };
+  BB.changeKmh = function (base, L) { return base * 0.815 - 10 + (7 - L) * 0.8; };   // 球速差（＝変化量）は、数字でほとんど変わらない（数字は「キレ」）
   function durOfKmh(kmh) { return Math.round(clamp(kmh >= 145 ? 475 * 145 / kmh : 475 * Math.pow(145 / kmh, 2), 330, 1700)); }
   // 投球が打者に届くまでの時間。チェンジアップは、数字が小さいほど（球速表示は速くても）手を離れてからの運びが遅く見えるよう、到達までの時間を7の約0.985倍ずつ短くするだけにとどめる
   BB.pitchDur = function (kmh, t, k, base) {
     if (t !== 'チェンジアップ') return durOfKmh(kmh);
-    var L = BB.breakLevel(k); return Math.round(durOfKmh(BB.changeKmh(base, 7)) * (1 - (7 - L) * 0.015));
+    var L = BB.breakLevel(k); return Math.round(durOfKmh(BB.changeKmh(base, 7)) * (1 - (7 - L) * 0.004));
   };
+  // 変化球の数字（レベル1〜7）：チェンジアップは「キレ」が大きく変わる（変化量＝球速差・減速はほとんど変わらない）。
+  //   それ以外の球種は「変化量」がガッツリ変わる（レベル1＝0.35倍、5＝1.0倍、7＝約1.33倍）のに加えて、「キレ」も少し変わる（打者の打ちにくさ。BB.KIRE）。
+  function lvF(L) { return 0.35 + 0.1625 * (L - 1); }
+  BB.KIRE = { chg: { typeSlope: 0.009, q: 2.0, lo: 0.6 }, other: { typeSlope: 0.0014, q: 0.4, lo: 0.7 } };   // キレの効き（空振り・当たりの質）：チェンジアップは大きく、ほかは少し
   function movement(t, k, hand) {
-    var s = hand === 'L' ? -1 : 1, q = k / 100;
+    var s = hand === 'L' ? -1 : 1, q = k / 100, L = BB.breakLevel(k), f = lvF(L);
     switch (t) {
-      case 'カットボール': return cutMv(hand, BB.breakLevel(k));
-      case 'チェンジアップ': return changeMv(BB.breakLevel(k));
-      case 'ツーシーム': return { dx: -s * (0.5 + q * 0.4) * 0.6, dy: -0.25 * 0.6, mode: 'late', start: 0.62, pow: 2.2 };
-      case 'スライダー': return { dx: s * (2.0 + q * 1.2), dy: -0.25, mode: 'bulge', b: 0.18, pow: 2.6 };
-      case 'シュート': return { dx: -s * (1.6 + q * 1.0), dy: -0.3, mode: 'bulge', b: 0.18, pow: 2.6 };
-      case 'カーブ': return { dx: s * (1.4 + q * 0.9), dy: -(1.6 + q * 1.2), mode: 'bulge', b: 0.45, pow: 2.2 };
-      case 'シンカー': return { dx: -s * (1.3 + q * 0.8), dy: -(1.2 + q * 1.0), mode: 'bulge', b: 0.42, pow: 2.2 };
-      case 'ナックル': return { dx: 0, dy: -0.3, mode: 'knuckle', start: 0.5, pow: 2, wob: 0.45 + q * 0.35, ph: rnd() * Math.PI * 2, f: 1.8 + rnd() * 0.8 };
+      case 'カットボール': return cutMv(hand, L);
+      case 'チェンジアップ': return changeMv(L);
+      case 'ツーシーム': return { dx: -s * 0.46 * f, dy: -0.15 * f, mode: 'late', start: 0.62, pow: 2.2 };
+      case 'スライダー': return { dx: s * 2.6 * f, dy: -0.25 * f, mode: 'bulge', b: 0.18, pow: 2.6 };
+      case 'シュート': return { dx: -s * 2.2 * f, dy: -0.3 * f, mode: 'bulge', b: 0.18, pow: 2.6 };
+      case 'カーブ': return { dx: s * 1.9 * f, dy: -(2.3 * f), mode: 'bulge', b: 0.45, pow: 2.2 };
+      case 'シンカー': return { dx: -s * 1.7 * f, dy: -(1.7 * f), mode: 'bulge', b: 0.42, pow: 2.2 };
+      case 'ナックル': return { dx: 0, dy: -0.3, mode: 'knuckle', start: 0.5, pow: 2, wob: 0.15 + 0.6 * f, ph: rnd() * Math.PI * 2, f: 1.8 + rnd() * 0.8 };
       default: return { dx: 0, dy: 0, mode: 'none' };
     }
   }

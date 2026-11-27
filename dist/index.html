@@ -3306,7 +3306,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (kind === 'practice') {
       // 特訓：選んだ1人が、投手と対戦する（アウトになるまで何打席でも）
       opp = BB.genTeam('特訓', S.pref, 46);
-      opp.players.forEach(function (pl) { var pt = BB.pitOf(pl); pt.sp = []; pt.spLv = {}; });   // 特訓の投手は、特殊変化球を持たない
+      opp.players.forEach(function (pl) { var pt = BB.pitOf(pl); pt.sp = []; pt.spLv = {}; if (pt.v > 142) pt.v = 142 - BB.ri(0, 4); });   // 特訓の投手は143km/h以上にしない（超えた分は138〜142に散らす）   // 特訓の投手は、特殊変化球を持たない
       label = '特訓 ' + (BB.TOKKUN_COUNT - BB.tokkunLeft(S) + 1) + '回目';
     } else {
       var T = S.season[kind];

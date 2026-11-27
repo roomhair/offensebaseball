@@ -564,7 +564,7 @@
 
     // 本塁打：従来の確率に、打球が深いほど出やすい補正（平均では1）を掛ける
     if (kind === 'fly') {
-      var pHR = clamp(K.hrBase + (b.power - 50) * K.hrPow + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015 * K.pqF, K.hrMin, 0.55);
+      var pHR = clamp(K.hrBase + (BB.effPower(b.power) - 50) * K.hrPow + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015 * K.pqF, K.hrMin, 0.55);
       if (weak) pHR *= 0.3;
       if (perfect) pHR = Math.min(0.7, pHR * 1.3);
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
@@ -639,10 +639,13 @@
     return res;
   }
 
+  // パワーが低い選手は、打球が飛ばない：50未満は、差を1.5倍にして飛距離・打球速度・本塁打に効かせる（パワー50以上は従来どおり）。低い選手と高い選手の差を大きくする
+  BB.POWER_LOW_K = 1.5;
+  BB.effPower = function (p) { return p >= 50 ? p : 50 - (50 - p) * BB.POWER_LOW_K; };
   // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2.5割遠く、20で約1.4割手前）。引っ張りは遠く、流しは手前。ヒットにも同じように効く
   function distScale(res, b, kind, pull, boost, K) {
     if (!res || !res.ball || !(kind === 'fly' || kind === 'line')) return;
-    var fk = clamp(1 + (b.power - 50) * K.distPow, 0.6, 1.4) * (pull ? 1 + (pull > 0 ? 0.10 : 0.04) * pull : 1) * (1 + 0.06 * boost);
+    var fk = clamp(1 + (BB.effPower(b.power) - 50) * K.distPow, 0.6, 1.4) * (pull ? 1 + (pull > 0 ? 0.10 : 0.04) * pull : 1) * (1 + 0.06 * boost);
     var nt = [res.ball.to[0] * fk, res.ball.to[1] * fk], nd = Math.hypot(nt[0], nt[1]);
     if (nd > 360) { nt = [nt[0] * 360 / nd, nt[1] * 360 / nd]; } // フェンス手前まで
     res.ball.to = nt;
@@ -1160,7 +1163,7 @@
   BB.BAL = {
     winBase: 32.143, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
-    hrBase: 0.060, hrPow: 0.004, hrMin: 0.03, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
+    hrBase: 0.060, hrPow: 0.004, hrMin: 0.01, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.255, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
     lBase: 0.70, lMeet: 0.0022, lPow: 0.0007,       // ライナーのヒット（以前 0.003・0.001）
     fBase: 0.32, fPow: 0.001,                     // フライのヒット（以前 0.002）

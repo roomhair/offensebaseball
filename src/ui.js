@@ -1258,7 +1258,7 @@
       var pl = by[x.pid] || {};
       var info = [pl.grade ? pl.grade + '年' : '', pl.ht ? Math.round(pl.ht) + 'cm・' + Math.round(pl.wt) + 'kg' : '', pl.throws ? (pl.throws === 'L' ? '左' : '右') + (pl.bats === '両' ? '両' : pl.bats) : ''].filter(Boolean).join('　');
       return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="gc-head"><span class="gc-no">' + (x.no ? x.no + '番　' : '') + x.pos + '</span>' + pn(pl.id ? pl : { id: x.pid, name: x.name }) + '<span class="gc-info">' + info + '</span></div>' +
-        (x.seq ? '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + '</div>' : '') +
+        (x.seq ? '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + (x.sb > 0 ? '<span style="margin-left:1.5em">盗塁 ' + x.sb + '</span>' : '') + '</div>' : '') +
         (lines.length ? lines.join('') + reasons : '<div class="muted" style="font-size:13px">能力の変化なし</div>') + '</div>';
     }).join('');
   }

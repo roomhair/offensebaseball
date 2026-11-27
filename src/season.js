@@ -479,7 +479,7 @@
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);
-      res.push({ pid: p.id, name: p.name, pos: e.pos, no: m.tokkun ? 0 : li + 1, seq: b.seq.slice(), before: before, after: after, reasons: reasons });
+      res.push({ pid: p.id, name: p.name, pos: e.pos, no: m.tokkun ? 0 : li + 1, seq: b.seq.slice(), sb: counts.SB || 0, before: before, after: after, reasons: reasons });
     });
     return res;
   };

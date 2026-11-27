@@ -6122,7 +6122,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 
   function topbar() {
     return '<div class="topbar">' +
-      '<div class="tb-l" data-act="' + (UI.screen === 'match' ? '' : (S && UI.screen !== 'home' ? 'go-home' : 'go-title')) + '" style="' + (UI.screen === 'match' ? '' : 'cursor:pointer') + '">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
+      '<div class="tb-l" data-act="' + (S ? (S.match && S.match.btest ? 'bt-exit' : 'go-home') : 'go-title') + '" style="cursor:pointer">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
       '<button class="btn-info" data-act="info">INFO</button></div>';
   }
 
@@ -7589,7 +7589,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         closeAllModals();
         S = BB.newGame(nm, UI.ngPref || '神奈川', cand); UI.ngRosters = null; save();
         BB.Audio.playBgm('main'); go('home'); break;
-      case 'go-home': BB.Audio.playBgm('main'); if (UI.screen === 'order' && S && S.match && !S.match.started) go('preview'); else go('home'); break;
+      case 'go-home': BB.Audio.playBgm('main'); if (UI.screen === 'order' && S && S.match && !S.match.started) go('preview'); else { var fromM = UI.screen === 'match' && S && S.match && !S.match.finished; go('home'); if (fromM) toast('試合は中断しました。ホームの「試合を再開する」で続きから'); } break;
       case 'tab': UI.rosterTab = d.v; render(); break;
       case 'go-order': UI.orderSel = null; go('order'); break;
       case 'order-mode': UI.orderMode = d.v; UI.orderSel = null; render(); break;

@@ -53,12 +53,13 @@
   };
   BB.zoneHit = function (pt) { return BB.zoneDist(pt.zx, pt.zy) <= BB.ZONE_PX.r; };
   // ストライクの定義：ボールが（画面に描かれている軌道のどこかで）一瞬でもホームベースにかすれば（重なれば）ストライク。毎球、描かれる軌道そのもので判定する。
+  //   （ベースの上を通り過ぎて抜けていくあいだも含む。高さの概念はないので、ベースの幅の帯の上を通る球はすべてストライクになる）
   //   画面の幾何（キャンバス座標）：到達点（本塁）から見た投手の放す位置は、右投手＝(−19.05, −373.4)、左投手＝(+19.05, −373.4)。ボールの半径は、ベース幅×(0.1＋0.04×進み具合)
   BB.PITCH_RP = { dx: 19.05, dy: -373.4 };
   BB.pitchPathDist = function (pt) {
     var Z = BB.ZONE_PX, mv = pt.mv || { dx: 0, dy: 0, mode: 'none' }, hs = pt.hand === 'L' ? 1 : -1, rx = hs * BB.PITCH_RP.dx, ry = BB.PITCH_RP.dy, PW = 2 * Z.zw;
     var ax = pt.zx - (mv.dx || 0), ay = pt.zy - (mv.dy || 0), ez = pt.ease || 1.08, best = 1e9;
-    for (var i = 1; i <= 50; i++) {
+    for (var i = 1; i <= 65; i++) {   // 画面でボールが見えている間（本塁到達 t=1 を過ぎて、捕手の方へ抜けていく t=1.3 まで）のすべて
       var t = i / 50, g = mv.mode && mv.mode !== 'none' && BB.breakProgress ? BB.breakProgress(mv, t) : 0;
       var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0;
       var zxv = ax + (mv.dx || 0) * g + wob, zyv = ay + (mv.dy || 0) * g;

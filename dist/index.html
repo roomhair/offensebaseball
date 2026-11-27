@@ -1484,8 +1484,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         else nb[2] = bs[2];
       }
       if (bs[1]) {
+        // エンドランでスタートしていた二塁走者は、ゴロなら必ず三塁へ。
         // 二塁走者：右方向のゴロなら進める。遊ゴロ・三ゴロ・投ゴロは基本的に動けない（ボテボテのときだけ進める）
-        if (bs[0] || chance(pos === '二' || pos === '一' ? 0.85 : (weak ? 0.6 : 0.08))) { if (!nb[2]) nb[2] = bs[1]; else nb[1] = bs[1]; }
+        if (bs[0] || (m.hitRun && !bs[2]) || chance(pos === '二' || pos === '一' ? 0.85 : (weak ? 0.6 : 0.08))) { if (!nb[2]) nb[2] = bs[1]; else nb[1] = bs[1]; }
         else nb[1] = bs[1];
       }
       if (bs[0]) { if (!nb[1]) nb[1] = bs[0]; else nb[0] = bs[0]; }
@@ -1494,7 +1495,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     var t = DIR[pos] + 'ゴロ';
     if (scored.length) t += '、その間にランナー生還';
-    else if (outs < 2 && (bs[0] || bs[1])) t += '、ランナーは進塁';
+    else if (outs < 2 && (bs[0] || bs[1])) t += m.hitRun ? '、エンドランで走者は進塁' : '、ランナーは進塁';
     return { text: t, short: DIR1[pos] + 'ゴ', kind: 'ground', fielder: pos, ball: ball, newBases: nb, scored: scored, outsAdd: 1, batterTo: 0 };
   }
 
@@ -1555,7 +1556,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return res;
   }
 
-  BB._flyOut = flyOut;   // 試験用
+  BB._flyOut = flyOut; BB._groundOut = groundOut;   // 試験用
   // ---------- 打者のアクション：打つ ----------
   function doSwingPitch(m) {
     var b = BB.currentBatter(m), d = defense(m);

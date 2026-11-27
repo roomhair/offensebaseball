@@ -37,14 +37,14 @@ function collect(speed, bases, outs, wantSafe, n) {
   }
   return out;
 }
-// セーフ：三塁線ぎりぎり・フェア
-{ const r = collect(100, [], 0, true, 300); let good = true, minGap = 99, maxGap = 0;
-  r.forEach(({ e }) => { const [x, y] = e.ball.to; const lim = y * 0.94 - 1.5; const gap = lim - (-x); if (!(x < 0 && gap >= 0.5 && gap <= 3.5)) good = false; minGap = Math.min(minGap, gap); maxGap = Math.max(maxGap, gap); if (e.fielder !== '三') good = false; });
-  as(good, `セーフの打球：三塁線のすぐ内側（フェア）、三塁手が処理。線との差 ${minGap.toFixed(1)}〜${maxGap.toFixed(1)}`); }
-// アウト：投手前か一塁線方向（三塁線にはならない）
-{ const r = collect(20, [], 0, false, 300); let good = true; const fs = {};
-  r.forEach(({ e }) => { if (e.kind === 'bunt' || e.bunt) { fs[e.fielder] = (fs[e.fielder] || 0) + 1; if (e.ball.to[0] < -5 || (e.fielder !== '投' && e.fielder !== '一')) good = false; } });
-  as(good, 'アウトの打球：投手前か一塁線方向 ' + JSON.stringify(fs)); }
+// セーフ：三塁側に転がったときだけ（フェア・方向は連続）。投手側・一塁側ではセーフにならない
+{ const r = collect(100, [], 0, true, 400); let good = true; const ths = new Set();
+  r.forEach(({ e }) => { const [x, y] = e.ball.to; const lim = y * 0.94 - 2; const th = Math.atan2(-x, y) * 180 / Math.PI; ths.add(Math.round(th)); if (!(x < 0 && -x <= lim + 1e-9 && th >= 22 && th <= 42) || e.fielder !== '三') good = false; });
+  as(good && ths.size > 8, `セーフの打球：必ず三塁側（フェア）で、方向は連続（角度${Math.min(...ths)}〜${Math.max(...ths)}度、${ths.size}種類以上）`); }
+// アウト：三塁側・投手側・一塁側のどこにも転がる（方向は連続）
+{ const r = collect(20, [], 0, false, 400); let good = true; const fs = {}, ths = new Set();
+  r.forEach(({ e }) => { if (e.kind === 'bunt' || e.bunt) { fs[e.fielder] = (fs[e.fielder] || 0) + 1; const [x, y] = e.ball.to; ths.add(Math.round(Math.atan2(-x, y) * 180 / Math.PI)); if (Math.abs(x) > y * 0.94 - 2 + 1e-9) good = false; } });
+  as(good && fs['投'] > 20 && fs['三'] > 20 && fs['一'] > 20 && ths.size > 30, 'アウトの打球：三塁側・投手側・一塁側のどこにも転がる（方向は連続）' + JSON.stringify(fs)); }
 // 走者状況ごとのセーフ処理（走力100で確実に出る）
 const cases = [
   ['ランナーなし', [], { bases: [1, 0, 0], runs: 0 }],

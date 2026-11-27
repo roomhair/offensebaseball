@@ -233,6 +233,39 @@
     }
   };
 
+  // ---------- 世界大会（全国大会の決勝で5点差以上をつけて勝つと、そのまま出場する。日本代表として8チームのトーナメント） ----------
+  BB.WORLD_MARGIN = 5;   // 全国大会の決勝で、この点差以上をつけて勝つと世界大会へ
+  //   現実のWBCで強い国。全国大会の強豪（強さ57〜63、世代No.1の学校でも最大70前後）よりさらに一段強い（強さ64〜70。全国大会の強豪は57〜63、世代No.1の学校でも最大70前後で、試合の失点は全国決勝の相手より約3〜5割多い）
+  BB.WORLD_TEAMS = [
+    { name: 'アメリカ', str: 70, sur: 'スミス ジョンソン ウィリアムズ ブラウン ジョーンズ ミラー デイビス ウィルソン アンダーソン テイラー トーマス ムーア マーティン ジャクソン ホワイト ハリス クラーク ルイス ウォーカー ホール'.split(' '), giv: 'ジェイク タイラー ライアン カイル ブランドン ザック コナー ローガン イーサン ダレン トレバー ネイト ケビン ジャスティン マット'.split(' ') },
+    { name: 'ドミニカ共和国', str: 69, sur: 'ロドリゲス ペレス ガルシア マルティネス サンチェス ラミレス ディアス ヘルナンデス レイエス クルス ヒメネス ブルゴス ソト アルバレス メヒア バティスタ ゲレーロ タティス'.split(' '), giv: 'フアン ホセ ルイス カルロス ミゲル ペドロ ラファエル エルネスト アンヘル ビクトル オズワルド フェリックス ロベルト'.split(' ') },
+    { name: 'ベネズエラ', str: 68, sur: 'ゴンザレス トーレス ロペス リベラ モラレス アクーニャ アルトゥーベ ペレス カブレラ マルドナド ロハス ブリト サラサール ベタンコート'.split(' '), giv: 'ロナルド ホセ ミゲル ヘスス グレゴリー ヘクター アレクサンダー エドガー ヘクトル ルイス アンドレス ダニエル'.split(' ') },
+    { name: 'プエルトリコ', str: 67, sur: 'リンドア バエズ ベルトラン コレア モリーナ クレメンテ ロサリオ オルティス ナバーロ サントス ベガ マルドナド セラーノ フィゲロア'.split(' '), giv: 'フランシスコ ハビエル ヤディアー カルロス アンヘル エドウィン ホセ ルイス ミゲル ヘクター ラモン ナポレオン'.split(' ') },
+    { name: 'メキシコ', str: 66, sur: 'ヘルナンデス ロペス マルティネス ゴメス フローレス メンドーサ アルバレス アギラール カスティージョ ベラスケス バルデス オチョア アレジャノ'.split(' '), giv: 'ヘスス アレハンドロ ミゲル ホセ ルイス ダニエル ディエゴ ハビエル ラウル エドゥアルド ロベルト パブロ'.split(' ') },
+    { name: 'キューバ', str: 65, sur: 'ガルシア アコスタ チャップマン モンテス カスティーヨ ゴンザレス エルナンデス アロンソ ペレス ロドリゲス グリエル ガルロボ'.split(' '), giv: 'ヨエニス アロルディス ヤスマニ ルイス ホセ ラウル ミゲル アンドレ リカルド カルロス ペドロ ヤディル'.split(' ') },
+    { name: '韓国', str: 64, sur: 'キム イ パク チェ チョン カン チョ ユン チャン イム ハン オ ソ シン クォン ファン'.split(' '), giv: 'ミンジュン ソンホ ジフン ヒョンジン ドンヒョン ジュンホ ソンミン テヒョン ウジン ジェホ スンヒョン ヨンス'.split(' ') }
+  ];
+  function worldName(def, used) {
+    for (var k = 0; k < 60; k++) { var n = BB.pick(def.giv) + '・' + BB.pick(def.sur); if (!used[n]) { used[n] = 1; return n; } }
+    return BB.pick(def.giv) + '・' + BB.pick(def.sur);
+  }
+  BB.worldTeamOf = function (name) { return BB.WORLD_TEAMS.filter(function (t) { return t.name === name; })[0]; };
+  BB.makeWorldBracket = function (S) {
+    var teams = BB.WORLD_TEAMS.map(function (d) { return { name: d.name, pref: '', str: d.str, world: true, strong: true }; });
+    BB.shuffle(teams);
+    var pos = ri(0, 7), slots = [], i, k = 0;
+    for (i = 0; i < 8; i++) slots.push(i === pos ? { name: '日本代表', pref: '', str: 0, us: true } : teams[k++]);
+    var r0 = []; for (i = 0; i < 8; i += 2) r0.push({ a: i, b: i + 1, w: null, sa: null, sb: null });
+    return { stage: 'world', teams: slots, rounds: [r0], round: 0, alive: true, champion: false, usIdx: pos };
+  };
+  // 世界大会の対戦相手のチーム（選手は、その国らしい名前にする）
+  BB.genWorldRoster = function (t) {
+    var def = BB.worldTeamOf(t.name) || BB.WORLD_TEAMS[0], used = {};
+    var R = BB.genTeam(t.name, t.name, t.str);
+    R.players.forEach(function (p) { p.name = worldName(def, used); p.school = t.name; });
+    return R;
+  };
+
   // ---------- 試合の開始 ----------
   BB.startMatch = function (S, kind, tokkunPid) {
     var opp, label, round = 0;
@@ -245,14 +278,14 @@
     } else {
       var T = S.season[kind];
       var t = BB.currentOpponent(T);
-      if (!t.roster) { t.roster = BB.genTeam(t.name, t.pref, t.str); BB.attachAce(S, t); }
+      if (!t.roster) { t.roster = kind === 'world' ? BB.genWorldRoster(t) : BB.genTeam(t.name, t.pref, t.str); if (kind !== 'world') BB.attachAce(S, t); }
       opp = t.roster;
       round = T.round;
-      label = (kind === 'pref' ? '県予選 ' : '全国大会 ') + BB.roundName(T, T.round);
+      label = (kind === 'pref' ? '県予選 ' : kind === 'world' ? '世界大会 ' : '全国大会 ') + BB.roundName(T, T.round);
     }
     var m = BB.createMatch({
-      kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
-      us: BB.ourSide(S), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
+      kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || kind === 'world' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
+      us: (function () { var u = BB.ourSide(S); if (kind === 'world') u.name = '日本代表'; return u; })(), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
     });
     if (kind === 'practice') {
       m.tokkun = true; m.usHome = false; m.half = 'top';
@@ -310,11 +343,18 @@
           S.season.nat = BB.makeBracket(S, 'nat');
           S.phase = 'nat';
           out.advance = 'nat';
+        } else if (T.champion && m.kind === 'nat' && m.R.us - m.R.them >= BB.WORLD_MARGIN) {
+          // 全国大会の決勝で5点差以上をつけて優勝：そのまま世界大会へ（終わったらいつもどおり引退・ドラフトへ）
+          S.season.result = 'champion';
+          S.season.world = BB.makeWorldBracket(S);
+          S.phase = 'world';
+          out.advance = 'world';
         } else {
           BB.completeBracket(T);
           S.phase = 'over';
           BB.releaseSpecials(S);
-          S.season.result = m.kind === 'nat' && T.champion ? 'champion' : 'lost';
+          if (m.kind === 'world') { S.season.worldResult = T.champion ? 'champion' : 'lost'; S.season.result = 'champion'; }
+          else S.season.result = m.kind === 'nat' && T.champion ? 'champion' : 'lost';
           out.over = true;
         }
       }
@@ -331,6 +371,11 @@
 
   BB.seasonResultText = function (S, season) {
     season = season || S.season;
+    if (season.world) {
+      var W = season.world;
+      if (W.champion) return '世界大会 優勝（世界一）';
+      return '全国大会 優勝／世界大会 ' + BB.roundName(W, W.finishedRound != null ? W.finishedRound : W.round) + '敗退';
+    }
     if (season.nat) {
       var T = season.nat;
       if (T.champion) return '全国大会 優勝';
@@ -563,7 +608,7 @@
     });
     // 3) 年度記録
     S.history.push({
-      year: S.year, score: BB.seasonScore(S.season), result: S.season.result === 'champion' ? '全国優勝' : BB.seasonResultText(S),
+      year: S.year, score: BB.seasonScore(S.season), result: S.season.worldResult === 'champion' ? '世界一' : (S.season.result === 'champion' ? (S.season.world ? '全国優勝（世界大会 ' + BB.roundName(S.season.world, S.season.world.finishedRound != null ? S.season.world.finishedRound : S.season.world.round) + '敗退）' : '全国優勝') : BB.seasonResultText(S)),
       games: S.season.games.slice(), practice: S.season.practice,
       retirees: retireeData.map(function (r) { return { id: r.id, name: r.name, pos: r.pos, rank: r.rank, team: r.team || null }; })
     });
@@ -610,6 +655,7 @@
   BB.seasonScore = function (season) {
     if (!season) return 0;
     var T;
+    if (season.world && season.world.champion) return 22;   // 世界一
     if (season.nat) { T = season.nat; if (T.champion) return 18; var r = T.finishedRound != null ? T.finishedRound : T.round; return SC_NAT[Math.max(0, Math.min(3, r))]; }
     if (season.pref) { T = season.pref; var q = T.finishedRound != null ? T.finishedRound : T.round; return SC_PREF[Math.max(0, Math.min(3, q))]; }
     return 0;

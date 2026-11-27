@@ -25,7 +25,7 @@ as(c.three <= c.multi / 10, '3つ重なるのは、2つ重なるよりさらに�
   as(Math.abs(ratio('meet') - BB.GENIUS_MULT) < 0.01 && Math.abs(ratio('power') - BB.GENIUS_MULT) < 0.01, '天才の能力の成長倍率（×' + BB.GENIUS_MULT + '）が、それぞれの能力に掛かる（ミート ×' + ratio('meet').toFixed(2) + '、パワー ×' + ratio('power').toFixed(2) + '）'); }
 // 新入生生成：天才を含む新入生が正常に生成され、複数でも壊れない
 { let bad = 0, multi = 0; for (let t = 0; t < 60; t++) { const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
-    BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; } BB.retireSeniors(S); BB.beginNewYear(S);
+    BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; } BB.retireSeniors(S); BB.beginNewYear(S);
     S.freshSets.forEach(set => set.forEach(p => { if (BB.geniusKinds(p).length > 1) multi++; BB.STAT_KEYS.forEach(k => { if (!Number.isFinite(p[k])) bad++; }); if (BB.geniusKinds(p).some(k => !BB.GENIUS_KINDS.includes(k))) bad++; })); BB.chooseFreshmen(S, 0); }
   as(bad === 0, '新入生の生成に不具合なし'); }
 // 表示：複数の天才能力が分かる表示

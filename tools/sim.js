@@ -25,7 +25,7 @@ if (mode === 'career') {
     while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
     BB.enterTournament(S);
     let g = 0;
-    while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) throw 'loop'; }
+    while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) throw 'loop'; }
     const res = BB.retireSeniors(S);
     summary.push(`${S.year} ${res.result}  drafted: ${res.retirees.filter(r=>r.rank).map(r=>r.name+'('+r.label+','+r.ev.total+')').join(' ')} | seniors max eval ${Math.max(...res.retirees.map(r=>r.ev.total))}`);
     BB.newYear(S);

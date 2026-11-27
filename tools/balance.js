@@ -26,7 +26,7 @@ for (let r = 0; r < RUNS; r++) {
     while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); humanPlay(S.match); BB.finishMatch(S); }
     BB.enterTournament(S);
     let g = 0;
-    while (S.phase === 'pref' || S.phase === 'nat') {
+    while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') {
       const kind = S.phase; BB.startMatch(S, kind); const m = S.match;
       // 打者の能力帯ごとの成績（試合開始時のミート＋パワーの平均で、低い＝55未満／高い＝70以上）
       const band = {}; m.us.lineup.forEach((e) => { const p = BB.playerById(m, 'us', e.pid); const v = (p.meet + p.power) / 2; band[e.pid] = v < 55 ? 'low' : v >= 70 ? 'high' : 'mid'; });

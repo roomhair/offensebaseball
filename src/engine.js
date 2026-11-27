@@ -1170,8 +1170,11 @@
   BB.OPP_STR_F = { base: 38, slope: 0.0165, lo: 0.92, hi: 1.28 };
   // 全国大会は相手が全国の強豪ぞろいなので、別の傾斜（1回戦の相手は平均3.5点前後、決勝の相手は5点前後）
   BB.OPP_STR_F_NAT = { base: 50, f0: 0.863, slope: 0.008, lo: 0.75, hi: 1.3 };
+  // 世界大会は相手が各国の強豪（強さ68〜75）。全国大会の決勝の相手（強さ60前後で補正0.94前後）より一段強く、打たれやすい
+  BB.OPP_STR_F_WORLD = { base: 50, f0: 0.95, slope: 0.004, lo: 0.75, hi: 1.4 };
   BB.oppStrF = function (str, kind) {
     if (str == null) return 1;
+    if (kind === 'world') { var W = BB.OPP_STR_F_WORLD; return clamp(W.f0 + W.slope * (str - W.base), W.lo, W.hi); }
     if (kind === 'nat') { var N = BB.OPP_STR_F_NAT; return clamp(N.f0 + N.slope * (str - N.base), N.lo, N.hi); }
     var K = BB.OPP_STR_F; return clamp(1 + K.slope * (str - K.base), K.lo, K.hi);
   };

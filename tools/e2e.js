@@ -114,7 +114,7 @@ const shotDir = process.argv[2] || '/tmp';
     const S = BB.getState();
     for (let y = 0; y < 4; y++) {
       while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); } BB.enterTournament(S);
-      while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
+      while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
       BB.retireSeniors(S); BB.newYear(S);
     }
     // プロ選手が出なかった場合はテスト用に1人を指名済みにはしない（実データのみ）

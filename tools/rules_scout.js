@@ -18,7 +18,7 @@ function trial(level, N) {
   for (let i = 0; i < N; i++) {
     const S = BB.newGame('A', '神奈川');
     while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
-    BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
+    BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
     BB.retireSeniors(S);
     S.prestige = { A: 40, B: 24, C: 14, D: 7, E: 0 }[level]; const real = BB.updateScout; BB.updateScout = function (S) { S.scoutLevel = level; return level; };
     BB.beginNewYear(S); BB.updateScout = real;
@@ -47,7 +47,7 @@ let lockOk = true, autoOk = true, multiOk = true, relOk = true, pinchOk = true, 
 for (let i = 0; i < 80; i++) {
   const S = BB.newGame('A', '神奈川');
   while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
-  BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
+  BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
   BB.retireSeniors(S);
   S.scoutLevel = 'A'; const real = BB.updateScout; BB.updateScout = function (S) { S.scoutLevel = 'A'; return 'A'; };
   BB.beginNewYear(S); BB.updateScout = real;
@@ -73,7 +73,7 @@ for (let i = 0; i < 80; i++) {
   if (JSON.stringify(m.us.lineup) !== before) pinchOk = false;
   BB.simWhole(S.match, 'smart'); BB.finishMatch(S);
   g = 0; let mid = true;
-  while (S.phase === 'pref' || S.phase === 'nat') { if (!S.players.filter(p => p.special).every(p => p.special.locked)) mid = false; BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
+  while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { if (!S.players.filter(p => p.special).every(p => p.special.locked)) mid = false; BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
   if (!mid) relOk = false;
   if (S.phase !== 'over' || S.players.filter(p => p.special).some(p => p.special.locked)) relOk = false;
   // 解除後は自由に変更できる

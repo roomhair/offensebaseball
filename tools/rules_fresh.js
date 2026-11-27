@@ -6,7 +6,7 @@ let good = true, cnts = [];
 for (let t = 0; t < 40; t++) {
   const S = BB.newGame('A', '神奈川');
   while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
-  BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
+  BB.enterTournament(S); let g = 0; while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); if (++g > 20) break; }
   BB.retireSeniors(S); const before = S.players.length, yr = S.year;
   BB.beginNewYear(S);
   const sets = S.freshSets; cnts.push(sets.length);

@@ -9,7 +9,7 @@ for (let y = 0; y < N; y++) {
   while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[Math.floor(Math.random() * S.players.length)].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
   const a1 = avg(S);
   BB.enterTournament(S);
-  while (S.phase === 'pref' || S.phase === 'nat') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
+  while (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') { BB.startMatch(S, S.phase); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
   if (S.season.nat) reach++; if (S.season.result === 'champion') champ++;
   const r = BB.retireSeniors(S); console.log(S.year, 'lineupAvg', a0, '->', a1, r.result, 'drafted', r.retirees.filter(x=>x.rank).length + '/' + r.retirees.length, r.retirees.map(x=>x.ev.total).join(','));
   BB.newYear(S);

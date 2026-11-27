@@ -238,22 +238,32 @@
     kmh = Math.round(clamp(kmh, 70, 160));
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     // 最終到達位置（制球力でゾーン率が変わる）
-    var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (pit.c - 50) * 0.0025, 0.32, 0.66);
+    //   制球が良い投手：ゾーンに入る率は少しだけ高い。ストライクもボールも、ゾーンの端ぎりぎりの際どい球が多い。スリーボールからは、ボールを投げる確率がかなり低い
+    //   制球が悪い投手：真ん中に甘く入る球と、明らかなボール球が多い
+    var cc = pit.c;
+    var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (cc - 50) * 0.0012, 0.32, 0.66);
+    if (m.balls >= 3) zoneP = clamp(0.555 - 0.035 * m.strikes + (cc - 50) * 0.0085, 0.42, 0.95);   // スリーボール：制球80でボール球は約14%、制球50で約40%、制球20以下で約50%
     var zx, zy;
+    function pickIn(test, tries0) { var n = 0; do { zx = (rnd() * 2 - 1) * 1.0; zy = (rnd() * 2 - 1) * 1.0; n++; } while (n < tries0 && !test(zx, zy)); }
     if (t === 'フォーク') {
       // 多くは低めのボールゾーンへ落ちる。ゾーン低めに残ることもある
       zx = (rnd() * 2 - 1) * 0.85;
-      zy = chance(0.28 + (pit.c - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
+      zy = chance(0.28 + (cc - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
     } else if (chance(zoneP)) {
-      // ゾーン（ホームベースの形）の中のどこか。端ぎりぎり（ボールの端がかかるかどうか）の球も出す：見極めは駆け引きの一つ。判定は常に厳密
-      if (chance(0.10)) { var tries = 0; do { zx = (rnd() * 2 - 1) * 1.35; zy = (rnd() * 2 - 1) * 1.35; tries++; } while (tries < 200 && !(BB.zoneDist(zx, zy) > 0.3 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r - 0.15)); }
+      // ゾーン（ホームベースの形）の中：際どい球（端ぎりぎり。ボールの端がかかるかどうかの球を含む）、真ん中付近の甘い球、ふつうの球。判定は常に厳密
+      var pe = clamp(0.12 + (cc - 50) * 0.007, 0.02, 0.42), pm = clamp(0.16 - (cc - 50) * 0.0045, 0.03, 0.4), ru = rnd();
+      if (ru < pe) {
+        if (chance(0.4)) { var tries = 0; do { zx = (rnd() * 2 - 1) * 1.35; zy = (rnd() * 2 - 1) * 1.35; tries++; } while (tries < 200 && !(BB.zoneDist(zx, zy) > 0.3 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r - 0.15)); }
+        else pickIn(function (x, y) { return BB.zoneDist(x, y) === 0 && Math.max(Math.abs(x), Math.abs(y)) >= 0.78; }, 300);
+      }
+      else if (ru < pe + pm) pickIn(function (x, y) { return BB.zoneDist(x, y) === 0 && Math.abs(x) <= 0.45 && Math.abs(y) <= 0.5; }, 300);
       else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
     }
-    else if (chance(0.4)) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球
+    else if (chance(clamp(0.40 + (cc - 50) * 0.012, 0.12, 0.85))) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球：制球が良いほど多い
       var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6));
     }
     else {
-      var off = 1.3 + Math.pow(rnd(), 1.6) * 0.9; // ボールの球：ゾーンの端のすぐ外（ボールの端がぎりぎりかからない位置）から。きわどい球も出る
+      var off = 1.3 + Math.pow(rnd(), 1.6) * 0.9; // 明らかなボール球：制球が悪いほど多い
       if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
       else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
     }

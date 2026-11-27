@@ -161,15 +161,16 @@
     var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta;
     return Math.max(0, (pc || 0) - onset) * (1 + (50 - sta) * 0.012);
   };
-  // 世代No.1投手：制球・スタミナ・変化球（3種類以上、すべてレベル6〜7）も、トップクラスにする（球速は別に決める）
+  // 世代No.1投手：制球70以上・スタミナ70以上・変化球3種類以上（レベル5以上の球種が1つ以上）にする（球速は別に決める。強すぎないように）
   BB.makeElite = function (pl) {
     var pit = BB.pitOf(pl), used = pit.ps.map(function (x) { return x.t; }), pool = Object.keys(PITCH_DEF).filter(function (t) { return used.indexOf(t) < 0; });
     while (pit.ps.filter(function (x) { return x.t !== 'ナックル'; }).length < 3 && pool.length) {
       var t = BB.weighted(pool.map(function (k) { return [k, PITCH_DEF[k].w]; })); pool.splice(pool.indexOf(t), 1);
-      pit.ps.push({ t: t, r: Math.round(between(PITCH_DEF[t].r) * 1000) / 1000, k: 80, note: '' });
+      pit.ps.push({ t: t, r: Math.round(between(PITCH_DEF[t].r) * 1000) / 1000, k: Math.round(clamp(50 + BB.gauss() * 10, 30, 75)), note: '' });
     }
-    pit.ps.forEach(function (x) { if (x.t !== 'ナックル') x.k = clamp(Math.max(x.k, 80 + Math.round(BB.gauss() * 5 + 5)), 80, 99); });   // レベル6〜7（80以上）
-    pit.c = Math.max(pit.c, 88 + BB.ri(0, 8)); pit.sta = Math.max(pit.sta == null ? 0 : pit.sta, 88 + BB.ri(0, 8));
+    var brk = pit.ps.filter(function (x) { return x.t !== 'ナックル'; }).sort(function (a, b) { return b.k - a.k; });
+    if (brk.length && BB.breakLevel(brk[0].k) < 5) brk[0].k = 62 + BB.ri(0, 14);   // レベル5以上（キレ62以上）の球種を1つは持つ
+    pit.c = Math.max(pit.c, 70 + BB.ri(0, 8)); pit.sta = Math.max(pit.sta == null ? 0 : pit.sta, 70 + BB.ri(0, 8));
     pit.raw = null; return pl;
   };
   // 世代No.1投手の総合力（球速・制球・スタミナ・変化球）

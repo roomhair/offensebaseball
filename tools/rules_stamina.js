@@ -20,14 +20,14 @@ const mk = () => { const S = BB.newGame('A', '神奈川'); BB.startMatch(S, 'pra
 { let okTop = 0, okPref = 0, okNat = 0, n = 25, ourAce = 0;
   for (let i = 0; i < n; i++) {
     const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
-    const aces = S.season.aces; ['R', 'L'].forEach(h => { const a = aces[h]; if (a.ours) { ourAce++; return; } const pt = a.pit; if (pt.c >= 88 && pt.sta >= 88 && pt.ps.filter(x => x.t !== 'ナックル').length >= 3 && pt.ps.filter(x => x.t !== 'ナックル').every(x => x.k >= 80)) okTop++; });
+    const aces = S.season.aces; ['R', 'L'].forEach(h => { const a = aces[h]; if (a.ours) { ourAce++; return; } const pt = a.pit; const bk = pt.ps.filter(x => x.t !== 'ナックル'); if (pt.c >= 70 && pt.sta >= 70 && bk.length >= 3 && bk.some(x => BB.breakLevel(x.k) >= 5)) okTop++; });
     BB.enterTournament(S); const P = S.season.pref; if (!P.teams.some(t => t.aceKey)) okPref++;
     // 県予選を全勝して全国へ → 全国大会を全勝して、当たった世代No.1を数える
     const faced = {}; let g = 0;
     while ((S.phase === 'pref' || S.phase === 'nat') && g++ < 12) { const ph = S.phase; BB.startMatch(S, ph); const m = S.match; if (S.season[ph].stage === 'nat') { const t = BB.currentOpponent(S.season.nat); if (t.aceKey) faced[t.aceKey] = (faced[t.aceKey] || 0) + 1; } BB.simWhole(m, 'smart'); m.R.us = 3; m.R.them = 1; m.winner = 'us'; BB.finishMatch(S); }
     const expect = ['R', 'L'].filter(h => !aces[h].ours); if (expect.every(h => faced[h] === 1)) okNat++; }
   const nonOurs = 2 * n - ourAce;
-  as(okTop === nonOurs, `世代No.1は、球速だけでなく制球88以上・スタミナ88以上・変化球3種類以上（すべてレベル6〜7）（${okTop}／${nonOurs}人。自校の投手が選ばれたのは${ourAce}人）`);
+  as(okTop === nonOurs, `世代No.1は、球速だけでなく制球70以上・スタミナ70以上・変化球3種類以上（レベル5以上が1つ以上）（${okTop}／${nonOurs}人。自校の投手が選ばれたのは${ourAce}人）`);
   as(okPref === n, `県予選のトーナメントに、世代No.1の学校は入らない（${okPref}／${n}回）`);
   as(okNat === n, `全国大会を勝ち進むと、右腕・左腕の世代No.1と、それぞれ必ず1回ずつ当たる（${okNat}／${n}回）`); }
 console.log(bad ? 'FAILED' : 'ALL OK'); process.exit(bad ? 1 : 0);

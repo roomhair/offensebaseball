@@ -240,6 +240,7 @@
     if (kind === 'practice') {
       // 特訓：選んだ1人が、投手と対戦する（アウトになるまで何打席でも）
       opp = BB.genTeam('特訓', S.pref, 46);
+      opp.players.forEach(function (pl) { var pt = BB.pitOf(pl); pt.sp = []; pt.spLv = {}; });   // 特訓の投手は、特殊変化球を持たない
       label = '特訓 ' + (BB.TOKKUN_COUNT - BB.tokkunLeft(S) + 1) + '回目';
     } else {
       var T = S.season[kind];

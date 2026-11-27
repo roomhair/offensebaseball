@@ -3306,6 +3306,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (kind === 'practice') {
       // 特訓：選んだ1人が、投手と対戦する（アウトになるまで何打席でも）
       opp = BB.genTeam('特訓', S.pref, 46);
+      opp.players.forEach(function (pl) { var pt = BB.pitOf(pl); pt.sp = []; pt.spLv = {}; });   // 特訓の投手は、特殊変化球を持たない
       label = '特訓 ' + (BB.TOKKUN_COUNT - BB.tokkunLeft(S) + 1) + '回目';
     } else {
       var T = S.season[kind];
@@ -6645,7 +6646,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 打席に入る前の待機画面（タップ待ち） ----------
   function waitKeyOf(m) { return BB.currentBatter(m).id + ':' + m.order.us + ':' + m.inning + m.half + ':' + ((UI.mc && UI.mc.stealN) || 0) + ':' + (m.pitchChangeN || 0); }   // 打者・打順・イニング・盗塁成功の回数（盗塁で塁上が変わったときも、待機画面を出す）
   function needWait(m, mc) {
-    if (!m || m.tokkun || m.finished || BB.battingSide(m) !== 'us') return false;
+    if (!m || m.finished || BB.battingSide(m) !== 'us') return false;   // 特訓も、はじめに相手投手と自分のステータスを出して、1タップで始める
     if (m.pendingPitch && m.pendingInput) return false;   // 再読み込みで、すでに振っていた球の続き
     return mc.waitKey !== waitKeyOf(m);   // 同じ打者の打席中（投球と投球の間）は出さない。打者・打順・イニングが変わったときだけ
   }

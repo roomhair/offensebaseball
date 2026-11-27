@@ -130,7 +130,9 @@
   BB.capUp = function (p, k, amount) { if (!(amount > 0) || BB.isG(p, k)) return; p.capUp = p.capUp || {}; p.capUp[k] = (p.capUp[k] || 0) + amount; };
   // 伸びやすさ（倍率）。体格と個体差から決まる。試合・特訓・冬の間の成長での伸び方に掛かる
   BB.BODY_EASE_K = 1.4;
-  BB.ease = function (p, k) {
+  BB.POWER_EASE = 0.8;       // パワーの成長のしやすさの倍率（全体）
+  BB.SPEED_LOW_EASE = 0.02;  // 走力50未満の選手の、走力1低いごとの伸びやすさの上乗せ（+2%）
+  BB.ease = function (p, k, pure) {
     if (!p.ht) return 1;
     var h = hz(p), zw = zW(p), under = underweight(p), b = 1;
     switch (k) {
@@ -141,7 +143,11 @@
       case 'field': case 'catch': b = 1 - 0.1 * h; break;
     }
     b = 1 + (b - 1) * BB.BODY_EASE_K;   // 身長・体重による伸びやすさの差を大きくする（1.4倍）
-    var g = b * 1.07;   // 個体差をなくした分（個体差の平均が約1.07倍だった）を戻し、全体の成長量を変えない
+    var g = b * 1.07;
+    if (!pure) {
+      if (k === 'power') g *= BB.POWER_EASE;   // パワーが育ちすぎるため、全体に伸びやすさを小さくする
+      else if (k === 'speed' && p.speed < 50) g *= 1 + Math.min(0.8, (50 - p.speed) * BB.SPEED_LOW_EASE);   // 走力の低い選手は、走力が上がりやすい（走力30で約1.4倍、20で約1.6倍）
+    }   // 個体差をなくした分（個体差の平均が約1.07倍だった）を戻し、全体の成長量を変えない
     if (BB.isG(p, k)) g *= BB.GENIUS_MULT;
     return clamp(g, 0.3, BB.isG(p, k) ? 9.5 : 2.6);
   };

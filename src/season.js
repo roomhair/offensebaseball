@@ -411,7 +411,7 @@
   // プロでの伸び（隠し）：高校での伸びやすさ（体格と個体差）からそのまま決める
   BB.proPotential = function (p) {
     var ks = BB.bodyKeys || ['meet', 'power', 'speed'], sum = 0;
-    ks.forEach(function (k) { sum += Math.log(BB.ease(p, k)) / 0.32; });
+    ks.forEach(function (k) { sum += Math.log(BB.ease(p, k, true)) / 0.32; });
     return BB.clamp(sum / ks.length * 0.9, -2.2, 2.4);   // 体格と天才かどうかだけで決まる（乱数なし）
   };
   BB.logGrowth = function (p, year, label, s, h0, w0) {

@@ -2581,13 +2581,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.PITCH_DEF = PITCH_DEF;
   function between(a) { return a[0] + rnd() * (a[1] - a[0]); }
 
+  BB.PITCH_COUNT_W = [[1, 0], [2, 82], [3, 18]];   // 変化球の種類の数（投手）：弱い投手は、このあと2種類め以降を持たないことがある（shapeByStrength）。全体で1種類≒5%・2種類≒80%・3種類以上≒15%
   BB.genPitching = function (p) {
     var isP = p.pos === '投';
     var v = 87 + p.arm * 0.68 + ((p.grade || 2) - 2) * 1.8 + BB.gauss() * 3.2 + (isP ? 0 : -7);
     if (v > 140) v = 140 + (v - 140) * 0.75; // 140km/h超は伸びにくく（150以上は極めて稀）
     v = Math.round(clamp(v, 96, 158));
     var c = Math.round(clamp(18 + p.field * 0.35 + p.catch * 0.25 + BB.gauss() * 11, 12, 99));
-    var nBrk = isP ? BB.weighted([[1, 30], [2, 45], [3, 25]]) : 1;
+    var nBrk = isP ? BB.weighted(BB.PITCH_COUNT_W) : 1;
     var pool = Object.keys(PITCH_DEF);
     var ps = [];
     while (ps.length < nBrk && pool.length) {
@@ -2615,13 +2616,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // 弱い投手ほど、変化球の種類の数が少なく、キレ・変化量も小さい（球速145km/h以上の強い投手は、これまでどおり）。
   //   元の（弱さを反映する前の）球種は pit.raw に残し、球速が変わったとき（対戦校の投手は、あとで球速を調整する）は、そこからやり直す
+  BB.WEAK_DROP = 0.11;   // 最も弱い投手が、2種類め以降の変化球を持たない確率
   BB.WEAK_V0 = 125; BB.WEAK_V1 = 145; BB.WEAK_C0 = 35; BB.WEAK_C1 = 60;   // 球速・制球がこれ以下で最も弱い／これ以上で強い投手の扱い（球速145km/h以上かつ制球60以上は、これまでどおり）
   BB.shapeByStrength = function (pit, isP) {
     if (isP === false) return pit;
     if (!pit.raw) pit.raw = JSON.parse(JSON.stringify(pit.ps));
     var s = (clamp((pit.v - BB.WEAK_V0) / (BB.WEAK_V1 - BB.WEAK_V0), 0, 1) + clamp((pit.c - BB.WEAK_C0) / (BB.WEAK_C1 - BB.WEAK_C0), 0, 1)) / 2, w = 1 - s;   // 球速と制球から決まる強さ。w：弱さ（0＝強い、1＝いちばん弱い）
     var raw = JSON.parse(JSON.stringify(pit.raw)), keep = [];
-    raw.forEach(function (x, i) { if (x.t === 'ナックル' || i === 0 || !chance(w * 0.65)) keep.push(x); });   // 2種類め以降は、弱いほど持たない
+    raw.forEach(function (x, i) { if (x.t === 'ナックル' || i === 0 || !chance(w * BB.WEAK_DROP)) keep.push(x); });   // 2種類め以降は、弱いほど持たない
     keep.forEach(function (x) { if (x.t !== 'ナックル') x.k = Math.max(15, Math.round(x.k - w * 20)); });   // キレ・変化量も、弱いほど小さい
     pit.ps = keep;
     return pit;

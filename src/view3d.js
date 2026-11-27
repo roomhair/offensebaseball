@@ -432,6 +432,7 @@
       }
       // 画面上のホームベースの幅（ボールの大きさ・影の距離の基準）
       var cc = self.camera(), pa = proj(cc, [-PH, PH, 0]), pb = proj(cc, [PH, PH, 0]), PW = pa && pb ? pb[0] - pa[0] : 45;
+      self.lastGeom = { rp: rp.slice(), ARR: ARR.slice(), PZW: PZW, PW: PW, hu: A.hu, hd: A.hd };   // 判定用の幾何（試験・確認用）
       var t0 = performance.now(), tArr = t0 + pitch.dur;
       if (onRelease) onRelease(tArr);
       self.hitNow = false; self.pitching = true;

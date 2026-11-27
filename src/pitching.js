@@ -52,14 +52,24 @@
     return best;
   };
   BB.zoneHit = function (pt) { return BB.zoneDist(pt.zx, pt.zy) <= BB.ZONE_PX.r; };
-  // 変化球の最後の軌道（変化のぶん）が、ホームベースに重なるか：最終位置から変化の分をさかのぼった各時刻の位置（終盤の約2割）のうち、ベースにいちばん近い距離（ピクセル）。
-  //   曲がりながらベースの上を通って外れていく球が、画面ではかすっているのにボール、とならないように、ボール球はこの距離も見て作る
-  BB.zoneDistPath = function (zx, zy, mv) {
-    var best = BB.zoneDist(zx, zy);
-    if (!mv || !mv.mode || mv.mode === 'none' || !BB.breakProgress) return best;
-    for (var t = 0.8; t < 1; t += 0.04) { var g = BB.breakProgress(mv, t); var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0; best = Math.min(best, BB.zoneDist(zx - mv.dx + mv.dx * g + wob, zy - mv.dy + mv.dy * g)); }
+  // ストライクの定義：ボールが（画面に描かれている軌道のどこかで）一瞬でもホームベースにかすれば（重なれば）ストライク。毎球、描かれる軌道そのもので判定する。
+  //   画面の幾何（キャンバス座標）：到達点（本塁）から見た投手の放す位置は、右投手＝(−19.05, −373.4)、左投手＝(+19.05, −373.4)。ボールの半径は、ベース幅×(0.1＋0.04×進み具合)
+  BB.PITCH_RP = { dx: 19.05, dy: -373.4 };
+  BB.pitchPathDist = function (pt) {
+    var Z = BB.ZONE_PX, mv = pt.mv || { dx: 0, dy: 0, mode: 'none' }, hs = pt.hand === 'L' ? 1 : -1, rx = hs * BB.PITCH_RP.dx, ry = BB.PITCH_RP.dy, PW = 2 * Z.zw;
+    var ax = pt.zx - (mv.dx || 0), ay = pt.zy - (mv.dy || 0), ez = pt.ease || 1.08, best = 1e9;
+    for (var i = 1; i <= 50; i++) {
+      var t = i / 50, g = mv.mode && mv.mode !== 'none' && BB.breakProgress ? BB.breakProgress(mv, t) : 0;
+      var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0;
+      var zxv = ax + (mv.dx || 0) * g + wob, zyv = ay + (mv.dy || 0) * g;
+      var tx = zxv * Z.zw, ty = -(zyv >= 0 ? zyv * Z.hu : zyv * Z.hd), f = BB.pitchF(t, ez, mv);
+      var x = rx + (tx - rx) * f, y = ry + (ty - ry) * f, r = PW * (0.1 + 0.04 * Math.min(1.3, f));
+      var d = BB.zoneDist(x / Z.zw, (-y) >= 0 ? (-y) / Z.hu : (-y) / Z.hd) - r;   // ベースの縁からボールの縁までの距離（0以下なら重なっている）
+      if (d < best) best = d;
+    }
     return best;
   };
+  BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= 0; };
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -273,7 +283,7 @@
       else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
     }
     else if (chance(clamp(0.40 + (cc - 50) * 0.012, 0.12, 0.85))) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球：制球が良いほど多い
-      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.zoneDistPath(zx, zy, mv) > BB.ZONE_PX.r + 0.15));
+      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) > 0.15));
     }
     else {
       var off0 = 1.3 + Math.pow(rnd(), 1.6) * 0.9, t4 = 0, off = off0; // 明らかなボール球：制球が悪いほど多い
@@ -281,7 +291,7 @@
         if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
         else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
         t4++; if (t4 % 6 === 0) off += 0.15;
-      } while (t4 < 60 && BB.zoneDistPath(zx, zy, mv) <= BB.ZONE_PX.r + 0.15);   // 曲がりながらベースの上を通る球は、ボール球にしない（画面で通っているのにボール、とならないように）
+      } while (t4 < 80 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) <= 0.15);   // 画面の軌道が一瞬でもベースに重なる球は、ボール球にしない（その球はストライク）
     }
     // 投球の到達時間：18.44m を実際の球速で進む時間（高校生の120km/h台で約0.5秒）
     // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
@@ -308,7 +318,7 @@
       kmh = Math.round(kmh); dur = BB.pitchDur(kmh, t, k, base);
       if (bt0.course === 'inb' || bt0.course === 'outb') {   // インコース／アウトコースのボール球：ゾーンのすぐ外の、際どい球を毎球ちがう位置へ（変化球は、曲がりながらベースの上を通らないように）
         var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0;
-        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85 + (tr > 40 ? 0.01 * (tr - 40) : 0)); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 160 && BB.zoneDistPath(zx, zy, mv) <= BB.ZONE_PX.r + 0.12);
+        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85 + (tr > 40 ? 0.01 * (tr - 40) : 0)); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 200 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) <= 0.12);
       }
     }
     return {
@@ -316,7 +326,7 @@
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
       // ホームベースの形のゾーンに、ボールの一部でもかかればストライク（画面上の二次元で判定）
-      inZone: BB.zoneHit({ zx: zx, zy: zy, mv: mv, hand: hand }),
+      inZone: BB.pitchPathHit({ zx: zx, zy: zy, mv: mv, hand: hand, ease: ease }),   // 画面に描かれる軌道のどこかで、一瞬でもベースにかすればストライク
       // 見かけの狙い（変化前の軌道の行き先）
       ax: zx - mv.dx, ay: zy - mv.dy
     };

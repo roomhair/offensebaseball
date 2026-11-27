@@ -2546,6 +2546,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.OFFICIAL_HIT_SCALE = 0.75;  // 公式戦のヒット・本塁打などの成長ポイントの倍率（確率に掛ける）
   BB.OFFICIAL_OUT_SCALE = Math.sqrt(1 / 3);   // 公式戦の凡退（バットに当たった）の成長：確率にも成長量にも掛ける倍率（期待値は特訓の約1/3）
   BB.SPEED_GROWTH = { p: 0.35, g: 1.2 };   // 走力：試合に出た選手が、1試合ごとにこの確率で（成長量×伸びやすさ×傾斜）伸びる（安打・盗塁での成長に上乗せ）
+  BB.HR_TRAJ_P = 0.33;           // 試合後の成長：本塁打1本あたり弾道が+1になる確率
   BB.SINGLE_POWER_P = 0.10;      // 単打1本でパワーが+1になる確率
   BB.DEF_GROWTH = { p: 0.5, g: 1.5 };   // 守備・肩・捕球の試合後の完全ランダム成長：1試合に出た選手ごとに、能力ごとに独立して確率pで成長量g（ミパ走と期待値が同程度になるよう合わせた）
   BB.TOKKUN_GROWTH = 1;   // 特訓で各成長ポイントが身につく確率（特訓の成長量は TOKKUN_RULES の数字どおり。体格の伸びやすさと上限は掛かる）
@@ -3767,7 +3768,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         });
         if (counts.SB) for (var sbI = 0; sbI < counts.SB; sbI++) acc.speed += fr('speed', rule.SB.speed, BB.OFFICIAL_GROWTH); // 盗塁成功（打席ではないので1回ごとに）
         // 弾道：本塁打のたびに50%で+1
-        for (var hh = 0; hh < counts.HR; hh++) if (chance(0.5)) BB.grow(p, 'traj', 1);
+        for (var hh = 0; hh < counts.HR; hh++) if (chance(BB.HR_TRAJ_P)) BB.grow(p, 'traj', 1);   // 試合後：本塁打1本あたり33%で弾道+1
         // 守備・肩・捕球：試合の内容に関係なく、試合に出た選手ごとに独立して完全ランダムで成長（期待値はミート・パワー・走力と同程度）
         ['field', 'arm', 'catch'].forEach(function (k) { if (chance(BB.DEF_GROWTH.p)) acc[k] += BB.DEF_GROWTH.g * BB.ease(p, k) * BB.growSlope(before[k]); });
         // 走力：安打・盗塁での成長に加えて、試合に出た選手ごとに独立してランダムでも成長（走力が伸びにくすぎたため）
@@ -6121,8 +6122,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.go = go;
 
   function topbar() {
+    // 学校のホーム画面では「白球の夏」と書き、押すとタイトル（白球の夏のホーム）へ。ほかの画面では学校名・年度を書き、押すと学校のホームへ（試合中は確認、打撃テストは終了）
+    var onHome = S && UI.screen === 'home' && !(S.match && S.match.btest);
+    var act = !S ? 'go-title' : onHome ? 'go-title' : (S.match && S.match.btest ? 'bt-exit' : (UI.screen === 'match' && S.match && !S.match.finished ? 'confirm-home' : 'go-home'));
     return '<div class="topbar">' +
-      '<div class="tb-l" data-act="' + (S ? (S.match && S.match.btest ? 'bt-exit' : 'go-home') : 'go-title') + '" style="cursor:pointer">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
+      '<div class="tb-l" data-act="' + act + '" style="cursor:pointer">' + (S && !onHome ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
       '<button class="btn-info" data-act="info">INFO</button></div>';
   }
 
@@ -6324,6 +6328,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     };
   }
   // タイム：控えの選手を代打に送る
+  // 試合中に上のバーを押したとき：誤タップで中断しないよう、確認を出す
+  function confirmHomeModal() {
+    return { title: 'ホームに戻りますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><p style="margin:0">試合は中断されます。ホームの「試合を再開する」で、続きから遊べます。</p>' +
+      '<div class="row"><button class="btn primary" data-act="confirm-home-yes">ホームに戻る</button><button class="btn" data-act="modal-back">試合に戻る</button></div></div>' };
+  }
   function pinchModal() {
     var m = S.match, c = BB.pinchCandidates(m), b = BB.currentBatter(m);
     var rows = c.map(function (p) {
@@ -7543,6 +7552,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     switch (act) {
       case 'info': openModal(infoMenu); break;
       case 'modal-back': closeModal(); break;
+      case 'confirm-home': openModal(confirmHomeModal); break;
+      case 'confirm-home-yes': closeAllModals(); BB.Audio.playBgm('main'); go('home'); toast('試合は中断しました。ホームの「試合を再開する」で続きから'); break;
       case 'cloud-save-now': if (S) { save(); BB.Store.flush().then(function () { if (UI.modalStack.length) renderModal(); }); } break;
       case 'open-settings': UI.schoolMsg = false; openModal(settingsModal); break;
       case 'open-pros': openModal(prosModal); break;

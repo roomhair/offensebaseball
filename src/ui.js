@@ -65,8 +65,11 @@
   BB.go = go;
 
   function topbar() {
+    // 学校のホーム画面では「白球の夏」と書き、押すとタイトル（白球の夏のホーム）へ。ほかの画面では学校名・年度を書き、押すと学校のホームへ（試合中は確認、打撃テストは終了）
+    var onHome = S && UI.screen === 'home' && !(S.match && S.match.btest);
+    var act = !S ? 'go-title' : onHome ? 'go-title' : (S.match && S.match.btest ? 'bt-exit' : (UI.screen === 'match' && S.match && !S.match.finished ? 'confirm-home' : 'go-home'));
     return '<div class="topbar">' +
-      '<div class="tb-l" data-act="' + (S ? (S.match && S.match.btest ? 'bt-exit' : 'go-home') : 'go-title') + '" style="cursor:pointer">' + (S ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
+      '<div class="tb-l" data-act="' + act + '" style="cursor:pointer">' + (S && !onHome ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
       '<button class="btn-info" data-act="info">INFO</button></div>';
   }
 
@@ -268,6 +271,11 @@
     };
   }
   // タイム：控えの選手を代打に送る
+  // 試合中に上のバーを押したとき：誤タップで中断しないよう、確認を出す
+  function confirmHomeModal() {
+    return { title: 'ホームに戻りますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><p style="margin:0">試合は中断されます。ホームの「試合を再開する」で、続きから遊べます。</p>' +
+      '<div class="row"><button class="btn primary" data-act="confirm-home-yes">ホームに戻る</button><button class="btn" data-act="modal-back">試合に戻る</button></div></div>' };
+  }
   function pinchModal() {
     var m = S.match, c = BB.pinchCandidates(m), b = BB.currentBatter(m);
     var rows = c.map(function (p) {
@@ -1487,6 +1495,8 @@
     switch (act) {
       case 'info': openModal(infoMenu); break;
       case 'modal-back': closeModal(); break;
+      case 'confirm-home': openModal(confirmHomeModal); break;
+      case 'confirm-home-yes': closeAllModals(); BB.Audio.playBgm('main'); go('home'); toast('試合は中断しました。ホームの「試合を再開する」で続きから'); break;
       case 'cloud-save-now': if (S) { save(); BB.Store.flush().then(function () { if (UI.modalStack.length) renderModal(); }); } break;
       case 'open-settings': UI.schoolMsg = false; openModal(settingsModal); break;
       case 'open-pros': openModal(prosModal); break;

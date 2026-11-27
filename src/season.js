@@ -505,7 +505,7 @@
         });
         if (counts.SB) for (var sbI = 0; sbI < counts.SB; sbI++) acc.speed += fr('speed', rule.SB.speed, BB.OFFICIAL_GROWTH); // 盗塁成功（打席ではないので1回ごとに）
         // 弾道：本塁打のたびに50%で+1
-        for (var hh = 0; hh < counts.HR; hh++) if (chance(0.5)) BB.grow(p, 'traj', 1);
+        for (var hh = 0; hh < counts.HR; hh++) if (chance(BB.HR_TRAJ_P)) BB.grow(p, 'traj', 1);   // 試合後：本塁打1本あたり33%で弾道+1
         // 守備・肩・捕球：試合の内容に関係なく、試合に出た選手ごとに独立して完全ランダムで成長（期待値はミート・パワー・走力と同程度）
         ['field', 'arm', 'catch'].forEach(function (k) { if (chance(BB.DEF_GROWTH.p)) acc[k] += BB.DEF_GROWTH.g * BB.ease(p, k) * BB.growSlope(before[k]); });
         // 走力：安打・盗塁での成長に加えて、試合に出た選手ごとに独立してランダムでも成長（走力が伸びにくすぎたため）

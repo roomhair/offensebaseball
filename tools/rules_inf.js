@@ -29,7 +29,7 @@ const res = {};
 for (const sp of [40, 41, 42, 50, 60, 70, 75, 79, 80, 81, 90, 100]) { res[sp] = run(sp, N); const r = res[sp]; console.log(`走力${sp}: ゴロ${r.g} 内野安打${r.inf} 内野安打率 ${r.r.toFixed(2)}%（基本 ${(BB.infieldBase(sp) * 100).toFixed(1)}%） ゴロ全体の安打率 ${(r.hit / r.g * 100).toFixed(1)}%`); }
 const se = (a) => Math.sqrt(0.2 * 0.8 / a.g) * 100;
 // 守備位置ごとの係数（遊0.6・二0.65・一投0.8・三1.0）が掛かるので、実測は基本確率の約0.85倍（0.75〜1.0倍の範囲（走力70以上は従来どおりで1.0倍））になる
-for (const sp of [40, 50, 60, 70, 80, 90, 100]) { const base = BB.infieldBase(sp) * 100, r = res[sp].r; as(r > base * 0.75 - 0.3 && r < base * 1.0 + 0.3, `走力${sp}：実測 ${r.toFixed(2)}% が基本 ${base.toFixed(1)}% の0.75〜1.0倍の範囲（走力70以上は従来どおりで1.0倍）`); }
+for (const sp of [40, 50, 60, 70, 80, 90, 100]) { const base = BB.infieldBase(sp) * 100, r = res[sp].r; as(sp >= 70 ? Math.abs(r - base) < Math.max(0.8, 3 * se(res[sp])) : (r > base * 0.75 - 0.3 && r < base * 1.0 + 0.3), `走力${sp}：実測 ${r.toFixed(2)}% が基本 ${base.toFixed(1)}% の0.75〜1.0倍の範囲（走力70以上は従来どおりで1.0倍）`); }
 for (const [a, b] of [[40, 41], [79, 80], [80, 81], [41, 42]]) { if (!res[a] || !res[b]) continue; console.log(`  差 走力${a}→${b}: ${(res[b].r - res[a].r).toFixed(2)}ポイント（期待 +0.5）`); }
 as(res[41].r + 0.0 > res[40].r - 1 && res[100].r > res[80].r && res[80].r > res[60].r && res[60].r > res[40].r, '走力が高いほど内野安打率が高い（単調）');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

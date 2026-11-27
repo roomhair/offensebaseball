@@ -5,7 +5,7 @@ const BB = globalThis.BB, fs = require('fs'); const N = +process.argv[2] || 1000
 const S = process.env.TEAM && fs.existsSync(process.env.TEAM) ? BB.migrate(JSON.parse(fs.readFileSync(process.env.TEAM, 'utf8'))) : (() => { const x = BB.newGame('A', '神奈川'); while (x.phase === 'preseason') { BB.startMatch(x, 'practice', x.players[0].id); BB.simWhole(x.match, 'smart'); BB.finishMatch(x); } BB.enterTournament(x); BB.startMatch(x, 'pref'); x.match = null; return x; })();
 let ok = true; const as = (c, msg) => { console.log(c ? 'ok  ' : 'NG  ', msg); if (!c) ok = false; };
 // 式
-const tbl = { 30: 0, 35: 1, 40: 2, 41: 2.3, 42: 2.6, 45: 3.5, 50: 5, 55: 7.5, 60: 10, 65: 13.75, 70: 17.5, 75: 21.25, 79: 24.25, 80: 25, 81: 25.5, 85: 27.5, 90: 30, 95: 32.5, 100: 35, 110: 40, 120: 45, 20: 0, 0: 0 };   // 足の遅い選手の内野安打を減らした表（走力80以上は従来どおり）
+const tbl = { 30: 0, 35: 1, 40: 2, 41: 2.3, 42: 2.6, 45: 3.5, 50: 5, 55: 7.5, 60: 10, 65: 15, 70: 20, 75: 22.5, 79: 24.5, 80: 25, 81: 25.5, 85: 27.5, 90: 30, 95: 32.5, 100: 35, 110: 40, 120: 45, 20: 0, 0: 0 };   // 足の遅い選手の内野安打を減らした表（走力80以上は従来どおり）
 let f = true; for (const k in tbl) if (Math.abs(BB.infieldBase(+k) * 100 - tbl[k]) > 1e-9) { f = false; console.log('  不一致', k, BB.infieldBase(+k) * 100, tbl[k]); }
 as(f, '基本確率の式が表と一致（走力30以下は0%、80以上は従来どおり）');
 function run(speed, n) {
@@ -28,8 +28,8 @@ function run(speed, n) {
 const res = {};
 for (const sp of [40, 41, 42, 50, 60, 70, 75, 79, 80, 81, 90, 100]) { res[sp] = run(sp, N); const r = res[sp]; console.log(`走力${sp}: ゴロ${r.g} 内野安打${r.inf} 内野安打率 ${r.r.toFixed(2)}%（基本 ${(BB.infieldBase(sp) * 100).toFixed(1)}%） ゴロ全体の安打率 ${(r.hit / r.g * 100).toFixed(1)}%`); }
 const se = (a) => Math.sqrt(0.2 * 0.8 / a.g) * 100;
-// 守備位置ごとの係数（遊0.6・二0.65・一投0.8・三1.0）が掛かるので、実測は基本確率の約0.85倍（0.75〜1.0倍の範囲）になる
-for (const sp of [40, 50, 60, 70, 80, 90, 100]) { const base = BB.infieldBase(sp) * 100, r = res[sp].r; as(r > base * 0.75 - 0.3 && r < base * 1.0 + 0.3, `走力${sp}：実測 ${r.toFixed(2)}% が基本 ${base.toFixed(1)}% の0.75〜1.0倍の範囲`); }
+// 守備位置ごとの係数（遊0.6・二0.65・一投0.8・三1.0）が掛かるので、実測は基本確率の約0.85倍（0.75〜1.0倍の範囲（走力70以上は従来どおりで1.0倍））になる
+for (const sp of [40, 50, 60, 70, 80, 90, 100]) { const base = BB.infieldBase(sp) * 100, r = res[sp].r; as(r > base * 0.75 - 0.3 && r < base * 1.0 + 0.3, `走力${sp}：実測 ${r.toFixed(2)}% が基本 ${base.toFixed(1)}% の0.75〜1.0倍の範囲（走力70以上は従来どおりで1.0倍）`); }
 for (const [a, b] of [[40, 41], [79, 80], [80, 81], [41, 42]]) { if (!res[a] || !res[b]) continue; console.log(`  差 走力${a}→${b}: ${(res[b].r - res[a].r).toFixed(2)}ポイント（期待 +0.5）`); }
 as(res[41].r + 0.0 > res[40].r - 1 && res[100].r > res[80].r && res[80].r > res[60].r && res[60].r > res[40].r, '走力が高いほど内野安打率が高い（単調）');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

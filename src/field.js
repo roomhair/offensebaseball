@@ -376,18 +376,41 @@
     schedule();
     AU.bgmTimer = setInterval(schedule, 250);
   };
-  // ブラウザやタブを行き来したあと、音が戻らないことがある（スマホでは、バックグラウンドで音声が止められる）：戻ってきたら音声を再開し、曲も流し直す
-  function recoverAudio() {
+  // ブラウザやアプリを行き来したあと、音が戻らないことがある（スマホでは、バックグラウンドで音声が止められる。戻っても状態が「running」のまま実際は鳴らない、ということもある）：
+  //   戻ってきたら、音声を作り直して（古いものは閉じる）曲も流し直す。作り直した直後は、最初に触れたときに再開される。さらに、1秒ごとに音声の時計が進んでいるかを見て、止まっていれば作り直す
+  var hiddenAt = 0, wdLast = null;
+  function hardResetAudio() {
+    var t = AU.track, old = AU.ctx;
+    AU.stopBgm();
+    AU.ctx = null; AU.bgmNodes = []; AU.master = null; AU.bgmGain = null; AU.seGain = null;
+    try { if (old) { old.onstatechange = null; old.close(); } } catch (e) { }
+    AU.init();
+    if (AU.ctx) { try { AU.ctx.onstatechange = function () { if (!document.hidden && AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } }; } catch (e) { } }
+    if (t && AU.ctx) AU.playBgm(t);
+    wdLast = null;
+  }
+  AU.hardReset = hardResetAudio;
+  function recoverAudio(force) {
     if (!AU.ctx) return;
-    var t = AU.track;
-    try { if (AU.ctx.state === 'closed') { AU.init(); } else { AU.ctx.resume(); } } catch (e) { }
-    if (t) setTimeout(function () { if (AU.ctx && AU.track === t) { AU.stopBgm(); AU.playBgm(t); } }, 150);
+    try { if (AU.ctx.state === 'closed') { hardResetAudio(); return; } AU.ctx.resume(); } catch (e) { }
+    if (force === true) hardResetAudio();
   }
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) recoverAudio(); });
-    window.addEventListener('pageshow', recoverAudio);
-    window.addEventListener('focus', recoverAudio);
-    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは操作のあとでないと再開できない）
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      recoverAudio(Date.now() - hiddenAt > 400);   // しばらく離れていたら、音声を作り直す
+    });
+    window.addEventListener('pageshow', function (e) { recoverAudio(!!(e && e.persisted)); });
+    window.addEventListener('focus', function () { recoverAudio(false); });
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
+    // 見張り：画面が見えていて曲が流れているのに、音声の時計が進んでいなければ、音声を作り直す
+    setInterval(function () {
+      if (document.hidden || !AU.ctx) { wdLast = null; return; }
+      if (AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } wdLast = null; return; }
+      var now = performance.now(), ct = AU.ctx.currentTime;
+      if (wdLast && AU.track && now - wdLast.n > 900 && ct - wdLast.c < 0.3) { hardResetAudio(); return; }
+      wdLast = { n: now, c: ct };
+    }, 1000);
   }
   // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
   AU.stopBgm = function () {

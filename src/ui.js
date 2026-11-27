@@ -1374,7 +1374,7 @@
       var c = BB.calc(r.stats), person = { id: r.id, name: r.name };
       var cls = 'dr-card' + (show ? (r.rank === 1 ? ' dr-r1' : r.rank === 7 ? ' dr-ik' : r.rank ? ' dr-r' : ' dr-none') + (isNew ? ' dr-new' : '') : ' dr-hid');
       var badge = !show ? '<div class="dr-badge">？</div>' : r.rank ? '<div class="dr-badge">' + (r.rank === 7 ? '育成' : r.rank + '位') + '</div>' : '<div class="dr-badge dr-badge-n">—</div>';
-      var team = !show ? '<span class="dr-q">発表を待っています…</span>' : r.rank ? '<span class="dr-team">' + esc(r.team) + '</span><span class="dr-lab">' + esc(r.label) + '</span>' : '<span class="dr-lab">指名なし</span><span class="dr-sub">高校野球はここまで。お疲れさま！</span>';
+      var team = !show ? '<span class="dr-q">発表を待っています…</span>' : r.rank ? '<span class="dr-team">' + esc(r.team) + '</span><span class="dr-lab">' + esc(r.label) + '</span>' : '<span class="dr-lab">指名なし</span>';
       var abil = BB.STAT_KEYS.map(function (k) { return '<span class="dr-ab"><i>' + BB.STAT_LABEL[k] + '</i>' + rk(r.ability[k]) + '</span>'; }).join('');
       return '<div class="' + cls + '">' + badge + '<div class="dr-main"><div class="dr-who">' + pn(person) + '<span class="dr-pos">' + r.pos + '</span><span class="dr-eval">' + esc(r.evalLabel) + '</span></div>' +
         '<div class="dr-abil">' + abil + '</div>' +
@@ -1640,7 +1640,6 @@
       else if (r && r.rank) BB.Audio.se('draft');
       else BB.Audio.se('click');
       render();
-      if (UI.draftRevealed < n) { var nx = order[n - UI.draftRevealed - 1]; UI.draftTimer = setTimeout(step, nx && nx.rank && nx.rank <= 2 ? 2200 : 1300); }
     }
     step();
   }

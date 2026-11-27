@@ -7317,8 +7317,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       (started && !allShown ? '<div class="dr-prog"><i style="width:' + Math.round(100 * revealed / n) + '%"></i></div><div class="dr-sub0">' + revealed + ' / ' + n + ' 人 発表済み</div>' : '') + '</div>';
     var btns = allShown ? '<button class="btn primary" data-act="do-newyear">' + (P.year + 1) + '年度へ進む</button>'
       : (started ? '<button class="btn primary" data-act="draft-next">次の発表</button><button class="btn" data-act="draft-all">すべて表示</button>'
-        : '<button class="btn primary dr-start" data-act="draft-next">ドラフト会議を始める</button><button class="btn" data-act="draft-all">すべて表示</button>');
-    return topbar() + '<div class="panel dr-panel">' + head + tally + (list.length ? '<div class="dr-list">' + cards + '</div>' : '<div class="muted">3年生はいませんでした。</div>') +
+        : '<button class="btn" data-act="draft-all">すべて表示</button>');
+    var hint = !started && list.length ? '<div class="muted" style="text-align:center;font-size:13px">カードの「？」をタップすると、指名結果が開きます</div>' : '';
+    return topbar() + '<div class="panel dr-panel">' + head + tally + hint + (list.length ? '<div class="dr-list">' + cards + '</div>' : '<div class="muted">3年生はいませんでした。</div>') +
       '<div class="row dr-btns">' + btns + '</div></div>' + proHtml;
   };
   AFTER.retire = function () {

@@ -52,6 +52,14 @@
     return best;
   };
   BB.zoneHit = function (pt) { return BB.zoneDist(pt.zx, pt.zy) <= BB.ZONE_PX.r; };
+  // 変化球の最後の軌道（変化のぶん）が、ホームベースに重なるか：最終位置から変化の分をさかのぼった各時刻の位置（終盤の約2割）のうち、ベースにいちばん近い距離（ピクセル）。
+  //   曲がりながらベースの上を通って外れていく球が、画面ではかすっているのにボール、とならないように、ボール球はこの距離も見て作る
+  BB.zoneDistPath = function (zx, zy, mv) {
+    var best = BB.zoneDist(zx, zy);
+    if (!mv || !mv.mode || mv.mode === 'none' || !BB.breakProgress) return best;
+    for (var t = 0.8; t < 1; t += 0.04) { var g = BB.breakProgress(mv, t); var wob = mv.mode === 'knuckle' ? mv.wob * Math.sin(mv.ph + Math.PI * 2 * mv.f * t) * Math.sin(Math.PI * Math.min(1, t)) : 0; best = Math.min(best, BB.zoneDist(zx - mv.dx + mv.dx * g + wob, zy - mv.dy + mv.dy * g)); }
+    return best;
+  };
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
 
   // ---------- 投手の生成 ----------
@@ -265,12 +273,15 @@
       else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
     }
     else if (chance(clamp(0.40 + (cc - 50) * 0.012, 0.12, 0.85))) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球：制球が良いほど多い
-      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6));
+      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.zoneDistPath(zx, zy, mv) > BB.ZONE_PX.r + 0.15));
     }
     else {
-      var off = 1.3 + Math.pow(rnd(), 1.6) * 0.9; // 明らかなボール球：制球が悪いほど多い
-      if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
-      else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
+      var off0 = 1.3 + Math.pow(rnd(), 1.6) * 0.9, t4 = 0, off = off0; // 明らかなボール球：制球が悪いほど多い
+      do {
+        if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
+        else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
+        t4++; if (t4 % 6 === 0) off += 0.15;
+      } while (t4 < 60 && BB.zoneDistPath(zx, zy, mv) <= BB.ZONE_PX.r + 0.15);   // 曲がりながらベースの上を通る球は、ボール球にしない（画面で通っているのにボール、とならないように）
     }
     // 投球の到達時間：18.44m を実際の球速で進む時間（高校生の120km/h台で約0.5秒）
     // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
@@ -289,16 +300,16 @@
       if (cz == null) cz = 0;
       var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel], lvl = bt0.level || 0;   // 球速・数字（レベル1〜7）は選べる（選んでいなければ、投手の最速／テスト投手の130km/h、投手が持つ球ならその球の数字・持たなければ5）
       t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50;
-      if (bt0.course === 'inb' || bt0.course === 'outb') {   // インコース／アウトコースのボール球：ゾーンのすぐ外の、際どい球を毎球ちがう位置へ（高め・低め・ベルト付近など様々）
-        var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0;
-        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 100 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 0.12);
-      }
       if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand, lvl || 5); }                                   // 特殊変化球（打撃テストだけ）
       else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
       else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0], L0 = lvl || (inf0 ? BB.breakLevel(inf0.k) : 5); k = BB.levelK(L0);
         var r0 = inf0 ? inf0.r : (PITCH_DEF[sel] ? (PITCH_DEF[sel].r[0] + PITCH_DEF[sel].r[1]) / 2 : (sel === 'ナックル' ? 0.7 : 0.9));
         kmh = sel === 'チェンジアップ' ? BB.changeKmh(base, L0) : base * r0; mv = movement(sel, k, hand); }   // 通常の球種：どの球種・どの数字（レベル）でも試せる
       kmh = Math.round(kmh); dur = BB.pitchDur(kmh, t, k, base);
+      if (bt0.course === 'inb' || bt0.course === 'outb') {   // インコース／アウトコースのボール球：ゾーンのすぐ外の、際どい球を毎球ちがう位置へ（変化球は、曲がりながらベースの上を通らないように）
+        var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0;
+        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85 + (tr > 40 ? 0.01 * (tr - 40) : 0)); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 160 && BB.zoneDistPath(zx, zy, mv) <= BB.ZONE_PX.r + 0.12);
+      }
     }
     return {
       hbp: hbp, inSide: inSide,

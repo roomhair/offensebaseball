@@ -160,6 +160,9 @@
   // 打撃テストの対戦投手：強い学校ほど、特殊変化球を持つ投手が（ごくまれに）出る。投手の能力・球速は、特殊変化球を持つかどうかと連動させない
   BB.testSpecialP = function (str) { return clamp(0.012 + (str - 24) * 0.0016, 0.012, 0.062); };
   // 特殊変化球を持たせる（相手投手・打撃テストの投手）。持つ確率は強い学校ほど高い。2種類持つのはそのうちの5%。数字（高速カットボール）は3〜7
+  // 対戦相手の投手の変化球を弱くする：キレ・変化量を一律に下げる（変化球の数字がおよそ1つ下がる）
+  BB.OPP_BREAK_CUT = 13;
+  BB.weakenBreaks = function (p) { var pit = BB.pitOf(p); pit.ps.forEach(function (x) { if (x.t !== 'ナックル') x.k = Math.max(15, x.k - BB.OPP_BREAK_CUT); else x.k = Math.max(30, x.k - 8); }); return p; };
   BB.rollPitSpecial = function (p, str) {
     var pit = BB.pitOf(p); pit.sp = []; pit.spLv = {};
     if (chance(BB.testSpecialP(str))) {
@@ -167,7 +170,7 @@
       if (chance(0.05)) { var rest = BB.SPECIAL_NAMES.filter(function (x) { return pit.sp.indexOf(x) < 0; }); pit.sp.push(BB.pick(rest)); }
     }
     if (pit.sp.indexOf('火の玉ストレート') >= 0 && pit.v < 145) pit.v = 145 + BB.ri(0, 3);   // 火の玉ストレートを持つ投手は、必ず最速145km/h以上
-    pit.sp.forEach(function (n) { if (BB.SPECIAL_PITCHES[n].level) pit.spLv[n] = BB.ri(3, 7); });
+    pit.sp.forEach(function (n) { if (BB.SPECIAL_PITCHES[n].level) pit.spLv[n] = BB.ri(2, 6); });   // 相手投手の高速カットボールの数字（以前は3〜7）
     return pit;
   };
   BB.genTestPitcher = function (str) {

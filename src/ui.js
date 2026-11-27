@@ -811,8 +811,9 @@
     if (m.btest) {   // 打撃テスト：コースの選択
       var c = m.btest.course, bt = function (v, l) { return '<button class="btn' + (c === v ? ' primary' : '') + '" data-act="bt-course" data-v="' + v + '">' + l + '</button>'; };
       var st = m.btest.n ? '打席 ' + m.btest.n + '　安打 ' + m.btest.h + '（' + (m.btest.h / m.btest.n).toFixed(3) + '）　本塁打 ' + m.btest.hr : '―';
-      return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます。打者：ミート60・パワー60（右打ち／左打ちを選べます）</div>' +
+      return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます（ボール球は、毎球ちがう際どい位置）。打者：ミート60・パワー60（右打ち／左打ちを選べます）</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap">' + bt('in', 'インコース') + bt('mid', '真ん中') + bt('out', 'アウトコース') + '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + bt('inb', 'インコースのボール球') + bt('outb', 'アウトコースのボール球') + '</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + ['右', '左'].map(function (h) { return '<button class="btn' + ((m.btest.bats || '右') === h ? ' primary' : '') + '" data-act="bt-bats" data-v="' + h + '">' + h + '打ち</button>'; }).join('') + '</div>' +
         btPitchPanel(m) +
         '<div class="muted" style="font-size:13px;margin:8px 0">' + st + '</div><button class="btn" data-act="bt-exit">テストを終える</button>';

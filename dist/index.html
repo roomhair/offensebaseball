@@ -1339,10 +1339,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         : bb && bb.D < 172 ? false : (bb && (bb.D >= 290 || rch >= 300 || overHead || inGap) ? true : xr < (pTriple + pDouble) * dF * 0.56 * (bb && bb.fairPull ? 1.5 : 1));
       if (isX) hitType = rnd() < clamp(0.1 + (b.speed - 50) * 0.005 - (f.arm - 50) * 0.002 + (bb && (bb.D >= 290 || rch >= 300) ? 0.08 : 0), 0.01, 0.4) ? '3B' : '2B';
     } else if (kind === 'ground') {
-      // ゴロが長打になるのは、線ぎわを抜けてフェンスまで転がったときだけ（三遊間・一二塁間を抜けたゴロは単打）
-      if (through && bb && Math.abs(bb.dir) >= 30 && (bb.D >= 280 || BB.hitReach(bb) >= 316)) { hitType = '2B'; if (!isOF) { pos = dirPos || pos; isOF = '左中右'.indexOf(pos) >= 0; } }
-      else if (through && (pos === '三' || pos === '一') && bb && Math.abs(bb.dir) >= 30 && chance(0.06 + (b.power - 50) * 0.001)) { hitType = '2B'; pos = pos === '三' ? '左' : '右'; isOF = true; }
-      else if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
+      // ゴロのヒットは必ず単打（内野の間・線ぎわを抜けても二塁打にはならない）
+      if (through) { pos = dirPos || ({ '三': '左', '遊': chance(0.5) ? '左' : '中', '二': chance(0.5) ? '中' : '右', '一': '右', '投': '中' }[pos] || pos); isOF = true; } // 内野を抜けて外野へ（打球の方向で、左・中・右のどこへ抜けたか）
     }
     var ofArm = isOF ? f.arm : 50;
     var shallowLine = chance(0.6); // ライナーの単打も多くは外野手の前に落ちる
@@ -2707,6 +2705,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (cz == null) cz = 0;
       var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel], lvl = bt0.level || 0;   // 球速・数字（レベル1〜7）は選べる（選んでいなければ、投手の最速／テスト投手の130km/h、投手が持つ球ならその球の数字・持たなければ5）
       t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50;
+      if (bt0.course === 'inb' || bt0.course === 'outb') {   // インコース／アウトコースのボール球：ゾーンのすぐ外の、際どい球を毎球ちがう位置へ（高め・低め・ベルト付近など様々）
+        var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0;
+        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 100 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 0.12);
+      }
       if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand, lvl || 5); }                                   // 特殊変化球（打撃テストだけ）
       else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
       else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0], L0 = lvl || (inf0 ? BB.breakLevel(inf0.k) : 5); k = BB.levelK(L0);
@@ -6593,8 +6595,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (m.btest) {   // 打撃テスト：コースの選択
       var c = m.btest.course, bt = function (v, l) { return '<button class="btn' + (c === v ? ' primary' : '') + '" data-act="bt-course" data-v="' + v + '">' + l + '</button>'; };
       var st = m.btest.n ? '打席 ' + m.btest.n + '　安打 ' + m.btest.h + '（' + (m.btest.h / m.btest.n).toFixed(3) + '）　本塁打 ' + m.btest.hr : '―';
-      return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます。打者：ミート60・パワー60（右打ち／左打ちを選べます）</div>' +
+      return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます（ボール球は、毎球ちがう際どい位置）。打者：ミート60・パワー60（右打ち／左打ちを選べます）</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap">' + bt('in', 'インコース') + bt('mid', '真ん中') + bt('out', 'アウトコース') + '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + bt('inb', 'インコースのボール球') + bt('outb', 'アウトコースのボール球') + '</div>' +
         '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + ['右', '左'].map(function (h) { return '<button class="btn' + ((m.btest.bats || '右') === h ? ' primary' : '') + '" data-act="bt-bats" data-v="' + h + '">' + h + '打ち</button>'; }).join('') + '</div>' +
         btPitchPanel(m) +
         '<div class="muted" style="font-size:13px;margin:8px 0">' + st + '</div><button class="btn" data-act="bt-exit">テストを終える</button>';

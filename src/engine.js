@@ -467,6 +467,7 @@
     if (res.hitType) m.H[bs]++;
     if (res.error) m.E[BB.fieldingSide(m)]++;
     // 打者成績
+    var cycleHit = false;
     if (bs === 'us' && m.box[batter.id]) {
       var st = m.box[batter.id];
       st.PA++;
@@ -477,6 +478,9 @@
         if (res.hitType === '2B') st.D++;
         if (res.hitType === '3B') st.T++;
         if (res.hitType === 'HR') st.HR++;
+        // サイクルヒット（試合でも）：1試合で単打・二塁打・三塁打・本塁打をすべて打つ。ボーナスの成長は、試合後に特訓と同じ量で入る
+        if (!m.tokkun && !m.cycleBy) m.cycleBy = {};
+        if (!m.tokkun && !m.cycleBy[batter.id] && st.H - st.D - st.T - st.HR > 0 && st.D > 0 && st.T > 0 && st.HR > 0) { m.cycleBy[batter.id] = 1; cycleHit = true; }
       }
       ['BB', 'HBP', 'SO', 'SH', 'SF'].forEach(function (k) { if (s[k]) st[k]++; });
       if (!res.noRbi) st.RBI += counted.length;
@@ -493,6 +497,7 @@
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
       outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, error: !!res.error, bb: res.bb || null
     };
+    if (cycleHit) ev.cycle = true;
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
     if (m.tokkun) {
@@ -898,7 +903,7 @@
     return res;
   }
 
-  BB._flyOut = flyOut; BB._groundOut = groundOut;   // 試験用
+  BB._flyOut = flyOut; BB._groundOut = groundOut; BB._applyPA = function () { return applyPA.apply(null, arguments); };   // 試験用
   // ---------- 打者のアクション：打つ ----------
   function doSwingPitch(m) {
     var b = BB.currentBatter(m), d = defense(m);

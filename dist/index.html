@@ -1125,6 +1125,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (res.hitType) m.H[bs]++;
     if (res.error) m.E[BB.fieldingSide(m)]++;
     // 打者成績
+    var cycleHit = false;
     if (bs === 'us' && m.box[batter.id]) {
       var st = m.box[batter.id];
       st.PA++;
@@ -1135,6 +1136,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (res.hitType === '2B') st.D++;
         if (res.hitType === '3B') st.T++;
         if (res.hitType === 'HR') st.HR++;
+        // サイクルヒット（試合でも）：1試合で単打・二塁打・三塁打・本塁打をすべて打つ。ボーナスの成長は、試合後に特訓と同じ量で入る
+        if (!m.tokkun && !m.cycleBy) m.cycleBy = {};
+        if (!m.tokkun && !m.cycleBy[batter.id] && st.H - st.D - st.T - st.HR > 0 && st.D > 0 && st.T > 0 && st.HR > 0) { m.cycleBy[batter.id] = 1; cycleHit = true; }
       }
       ['BB', 'HBP', 'SO', 'SH', 'SF'].forEach(function (k) { if (s[k]) st[k]++; });
       if (!res.noRbi) st.RBI += counted.length;
@@ -1151,6 +1155,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
       outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, error: !!res.error, bb: res.bb || null
     };
+    if (cycleHit) ev.cycle = true;
     if (m.outs < 3) m.bases = res.newBases;
     m.balls = 0; m.strikes = 0; m.stealDone = false;
     if (m.tokkun) {
@@ -1556,7 +1561,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return res;
   }
 
-  BB._flyOut = flyOut; BB._groundOut = groundOut;   // 試験用
+  BB._flyOut = flyOut; BB._groundOut = groundOut; BB._applyPA = function () { return applyPA.apply(null, arguments); };   // 試験用
   // ---------- 打者のアクション：打つ ----------
   function doSwingPitch(m) {
     var b = BB.currentBatter(m), d = defense(m);
@@ -3631,6 +3636,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         ['field', 'arm', 'catch'].forEach(function (k) { if (chance(BB.DEF_GROWTH.p)) acc[k] += BB.DEF_GROWTH.g * BB.ease(p, k) * BB.growSlope(before[k]); });
         // 走力：安打・盗塁での成長に加えて、試合に出た選手ごとに独立してランダムでも成長（走力が伸びにくすぎたため）
         if (chance(BB.SPEED_GROWTH.p)) acc.speed += BB.SPEED_GROWTH.g * BB.ease(p, 'speed') * BB.growSlope(before.speed);
+        // サイクルヒット（1試合で単打・二塁打・三塁打・本塁打）のボーナス：特訓と同じ成長量（ミート・パワー・走力+4相当、弾道+1）
+        if (m.cycleBy && m.cycleBy[e.pid]) {
+          var cyc = BB.TOKKUN_RULES.filter(function (r) { return r.key === 'CYCLE'; })[0], cu = {};
+          if (cyc) for (var ck in cyc.gain) { cu[ck] = ck === 'traj' ? BB.grow(p, 'traj', 1) : BB.tokkunGrow(p, ck, cyc.gain[ck]); }
+          var ct = Object.keys(cu).filter(function (k) { return cu[k]; }).map(function (k) { return BB.STAT_LABEL[k] + '+' + cu[k]; }).join(' ');
+          reasons.push({ label: 'サイクルヒット達成', n: 1, text: ct || '（上限）' });
+        }
         // 合算してから四捨五入し、その能力の上限まで
         BB.STAT_KEYS.forEach(function (k) {
           var gi = Math.round(acc[k] * BB.OFFICIAL_ALL_SCALE * (BB.OFFICIAL_STAT_SCALE[k] || 1) + 1e-9); if (gi <= 0) return;   // 小数第1位を四捨五入（浮動小数の誤差で0.5がずれないよう極小値を足す）
@@ -7159,7 +7171,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (d) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">' + BB.STAT_LABEL[k] + '</span><span class="num">' + x.before[k] + ' → <b class="up">' + x.after[k] + '</b>' + (k !== 'traj' ? ' <span class="rk rk-' + BB.rank(x.after[k]) + '">' + BB.rank(x.after[k]) + '</span>' : '') + '</span><span class="' + (d > 0 ? 'up' : 'down') + '">(' + (d > 0 ? '+' : '') + d + ')</span></div>');
       });
       if (x.apt) lines.push('<div class="gline"><span style="width:4.5em" class="pixel">守備適性</span><span class="num">' + x.apt.pos + '　<span class="rk rk-' + x.apt.from + '">' + x.apt.from + '</span> → <b class="up"><span class="rk rk-' + x.apt.to + '">' + x.apt.to + '</span></b></span><span class="up">(向上)</span></div>');
-      var reasons = '';
+      var reasons = (x.reasons || []).some(function (r) { return r.label === 'サイクルヒット達成'; }) ? '<div class="gline"><span class="gold">★ サイクルヒット達成！ ボーナス成長</span></div>' : '';
       var pl = by[x.pid] || {};
       var info = [pl.grade ? pl.grade + '年' : '', pl.ht ? Math.round(pl.ht) + 'cm・' + Math.round(pl.wt) + 'kg' : '', pl.throws ? (pl.throws === 'L' ? '左' : '右') + (pl.bats === '両' ? '両' : pl.bats) : ''].filter(Boolean).join('　');
       return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="gc-head"><span class="gc-no">' + (x.no ? x.no + '番　' : '') + x.pos + '</span>' + pn(pl.id ? pl : { id: x.pid, name: x.name }) + '<span class="gc-info">' + info + '</span></div>' +

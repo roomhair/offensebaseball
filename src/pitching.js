@@ -116,7 +116,22 @@
     ps.forEach(function (x, i) { x.k = Math.round(clamp(x.k + common + devs[i], 15, 99)); });
     // ナックル：エース（投手）だけ、ごくまれに。持っていれば決め球
     if (isP && chance(BB.KNUCKLE_RATE)) ps.push({ t: 'ナックル', r: Math.round(between(BB.KNUCKLE_DEF.r) * 1000) / 1000, k: Math.round(clamp(60 + BB.gauss() * 10, 40, 95)), note: '' });
-    return { v: v, c: c, ps: ps };
+    var pitRes = { v: v, c: c, ps: ps };
+    BB.shapeByStrength(pitRes, isP);
+    return pitRes;
+  };
+  // 弱い投手ほど、変化球の種類の数が少なく、キレ・変化量も小さい（球速145km/h以上の強い投手は、これまでどおり）。
+  //   元の（弱さを反映する前の）球種は pit.raw に残し、球速が変わったとき（対戦校の投手は、あとで球速を調整する）は、そこからやり直す
+  BB.WEAK_V0 = 125; BB.WEAK_V1 = 145; BB.WEAK_C0 = 35; BB.WEAK_C1 = 60;   // 球速・制球がこれ以下で最も弱い／これ以上で強い投手の扱い（球速145km/h以上かつ制球60以上は、これまでどおり）
+  BB.shapeByStrength = function (pit, isP) {
+    if (isP === false) return pit;
+    if (!pit.raw) pit.raw = JSON.parse(JSON.stringify(pit.ps));
+    var s = (clamp((pit.v - BB.WEAK_V0) / (BB.WEAK_V1 - BB.WEAK_V0), 0, 1) + clamp((pit.c - BB.WEAK_C0) / (BB.WEAK_C1 - BB.WEAK_C0), 0, 1)) / 2, w = 1 - s;   // 球速と制球から決まる強さ。w：弱さ（0＝強い、1＝いちばん弱い）
+    var raw = JSON.parse(JSON.stringify(pit.raw)), keep = [];
+    raw.forEach(function (x, i) { if (x.t === 'ナックル' || i === 0 || !chance(w * 0.65)) keep.push(x); });   // 2種類め以降は、弱いほど持たない
+    keep.forEach(function (x) { if (x.t !== 'ナックル') x.k = Math.max(15, Math.round(x.k - w * 20)); });   // キレ・変化量も、弱いほど小さい
+    pit.ps = keep;
+    return pit;
   };
   // フォークは投げない（以前のセーブの投手はフォークを持っていない別の変化球に置き換える）
   function noFork(pit) {

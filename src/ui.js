@@ -677,7 +677,7 @@
     var hcat = document.getElementById('hud-cat');
     if (hcat) {
       var cp = null;
-      if (!m.finished && !m.btest && BB.battingSide(m) === 'us') { var ce = m.them.lineup.filter(function (e) { return e.pos === '捕'; })[0]; cp = ce ? BB.playerById(m, 'them', ce.pid) : null; }
+      if (!m.finished && !m.btest && BB.battingSide(m) === 'us' && (m.bases[0] || m.bases[1] || m.bases[2])) { var ce = m.them.lineup.filter(function (e) { return e.pos === '捕'; })[0]; cp = ce ? BB.playerById(m, 'them', ce.pid) : null; }
       var rkc = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       hcat.innerHTML = cp ? '<span class="hc-l">捕手</span>肩' + rkc(cp.arm) + '守' + rkc(cp.field) + '捕' + rkc(cp.catch) : '';
     }
@@ -1030,6 +1030,14 @@
       seForPitch(ev.pitch);
       var p = ev.ball ? v.hitBall(ev.ball, null, mul * 0.6) : Promise.resolve();
       return p.then(function () { v.ball = null; updateMatchUI(); return v.flash(ev.pitch === 'ball' ? 'ボール' : (ev.pitch === 'foul' ? 'ファウル' : (ev.pitch === 'swing' ? '空振り' : 'ストライク')), (UI.mc && UI.mc.timeCall ? 220 : 700) * mul); }); // タイムを押してあるときは、結果の表示を短くしてすぐ止める
+    }
+    if (ev.type === 'wp') {   // ワイルドピッチ：走者が進む。盗塁成功と同じく、このあと待機画面（タップで再開）を出す
+      BB.Audio.se(ev.runs ? 'score' : 'up');
+      if (ev.side === 'us' && UI.mc) { UI.mc.stealN = (UI.mc.stealN || 0) + 1; UI.mc.waitReason = 'steal'; }
+      updateMatchUI();
+      v.flash('ワイルドピッチ', 900 * mul);
+      var wpw = BB.swait(900 * mul);
+      return ev.runs && ev.score && S.match && !S.match.tokkun ? wpw.then(function () { return scorePop(ev.score, mul); }) : wpw;
     }
     if (ev.type === 'steal') {
       BB.Audio.se(ev.success ? 'up' : 'out');

@@ -1364,8 +1364,34 @@
     var e = resolvePitch(m, b, r); tagQ(e, r, b);
     if (r.timing) e.timing = r.timing;
     if (e.type === 'pitch' && r.r === 'swing') e.text = '空振り' + (r.timing ? '（' + r.timing + '）' : '');
-    return [e];
+    var wp = maybeWildPitch(m, e, r);
+    return wp ? [e, wp] : [e];
   };
+  // ワイルドピッチ：走者がいるとき、投手の制球と捕手の捕球が低いほど出やすい（ボール球と空振りのとき。見逃しストライクでは起きない）。全走者が1つ進み、三塁走者は生還する
+  BB.WP_BASE = 0.016; BB.WP_SLOPE = 0.0006;
+  BB.wildPitchProb = function (m, pitchKind) {
+    var d = defense(m), pit = d.pitcher ? BB.pitOf(d.pitcher) : null, ctl = pit && pit.c != null ? pit.c : 50, ct = d.byPos && d.byPos['捕'] ? (d.byPos['捕'].catch != null ? d.byPos['捕'].catch : 50) : 50;
+    var p = BB.WP_BASE + (50 - ctl) * BB.WP_SLOPE + (50 - ct) * BB.WP_SLOPE * 0.8;
+    return clamp(p * (pitchKind === 'ball' ? 1.3 : 0.8), 0.002, 0.08);
+  };
+  function maybeWildPitch(m, e, r) {
+    if (m.tokkun || m.btest || m.finished || !e || e.type !== 'pitch' || e.follow || m.outs >= 3) return null;
+    if (e.pitch !== 'ball' && e.pitch !== 'swing') return null;
+    if (!m.bases[0] && !m.bases[1] && !m.bases[2]) return null;
+    if (!chance(BB.wildPitchProb(m, e.pitch))) return null;
+    var bs = BB.battingSide(m), before = m.bases.slice(), nb = [null, null, null], scored = [];
+    if (before[2]) scored.push(before[2]);
+    if (before[1]) nb[2] = before[1];
+    if (before[0]) nb[1] = before[0];
+    m.bases = nb; m._def = null;
+    scoreRuns(m, bs, scored);
+    if (bs === 'us' && !m.tokkun && !m.btest && m.them && scored.length) { var rpid = m.them.pitcher; m.oppPR = m.oppPR || {}; m.oppPR[rpid] = (m.oppPR[rpid] || 0) + scored.length; m.oppInnRuns = (m.oppInnRuns || 0) + scored.length; }
+    var txt = 'ワイルドピッチ' + (scored.length ? '（' + scored.length + '点）' : '');
+    m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' ' + txt, side: bs, runs: scored.length });
+    var ev = { type: 'wp', side: bs, success: true, text: txt, runs: scored.length, basesBefore: before, basesAfter: nb.slice(), outsBefore: m.outs, outsAfter: m.outs, score: { us: m.R.us, them: m.R.them } };
+    if (scored.length && checkWalkoff(m)) { ev.end = true; if (m.cold) ev.cold = true; else ev.walkoff = true; }
+    return ev;
+  }
   function doStealAfter(m, pitchEv, pitch) {
     // バント空振り等の後に走者が走っていた場合：カウントは既に更新済みのため、盗塁の成否のみ判定
     var t = BB.stealTarget(m); if (!t) return [pitchEv];

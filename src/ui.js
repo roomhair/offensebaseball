@@ -701,7 +701,7 @@
       var hbat = document.getElementById('hud-bat');
       var showPit = bs === 'us' && !ov && !m.btest && m.them && BB.playerById(m, 'them', m.them.pitcher);
       if (showPit) { hb.innerHTML = pitcherStripHtml(m); }
-      if (hbat) hbat.innerHTML = (bs === 'us' && !ov) ? '<div class="hb-nm">' + esc(b.name) + (b.grade ? '　' + b.grade + '年' : '') + '</div><div class="hb-grid"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span>' : '';
+      if (hbat) hbat.innerHTML = (bs === 'us' && !ov) ? '<div class="hb-nm"><b>' + (idx + 1) + '</b> ' + esc(b.name) + (b.grade ? ' ' + b.grade + '年' : '') + '</div><div class="hb-grid"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span>' : '';
       var rk1 = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       var hn = document.getElementById('hud-next');
       if (hn) hn.innerHTML = showPit ? '' : left < 1 ? '' : '<span class="muted">次</span> ' + esc(nb.name) + '　<span>ミート' + rk1(nb.meet) + '</span><span>パワー' + rk1(nb.power) + '</span><span>走力' + rk1(nb.speed) + '</span>';

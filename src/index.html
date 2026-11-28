@@ -245,14 +245,14 @@ table.t tr.click:hover td { background: var(--green-l); }
 .hud-tr:empty { display: none; }
 .hud-br { position: absolute; right: 1.6cqw; bottom: 1.6cqw; width: 30cqw; display: flex; gap: 1.2cqw; align-items: stretch; background: rgba(47,38,30,.92); color: #fff; border-radius: 1.4cqw; padding: 1cqw 1.4cqw; border: 1px solid rgba(255,255,255,.18); font-size: clamp(8px, 2.6cqw, 15px); line-height: 1.25; }
 .fieldbox.lefty .hud-br { right: auto; left: 1.6cqw; }
-.hud-cat { position: absolute; right: 1.6cqw; bottom: 17.6cqw; z-index: 3; background: rgba(47,38,30,.85); color: #e0d6c4; border-radius: 1.2cqw; padding: .4cqw 1.4cqw; font-size: 2.2cqw; line-height: 1.3; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 0; width: 30cqw; box-sizing: border-box; }   /* 幅は得点板（.hud-br）と同じ */
+.hud-cat { position: absolute; right: 1.6cqw; bottom: 19.5cqw; z-index: 3; background: rgba(47,38,30,.85); color: #e0d6c4; border-radius: 1.2cqw; padding: .4cqw 1.4cqw; font-size: 2.2cqw; line-height: 1.3; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 0; width: 30cqw; box-sizing: border-box; }   /* 幅は得点板（.hud-br）と同じ */
 .hud-cat:empty { display: none; }
 .hud-cat .hc-l { margin-right: 1.2cqw; flex: 0 1 auto; }
 .hud-cat .rk { margin-left: .2cqw; margin-right: 1cqw; font-size: 1.1em; line-height: 1; }
 .hud-cat { overflow: hidden; padding-left: 1.2cqw; padding-right: 1.2cqw; }
 .hud-cat .rk:last-child { margin-right: 0; }
-.hud-bat { position: absolute; left: 1.6cqw; bottom: 1.6cqw; z-index: 3; width: 20cqw; display: flex; flex-direction: column; align-items: stretch; gap: .5cqw; font-size: 2.3cqw; line-height: 1.3; white-space: nowrap; }
-.hud-bat .hb-nm { align-self: flex-start; background: rgba(47,38,30,.88); color: #e8dfcc; border-radius: 1cqw; padding: .2cqw 1.2cqw; font-size: .85em; max-width: 100%; overflow: hidden; }
+.hud-bat { position: absolute; left: 1.6cqw; bottom: 1.6cqw; z-index: 3; width: 21cqw; display: flex; flex-direction: column; align-items: stretch; gap: .5cqw; font-size: 2.3cqw; line-height: 1.3; white-space: nowrap; }
+.hud-bat .hb-nm { align-self: stretch; text-align: center; box-sizing: border-box; background: rgba(47,38,30,.88); color: #e8dfcc; border-radius: 1cqw; padding: .3cqw 1cqw; font-size: 1.05em; font-weight: 700; overflow: hidden; text-overflow: clip; } .hud-bat .hb-nm b { color: #ffe08a; font-family: var(--font-num); margin-right: .4cqw; }
 .hud-bat .hb-grid { box-sizing: border-box; display: flex; flex-direction: column; gap: .2cqw; background: rgba(47,38,30,.88); color: #e8dfcc; border: 1px solid rgba(255,255,255,.18); border-radius: 1.4cqw; padding: 1cqw 1.4cqw; overflow: hidden; }
 .hud-bat:empty, .fieldbox:has(.wait-ov) .hud-bat { display: none; }
 .hud-bat .num { font-style: normal; font-family: var(--font-num); color: #fff; }

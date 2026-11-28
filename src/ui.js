@@ -1050,6 +1050,7 @@
         else if (ev.runs) BB.Audio.se(ev.side === 'us' ? 'score' : 'out');
         else if (ev.hitType && ev.side === 'us') BB.Audio.se('cheer');
         else if ((ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore) > 0) BB.Audio.se('out');
+        if (S.match && !S.match.finished && !S.match.btest && UI.mc && UI.mc.state !== 'defense') setupView();   // 次の打者の表示に切り替わるのと同時に、打席の絵・左右も次の打者に合わせる（前の打者の打席に人が残らないように）
         updateMatchUI();
         // 打球の説明文（帯）は出さない。結果は画面の文字（ヒット・アウトなど）と記録で分かる
         var wait = BB.swait((ev.hr ? 700 : 350) * mul);

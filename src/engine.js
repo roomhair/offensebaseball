@@ -446,6 +446,7 @@
     var before = m.bases.slice();
     var outsBefore = m.outs;
     m.outs += res.outsAdd || 0;
+    if (bs === 'us' && !m.tokkun && !m.btest && m.them) { var ol = (m.oppLine = m.oppLine || {}), lp = ol[m.them.pitcher] = ol[m.them.pitcher] || { o: 0, H: 0, BB: 0, K: 0 }, ls = res.stat || {}; lp.o += res.outsAdd || 0; if (res.hitType) lp.H++; if (ls.BB || ls.HBP) lp.BB++; if (ls.SO) lp.K++; }   // 相手投手のその試合の投球成績（アウト・被安打・四死球・三振）
     var scored = res.scored || [];
     var counted = scored;
     if (m.outs >= 3 && !res.runsCountOnThirdOut) counted = [];

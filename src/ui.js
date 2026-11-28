@@ -906,30 +906,36 @@
     var pit = BB.pitOf(pp), sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta, pc = (m.oppPC || {})[pp.id] || 0;
     var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.3 ? '#ffcf33' : '#ff4d5a';
     var kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('') + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="color:#ffd76a">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('');
-    return '<div class="pit-st"><div class="ps-l1"><span class="ps-main"><b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '</span>' +
-      '<span class="ps-sta">スタミナ ' + rk1(pit.sta) + '</span></div><div class="ps-l2">' + kinds + '</div></div>';
+    return '<div class="pit-st"><div class="ps-l1"><span class="ps-main"><b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '</span></div><div class="ps-l2">' + kinds + '</div></div>';
   }
   // 球速（球種・km/h）の行の右端に出す、スタミナのゲージ（スタミナのランクの真下）
   function staGaugeHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta, pc = (m.oppPC || {})[pp.id] || 0;
     var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.3 ? '#ffcf33' : '#ff4d5a';
-    return '<span class="ps-bar" title="スタミナ"><i style="width:' + Math.round(rem * 100) + '%;background:' + col + '"></i></span>';
+    return '<span class="ps-lb">スタミナ</span><span class="ps-bar" title="スタミナ"><i style="width:' + Math.round(rem * 100) + '%;background:' + col + '"></i></span>';
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
+  // 待機画面：相手投手のその試合の投球成績と球数、打者の今日の打撃結果と通算成績
+  function pitcherGameHtml(m) {
+    var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
+    var l = (m.oppLine || {})[pp.id] || { o: 0, H: 0, BB: 0, K: 0 }, pc = (m.oppPC || {})[pp.id] || 0, pr = (m.oppPR || {})[pp.id] || 0;
+    var inn = Math.floor(l.o / 3) + (l.o % 3 ? ' ' + (l.o % 3) + '/3' : '') ;
+    return '<span class="wt-lb">' + esc(pp.name) + '</span>（' + (pp.throws === 'L' ? '左' : '右') + '）　<span class="wt-k">' + inn + '回</span><span class="wt-k">被安打 <b class="num">' + l.H + '</b></span><span class="wt-k">奪三振 <b class="num">' + l.K + '</b></span><span class="wt-k">与四死球 <b class="num">' + l.BB + '</b></span><span class="wt-k">失点 <b class="num">' + pr + '</b></span><span class="wt-k">球数 <b class="num">' + pc + '</b></span>';
+  }
   function batterInfoHtml(m) {
-    var b = BB.currentBatter(m), rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
+    var b = BB.currentBatter(m);
     var st = (S.players.filter(function (p) { return p.id === b.id; })[0] || {}).stats, cs = st && st.PA ? BB.calc(st) : null, today = m.box[b.id] ? m.box[b.id].seq.join(' ') : '';
     var idx = m.order.us % m.us.lineup.length;
     return '<div class="wt-name"><span class="hb-no">' + (idx + 1) + '</span> ' + pn(b) + '<span class="muted">　' + m.us.lineup[idx].pos + (b.grade ? '・' + b.grade + '年' : '') + '　' + (b.bats === '両' ? '両' : b.bats) + '打</span></div>' +
-      '<div class="wt-st"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span></div>' +
-      '<div class="wt-rec">' + (cs ? '通算 <b class="num">' + f3(cs.avg) + '</b>（' + st.H + '安打 ' + st.HR + '本 ' + st.RBI + '打点）' : '通算 ―') + '　今日 ' + esc(today || '―') + '</div>';
+      '<div class="wt-rec">今日　<b>' + esc(today || '―') + '</b></div>' +
+      '<div class="wt-rec">通算　' + (cs ? '<b class="num">' + f3(cs.avg) + '</b>（' + st.H + '安打 ' + st.HR + '本 ' + st.RBI + '打点）' : '―') + '</div>';
   }
   function renderWait() {
     var m = S.match, fb = document.getElementById('fieldbox'); if (!m || !fb) return;
     var mc0 = UI.mc, ov = document.getElementById('wait-ov');
     if (!ov) { ov = document.createElement('div'); ov.id = 'wait-ov'; ov.className = 'wait-ov'; fb.appendChild(ov); }
-    ov.innerHTML = '<div class="wt-top">' + pitcherInfoHtml(m) + '</div><div class="wt-bot">' + batterInfoHtml(m) + '<div class="wt-tap">' + (mc0 && mc0.waitReason === 'steal' ? '▼ タップして再開' : '▼ タップして打席開始') + '</div></div>';
+    ov.innerHTML = '<div class="wt-top">' + pitcherGameHtml(m) + '</div><div class="wt-bot">' + batterInfoHtml(m) + '<div class="wt-tap">' + (mc0 && mc0.waitReason === 'steal' ? '▼ タップして再開' : '▼ タップして打席開始') + '</div></div>';
   }
   function enterWait(tok) {
     var mc = UI.mc, m = S.match; if (!mc || !m) return;

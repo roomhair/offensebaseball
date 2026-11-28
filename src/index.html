@@ -251,6 +251,12 @@ table.t tr.click:hover td { background: var(--green-l); }
 .hud-cat .rk { margin-left: .2cqw; margin-right: 1cqw; font-size: 1.1em; line-height: 1; }
 .hud-cat { overflow: hidden; padding-left: 1.2cqw; padding-right: 1.2cqw; }
 .hud-cat .rk:last-child { margin-right: 0; }
+.hud-bat { position: absolute; left: 1.6cqw; bottom: 1.6cqw; z-index: 3; width: 30cqw; box-sizing: border-box; display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: .3cqw 1cqw; background: rgba(47,38,30,.88); color: #e8dfcc; border: 1px solid rgba(255,255,255,.18); border-radius: 1.4cqw; padding: 1cqw 1.4cqw; font-size: 2.3cqw; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+.hud-bat:empty, .fieldbox:has(.wait-ov) .hud-bat { display: none; }
+.hud-bat .num { font-style: normal; font-family: var(--font-num); color: #fff; }
+.hud-bat b.num { margin-left: .3cqw; } .hud-bat .rk { margin: 0 .3cqw 0 .6cqw; font-size: 1.1em; }
+.fieldbox.lefty .hud-bat { left: auto; right: 1.6cqw; }
+.bat-strip .pit-st { font-size: .95em; line-height: 1.5; } .bat-strip .pit-st .wt-lb { color: #ffe08a; font-weight: 700; } .bat-strip .pit-st b { color: #fff; } .bat-strip .pit-st .wt-k { display: inline-block; margin-right: 8px; } .bat-strip .pit-st .num { font-style: normal; font-family: var(--font-num); }
 .fieldbox.lefty .hud-cat { right: auto; left: 1.6cqw; }
 .hp-score { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .hp-inn { color: #e9c46a; font-weight: 700; border-bottom: 1px solid rgba(233,196,106,.35); }

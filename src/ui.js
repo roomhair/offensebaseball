@@ -583,7 +583,7 @@
       '<div class="bat-strip" id="bat-strip"><div class="bs-now" id="hud-batter"></div><div class="bs-side"><div class="bs-pitch pixel" id="pitchinfo"></div><div class="bs-next" id="hud-next"></div></div></div>' +
       '<div class="fieldbox" id="fieldbox"><canvas id="bat-cv" aria-label="打席"></canvas>' +
       '<div class="hud-br" id="hud-count"></div>' +
-      '<div class="hud-cat" id="hud-cat"></div>' +
+      '<div class="hud-cat" id="hud-cat"></div><div class="hud-bat" id="hud-bat"></div>' +
       '<div class="steal-flag pixel" id="steal-flag" hidden>盗塁スタート予定</div><div id="banner-slot"></div><div id="rtags"></div><div class="jikkyo" id="jikkyo" hidden></div></div>' +
       '<button class="btn skip-bar" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button>' +
       // 操作：大きな「打つ」と、右に小さなバント・盗塁・タイム
@@ -697,9 +697,14 @@
       var rkv = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b><i class="num">' + v + '</i>'; };
       hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (idx + 1) + '</span><span class="hb-pos">' + pos + '</span>' + (b.grade ? '<span class="hb-gr">' + b.grade + '年</span>' : '') + pn(b) + (b.ht ? '<span class="hb-body">' + bodyTxt(b) + '</span>' : '') + todaySeq(bs, b) + '</div>' +
         '<div class="hb-st"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span></div>';
+      // こちらの攻撃中：上の枠には相手投手のステータス、球場の下（得点板の反対側）には打者の弾道・ミート・パワー・走力を出す
+      var hbat = document.getElementById('hud-bat');
+      var showPit = bs === 'us' && !ov && !m.btest && m.them && BB.playerById(m, 'them', m.them.pitcher);
+      if (showPit) { hb.innerHTML = '<div class="pit-st">' + pitcherInfoHtml(m) + '</div>'; }
+      if (hbat) hbat.innerHTML = (bs === 'us' && !ov) ? '<span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span>' : '';
       var rk1 = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       var hn = document.getElementById('hud-next');
-      if (hn) hn.innerHTML = left < 1 ? '' : '<span class="muted">次</span> ' + esc(nb.name) + '　<span>ミート' + rk1(nb.meet) + '</span><span>パワー' + rk1(nb.power) + '</span><span>走力' + rk1(nb.speed) + '</span>';
+      if (hn) hn.innerHTML = showPit ? '' : left < 1 ? '' : '<span class="muted">次</span> ' + esc(nb.name) + '　<span>ミート' + rk1(nb.meet) + '</span><span>パワー' + rk1(nb.power) + '</span><span>走力' + rk1(nb.speed) + '</span>';
       var today = bs === 'us' && m.box[b.id] ? m.box[b.id].seq.join(' ') : '';
       var st = bs === 'us' ? (S.players.filter(function (p) { return p.id === b.id; })[0] || {}).stats : null;
       var cs = st ? BB.calc(st) : null;
@@ -709,7 +714,7 @@
         (left < 1 ? '' : '<div class="mini-next">次打者：' + pn(nb) + (left < 2 ? '' : '　<span class="muted">次々：</span>' + pn(nb2)) + '</div>');
     } else {
       var hn0 = document.getElementById('hud-next'); if (hn0) hn0.innerHTML = '';
-      hb.innerHTML = '';
+      hb.innerHTML = ''; var hbat0 = document.getElementById('hud-bat'); if (hbat0) hbat0.innerHTML = '';
       if (m.tokkun) bc.innerHTML = '<div class="bn pixel">特訓終了</div><button class="btn primary" data-act="m-result">PUSH（結果へ）</button>';
       else bc.innerHTML = '<div class="bn pixel">' + (m.winner === 'us' ? '勝利！' : '敗戦') + '</div><div class="pixel" style="font-size:20px">' + m.R.us + ' - ' + m.R.them + '</div><button class="btn primary" data-act="m-result">PUSH（試合結果へ）</button>';
     }

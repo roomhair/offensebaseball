@@ -679,7 +679,7 @@
       var cp = null;
       if (!m.finished && !m.btest && BB.battingSide(m) === 'us') { var ce = m.them.lineup.filter(function (e) { return e.pos === '捕'; })[0]; cp = ce ? BB.playerById(m, 'them', ce.pid) : null; }
       var rkc = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
-      hcat.innerHTML = cp ? '<span class="hc-l">相手捕手</span>肩' + rkc(cp.arm) + '守' + rkc(cp.field) + '捕' + rkc(cp.catch) : '';
+      hcat.innerHTML = cp ? '<span class="hc-l">捕手</span>肩' + rkc(cp.arm) + '守' + rkc(cp.field) + '捕' + rkc(cp.catch) : '';
     }
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
     if (!m.finished) {

@@ -583,6 +583,7 @@
       '<div class="bat-strip" id="bat-strip"><div class="bs-now" id="hud-batter"></div><div class="bs-side"><div class="bs-pitch pixel" id="pitchinfo"></div><div class="bs-next" id="hud-next"></div></div></div>' +
       '<div class="fieldbox" id="fieldbox"><canvas id="bat-cv" aria-label="打席"></canvas>' +
       '<div class="hud-br" id="hud-count"></div>' +
+      '<div class="hud-cat" id="hud-cat"></div>' +
       '<div class="steal-flag pixel" id="steal-flag" hidden>盗塁スタート予定</div><div id="banner-slot"></div><div id="rtags"></div><div class="jikkyo" id="jikkyo" hidden></div></div>' +
       '<button class="btn skip-bar" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button>' +
       // 操作：大きな「打つ」と、右に小さなバント・盗塁・タイム
@@ -672,6 +673,14 @@
       '<div class="hp-team' + (!m.finished && BB.battingSide(m) === bot ? ' now' : '') + '"><span>' + esc(abbr(nameOf(bot), nameOf(top))) + '</span><b>' + m.R[bot] + '</b></div></div>') +
       '<div class="hp-count">' + lampRow('B', m.balls, 3, 'b') + lampRow('S', m.strikes, 2, 's') + lampRow('O', m.outs, 2, 'o') + '</div>' +
       '<div class="hp-dia">' + diamondSvg(m.bases) + '</div>';
+    // 相手の捕手の肩力・守備力・捕球（こちらが攻撃のとき、得点板の上に小さく）
+    var hcat = document.getElementById('hud-cat');
+    if (hcat) {
+      var cp = null;
+      if (!m.finished && !m.btest && BB.battingSide(m) === 'us') { var ce = m.them.lineup.filter(function (e) { return e.pos === '捕'; })[0]; cp = ce ? BB.playerById(m, 'them', ce.pid) : null; }
+      var rkc = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
+      hcat.innerHTML = cp ? '<span class="hc-l">相手捕手</span>肩' + rkc(cp.arm) + '守' + rkc(cp.field) + '捕' + rkc(cp.catch) : '';
+    }
     var bc = document.getElementById('batter'), hb = document.getElementById('hud-batter');
     if (!m.finished) {
       var bs = BB.battingSide(m), b = BB.currentBatter(m), nb = BB.nextBatter(m, 1), nb2 = BB.nextBatter(m, 2);

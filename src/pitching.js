@@ -72,6 +72,10 @@
     }
     return best;
   };
+  // 打者が打つ場所：画面で、ボールが打者の手・腰の高さまで来たところ（本塁までの進み具合 f≒0.78）。コース（内角・真ん中・外角）と、打撃の判定（内角・外角）は、
+  //   このときのボールの位置で決める（打つ場所を通る球が、内角か真ん中かは、ここで見て決まる）。t は、進み具合 f がこの値になる時刻
+  BB.HIT_F = 0.78;
+  BB.tHit = function (mv, ez) { var lo = 0.3, hi = 1, i; for (i = 0; i < 30; i++) { var mid = (lo + hi) / 2; if (BB.pitchF(mid, ez || 1.08, mv) < BB.HIT_F) lo = mid; else hi = mid; } return (lo + hi) / 2; };
   //   ボールの縁とベースの縁がほぼ接している（約2px以内＝画面では約4px以内）ときも、見た目では「かすっている」ので、ストライクにする。ボール球は、そこからさらに離れた（約2.6px以上）位置に作る
   BB.PATH_TOL = 2.0;
   BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= BB.PATH_TOL; };
@@ -316,9 +320,10 @@
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     if (F > 0) kmh -= F * 0.1;   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
+    var btestCourse = false;
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
-    //   コース（ゾーン内の位置）は、「打者が打つ時刻」（タップの最適な時刻＝本塁到達の約0.065秒前）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる
-    var dur = BB.pitchDur(kmh, t, k, pit.v), tc = clamp(1 - (BB.TAP_SHIFT_MS || 65) / dur, 0.5, 0.98);
+    //   コース（ゾーン内の位置）は、「打者が打つ場所」（ボールが打者の手の高さまで来たところ）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる
+    var dur = BB.pitchDur(kmh, t, k, pit.v), tc = BB.tHit(mv, 1.08);
     // 最終到達位置（制球力でゾーン率が変わる）
     //   制球が良い投手：ゾーンに入る率は少しだけ高い。ストライクもボールも、ゾーンの端ぎりぎりの際どい球が多い。スリーボールからは、ボールを投げる確率がかなり低い
     //   制球が悪い投手：真ん中に甘く入る球と、明らかなボール球が多い
@@ -342,7 +347,7 @@
       else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
     }
     else if (chance(clamp(0.40 + (cc - 50) * 0.012, 0.12, 0.85))) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球：制球が良いほど多い
-      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08, tc: tc }) > BB.PATH_TOL + 0.6));
+      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) > BB.PATH_TOL + 0.6));
     }
     else {
       var off0 = 1.3 + Math.pow(rnd(), 1.6) * 0.9, t4 = 0, off = off0; // 明らかなボール球：制球が悪いほど多い
@@ -350,7 +355,7 @@
         if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
         else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
         t4++; if (t4 % 6 === 0) off += 0.15;
-      } while (t4 < 80 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08, tc: tc }) <= BB.PATH_TOL + 0.6);   // 画面の軌道が一瞬でもベースに重なる球は、ボール球にしない（その球はストライク）
+      } while (t4 < 80 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) <= BB.PATH_TOL + 0.6);   // 画面の軌道が一瞬でもベースに重なる球は、ボール球にしない（その球はストライク）
     }
     // 投球の到達時間：18.44m を実際の球速で進む時間（高校生の120km/h台で約0.5秒）
     // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
@@ -367,21 +372,23 @@
       var bt0 = m.btest, cz = { in: 0.9, mid: 0, out: -0.9 }[bt0.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角）
       if (cz == null) cz = 0;
       var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel], lvl = bt0.level || 0;   // 球速・数字（レベル1〜7）は選べる（選んでいなければ、投手の最速／テスト投手の130km/h、投手が持つ球ならその球の数字・持たなければ5）
-      t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50;
+      t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50; btestCourse = true;
       if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand, lvl || 5); }                                   // 特殊変化球（打撃テストだけ）
       else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
       else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0], L0 = lvl || (inf0 ? BB.breakLevel(inf0.k) : 5); k = BB.levelK(L0);
         var r0 = inf0 ? inf0.r : (PITCH_DEF[sel] ? (PITCH_DEF[sel].r[0] + PITCH_DEF[sel].r[1]) / 2 : (sel === 'ナックル' ? 0.7 : 0.9));
         kmh = sel === 'チェンジアップ' ? BB.changeKmh(base, L0) : base * r0; mv = movement(sel, k, hand); }   // 通常の球種：どの球種・どの数字（レベル）でも試せる
-      kmh = Math.round(kmh); dur = BB.pitchDur(kmh, t, k, base); tc = clamp(1 - (BB.TAP_SHIFT_MS || 65) / dur, 0.5, 0.98);
+      kmh = Math.round(kmh); dur = BB.pitchDur(kmh, t, k, base); tc = BB.tHit(mv, 1.08);
       if (bt0.course === 'inb' || bt0.course === 'outb') {   // インコース／アウトコースのボール球：ゾーンのすぐ外の、際どい球を毎球ちがう位置へ（変化球は、曲がりながらベースの上を通らないように）
-        var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0;
-        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85 + (tr > 40 ? 0.01 * (tr - 40) : 0)); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 200 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08, tc: tc }) <= BB.PATH_TOL + 0.6);
+        var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0; btestCourse = false;   // ボール球コースは、本塁に着く位置で、ベースから離れた位置に作る
+        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85 + (tr > 40 ? 0.01 * (tr - 40) : 0)); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 200 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) <= BB.PATH_TOL + 0.6);
       }
     }
-    // 打つ時刻の位置（コースの狙い）から、本塁に着く位置（画面の軌道の終点）を決める
-    var cxv = zx, cyv = zy;
-    if (!hbp && mv.mode && mv.mode !== 'none') { var gcn = BB.breakProgress(mv, tc); zx = cxv + (mv.dx || 0) * (1 - gcn); zy = cyv + (mv.dy || 0) * (1 - gcn); }
+    // 打つ場所での位置（cx, cy）：ふつうの試合では、本塁に着く位置（zx, zy）から、変化の分をさかのぼって求める（打撃の判定の、内角・外角に使う）。
+    //   打撃テストのコース指定は、この打つ場所での位置を指定する（変化球は、本塁に着く位置が、そこからずれる）
+    var cxv, cyv, gcn = (mv.mode && mv.mode !== 'none') ? BB.breakProgress(mv, tc) : 1;
+    if (btestCourse) { cxv = zx; cyv = zy; if (!hbp) { zx = cxv + (mv.dx || 0) * (1 - gcn); zy = cyv + (mv.dy || 0) * (1 - gcn); } }
+    else { cxv = zx - (mv.dx || 0) * (1 - gcn); cyv = zy - (mv.dy || 0) * (1 - gcn); }
     return {
       hbp: hbp, inSide: inSide, cx: cxv, cy: cyv,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,

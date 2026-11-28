@@ -1932,15 +1932,15 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var foulOnly = a > w.ok && a <= w.ok * (early ? BB.BAL.foulExtEarly : BB.BAL.foulExt);   // 早い側は、ファウルだけになる幅を遅い側より広く取る
     if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
     var perfect = Math.abs(err) <= w.perfect;
-    var dist = Math.max(Math.abs(PZX(pitch)), Math.abs(PZY(pitch)));
+    var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     var fork = pitch.type === 'フォーク';
     // バットが届く範囲：横（外・内）はゾーンの外へボール半個〜1個分ほど、縦は少しだけ当たりやすい。
     // ゾーン外の球は当たっても打ち損じ（凡打・ファウル）になりやすい
-    var ox = Math.max(0, Math.abs(PZX(pitch)) - 1), oy = Math.max(0, Math.abs(PZY(pitch)) - 1);
+    var ox = Math.max(0, Math.abs(pitch.zx) - 1), oy = Math.max(0, Math.abs(pitch.zy) - 1);
     // 外角（打者から遠い側）と内角は、ゾーンから外れるほど届きにくい（外れ始めから効き、落ち方も急）
     var inSide0 = pitch.inSide || (b.bats === '左' ? 1 : -1), outer = PZX(pitch) * inSide0 < 0;
     var locF = clamp(1 - Math.max(0, ox - (outer ? 0.08 : 0.09)) * (outer ? 0.85 : 0.85) - Math.max(0, oy - 0.05) * 1.0, 0.15, 1);
-    if (fork && PZY(pitch) < -1) locF = Math.min(locF, clamp(1 - oy * 0.6, 0.35, 1));
+    if (fork && pitch.zy < -1) locF = Math.min(locF, clamp(1 - oy * 0.6, 0.35, 1));
     var pq = defense(m).pitcherQ;
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
@@ -1952,7 +1952,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.14 : 0.17) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);   // ラインの外へ出る方向のファウル（下の dir0）が加わったので、ほかのファウルは少し減らして、全体のファウル数を保つ
-    var pitInfo = { zx: PZX(pitch), zy: PZY(pitch), type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
+    var pitInfo = { zx: PZX(pitch), zy: pitch.zy, type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
     // 打球の方向（引っ張り側が＋の角度。フェアゾーンは±42度）：コースの基準（内角＝引っ張り・外角＝逆方向）＋ ずれの位置 x（確実に当たる範囲を±1）× 42度 ＋ 小さなばらつき。
     //   ±42度を超えるとファウル：ライン際ぎりぎりのフェアと、ぎりぎりのファウルが、同じ角度の連続の中で自然に出る
     var xs = err < 0 ? Math.min(1.35, -err * BB.EARLY_MUL / (w.perfect * 1.5)) : -Math.min(1.35, err * BB.LATE_MUL / (w.perfect * 1.5));
@@ -1984,7 +1984,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ゾーン外で振らずに当たれば死球
   BB.takeOutcome = function (pitch) {
     if (pitch.inZone) return { r: 'called' };
-    var dist = Math.max(Math.abs(PZX(pitch)), Math.abs(PZY(pitch)));
+    var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     if (pitch.hbp) return { r: 'hbp' }; // 打者の体に当たる球（内角）だけが死球
     return { r: 'ball' };
   };
@@ -2007,7 +2007,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var r;
     if (input.act === 'bunt') {
       if (steal) m.hitRun = true;
-      var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(PZX(pitch)), Math.abs(PZY(pitch))) < 1.25);
+      var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy)) < 1.25);
       m.hitRun = false;
       if (steal && ev.type === 'pitch' && ev.pitch !== 'foul') { // 空振り・見送り → 盗塁判定
         var se = doStealAfter(m, ev, pitch); return se;
@@ -2604,6 +2604,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     return best;
   };
+  // 打者が打つ場所：画面で、ボールが打者の手・腰の高さまで来たところ（本塁までの進み具合 f≒0.78）。コース（内角・真ん中・外角）と、打撃の判定（内角・外角）は、
+  //   このときのボールの位置で決める（打つ場所を通る球が、内角か真ん中かは、ここで見て決まる）。t は、進み具合 f がこの値になる時刻
+  BB.HIT_F = 0.78;
+  BB.tHit = function (mv, ez) { var lo = 0.3, hi = 1, i; for (i = 0; i < 30; i++) { var mid = (lo + hi) / 2; if (BB.pitchF(mid, ez || 1.08, mv) < BB.HIT_F) lo = mid; else hi = mid; } return (lo + hi) / 2; };
   //   ボールの縁とベースの縁がほぼ接している（約2px以内＝画面では約4px以内）ときも、見た目では「かすっている」ので、ストライクにする。ボール球は、そこからさらに離れた（約2.6px以上）位置に作る
   BB.PATH_TOL = 2.0;
   BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= BB.PATH_TOL; };
@@ -2848,9 +2852,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     if (F > 0) kmh -= F * 0.1;   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
+    var btestCourse = false;
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
-    //   コース（ゾーン内の位置）は、「打者が打つ時刻」（タップの最適な時刻＝本塁到達の約0.065秒前）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる
-    var dur = BB.pitchDur(kmh, t, k, pit.v), tc = clamp(1 - (BB.TAP_SHIFT_MS || 65) / dur, 0.5, 0.98);
+    //   コース（ゾーン内の位置）は、「打者が打つ場所」（ボールが打者の手の高さまで来たところ）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる
+    var dur = BB.pitchDur(kmh, t, k, pit.v), tc = BB.tHit(mv, 1.08);
     // 最終到達位置（制球力でゾーン率が変わる）
     //   制球が良い投手：ゾーンに入る率は少しだけ高い。ストライクもボールも、ゾーンの端ぎりぎりの際どい球が多い。スリーボールからは、ボールを投げる確率がかなり低い
     //   制球が悪い投手：真ん中に甘く入る球と、明らかなボール球が多い
@@ -2874,7 +2879,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
     }
     else if (chance(clamp(0.40 + (cc - 50) * 0.012, 0.12, 0.85))) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球：制球が良いほど多い
-      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08, tc: tc }) > BB.PATH_TOL + 0.6));
+      var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) > BB.PATH_TOL + 0.6));
     }
     else {
       var off0 = 1.3 + Math.pow(rnd(), 1.6) * 0.9, t4 = 0, off = off0; // 明らかなボール球：制球が悪いほど多い
@@ -2882,7 +2887,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (chance(0.5)) { zx = (chance(0.5) ? -1 : 1) * off; zy = (rnd() * 2 - 1) * 1.1; }
         else { zy = (chance(0.5) ? -1 : 1) * off; zx = (rnd() * 2 - 1) * 1.1; }
         t4++; if (t4 % 6 === 0) off += 0.15;
-      } while (t4 < 80 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08, tc: tc }) <= BB.PATH_TOL + 0.6);   // 画面の軌道が一瞬でもベースに重なる球は、ボール球にしない（その球はストライク）
+      } while (t4 < 80 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) <= BB.PATH_TOL + 0.6);   // 画面の軌道が一瞬でもベースに重なる球は、ボール球にしない（その球はストライク）
     }
     // 投球の到達時間：18.44m を実際の球速で進む時間（高校生の120km/h台で約0.5秒）
     // 到達時間（本家の計測）：ストレートは約0.43秒、スライダーは約0.95秒。球速で前後する
@@ -2899,21 +2904,23 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var bt0 = m.btest, cz = { in: 0.9, mid: 0, out: -0.9 }[bt0.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角）
       if (cz == null) cz = 0;
       var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel], lvl = bt0.level || 0;   // 球速・数字（レベル1〜7）は選べる（選んでいなければ、投手の最速／テスト投手の130km/h、投手が持つ球ならその球の数字・持たなければ5）
-      t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50;
+      t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50; btestCourse = true;
       if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand, lvl || 5); }                                   // 特殊変化球（打撃テストだけ）
       else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
       else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0], L0 = lvl || (inf0 ? BB.breakLevel(inf0.k) : 5); k = BB.levelK(L0);
         var r0 = inf0 ? inf0.r : (PITCH_DEF[sel] ? (PITCH_DEF[sel].r[0] + PITCH_DEF[sel].r[1]) / 2 : (sel === 'ナックル' ? 0.7 : 0.9));
         kmh = sel === 'チェンジアップ' ? BB.changeKmh(base, L0) : base * r0; mv = movement(sel, k, hand); }   // 通常の球種：どの球種・どの数字（レベル）でも試せる
-      kmh = Math.round(kmh); dur = BB.pitchDur(kmh, t, k, base); tc = clamp(1 - (BB.TAP_SHIFT_MS || 65) / dur, 0.5, 0.98);
+      kmh = Math.round(kmh); dur = BB.pitchDur(kmh, t, k, base); tc = BB.tHit(mv, 1.08);
       if (bt0.course === 'inb' || bt0.course === 'outb') {   // インコース／アウトコースのボール球：ゾーンのすぐ外の、際どい球を毎球ちがう位置へ（変化球は、曲がりながらベースの上を通らないように）
-        var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0;
-        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85 + (tr > 40 ? 0.01 * (tr - 40) : 0)); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 200 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08, tc: tc }) <= BB.PATH_TOL + 0.6);
+        var sg = bt0.course === 'inb' ? inSide : -inSide, tr = 0; btestCourse = false;   // ボール球コースは、本塁に着く位置で、ベースから離れた位置に作る
+        do { zx = sg * (0.95 + Math.pow(rnd(), 1.3) * 0.85 + (tr > 40 ? 0.01 * (tr - 40) : 0)); zy = (rnd() * 2 - 1) * 1.15; tr++; } while (tr < 200 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) <= BB.PATH_TOL + 0.6);
       }
     }
-    // 打つ時刻の位置（コースの狙い）から、本塁に着く位置（画面の軌道の終点）を決める
-    var cxv = zx, cyv = zy;
-    if (!hbp && mv.mode && mv.mode !== 'none') { var gcn = BB.breakProgress(mv, tc); zx = cxv + (mv.dx || 0) * (1 - gcn); zy = cyv + (mv.dy || 0) * (1 - gcn); }
+    // 打つ場所での位置（cx, cy）：ふつうの試合では、本塁に着く位置（zx, zy）から、変化の分をさかのぼって求める（打撃の判定の、内角・外角に使う）。
+    //   打撃テストのコース指定は、この打つ場所での位置を指定する（変化球は、本塁に着く位置が、そこからずれる）
+    var cxv, cyv, gcn = (mv.mode && mv.mode !== 'none') ? BB.breakProgress(mv, tc) : 1;
+    if (btestCourse) { cxv = zx; cyv = zy; if (!hbp) { zx = cxv + (mv.dx || 0) * (1 - gcn); zy = cyv + (mv.dy || 0) * (1 - gcn); } }
+    else { cxv = zx - (mv.dx || 0) * (1 - gcn); cyv = zy - (mv.dy || 0) * (1 - gcn); }
     return {
       hbp: hbp, inSide: inSide, cx: cxv, cy: cyv,
       type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,

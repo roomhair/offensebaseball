@@ -1267,15 +1267,15 @@
     var foulOnly = a > w.ok && a <= w.ok * (early ? BB.BAL.foulExtEarly : BB.BAL.foulExt);   // 早い側は、ファウルだけになる幅を遅い側より広く取る
     if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
     var perfect = Math.abs(err) <= w.perfect;
-    var dist = Math.max(Math.abs(PZX(pitch)), Math.abs(PZY(pitch)));
+    var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     var fork = pitch.type === 'フォーク';
     // バットが届く範囲：横（外・内）はゾーンの外へボール半個〜1個分ほど、縦は少しだけ当たりやすい。
     // ゾーン外の球は当たっても打ち損じ（凡打・ファウル）になりやすい
-    var ox = Math.max(0, Math.abs(PZX(pitch)) - 1), oy = Math.max(0, Math.abs(PZY(pitch)) - 1);
+    var ox = Math.max(0, Math.abs(pitch.zx) - 1), oy = Math.max(0, Math.abs(pitch.zy) - 1);
     // 外角（打者から遠い側）と内角は、ゾーンから外れるほど届きにくい（外れ始めから効き、落ち方も急）
     var inSide0 = pitch.inSide || (b.bats === '左' ? 1 : -1), outer = PZX(pitch) * inSide0 < 0;
     var locF = clamp(1 - Math.max(0, ox - (outer ? 0.08 : 0.09)) * (outer ? 0.85 : 0.85) - Math.max(0, oy - 0.05) * 1.0, 0.15, 1);
-    if (fork && PZY(pitch) < -1) locF = Math.min(locF, clamp(1 - oy * 0.6, 0.35, 1));
+    if (fork && pitch.zy < -1) locF = Math.min(locF, clamp(1 - oy * 0.6, 0.35, 1));
     var pq = defense(m).pitcherQ;
     var typeF = 1;
     if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
@@ -1287,7 +1287,7 @@
     if (!chance(pc)) return { r: 'swing', timing: fork && dist > 1 ? '落ちる球に空振り' : (perfect ? 'ジャスト' : (err < 0 ? 'やや早い' : 'やや遅い')) };
     // タイミングが合っていればファウルにならない（芯の範囲を外れたときだけファウルが出る）
     var pFoul = perfect ? 0 : (early ? 0.14 : 0.17) + (dist > 1 ? 0.18 + Math.min(0.15, (dist - 1) * 0.3) : 0);   // ラインの外へ出る方向のファウル（下の dir0）が加わったので、ほかのファウルは少し減らして、全体のファウル数を保つ
-    var pitInfo = { zx: PZX(pitch), zy: PZY(pitch), type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
+    var pitInfo = { zx: PZX(pitch), zy: pitch.zy, type: pitch.type, kmh: pitch.kmh, k: pitch.k, inSide: pitch.inSide, hand: pitch.hand }, tnv = err / w.perfect;
     // 打球の方向（引っ張り側が＋の角度。フェアゾーンは±42度）：コースの基準（内角＝引っ張り・外角＝逆方向）＋ ずれの位置 x（確実に当たる範囲を±1）× 42度 ＋ 小さなばらつき。
     //   ±42度を超えるとファウル：ライン際ぎりぎりのフェアと、ぎりぎりのファウルが、同じ角度の連続の中で自然に出る
     var xs = err < 0 ? Math.min(1.35, -err * BB.EARLY_MUL / (w.perfect * 1.5)) : -Math.min(1.35, err * BB.LATE_MUL / (w.perfect * 1.5));
@@ -1319,7 +1319,7 @@
   // ゾーン外で振らずに当たれば死球
   BB.takeOutcome = function (pitch) {
     if (pitch.inZone) return { r: 'called' };
-    var dist = Math.max(Math.abs(PZX(pitch)), Math.abs(PZY(pitch)));
+    var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     if (pitch.hbp) return { r: 'hbp' }; // 打者の体に当たる球（内角）だけが死球
     return { r: 'ball' };
   };
@@ -1342,7 +1342,7 @@
     var r;
     if (input.act === 'bunt') {
       if (steal) m.hitRun = true;
-      var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(PZX(pitch)), Math.abs(PZY(pitch))) < 1.25);
+      var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy)) < 1.25);
       m.hitRun = false;
       if (steal && ev.type === 'pitch' && ev.pitch !== 'foul') { // 空振り・見送り → 盗塁判定
         var se = doStealAfter(m, ev, pitch); return se;

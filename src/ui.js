@@ -701,7 +701,7 @@
       var hbat = document.getElementById('hud-bat');
       var showPit = bs === 'us' && !ov && !m.btest && m.them && BB.playerById(m, 'them', m.them.pitcher);
       if (showPit) { hb.innerHTML = pitcherStripHtml(m); }
-      if (hbat) hbat.innerHTML = (bs === 'us' && !ov) ? '<span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span>' : '';
+      if (hbat) hbat.innerHTML = (bs === 'us' && !ov) ? '<div class="hb-nm">' + esc(b.name) + (b.grade ? '　' + b.grade + '年' : '') + '</div><div class="hb-grid"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span>' : '';
       var rk1 = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       var hn = document.getElementById('hud-next');
       if (hn) hn.innerHTML = showPit ? '' : left < 1 ? '' : '<span class="muted">次</span> ' + esc(nb.name) + '　<span>ミート' + rk1(nb.meet) + '</span><span>パワー' + rk1(nb.power) + '</span><span>走力' + rk1(nb.speed) + '</span>';
@@ -912,7 +912,7 @@
   function staGaugeHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta, pc = (m.oppPC || {})[pp.id] || 0;
-    var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.3 ? '#ffcf33' : '#ff4d5a';
+    var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.25 ? '#ffcf33' : rem > 0.1 ? '#ff9a2e' : '#ff4d5a';
     return '<span class="ps-lb">スタミナ</span><span class="ps-bar" title="スタミナ"><i style="width:' + Math.round(rem * 100) + '%;background:' + col + '"></i></span>';
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }

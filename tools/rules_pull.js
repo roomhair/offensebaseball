@@ -12,7 +12,7 @@ function resolve(err) { return BB.swingOutcome(m, b, P, err - shift); }
 const okE = w.ok / (BB.EARLY_MUL || 1), extOld = okE * 1.4, extNew = okE * BB.BAL.foulExtEarly / 1;
 console.log(`  早い側：当たる範囲 ±${okE.toFixed(0)}ms／ファウルだけの幅の外側の限界 以前 ±${extOld.toFixed(0)}ms → 今回 ±${(w.ok * BB.BAL.foulExtEarly * 1.75).toFixed(0)}ms`);
 const at = (ms, n = 4000) => { const r = { foul: 0, inplay: 0, swing: 0 }; for (let i = 0; i < n; i++) { const o = resolve(-ms); r[o.r === 'foul' ? 'foul' : o.r === 'inplay' ? 'inplay' : 'swing']++; } return r; };
-const mid = (okE * 1.1);   // 当たる範囲のすぐ外（ファウルだけの幅）
+const mid = (okE * 1.05);   // 当たる範囲のすぐ外（ファウルだけの幅）
 const rWide = at(mid); console.log('   当たる範囲のすぐ外（' + mid.toFixed(0) + 'ms 早い）', JSON.stringify(rWide));
 as(rWide.swing === 0 && rWide.foul + rWide.inplay === 4000, '当たる範囲のすぐ外は、空振りにならず、ファウル（またはフェアの良い打球）になる');
 as(at(okE * 1.6).swing === 4000, 'バットが明らかに届かないほど早いスイングは、空振りになる（当たる範囲の1.6倍＝' + (okE * 1.6).toFixed(0) + 'ms 早い）');

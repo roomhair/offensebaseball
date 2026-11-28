@@ -251,13 +251,15 @@ table.t tr.click:hover td { background: var(--green-l); }
 .hud-cat .rk { margin-left: .2cqw; margin-right: 1cqw; font-size: 1.1em; line-height: 1; }
 .hud-cat { overflow: hidden; padding-left: 1.2cqw; padding-right: 1.2cqw; }
 .hud-cat .rk:last-child { margin-right: 0; }
-.hud-bat { position: absolute; left: 1.6cqw; bottom: 1.6cqw; z-index: 3; width: 20cqw; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: .2cqw; background: rgba(47,38,30,.88); color: #e8dfcc; border: 1px solid rgba(255,255,255,.18); border-radius: 1.4cqw; padding: 1cqw 1.4cqw; font-size: 2.3cqw; line-height: 1.3; white-space: nowrap; overflow: hidden; }
+.hud-bat { position: absolute; left: 1.6cqw; bottom: 1.6cqw; z-index: 3; width: 20cqw; display: flex; flex-direction: column; align-items: stretch; gap: .5cqw; font-size: 2.3cqw; line-height: 1.3; white-space: nowrap; }
+.hud-bat .hb-nm { align-self: flex-start; background: rgba(47,38,30,.88); color: #e8dfcc; border-radius: 1cqw; padding: .2cqw 1.2cqw; font-size: .85em; max-width: 100%; overflow: hidden; }
+.hud-bat .hb-grid { box-sizing: border-box; display: flex; flex-direction: column; gap: .2cqw; background: rgba(47,38,30,.88); color: #e8dfcc; border: 1px solid rgba(255,255,255,.18); border-radius: 1.4cqw; padding: 1cqw 1.4cqw; overflow: hidden; }
 .hud-bat:empty, .fieldbox:has(.wait-ov) .hud-bat { display: none; }
 .hud-bat .num { font-style: normal; font-family: var(--font-num); color: #fff; }
-.hud-bat > span { display: flex; align-items: baseline; justify-content: space-between; } .hud-bat > span:nth-child(n+2) .rk { margin-left: auto; margin-right: .6cqw; } .hud-bat b.num { margin-left: .3cqw; } .hud-bat .rk { margin: 0 .3cqw 0 .6cqw; font-size: 1.1em; }
+.hud-bat .hb-grid > span { display: flex; align-items: baseline; justify-content: space-between; } .hud-bat .hb-grid > span:nth-child(n+2) .rk { margin-left: auto; margin-right: .6cqw; } .hud-bat b.num { margin-left: .3cqw; } .hud-bat .rk { margin: 0 .3cqw 0 .6cqw; font-size: 1.1em; }
 .fieldbox.lefty .hud-bat { left: auto; right: 1.6cqw; }
 .bat-strip .pit-st { font-size: .95em; line-height: 1.5; } .bat-strip .pit-st .wt-lb { color: #ffe08a; font-weight: 700; } .bat-strip .pit-st b { color: #fff; } .bat-strip .pit-st .wt-k { display: inline-block; margin-right: 8px; } .bat-strip .pit-st .num { font-style: normal; font-family: var(--font-num); }
-.bat-strip .ps-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .bat-strip .ps-gauge { display: inline-flex; align-items: center; gap: 5px; font-size: .85em; color: #e0d6c4; white-space: nowrap; } .bat-strip .ps-lb { font-size: .78em; margin-right: 4px; color: #d9c9a8; white-space: nowrap; } .bat-strip .ps-bar { display: inline-block; width: 7em; height: .8em; border-radius: .4em; background: rgba(255,255,255,.18); overflow: hidden; } .bat-strip .ps-bar i { display: block; height: 100%; }
+.bat-strip .ps-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .bat-strip .ps-gauge { display: inline-flex; align-items: center; gap: 5px; font-size: .85em; color: #e0d6c4; white-space: nowrap; } .bat-strip .ps-lb { font-size: .78em; margin-right: 4px; color: #d9c9a8; white-space: nowrap; } .bat-strip .ps-bar { display: inline-flex; justify-content: flex-end; width: 7em; height: .8em; border-radius: .4em; background: rgba(255,255,255,.18); overflow: hidden; } .bat-strip .ps-bar i { display: block; height: 100%; }
 .hud-pitch { position: absolute; left: 1.6cqw; top: 1.6cqw; z-index: 3; font-size: clamp(8px, 2.4cqw, 13px); color: #ffe08a; font-weight: 700; text-shadow: 0 0 3px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.7); pointer-events: none; }
 .hud-pitch:empty { display: none; }
 .bat-strip .bs-side:has(.bs-next:empty) { display: none; }
@@ -1886,9 +1888,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 32.143, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 28.5, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（難易度調整で32.143→28.5＝ミート50で約75→71ms。ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
-    hrBase: 0.060, hrPow: 0.004, hrMin: 0.01, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
+    hrBase: 0.058, hrPow: 0.004, hrMin: 0.01, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.255, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
     lBase: 0.70, lMeet: 0.0022, lPow: 0.0007,       // ライナーのヒット（以前 0.003・0.001）
     fBase: 0.32, fPow: 0.001,                     // フライのヒット（以前 0.002）
@@ -6792,7 +6794,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var hbat = document.getElementById('hud-bat');
       var showPit = bs === 'us' && !ov && !m.btest && m.them && BB.playerById(m, 'them', m.them.pitcher);
       if (showPit) { hb.innerHTML = pitcherStripHtml(m); }
-      if (hbat) hbat.innerHTML = (bs === 'us' && !ov) ? '<span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span>' : '';
+      if (hbat) hbat.innerHTML = (bs === 'us' && !ov) ? '<div class="hb-nm">' + esc(b.name) + (b.grade ? '　' + b.grade + '年' : '') + '</div><div class="hb-grid"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span>' : '';
       var rk1 = function (v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; };
       var hn = document.getElementById('hud-next');
       if (hn) hn.innerHTML = showPit ? '' : left < 1 ? '' : '<span class="muted">次</span> ' + esc(nb.name) + '　<span>ミート' + rk1(nb.meet) + '</span><span>パワー' + rk1(nb.power) + '</span><span>走力' + rk1(nb.speed) + '</span>';
@@ -7003,7 +7005,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function staGaugeHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta, pc = (m.oppPC || {})[pp.id] || 0;
-    var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.3 ? '#ffcf33' : '#ff4d5a';
+    var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.25 ? '#ffcf33' : rem > 0.1 ? '#ff9a2e' : '#ff4d5a';
     return '<span class="ps-lb">スタミナ</span><span class="ps-bar" title="スタミナ"><i style="width:' + Math.round(rem * 100) + '%;background:' + col + '"></i></span>';
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }

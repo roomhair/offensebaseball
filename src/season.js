@@ -26,7 +26,7 @@
     var used = {}, players = [];
     [3, 2, 1].forEach(function (g) {
       plan[g].forEach(function (pos) {
-        players.push(BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), statOff: BB.STAT_OFF_START, rareTall: true, year: BB.START_YEAR, school: school, used: used }));
+        players.push(BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), statOff: BB.STAT_OFF_START, rareTall: true, fewBoth: true, year: BB.START_YEAR, school: school, used: used }));
       });
     });
     return { players: players, usedNames: used };
@@ -677,7 +677,7 @@
   // 特殊な新入生：能力は役割とは無関係（ふつうの新入生と同じ分布で、別の守備位置の傾きで作ってから役割の守備位置を与える）。補正・下限・やり直しはしない
   BB.genSpecial = function (S, type, usedPos) {
     var fp = BB.pick(BB.FIELD_POS);
-    var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, rareTall: true, year: S.year, school: S.school, used: S.usedNames });
+    var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, rareTall: true, fewBoth: true, year: S.year, school: S.school, used: S.usedNames });
     BB.rollGenius(p);
     var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(BB.FIELD_POS);
     if (pos !== p.pos) {
@@ -773,7 +773,7 @@
     S.freshSets = [0, 1, 2].map(function () {
       return picks.map(function (pos) {
         var star = chance(starP);
-        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, rareTall: true, year: S.year, school: S.school, used: S.usedNames });
+        var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, rareTall: true, fewBoth: true, year: S.year, school: S.school, used: S.usedNames });
         BB.rollGenius(p);
         return p;
       });

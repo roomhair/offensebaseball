@@ -6168,7 +6168,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (S.match) { var o = BB.playerById(S.match, 'them', p.id); if (o) return o.genius || null; }
     return null;
   }
-  function pn(p, extra) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + esc(BB.geniusText(p.genius !== undefined ? p : (BB.findAny(S, p.id) || { p: p }).p) || BB.GENIUS_LABEL[g]) + '">★</span>' : '') + (p.awakened ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
+  function pn(p, extra, noDia) { if (!p) return ''; var g = geniusOf(p); return '<button class="pn" data-pid="' + esc(p.id) + '"' + (extra || '') + '>' + esc(p.name) + '</button>' + (g ? '<span class="gstar" title="' + esc(BB.geniusText(p.genius !== undefined ? p : (BB.findAny(S, p.id) || { p: p }).p) || BB.GENIUS_LABEL[g]) + '">★</span>' : '') + (p.awakened && !noDia ? '<span class="gdia" title="覚醒済み">◆</span>' : ''); }
   function rk(v) { var r = BB.rank(v); return '<span class="rk rk-' + r + '">' + r + '</span><span class="rankval' + (v > 100 ? ' ss' : '') + '">' + v + '</span>'; }
   // 打球方向の得意（引っ張り○%・流し○%）
   function sprayTxt(p) { var s = p && p.spray != null ? p.spray : 0, pu = Math.round(50 + s * 40); return '引っ張り' + pu + '%・流し' + (100 - pu) + '%' + (s > 0.35 ? '（引っ張りが得意）' : s < -0.35 ? '（流し打ちが得意）' : ''); }
@@ -7433,6 +7433,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 成長結果 ----------
   function growthCards(g) {
     var by = BB.byId(S);
+    // 今回覚醒した選手の「◆」は、ここでは出さない（「様子がおかしい選手がいる」のボタンの前に、覚醒がばれないように）
+    var justAw = {}; ((S && S.season && S.season.lastGrowth && S.season.lastGrowth.awaken) || []).forEach(function (a) { justAw[a.pid] = true; });
     return g.map(function (x) {
       var lines = [];
       ['traj'].concat(BB.STAT_KEYS).forEach(function (k) {
@@ -7443,7 +7445,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var reasons = (x.reasons || []).some(function (r) { return r.label === 'サイクルヒット達成'; }) ? '<div class="gline"><span class="gold">★ サイクルヒット達成！ ボーナス成長</span></div>' : '';
       var pl = by[x.pid] || {};
       var info = [pl.grade ? pl.grade + '年' : '', pl.ht ? Math.round(pl.ht) + 'cm・' + Math.round(pl.wt) + 'kg' : '', pl.throws ? (pl.throws === 'L' ? '左' : '右') + (pl.bats === '両' ? '両' : pl.bats) : ''].filter(Boolean).join('　');
-      return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="gc-head"><span class="gc-no">' + (x.no ? x.no + '番　' : '') + x.pos + '</span>' + pn(pl.id ? pl : { id: x.pid, name: x.name }) + '<span class="gc-info">' + info + '</span></div>' +
+      return '<div class="growth-card' + (lines.length ? ' reveal' : '') + '"><div class="gc-head"><span class="gc-no">' + (x.no ? x.no + '番　' : '') + x.pos + '</span>' + pn(pl.id ? pl : { id: x.pid, name: x.name }, '', justAw[x.pid]) + '<span class="gc-info">' + info + '</span></div>' +
         (x.seq ? '<div style="font-size:12px">打席：' + esc(x.seq.join(' ') || '―') + (x.sb > 0 ? '<span style="margin-left:1.5em">盗塁 ' + x.sb + '</span>' : '') + '</div>' : '') +
         (lines.length ? lines.join('') + reasons : '<div class="muted" style="font-size:13px">能力の変化なし</div>') + '</div>';
     }).join('');
@@ -7471,7 +7473,16 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         a.ups.map(function (u) { return '<div class="aw-line"><span class="pixel">' + BB.STAT_LABEL[u.k] + '</span><span class="num">' + u.before + ' → <b>' + u.after + '</b>' + (u.k !== 'traj' ? ' <span class="rk rk-' + BB.rank(u.after) + '">' + BB.rank(u.after) + '</span>' : '') + '</span><span class="aw-up">+' + (u.after - u.before) + '</span></div>'; }).join('') + '</div>';
     }).join('');
     return topbar() + '<div class="awaken-screen"><canvas id="aw-cv" aria-hidden="true"></canvas><div class="aw-inner"><h2 class="aw-head pixel">覚 醒</h2>' + cards +
-      '<button class="push" data-act="go-next">PUSH</button></div></div>';
+      '<button class="push" data-act="go-awaken-status" data-i="0">PUSH</button></div></div>';
+  };
+  // 覚醒の画面のあと：覚醒した選手のステータスを、1人ずつ見せる（最後の選手のあとで、次の画面へ）
+  SCREENS.awakenStatus = function (p) {
+    var L = S.season.lastGrowth || {}, aw = L.awaken || [], i = Math.min((p && p.i) || 0, Math.max(0, aw.length - 1)), a = aw[i];
+    var f = a ? BB.findAny(S, a.pid) : null;
+    if (!f) return topbar() + '<div class="panel"><button class="btn primary" data-act="go-next">次へ</button></div>';
+    var d = playerDetail(f), last = i >= aw.length - 1;
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:12px"><h2>' + d.title + ' のステータス' + (aw.length > 1 ? '（' + (i + 1) + '/' + aw.length + '）' : '') + '</h2>' + d.body +
+      '<div class="row">' + (last ? '<button class="btn primary" data-act="go-next">次へ</button>' : '<button class="btn primary" data-act="go-awaken-status" data-i="' + (i + 1) + '">次の覚醒した選手へ</button>') + '</div></div>';
   };
   AFTER.awaken = function () {
     BB.Audio.se('draft'); setTimeout(function () { BB.Audio.se('hr'); }, 600);
@@ -7766,6 +7777,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         }
         break;
       case 'go-awaken': go('awaken'); break;
+      case 'go-awaken-status': go('awakenStatus', { i: +d.i || 0 }); break;
       case 'go-next': goNext(); break;
       case 'enter-tournament': BB.enterTournament(S); save(); go('bracket', { stage: 'pref' }); break;
       case 'go-bracket': BB.Audio.playBgm('main'); go('bracket', { stage: d.stage }); break;

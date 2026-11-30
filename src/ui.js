@@ -65,11 +65,11 @@
   BB.go = go;
 
   function topbar() {
-    // 学校のホーム画面では「白球の夏」と書き、押すとタイトル（白球の夏のホーム）へ。ほかの画面では学校名・年度を書き、押すと学校のホームへ（試合中は確認、打撃テストは終了）
+    // 学校のホーム画面では「打つだけ高校野球」と書き、押すとタイトル（打つだけ高校野球のホーム）へ。ほかの画面では学校名・年度を書き、押すと学校のホームへ（試合中は確認、打撃テストは終了）
     var onHome = S && UI.screen === 'home' && !(S.match && S.match.btest);
     var act = !S ? 'go-title' : onHome ? 'go-title' : (S.match && S.match.btest ? 'bt-exit' : (UI.screen === 'match' && S.match && !S.match.finished ? 'confirm-home' : 'go-home'));
     return '<div class="topbar">' +
-      '<div class="tb-l" data-act="' + act + '" style="cursor:pointer">' + (S && !onHome ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">白球の夏</span>') + '</div>' +
+      '<div class="tb-l" data-act="' + act + '" style="cursor:pointer">' + (S && !onHome ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">打つだけ高校野球</span>') + '</div>' +
       '<button class="btn-info" data-act="info">INFO</button></div>';
   }
 
@@ -338,10 +338,10 @@
   SCREENS.title = function () {
     var hasSave = BB.hasAuto();
     return topbar() + '<div class="title-screen">' +
-      '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">白球の夏</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
+      '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">打つだけ高校野球</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
       '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
       '<div class="title-actions"><button class="btn primary" data-act="new">はじめる</button><button class="btn" data-act="continue"' + (hasSave ? '' : ' disabled') + '>続きから</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' +
-      '<div class="panel"><h3>白球の夏とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
+      '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };
 
   AFTER.title = function () {

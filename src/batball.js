@@ -27,7 +27,7 @@
     var kmh = pit.kmh || 125;
     var s = 0.5 * u + 0.2 * clamp(tn, -2, 2) + gauss() * 0.18;
     var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62);
-    var q = base + 0.0014 * (b.meet - 50) - 0.06 * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;
+    var q = base + 0.0014 * ((BB.effMeet ? BB.effMeet(b.meet) : b.meet) - 50) - 0.06 * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;
     // 変化の大きい球は芯を外しやすい（ミートが高いほど対応できる）
     if (pit.type && pit.type !== 'ストレート') { var brk = pit.k != null ? (pit.k - 40) / 60 : 0, kq = pit.type === 'チェンジアップ' ? BB.KIRE.chg.q : BB.KIRE.other.q; q -= kq * clamp(0.05 * brk * (1.2 - (b.meet - 50) / 100), -0.04, 0.08); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
     if (!o.weak && (o.pull || 0) > 0) q += 0.07 * Math.min(1, o.pull);   // 引っ張りのタイミング：芯に近い、少し良い当たりになりやすい
@@ -75,7 +75,7 @@
 
   // ---------- 打球角度：弾道、投球の高さ、当たりの質で、種類ごとの範囲の中のどこになるかが決まる ----------
   function angleOf(o, c, kind) {
-    var band = BAND[kind], mu = 0.5 + 0.09 * (o.b.traj - 2.2) + 0.15 * clamp(c.zy, -1.2, 1.2);
+    var band = BAND[kind], mu = 0.5 + 0.14 * (o.b.traj - 2.2) + 0.15 * clamp(c.zy, -1.2, 1.2);
     if (kind === 'ground') mu -= (c.tag === '先端' || c.tag === '打ち損じ') ? 0.12 : 0;
     if (kind === 'fly' || kind === 'pop') mu += (c.tag === '打ち損じ' || c.tag === '根元') ? 0.1 : 0;
     var sd = 0.2 + 0.18 * (1 - c.q);
@@ -159,7 +159,7 @@
     if (kind === 'pop') bb.v = Math.max(44, bb.v * 0.68);      // 打ち上げた当たりは、飛ぶ速さが落ちる
     if (o.hr) {                                                            // 本塁打：フェンスを越える強い打球
       bb.kind = kind = 'fly'; bb.v = clamp(Math.max(bb.v, 112 + 0.3 * o.b.power + 12 * c.q + gauss() * 5), 118, 168);
-      bb.angle = 22 + rnd() * 16 + (o.b.traj - 2) * 1.5;
+      bb.angle = 22 + rnd() * 16 + (o.b.traj - 2) * 2.5;
       bb.dir = dirOf(o, c, kind); bb.dir = clamp(bb.dir, -40, 40);
       physics(bb, o, c);
       var need = FENCE + 18 + rnd() * 60; if (bb.D < need) bb.D = need; bb.D = Math.min(bb.D, 430);

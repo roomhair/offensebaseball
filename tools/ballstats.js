@@ -13,6 +13,7 @@ const inc = (o, k, v = 1) => { o[k] = (o[k] || 0) + v; };
 let g = 0;
 while (st.PA < N && g++ < 4000) {
   BB.startMatch(S, 'pref'); const m = S.match; m.usHome = false; m.half = 'top';
+  if (process.env.MEET || process.env.POWER || process.env.TRAJ) m.us.players.forEach(p => { if (process.env.MEET) p.meet = +process.env.MEET; if (process.env.POWER) p.power = +process.env.POWER; if (process.env.TRAJ) p.traj = +process.env.TRAJ; });   // 能力を揃えて比べる（環境変数 MEET／POWER／TRAJ）
   let n = 0;
   while (!m.finished && BB.battingSide(m) === 'us' && n++ < 200 && st.PA < N) {
     const p = BB.genPitch(m); const dist = Math.max(Math.abs(p.zx), Math.abs(p.zy));

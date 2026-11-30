@@ -552,7 +552,7 @@
     // 打球の種類：弾道・ミートで決めた割合（従来どおり）を、投球の高さ（高め＝フライ・ライナー、低め＝ゴロ）と、
     //   タイミング（遅い＝ゴロ・詰まり、早い＝フライ寄り）で連続的に傾ける。傾きは平均では打ち消し合い、全体の割合は変えない
     var zyc = 0;   // 投球の高さ（高め・低め）の概念はない：ストライクゾーンは画面上の平面だけ。打球の種類には影響しない
-    var gb = [0.50, 0.43, 0.36, 0.29][b.traj - 1] * 0.95;   // 高さの概念をなくした分、全体の割合を元に戻す
+    var gb = [0.60, 0.46, 0.32, 0.19][b.traj - 1] * 0.95;   // 弾道1は転がしやすく、弾道4は打ち上げやすい（差を大きく）   // 高さの概念をなくした分、全体の割合を元に戻す
     var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
     if (weak) { gb += 0.12; ln -= 0.05; }
     var wg = gb * Math.exp(-0.30 * zyc) * (1 + 0.18 * Math.max(0, tn)), wl = ln * Math.exp(0.08 * zyc), wf = Math.max(0.05, 1 - gb - ln) * Math.exp(0.30 * zyc) * (1 + 0.12 * Math.max(0, -tn));
@@ -570,7 +570,7 @@
 
     // 本塁打：従来の確率に、打球が深いほど出やすい補正（平均では1）を掛ける
     if (kind === 'fly') {
-      var pHR = clamp(K.hrBase + (BB.effPower(b.power) - 50) * K.hrPow + (b.traj - 2) * 0.03 - (pq - 50) * 0.0015 * K.pqF, K.hrMin, 0.55);
+      var pHR = clamp(K.hrBase + (BB.effPower(b.power) - 50) * K.hrPow + (b.traj - 2) * 0.038 - (pq - 50) * 0.0015 * K.pqF, K.hrMin, 0.55);
       if (weak) pHR *= 0.3;
       if (perfect) pHR = Math.min(0.7, pHR * 1.3);
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
@@ -591,9 +591,9 @@
     var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
-      pHit = K.gBase + (b.meet - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
+      pHit = K.gBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
     } else if (kind === 'line') {
-      pHit = K.lBase + (b.meet - 50) * K.lMeet + (b.power - 50) * K.lPow - (f.field - 50 - BB.DEF_SHIFT) * 0.0032 - (pq - 50) * 0.001 * K.pqF;
+      pHit = K.lBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.lMeet + ((K === BB.BAL ? BB.effPower(b.power) : b.power) - 50) * K.lPow - (f.field - 50 - BB.DEF_SHIFT) * 0.0032 - (pq - 50) * 0.001 * K.pqF;
     } else if (kind === 'fly') {
       pHit = K.fBase + (b.power - 50) * K.fPow - (f.field - 50 - BB.DEF_SHIFT) * 0.0032 - (f.speed - 50 - BB.DEF_SHIFT) * 0.0016; // 外野の前に落ちるヒットを含む
     } else pHit = 0.01;
@@ -647,6 +647,8 @@
 
   // パワーが低い選手は、打球が飛ばない：50未満は、差を1.5倍にして飛距離・打球速度・本塁打に効かせる（パワー50以上は従来どおり）。低い選手と高い選手の差を大きくする
   BB.POWER_LOW_K = 1.5;
+  BB.MEET_LOW_K = 1.6;   // ミートが50未満のとき、差を広げて数える（低い選手が打ちやすすぎないように。難易度調整）
+  BB.effMeet = function (p) { return p >= 50 ? p : 50 - (50 - p) * BB.MEET_LOW_K; };
   BB.effPower = function (p) { return p >= 50 ? p : 50 - (50 - p) * BB.POWER_LOW_K; };
   // パワーが高いほど遠くへ飛ぶ（50で基準、100で約2.5割遠く、20で約1.4割手前）。引っ張りは遠く、流しは手前。ヒットにも同じように効く
   function distScale(res, b, kind, pull, boost, K) {
@@ -1234,7 +1236,7 @@
     var K = BB.OPP_STR_F; return clamp(1 + K.slope * (str - K.base), K.lo, K.hi);
   };
   BB.PULL_FAIR_P = 1 / 3;   // 早めのスイングでファウルになる場合に、フェアの良い打球に変わる割合
-  BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + b.meet * BB.BAL.winMeet; return { perfect: w1, ok: w1 * BB.BAL.okMul }; };
+  BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + BB.effMeet(b.meet) * BB.BAL.winMeet; return { perfect: w1, ok: w1 * BB.BAL.okMul }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.INSIDE_POINT_MS = 28; // 内角の球（ゾーンの端で+1.0）はミートポイントを前へ、外角の球（−1.0）は後ろへずらす量（ms）。真ん中は0
@@ -1283,9 +1285,9 @@
     if (fork && pitch.zy < -1) locF = Math.min(locF, clamp(1 - oy * 0.6, 0.35, 1));
     var pq = defense(m).pitcherQ;
     var typeF = 1;
-    if (fork) typeF = clamp(0.42 + (b.meet - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
-    else if (pitch.type !== 'ストレート') { var KR = pitch.type === 'チェンジアップ' ? BB.KIRE.chg : BB.KIRE.other; typeF = clamp(1 - ((pitch.k || 50) - 40) * KR.typeSlope + (b.meet - 50) * 0.002, KR.lo, 1.1); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
-    var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (b.meet - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
+    if (fork) typeF = clamp(0.42 + (BB.effMeet(b.meet) - 50) * 0.009 - ((pitch.k || 50) - 50) * 0.004, 0.18, 0.92);
+    else if (pitch.type !== 'ストレート') { var KR = pitch.type === 'チェンジアップ' ? BB.KIRE.chg : BB.KIRE.other; typeF = clamp(1 - ((pitch.k || 50) - 40) * KR.typeSlope + (BB.effMeet(b.meet) - 50) * 0.002, KR.lo, 1.1); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
+    var pc = clamp((perfect ? 0.97 : (pullZone ? 0.93 : 0.82)) * locF * typeF + (BB.effMeet(b.meet) - 50) * BB.BAL.contactMeet - (pq - 50) * 0.002 * BB.BAL.pqF, 0.04, 0.99);
     if (locF >= 0.3) pc = 1; // バットが届く球は、バットに当たるタイミングなら（ちょうどの場合も含め）必ず当たる（空振りにならない）。届かない球だけ空振りがある
     // ちょうどの位置から離れるほど、バットが届きにくくなる（当たる範囲の端に近づくほど、少しずつ空振りが増え、端では空振り。早すぎ・遅すぎは自然に空振りになる）
     if (!foulOnly && a > w.perfect * 1.5) pc *= clamp((w.ok - a) / (w.ok - w.perfect * 1.5), 0, 1);

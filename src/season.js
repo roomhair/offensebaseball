@@ -20,8 +20,10 @@
   BB.STAT_OFF_START = { meet: 1.9, power: 1.2, speed: 2.2, arm: -1.5, field: -1.6, catch: -1.9 };
   BB.STAT_OFF_FRESH = { meet: 1.7, power: -0.1, speed: 1.4, arm: -0.8, field: -0.8, catch: -1.3 };
   BB.genStartRoster = function (school) {
-    // 守備位置は学年に固定せず、ランダムに割り振る。野手10人＝8つの守備位置が1人ずつ＋被りの2人（ショートとセンター）
-    var poss = ['捕', '一', '二', '三', '遊', '左', '中', '右', '遊', '中'];
+    // 守備位置は学年に固定せず、ランダムに割り振る。野手10人＝8つの守備位置が1人ずつ＋被りの2人。被る守備位置もランダム（2つ。同じ位置が3人になることはない）
+    var base8 = ['捕', '一', '二', '三', '遊', '左', '中', '右'], dup = base8.slice();
+    for (var di = dup.length - 1; di > 0; di--) { var dj = BB.ri(0, di), dt = dup[di]; dup[di] = dup[dj]; dup[dj] = dt; }
+    var poss = base8.concat(dup.slice(0, 2));
     for (var si = poss.length - 1; si > 0; si--) { var sj = BB.ri(0, si), st = poss[si]; poss[si] = poss[sj]; poss[sj] = st; }
     var plan = { 3: poss.slice(0, 3), 2: poss.slice(3, 6), 1: poss.slice(6, 10) };   // 学年は3人・3人・4人
     // ゲーム開始時の部員だけの基準（新入生は newYear の base 44 のまま）。以前は 3年52・2年47・1年42、その後 3年47・2年43・1年39（さらに全体を3下げた）

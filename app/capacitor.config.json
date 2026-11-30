@@ -1,0 +1,22 @@
+{
+  "appId": "com.roomhaird.utsudakekoukou",
+  "appName": "打つだけ高校野球",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0f5536",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "backgroundColor": "#0f5536",
+      "showSpinner": false,
+      "launchShowDuration": 3000
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "overlaysWebView": true
+    }
+  }
+}

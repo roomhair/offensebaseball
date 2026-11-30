@@ -1,0 +1,142 @@
+# iOSアプリをビルドして、App Store Connect（TestFlight）へアップロードする。手動で実行する（Actions → Run workflow）。
+#
+# ★ このワークフローは、リポジトリ側では実行していません（Apple の認証情報が無いため）。
+#   docs/ios/USER-TASKS.md の「Apple・AdMob 側の準備」を終えて、下の Secrets を登録してから動かします。
+#   最初は失敗することがあります。ログを見て直す前提です（docs/ios/TEST-REPORT.md 参照）。
+#
+# 必要な Secrets（Settings → Secrets and variables → Actions）
+#   APPLE_TEAM_ID        … Apple Developer の Team ID（10文字）
+#   ASC_KEY_ID           … App Store Connect API キーの Key ID
+#   ASC_ISSUER_ID        … 同 Issuer ID
+#   ASC_KEY_P8           … API キー（.p8 ファイルの中身そのまま）
+#   ADMOB_APP_ID         … AdMob の「アプリID」（ca-app-pub-…~…）
+#   本番広告のとき（production = true）だけ：
+#   ADMOB_BANNER_ID / ADMOB_INTERSTITIAL_ID … AdMob の広告ユニットID（ca-app-pub-…/…）
+#
+# 公開リポジトリにしてから動かすこと（非公開のままだと、macOS の実行時間が有料枠を消費する）。
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      production:
+        description: '本番広告でビルドする（App Store 提出用）。false ならテスト広告（TestFlight の確認用）'
+        type: boolean
+        default: false
+      marketing_version:
+        description: 'アプリのバージョン（例 1.0.0）'
+        default: '1.0.0'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 必要な Secrets がそろっているか確かめる
+        env:
+          PROD: ${{ inputs.production }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          APPID: ${{ secrets.ADMOB_APP_ID }}
+          BAN: ${{ secrets.ADMOB_BANNER_ID }}
+          INT: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+        run: |
+          miss=""
+          for v in TEAM KID ISS P8 APPID; do [ -n "${!v}" ] || miss="$miss $v"; done
+          if [ "$PROD" = "true" ]; then for v in BAN INT; do [ -n "${!v}" ] || miss="$miss $v"; done; fi
+          if [ -n "$miss" ]; then echo "::error::Secrets が足りません:$miss（TEAM=APPLE_TEAM_ID, KID=ASC_KEY_ID, ISS=ASC_ISSUER_ID, P8=ASC_KEY_P8, APPID=ADMOB_APP_ID, BAN=ADMOB_BANNER_ID, INT=ADMOB_INTERSTITIAL_ID）"; exit 1; fi
+          case "$APPID" in ca-app-pub-*~*) ;; *) echo "::error::ADMOB_APP_ID の形が違います（~ の入ったアプリIDを入れる）"; exit 1;; esac
+          if [ "$PROD" = "true" ]; then
+            for v in BAN INT; do case "${!v}" in ca-app-pub-*/*) ;; *) echo "::error::$v の形が違います（/ の入った広告ユニットIDを入れる）"; exit 1;; esac; done
+          fi
+          echo "OK（production=$PROD）"
+
+      - name: 依存を入れる
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: アプリ用の www を作る
+        working-directory: app
+        env:
+          HS_ADS_MODE: ${{ inputs.production && 'prod' || 'test' }}
+          HS_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
+          HS_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+        run: |
+          npm run build:www
+          npx cap sync ios
+          ADMOB_APP_ID="${{ secrets.ADMOB_APP_ID }}" node scripts/patch-ios.mjs
+
+      - name: App Store Connect の API キーを置く
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$P8" > ~/.appstoreconnect/private_keys/AuthKey_$KID.p8
+          grep -q 'BEGIN PRIVATE KEY' ~/.appstoreconnect/private_keys/AuthKey_$KID.p8 || { echo "::error::ASC_KEY_P8 の中身が .p8 ファイルの形ではありません（-----BEGIN PRIVATE KEY----- から全部貼る）"; exit 1; }
+
+      - name: アーカイブ
+        working-directory: app/ios/App
+        run: |
+          xcodebuild archive \
+            -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" \
+            MARKETING_VERSION="${{ inputs.marketing_version }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+
+      - name: 書き出し＋アップロード（TestFlight）
+        working-directory: app/ios/App
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8 \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+
+      - name: 結果のまとめ（どのビルドを審査に出すか、取り違えないため）
+        if: success()
+        run: |
+          {
+            echo "## アップロードしたビルド"
+            echo ""
+            echo "| 項目 | 値 |"
+            echo "|---|---|"
+            echo "| バージョン | ${{ inputs.marketing_version }} |"
+            echo "| ビルド番号 | ${{ github.run_number }} |"
+            if [ "${{ inputs.production }}" = "true" ]; then
+              echo "| 広告 | **本番広告**（審査に出すのはこのビルド） |"
+            else
+              echo "| 広告 | テスト広告（TestFlight の確認用。**審査には出さない**） |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

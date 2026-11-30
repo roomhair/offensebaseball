@@ -1,0 +1,20 @@
+/* ==================================================
+   打つだけ高校野球 iOSアプリ専用の見た目（ブラウザ版には読み込まれない）
+   ・ノッチ・ホームバー（Safe Area）に重ならないようにする
+   ・広告バナーのぶんだけ、下に余白を取る（--ad-h は bridge.js が入れる）
+   ・ゲームとして不要な、拡大・引っ張り・長押しのメニューを止める
+   ================================================== */
+html.is-app, html.is-app body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+html.is-app body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ad-h, 0px));
+}
+html.is-app input, html.is-app textarea { -webkit-user-select: text; user-select: text; }
+/* ステータスバーの余白は、ゲーム側（body::before とトップバー）が env(safe-area-inset-top) で取っている */
+html.is-app .toast { bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--ad-h, 0px) + 8px); }
+html.is-app .modal-bg { padding-bottom: calc(var(--ad-h, 0px)); }
+
+/* ライセンスの表示 */
+html.is-app .app-licenses { white-space: pre-wrap; word-break: break-word; font-size: 11px; line-height: 1.5; margin: 0; max-height: 60vh; overflow-y: auto; user-select: text; -webkit-user-select: text; }

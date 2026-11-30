@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  html,body{margin:0;background:#0f5536}
+  #icon{width:1024px;height:1024px;position:relative;overflow:hidden;
+    background:radial-gradient(ellipse at 30% 10%,#2f9a66 0%,#17734a 45%,#0f5536 100%)}
+  /* 内野の土のオレンジ色の帯 */
+  .clay{position:absolute;left:-10%;right:-10%;bottom:-6%;height:34%;background:linear-gradient(180deg,#e6702a,#c0561a);border-radius:50% 50% 0 0 / 38% 38% 0 0}
+  .line{position:absolute;left:0;right:0;bottom:33.5%;height:10px;background:rgba(255,255,255,.85)}
+  .kan{position:absolute;left:0;right:0;top:70px;text-align:center;font-family:"Noto Sans CJK JP","Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+    font-weight:900;font-size:620px;line-height:1;color:#fff;
+    text-shadow:0 14px 0 #0b3d27,18px 24px 40px rgba(0,0,0,.4)}
+  .ball{position:absolute;left:640px;top:610px;width:230px;height:230px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff 0%,#f1f3f7 60%,#d5dae3 100%);box-shadow:0 10px 26px rgba(0,0,0,.45)}
+  .ball::before,.ball::after{content:"";position:absolute;top:12%;bottom:12%;width:38%;border:7px dashed #d23b3b;border-radius:50%}
+  .ball::before{left:-14%;border-left-color:transparent;border-bottom-color:transparent;transform:rotate(-18deg)}
+  .ball::after{right:-14%;border-right-color:transparent;border-top-color:transparent;transform:rotate(-18deg)}
+  .bat{position:absolute;left:120px;top:690px;width:620px;height:54px;border-radius:27px;background:linear-gradient(180deg,#f0d78c,#c9a24a);transform:rotate(-24deg);transform-origin:left center;box-shadow:0 8px 18px rgba(0,0,0,.4)}
+</style>
+<div id="icon"><div class="clay"></div><div class="kan">打</div><div class="bat"></div><div class="ball"></div></div>

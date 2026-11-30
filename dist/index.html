@@ -1030,9 +1030,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       else if (inn >= 3 && pc >= lim - 10) { p = 0.4; why = '打ち込まれたため'; }
     }
     if (isAce) p *= 0.6;
+    // 登板したばかりの救援投手は、すぐには替えない（現実では、少なくとも1イニングは投げさせる）。打たれても続投が基本で、
+    //   ごくまれに（約5%）、1人に打たれただけで替えることもある。先発は対象外
+    if (cur !== m.oppStarter && pc < 20 && pr < 5) p = (pr >= 2 && pc <= 10) ? Math.max(p * 0.1, 0.05) : p * 0.1;
     if (!chance(clamp(p, 0, 0.95))) return false;
     var next = rel[0], np = BB.playerById(m, 'them', next); if (!np) return false;
     m.oppUsed[next] = 1; T.pitcher = next; m._def = null; m.pitchChangeN = (m.pitchChangeN || 0) + 1;
+    m.oppInnRuns = 0; m.oppLastInn = 0;   // 前の投手の失点は、新しい投手の継投の判断に引き継がない
     var pit = BB.pitOf(np);
     m.pchange = { from: cur, to: next, name: np.name, throws: np.throws, v: pit.v, why: why, inning: m.inning, shown: false };
     m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' 相手投手交代：' + np.name + '（' + why + '）', side: 'them', runs: 0 });

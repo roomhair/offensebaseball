@@ -258,6 +258,9 @@
     function glove(h) { var q = scr(h[0], h[1], h[2]); ell(g, q[0], q[1], 2.5, 2.5, GLOVE, ol); }
     function torso() {
       var a = scr(shR[0], shR[1], shR[2]), b = scr(shL[0], shL[1], shL[2]), c = scr(hipL[0], hipL[1], hipL[2]), d = scr(hipR[0], hipR[1], hipR[2]);
+      // 真横を向いているとき（肩・腰が画面の奥行き方向に重なる）は、胴体が細い線になって「えぐれた」ように見える。胸の厚み（前後）の分だけ、最低限の幅を持たせる
+      function wide(p, q, hw) { var mid = (p[0] + q[0]) / 2, h = Math.abs(p[0] - q[0]) / 2; if (h >= hw) return [p, q]; var sg = p[0] <= q[0] ? 1 : -1; return [[mid - sg * hw, p[1]], [mid + sg * hw, q[1]]]; }
+      var sw = wide(a, b, 3.0), hw2 = wide(d, c, 2.7); a = sw[0]; b = sw[1]; d = hw2[0]; c = hw2[1];
       shape(g, [a, b, [c[0], c[1] + 1.1], [d[0], d[1] + 1.1]], P.uni, ol);
       var n0 = scr(sc[0], sc[1] - 0.5, sc[2]), n1 = scr(head[0], head[1] - 3, head[2]); limb(g, [n0, n1], 1.9, P.skin, ol);   // 首
     }

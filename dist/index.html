@@ -6426,6 +6426,13 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return { title: 'ホームに戻りますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><p style="margin:0">試合は中断されます。ホームの「試合を再開する」で、続きから遊べます。</p>' +
       '<div class="row"><button class="btn primary" data-act="confirm-home-yes">ホームに戻る</button><button class="btn" data-act="modal-back">試合に戻る</button></div></div>' };
   }
+  // すでにデータが入っているスロットにセーブするとき：上書きしてよいかを確かめる
+  function overwriteSlotModal(n) {
+    var m = BB.slotMeta(n);
+    return { title: 'スロット' + n + 'に上書きセーブしますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
+      '<p style="margin:0">スロット' + n + 'には、すでにデータが入っています' + (m ? '（' + esc(m.school) + '　' + m.year + '年度　' + new Date(m.at).toLocaleString('ja-JP') + '）' : '') + '。<b>セーブすると、そのデータは上書きされて消えます。</b>よろしいですか？</p>' +
+      '<div class="row"><button class="btn primary" data-act="slot-save-yes" data-n="' + n + '">はい（上書きする）</button><button class="btn" data-act="modal-back">いいえ</button></div></div>' };
+  }
   function pinchModal() {
     var m = S.match, c = BB.pinchCandidates(m), b = BB.currentBatter(m);
     var rows = c.map(function (p) {
@@ -7694,7 +7701,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;
       case 'del-no': renderModal(); break;
       case 'del-yes': BB.deleteAuto(); S = null; closeAllModals(); BB.Audio.stopBgm(); go('title'); toast('自動セーブを削除しました'); break;
-      case 'slot-save': if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'にセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
+      case 'slot-save': if (S && BB.slotMeta(d.n)) { var ovN = d.n; openModal(function () { return overwriteSlotModal(ovN); }); break; }   // データが入っているスロットは、上書きの確認を出す
+        if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'にセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
+      case 'slot-save-yes': closeModal(); if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'に上書きセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
       case 'slot-load': var L = BB.loadSlot(d.n); if (L) { S = L; save(); closeAllModals(); go(S.match ? 'match' : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
       case 'export': if (S) document.getElementById('export-area').value = BB.exportCode(S); else toast('ゲームを開始してから書き出してください'); break;
       case 'copy-export':

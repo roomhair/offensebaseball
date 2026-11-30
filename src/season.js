@@ -768,13 +768,22 @@
     });
     // 新入生：部員A〜Cの3セットをつくり、その中から1セットを選ぶ（ゲーム開始時と同じ）。ポジションの不足を補う
     // 引退した人数だけ1年生が入る（部員は常に10人）。不足している守備位置から埋める
-    var need = BB.FIELD_POS.slice();
-    S.players.forEach(function (p) { var i = need.indexOf(p.pos); if (i >= 0) need.splice(i, 1); });
+    // 守備位置が空いたところを、順番はランダムに先に埋め、余った枠は、被る位置もランダムに選ぶ（同じ位置が3人になることはない）。
+    //   毎年、どの位置が被るかが変わる（去年はセカンドが2人でも、今年はサードが2人、のように）
+    var cnt = {};
+    BB.FIELD_POS.forEach(function (pp) { cnt[pp] = 0; });
+    S.players.forEach(function (p) { if (cnt[p.pos] != null) cnt[p.pos]++; });
     var count = Math.max(0, BB.ROSTER - S.players.length);
+    var need = BB.FIELD_POS.filter(function (pp) { return cnt[pp] === 0; });
+    BB.shuffle(need);
     var picks = need.slice(0, count);
-    var pool = BB.FIELD_POS.concat(BB.FIELD_POS);
-    BB.shuffle(pool);
-    while (picks.length < count) picks.push(pool.pop());
+    picks.forEach(function (pp) { cnt[pp]++; });
+    while (picks.length < count) {
+      var open = BB.FIELD_POS.filter(function (pp) { return cnt[pp] < 2; });
+      if (!open.length) open = BB.FIELD_POS.slice();
+      var pk = open[Math.floor(Math.random() * open.length)];
+      picks.push(pk); cnt[pk]++;
+    }
     BB.updateScout(S);
     var starP = BB.FRESH.star * (BB.SCOUT.starMul[S.scoutLevel] || 1);
     S.freshSets = [0, 1, 2].map(function () {

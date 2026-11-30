@@ -632,7 +632,7 @@
     if (!m.finished) v.batHand = BB.currentBatter(m).bats === '左' ? '左' : (BB.currentBatter(m).bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : '右');
     var fb = document.getElementById('fieldbox'); if (fb) fb.classList.toggle('lefty', v.batHand === '左' && !m.finished);
   }
-  function abbr(name, other) { var a = name.charAt(0); return a === other.charAt(0) ? name.slice(0, 2) : a; }
+  function abbr(name) { return name.charAt(0); }   // 試合中の得点板のチーム名は、頭文字1文字だけ（同じ頭文字でも2文字にしない）
   function lineScoreHtml(m) {
     var n = Math.max(9, m.line.us.length);
     var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them';

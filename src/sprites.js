@@ -133,55 +133,7 @@
     g.drawImage(img, M.x, M.y, M.w, M.h);
     return true;
   }
-
-  // ---------- 打者（投手と同じ作り：関節の位置から、輪郭つきの線で描く）----------
-  // 単位は投手と同じ（身長 約22）。右打者を右向き（胸が本塁側）に、手前＝捕手に近い側（後ろ足・後ろの腕）を描く。左打者は drawFigure の flip で反転する
-  // 打撃のコマは3つ：stance（構え）／stride（タメ：投手が足を上げた時）／follow（振り抜き）。ほかにバント（bunt）
-  // rf/rk：後ろ足（手前）の足首・膝　ff/fk：前足（奥）　hip／sh／hd：腰・肩・頭　nE/nH：手前（後ろ）の腕の肘・手　fE/fH：奥（前）の腕の肘・手　tip：バットの先
-  BB.BATTER_KEYS = {
-    stance: { rf: [-3.8, -0.4], rk: [-2.6, 6.2], ff: [4.0, 0.2], fk: [3.0, 6.4], hip: [0.2, 10.6], sh: [1.0, 16.4], hd: [2.0, 20.0],
-              nE: [1.9, 14.0], nH: [-0.2, 17.3], fE: [3.3, 14.6], fH: [0.3, 17.7], tip: [-4.8, 26.0] },
-    stride: { rf: [-3.8, -0.4], rk: [-2.9, 6.3], ff: [4.7, 2.0], fk: [3.5, 7.4], hip: [-0.4, 10.6], sh: [0.2, 16.5], hd: [1.2, 20.0],
-              nE: [0.6, 14.3], nH: [-1.7, 17.5], fE: [2.0, 14.9], fH: [-1.1, 17.9], tip: [-6.4, 24.6] },
-    follow: { rf: [-3.2, -0.4], rk: [-1.0, 5.4], ff: [6.2, 0.2], fk: [5.2, 6.0], hip: [1.9, 10.4], sh: [2.6, 15.9], hd: [3.4, 19.0],
-              nE: [0.2, 17.4], nH: [1.2, 19.8], fE: [1.2, 15.8], fH: [2.2, 19.3], tip: [-6.6, 21.2] },
-    bunt:   { rf: [-3.6, -0.4], rk: [-1.4, 5.0], ff: [5.0, 0.2], fk: [4.2, 5.3], hip: [0.6, 8.8], sh: [2.0, 13.8], hd: [3.4, 16.6],
-              nE: [3.6, 11.0], nH: [6.0, 12.3], fE: [4.8, 12.4], fH: [8.8, 12.9], tip: [13.4, 13.5] }
-  };
-  function batterNew(g, P, pose) {
-    if (typeof pose === 'object') pose = pose.t < 0.45 ? 'stance' : (pose.t < 0.8 ? 'follow' : 'follow');
-    if (pose === 'swing') pose = 'follow';
-    var J = BB.BATTER_KEYS[pose] || BB.BATTER_KEYS.stance, K = 6.8, ol = 0.7, pants = P.pants || P.uni;
-    g.scale(K, K); g.translate(3.8, 0.4);
-    function S(p) { return [p[0], -p[1]]; }
-    function limbs(pts, w, fill) { limb(g, pts.map(S), w, fill, ol); }
-    function shoe(f) { var q = S(f); ell(g, q[0] + 0.8, q[1] - 0.1, 2.5, 1.25, SHOE, ol); }
-    function leg(h, k, f) { limbs([h, k, f], 3.4, pants); shoe(f); }
-    var hipF = [J.hip[0] + 0.7, J.hip[1]], hipR = [J.hip[0] - 0.7, J.hip[1]];
-    // 奥の脚（前足）→ 手前の脚（後ろ足）→ 胴体
-    leg(hipF, J.fk, J.ff); leg(hipR, J.rk, J.rf);
-    var dx = J.sh[0] - J.hip[0], dy = J.sh[1] - J.hip[1], dl = Math.hypot(dx, dy) || 1, ux = -dy / dl, uy = dx / dl;   // 体の軸に垂直な向き
-    var pt = function (b, k) { return S([b[0] + ux * k, b[1] + uy * k]); };
-    shape(g, [pt(J.sh, -2.7), pt(J.sh, 2.7), pt(J.hip, 2.4), pt(J.hip, -2.4)], P.uni, ol);
-    var bl = [pt(J.hip, -2.4), pt(J.hip, 2.4), pt([J.hip[0], J.hip[1] - 0.9], 2.4), pt([J.hip[0], J.hip[1] - 0.9], -2.4)]; shape(g, bl, P.belt || '#2a2622', 0.4);
-    var nk = S([J.sh[0] * 0.4 + J.hd[0] * 0.6, J.sh[1] * 0.4 + J.hd[1] * 0.6 - 0.6]); limb(g, [S([J.sh[0], J.sh[1] + 0.4]), nk], 1.9, P.skinD || P.skin, ol);
-    // 奥の腕 → バット → 頭 → 手前の腕（手前の手がバットの上に重なる）
-    var shF = [J.sh[0] + 0.9, J.sh[1] - 0.3], shN = [J.sh[0] - 0.9, J.sh[1] + 0.2];
-    limbs([shF, J.fE, J.fH], 1.7, P.sleeve || P.uni);
-    var gx = (J.nH[0] + J.fH[0]) / 2, gy = (J.nH[1] + J.fH[1]) / 2, bx = J.tip[0] - gx, by = J.tip[1] - gy, bl2 = Math.hypot(bx, by) || 1;
-    var knob = [gx - bx / bl2 * 1.4, gy - by / bl2 * 1.4], mid = [gx + bx * 0.62, gy + by * 0.62];
-    limbs([knob, J.tip], 1.0, WOODD || '#b08a46'); limbs([knob, [gx + bx * 0.25, gy + by * 0.25]], 0.7, GRIP); limbs([mid, J.tip], 1.9, WOOD);
-    var hd = S(J.hd);
-    ell(g, hd[0] + 0.6, hd[1] + 0.4, 2.0, 2.1, P.skin, ol);                                       // 顔（横顔）
-    ell(g, hd[0] - 0.2, hd[1] - 0.7, 2.6, 2.4, P.main, ol);                                        // ヘルメット
-    shape(g, [[hd[0] + 1.0, hd[1] - 1.5], [hd[0] + 4.6, hd[1] - 0.9], [hd[0] + 4.4, hd[1] - 0.2], [hd[0] + 0.8, hd[1] - 0.2]], P.mainD || P.main, ol * 0.8);   // ひさし
-    ell(g, hd[0] - 1.2, hd[1] + 0.3, 1.3, 1.4, P.mainD || P.main, ol * 0.8);                       // 耳あて
-    limbs([shN, J.nE, J.nH], 1.9, P.sleeve || P.uni);
-    var h1 = S(J.nH), h2 = S(J.fH); ell(g, h2[0], h2[1], 1.1, 1.1, P.acc, ol * 0.7); ell(g, h1[0], h1[1], 1.2, 1.2, P.acc, ol * 0.7);
-  }
-
   function batter(g, P, pose, flip) {
-    if (!BB.OLD_BATTER) return batterNew(g, P, pose);
     if (P === BB.TEAM_PAL.us && batterImg(g, pose)) return;
     if (typeof pose === 'object') pose = pose.t < 0.45 ? 'stance' : (pose.t < 0.8 ? 'swing' : 'follow');
     var G = BB.BATTER_GEOM[pose] || BB.BATTER_GEOM.stance;

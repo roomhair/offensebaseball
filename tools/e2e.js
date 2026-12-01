@@ -69,7 +69,7 @@ const shotDir = process.argv[2] || '/tmp';
   await shot('06_result');
   await click('[data-act="go-growth"]');
   await shot('07_growth');
-  if (await page.$('[data-act="go-awaken"]')) { await click('[data-act="go-awaken"]'); await shot('07b_awaken'); }
+  if (await page.$('[data-act="go-awaken"]')) { await click('[data-act="go-awaken"]'); await shot('07b_awaken'); while (await page.$('[data-act="go-awaken-status"]')) await click('[data-act="go-awaken-status"]'); }   // 覚醒の画面のあと、覚醒した選手のステータスを1人ずつ見る
   await click('[data-act="go-next"]');
   // 残りの特訓はAPIで消化（5回行うと夏の大会へ）
   await page.evaluate(() => { const S = BB.getState(); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); } BB.go('home'); });

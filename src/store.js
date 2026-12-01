@@ -11,6 +11,7 @@
   var cloud = null, uid = null, pending = {}, timer = null, listeners = [];
   var CHUNK = 60000;   // 日本語は1文字が最大3バイトなので、1件の上限（256KiB）に収まるよう小さく分ける
   var st = { ready: false, lastPush: 0, lastErr: '' };
+  var syncing = false;   // 起動直後、クラウドの保存を確かめ終わるまで true（そのあいだに、手元の古いデータで「続きから」を始めて上書きしてしまわないため）
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) { } }
@@ -26,11 +27,12 @@
     },
     del: function (k) { delete mem[k]; lsDel(k); lsDel(k + '__at'); pending[k] = 'del'; schedule(); },
     cloudReady: function () { return !!cloud; },
+    syncing: function () { return syncing; },
     onChange: function (fn) { listeners.push(fn); },
     status: function () { return { ready: !!cloud, lastPush: st.lastPush, lastErr: st.lastErr }; },
     flush: function () { if (timer) { clearTimeout(timer); timer = null; } return pushCloud(); }
   };
-  function schedule() { if (!cloud) return; if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; pushCloud(); }, 4000); }
+  function schedule() { if (!cloud) return; if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; pushCloud(); }, 1500); }
   // ドキュメントのパスは偶数個の区切りが必要（data/users/<id> はコレクション）。1人ぶんの保存は data/users/<id>/<ドキュメント名>
   function base() { return 'data/users/' + uid; }
   function metaPath(k) { return base() + '/kv_' + k; }
@@ -56,9 +58,9 @@
           var h = snap && snap.exists ? snap.data() : null;
           if (!h || !h.n) { if (mem[k]) pending[k] = true; return; }      // クラウドにまだ無い → 手元のものを上げる
           if (mem[k] && mem[k].at >= h.at) { if (mem[k].at > h.at) pending[k] = true; return; }
-          var parts = [], chain = Promise.resolve();
-          for (var i = 0; i < h.n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).get().then(function (c) { parts[i] = c && c.exists ? (c.data() || {}).s || '' : ''; }); }); })(i);
-          return chain.then(function () { var v = parts.join(''); mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); changed.push(k); });
+          var parts = [], chain = Promise.resolve(), bad = false;   // 分割した各部分の時刻が、見出しと同じでなければ、書き込みの途中で切れたデータとして使わない
+          for (var i = 0; i < h.n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).get().then(function (c) { var cd = c && c.exists ? (c.data() || {}) : null; if (!cd || cd.at !== h.at) bad = true; parts[i] = cd ? cd.s || '' : ''; }); }); })(i);
+          return chain.then(function () { if (bad) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return; } var v = parts.join(''); mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); changed.push(k); });
         }).catch(function (e) { st.lastErr = errText(e); });
       });
     }, Promise.resolve()).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
@@ -66,11 +68,14 @@
   // claude.ai の閲覧者ごとの保存領域につなぐ（使えないときは何もしない）
   Store.connect = function () {
     if (typeof window === 'undefined' || !window.claude || !window.claude.use) return;
+    syncing = true;
+    var finished = false, finish = function () { if (finished) return; finished = true; syncing = false; listeners.forEach(function (fn) { try { fn([]); } catch (e) { } }); };
+    setTimeout(finish, 12000);   // クラウドの返事が来ないときも、いつまでも待たせない
     Promise.all([window.claude.use('db'), window.claude.use('user')]).then(function (r) {
       var db = r[0], user = r[1];
       if (!db || !user) return;
       return user.id().then(function (id) { if (!id) { st.lastErr = 'ログインしていないため使えません'; return; } cloud = db; uid = id; return pullCloud(); });
-    }).catch(function (e) { st.lastErr = errText(e); });
+    }).catch(function (e) { st.lastErr = errText(e); }).then(finish);
   };
   // 画面を閉じる・隠すときは、待たずにすぐ書き出す
   if (typeof window !== 'undefined') {

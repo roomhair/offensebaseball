@@ -312,7 +312,7 @@
       // スマホでも、ボタンが画面の外に出ないように、情報の下にボタンを並べる縦並びにする
       return '<div class="slot-card"><div class="slot-h"><b>スロット' + n + '</b>' + (m ? '<span class="slot-info">' + esc(m.school) + '　' + m.year + '年度<br><span class="muted">' + new Date(m.at).toLocaleString('ja-JP') + '</span></span>' : '<span class="muted">空き</span>') + '</div>' +
         '<div class="row slot-btns"><button class="btn small" data-act="slot-save" data-n="' + n + '"' + (S && S.match ? ' disabled' : '') + '>セーブ</button>' +
-        '<button class="btn small primary" data-act="slot-load" data-n="' + n + '"' + (m ? '' : ' disabled') + '>ロード</button></div></div>';
+        '<button class="btn small primary" data-act="slot-load" data-n="' + n + '"' + (m && !BB.Store.syncing() ? '' : ' disabled') + '>ロード</button></div></div>';
     }).join('');
     return {
       title: 'セーブ・ロード', body: '<div class="panel"><h3>セーブスロット</h3><div class="slot-list">' + slots + '</div>' +
@@ -343,11 +343,11 @@
   // ---------- 画面：タイトル ----------
   var SCREENS = {}, AFTER = {};
   SCREENS.title = function () {
-    var hasSave = BB.hasAuto();
+    var hasSave = BB.hasAuto(), syncing = BB.Store.syncing();   // クラウドとの確認が終わるまでは、「続きから」を押せない（手元の古いデータで始めて、新しいデータを上書きしてしまわないため）
     return topbar() + '<div class="title-screen">' +
       '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">打つだけ高校野球</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
       '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
-      '<div class="title-actions"><button class="btn primary" data-act="new">はじめる</button><button class="btn" data-act="continue"' + (hasSave ? '' : ' disabled') + '>続きから</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' +
+      '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button><button class="btn" data-act="continue"' + (hasSave && !syncing ? '' : ' disabled') + '>' + (syncing ? 'データを確認中…' : '続きから') + '</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' +
       '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };
 
@@ -1554,7 +1554,8 @@
       case 'slot-save': if (S && BB.slotMeta(d.n)) { var ovN = d.n; openModal(function () { return overwriteSlotModal(ovN); }); break; }   // データが入っているスロットは、上書きの確認を出す
         if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'にセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
       case 'slot-save-yes': closeModal(); if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'に上書きセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
-      case 'slot-load': var L = BB.loadSlot(d.n); if (L) { S = L; save(); closeAllModals(); go(S.match ? 'match' : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
+      case 'slot-load': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
+        var L = BB.loadSlot(d.n); if (L) { S = L; save(); closeAllModals(); go(S.match ? 'match' : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
       case 'export': if (S) document.getElementById('export-area').value = BB.exportCode(S); else toast('ゲームを開始してから書き出してください'); break;
       case 'copy-export':
         var ta = document.getElementById('export-area');
@@ -1567,14 +1568,16 @@
         catch (er) { toast('コードを読み込めませんでした。全文を貼り付けてください'); }
         break;
       case 'go-title': if (S) save(); closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
-      case 'new': UI.ngRosters = null; UI.ngSchool = null; UI.ngPref = null; go('newgame'); break;
+      case 'new': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
+        UI.ngRosters = null; UI.ngSchool = null; UI.ngPref = null; go('newgame'); break;
       case 'ng-pick':
         UI.ngPick = UI.ngPick === +d.v ? null : +d.v; var sb = document.getElementById('ng-start'); if (sb) sb.disabled = UI.ngPick == null;   // 選択中のものをもう一度押すと、選択を取り消す（決定ボタンはグレーに戻る）
         [].forEach.call(document.querySelectorAll('.ng-card'), function (el, i) { el.style.borderColor = i === UI.ngPick ? 'var(--lamp, #e8702a)' : 'transparent'; el.querySelector('.ng-mark').textContent = i === UI.ngPick ? '選択中' : 'タップで選ぶ'; });
         break;
       case 'ng-redo':
         UI.ngSchool = document.getElementById('ng-school').value; UI.ngPref = document.getElementById('ng-pref').value; ngNew(); render(); break;
-      case 'continue': S = BB.loadAuto(); if (S) { BB.Audio.playBgm('main'); go(S.match ? 'match' : 'home'); } break;
+      case 'continue': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
+        S = BB.loadAuto(); if (S) { BB.Audio.playBgm('main'); go(S.match ? 'match' : 'home'); } break;
       case 'set-school':
         BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); UI.schoolMsg = true; save(); render(); renderModal(); break;
       case 'start-new':
@@ -1723,7 +1726,7 @@
   BB.boot = function () {
     // セーブデータ：ブラウザの保存領域を読み、claude.ai の保存領域とも同期する（新しいほうを使う）
     BB.Store.keys(BB.STORE_KEYS);
-    BB.Store.onChange(function () { if (UI.screen === 'title' && !UI.modalStack.length) render(); });
+    BB.Store.onChange(function () { if (UI.screen === 'title' && !UI.modalStack.length) render(); else if (UI.modalStack.length) renderModal(); });
     BB.Store.connect();
     // 放置していても消えないように、定期的に自動保存する
     setInterval(function () { if (S) save(); }, 30000);

@@ -668,7 +668,14 @@
   function compactStats(b) {
     return '<div class="cstats"><span>弾道<b class="traj">' + b.traj + '</b></span>' + BB.STAT_KEYS.map(function (k) { var r = BB.rank(b[k]); return '<span>' + BB.STAT_LABEL[k].replace('守備力', '守備') + '<b class="rk rk-' + r + '">' + r + '</b><i class="num">' + b[k] + '</i></span>'; }).join('') + '</div>';
   }
-  function updateMatchUI() { syncPitcherHand();
+  // バックスクリーンの電光掲示板に出す得点などは、画面の表示（updateMatchUI）の時点のものにする。
+  //   エンジンは打った瞬間に結果（得点）を決めるので、そのまま出すと、ホームランがスタンドに届く前に得点が入ってしまう
+  function snapBoard(m) {
+    if (!m || !m.R) { UI.boardSnap = null; return; }
+    UI.boardSnap = { ref: m, R: { us: m.R.us, them: m.R.them }, H: { us: m.H.us, them: m.H.them }, E: { us: m.E.us, them: m.E.them },
+      line: { us: m.line.us.slice(), them: m.line.them.slice() }, inning: m.inning, half: m.half, balls: m.balls, strikes: m.strikes, outs: m.outs, finished: !!m.finished };
+  }
+  function updateMatchUI() { syncPitcherHand(); snapBoard(S && S.match);
     var m = S.match; if (!m || !document.getElementById('sb')) return;
     document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">アウトになるまで打ち続けます</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
     var half = m.inning + (m.half === 'top' ? '表' : '裏');

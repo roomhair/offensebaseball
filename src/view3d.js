@@ -80,6 +80,9 @@
   function drawBoardScore(ctx, c, corners) {
     var m = null; try { var S0 = BB.getState && BB.getState(); m = S0 && S0.match; } catch (e) { m = null; }
     if (!m || !m.R || !m.us || !m.them || !m.line) return;
+    // 表示の時点の得点など（打った直後の結果が先に出てしまわないように。無ければ、いまの状態）
+    var sn = BB.UI && BB.UI.boardSnap && BB.UI.boardSnap.ref === m ? BB.UI.boardSnap : null;
+    if (sn) m = { us: m.us, them: m.them, usHome: m.usHome, R: sn.R, H: sn.H, E: sn.E, line: sn.line, inning: sn.inning, half: sn.half, balls: sn.balls, strikes: sn.strikes, outs: sn.outs, finished: sn.finished };
     var pts = polyPts(c, corners); if (pts.length < 4) return;
     var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     pts.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });

@@ -5595,6 +5595,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function drawBoardScore(ctx, c, corners) {
     var m = null; try { var S0 = BB.getState && BB.getState(); m = S0 && S0.match; } catch (e) { m = null; }
     if (!m || !m.R || !m.us || !m.them || !m.line) return;
+    // 表示の時点の得点など（打った直後の結果が先に出てしまわないように。無ければ、いまの状態）
+    var sn = BB.UI && BB.UI.boardSnap && BB.UI.boardSnap.ref === m ? BB.UI.boardSnap : null;
+    if (sn) m = { us: m.us, them: m.them, usHome: m.usHome, R: sn.R, H: sn.H, E: sn.E, line: sn.line, inning: sn.inning, half: sn.half, balls: sn.balls, strikes: sn.strikes, outs: sn.outs, finished: sn.finished };
     var pts = polyPts(c, corners); if (pts.length < 4) return;
     var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     pts.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
@@ -6884,7 +6887,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function compactStats(b) {
     return '<div class="cstats"><span>弾道<b class="traj">' + b.traj + '</b></span>' + BB.STAT_KEYS.map(function (k) { var r = BB.rank(b[k]); return '<span>' + BB.STAT_LABEL[k].replace('守備力', '守備') + '<b class="rk rk-' + r + '">' + r + '</b><i class="num">' + b[k] + '</i></span>'; }).join('') + '</div>';
   }
-  function updateMatchUI() { syncPitcherHand();
+  // バックスクリーンの電光掲示板に出す得点などは、画面の表示（updateMatchUI）の時点のものにする。
+  //   エンジンは打った瞬間に結果（得点）を決めるので、そのまま出すと、ホームランがスタンドに届く前に得点が入ってしまう
+  function snapBoard(m) {
+    if (!m || !m.R) { UI.boardSnap = null; return; }
+    UI.boardSnap = { ref: m, R: { us: m.R.us, them: m.R.them }, H: { us: m.H.us, them: m.H.them }, E: { us: m.E.us, them: m.E.them },
+      line: { us: m.line.us.slice(), them: m.line.them.slice() }, inning: m.inning, half: m.half, balls: m.balls, strikes: m.strikes, outs: m.outs, finished: !!m.finished };
+  }
+  function updateMatchUI() { syncPitcherHand(); snapBoard(S && S.match);
     var m = S.match; if (!m || !document.getElementById('sb')) return;
     document.getElementById('sb').innerHTML = (m.tokkun ? '<div class="muted pixel" style="font-size:13px;padding:2px 4px">アウトになるまで打ち続けます</div>' : '<div class="muted pixel" style="font-size:12px;padding:0 4px 4px">' + esc(m.label) + '　vs ' + esc(m.them.name) + '</div>' + lineScoreHtml(m));
     var half = m.inning + (m.half === 'top' ? '表' : '裏');

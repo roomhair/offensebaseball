@@ -5590,25 +5590,53 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return crowdPat;
   }
 
-  // バックスクリーンの電光掲示板：イニングと両チームの得点（頭文字）を、オレンジ色の光る文字で書く
+  // バックスクリーンの電光掲示板：実際の球場のスコアボードと同じ、イニングごとの得点表（1〜9回・R・H・E）と、B・S・O のランプ。
+  //   （調べたこと：球場のスコアボードは、チーム名・イニングごとの得点・合計（R）・安打（H）・失策（E）・ボール／ストライク／アウトのカウントが基本）
   function drawBoardScore(ctx, c, corners) {
     var m = null; try { var S0 = BB.getState && BB.getState(); m = S0 && S0.match; } catch (e) { m = null; }
-    if (!m || !m.R || !m.us || !m.them) return;
+    if (!m || !m.R || !m.us || !m.them || !m.line) return;
     var pts = polyPts(c, corners); if (pts.length < 4) return;
     var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     pts.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
     var w = x1 - x0, h = y1 - y0; if (w < 20 || h < 12) return;
     var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them', nm = function (sd) { return (m[sd].name || '').charAt(0); };
-    var rows = [(m.finished ? '試合終了' : m.inning + '回' + (m.half === 'top' ? '表' : '裏')), nm(top) + ' ' + m.R[top], nm(bot) + ' ' + m.R[bot]];
-    var rh = h / 3, fs = Math.min(rh * 0.82, w / 4.2);
+    var n = 9, first = Math.max(0, Math.max(m.line.us.length, m.line.them.length, m.inning) - n);   // 延長に入ったら、直近の9回ぶんを出す
+    var cols = 1.6 + n + 3, u = (w * 0.94) / cols, ox = x0 + w * 0.03;
+    var rowH = h / 4.2, fs = Math.min(u * 0.95, rowH * 0.8);
+    var rows = [y0 + h * 0.04 + rowH * 0.5, y0 + h * 0.04 + rowH * 1.5, y0 + h * 0.04 + rowH * 2.5];
+    var AMBER = '#ffb347', DIM = '#a9722a';
     ctx.save();
-    ctx.fillStyle = '#ffb347'; ctx.shadowColor = 'rgba(255,170,60,.65)'; ctx.shadowBlur = Math.max(1, fs * 0.25);
-    ctx.font = '700 ' + fs + 'px "Archivo", "Noto Sans JP", "Hiragino Sans", sans-serif'; ctx.textBaseline = 'middle';
-    rows.forEach(function (t, i) {
-      var cy = y0 + rh * (i + 0.5);
-      if (i === 0) { ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2, cy); }
-      else { var parts = t.split(' '); ctx.textAlign = 'left'; ctx.fillText(parts[0], x0 + w * 0.2, cy); ctx.textAlign = 'right'; ctx.fillText(parts[1], x0 + w * 0.8, cy); }
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    ctx.font = '700 ' + fs + 'px "Archivo", "Noto Sans JP", "Hiragino Sans", sans-serif';
+    ctx.shadowColor = 'rgba(255,170,60,.55)'; ctx.shadowBlur = Math.max(0.5, fs * 0.12);
+    var cx = function (i) { return ox + u * (1.6 + i + 0.5); };   // 回の列（0〜n-1）、続けて R・H・E は n, n+1, n+2
+    // 見出し（回・R・H・E）
+    ctx.fillStyle = DIM;
+    for (var i = 0; i < n; i++) ctx.fillText(String(first + i + 1), cx(i), rows[0]);
+    ['R', 'H', 'E'].forEach(function (t, k) { ctx.fillText(t, cx(n + k), rows[0]); });
+    // 各チーム
+    [top, bot].forEach(function (sd, r) {
+      var y = rows[r + 1], cur = !m.finished && BB.battingSide(m) === sd;
+      ctx.fillStyle = AMBER; ctx.textAlign = 'center'; ctx.fillText(nm(sd), ox + u * 0.8, y);
+      for (var i = 0; i < n; i++) {
+        var v = m.line[sd][first + i];
+        if (v == null) { if (cur && first + i === m.inning - 1) { ctx.fillStyle = DIM; ctx.fillText('•', cx(i), y); ctx.fillStyle = AMBER; } continue; }
+        ctx.fillText(String(v), cx(i), y);
+      }
+      ctx.fillText(String(m.R[sd]), cx(n), y); ctx.fillText(String(m.H[sd]), cx(n + 1), y); ctx.fillText(String(m.E[sd]), cx(n + 2), y);
     });
+    // B・S・O のランプ（下の段。試合が終わったら出さない）
+    if (!m.finished) {
+      var by = y0 + h * 0.04 + rowH * 3.5, rr = Math.max(1, fs * 0.32), lamp = function (lx, on, col) {
+        ctx.beginPath(); ctx.arc(lx, by, rr, 0, Math.PI * 2); ctx.fillStyle = on ? col : 'rgba(255,255,255,.12)'; ctx.shadowBlur = on ? rr * 1.5 : 0; ctx.shadowColor = col; ctx.fill();
+      };
+      var lx = ox + u * 0.3;
+      [['B', 3, m.balls, '#4ade80'], ['S', 2, m.strikes, '#ffd23a'], ['O', 2, m.outs, '#ff5a5a']].forEach(function (g) {
+        ctx.shadowBlur = 0; ctx.fillStyle = DIM; ctx.textAlign = 'left'; ctx.fillText(g[0], lx, by); lx += fs * 0.9;
+        for (var k = 0; k < g[1]; k++) { lamp(lx + rr, k < g[2], g[3]); lx += rr * 2.6; }
+        lx += fs * 0.7;
+      });
+    }
     ctx.restore();
   }
 
@@ -5637,8 +5665,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       fillPoly(ctx, c, [p(FENCE + 80, aa, 64), p(FENCE + 80, ab, 64), p(FENCE + 80, ab, 74), p(FENCE + 80, aa, 74)], '#1e1e22');
     }
     // スコアボード：黒い板だけ（本家と同じく細部は描かない）
-    fillPoly(ctx, c, [[-58, FENCE + 86, 40], [58, FENCE + 86, 40], [58, FENCE + 86, 100], [-58, FENCE + 86, 100]], '#141418');
-    drawBoardScore(ctx, c, [[-58, FENCE + 86, 40], [58, FENCE + 86, 40], [58, FENCE + 86, 100], [-58, FENCE + 86, 100]]);   // バックスクリーンの電光掲示板に、いまの得点
+    fillPoly(ctx, c, [[-82, FENCE + 86, 38], [82, FENCE + 86, 38], [82, FENCE + 86, 104], [-82, FENCE + 86, 104]], '#141418');
+    drawBoardScore(ctx, c, [[-82, FENCE + 86, 38], [82, FENCE + 86, 38], [82, FENCE + 86, 104], [-82, FENCE + 86, 104]]);   // バックスクリーンの電光掲示板に、いまの得点
     // 芝生（フェンス内）
     var gr = circ(0, 0, FENCE, 40, -1.05, 1.05);
     gr.push([400, -90, 0], [-400, -90, 0]);

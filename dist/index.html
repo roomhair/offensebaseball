@@ -7442,7 +7442,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       (rep.ace ? '<div class="ace-banner pixel">' + esc(rep.pitcher.title) + ' 登場！</div>' : '') +
       '<div class="row"><h2 style="font-size:24px">vs ' + esc(m.them.name) + '</h2><span class="muted">' + esc(m.them.pref || '') + '</span><span class="gold">' + '★★★★★'.slice(0, stars) + '<span class="muted">' + '★★★★★'.slice(stars) + '</span></span></div>' +
       '<div class="scout">' + rep.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' +
-      '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>先発投手　' + pn(rep.pitcher) + '</h3>' + pitchCard(rep.pit) + '</div>' +
+      '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>先発投手　' + pn(rep.pitcher) + '</h3>' + pitchCard(rep.pit).replace('<dl class="kv">', '<dl class="kv"><dt>投打</dt><dd><b>' + (rep.pitcher && rep.pitcher.throws === 'L' ? '左' : '右') + '投' + (rep.pitcher && rep.pitcher.bats === '両' ? '両' : ((rep.pitcher && rep.pitcher.bats) || '右')) + '打</b></dd>') + '</div>' +
       '<div class="panel" style="flex:2 1 360px;min-width:0"><h3>スタメン</h3><div class="tbl-wrap"><table class="t"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th></tr>' + lu + '</table></div></div></div>' +
       '<div class="row"><button class="btn primary" data-act="start-match">試合開始</button><button class="btn" data-act="go-order">オーダー変更</button></div></div>';
   };

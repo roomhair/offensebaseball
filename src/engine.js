@@ -635,7 +635,7 @@
     var good = false;
     if (usField) { var db = dboxOf(m, f.id); db.PO++; if (pHit >= 0.3 && chance(0.6)) { db.GP++; good = true; } }
     var res;
-    if (kind === 'ground') res = groundOut(m, b, pos, f, weak);
+    if (kind === 'ground') res = groundOut(m, b, pos, f, weak, bb);
     else if (kind === 'line') res = lineOut(m, b, pos, f);
     else if (kind === 'pop') res = popOut(m, b, pos);
     else res = flyOut(m, b, pos, f, bb);
@@ -814,7 +814,8 @@
     if (bs[0]) { var pi = pIn * 0.7; return r < pi ? '前進' : (r < pi + 0.4 * (1 - pi) ? 'ゲッツー' : '中間'); }
     return r < pIn ? '前進' : '中間';
   };
-  function groundOutThird(m, b, pos, f, weak, ball) {
+  function groundOutThird(m, b, pos, f, weak, ball, dpMul) {
+    if (dpMul == null) dpMul = 1;
     var bs = m.bases, outs = m.outs, r3 = bs[2], r1 = bs[0], shift = BB.infieldShift(m), batR = runnerObj(b), name = DIR[pos];
     var tag = shift === '前進' ? '前進守備' : (shift === 'ゲッツー' ? 'ゲッツー体制' : '中間守備');
     var res = function (text, short, nb, scored, outsAdd, batterTo, outRunners, noRbi) { return { text: text + '（' + tag + '）', short: short, kind: 'ground', fielder: pos, ball: ball, newBases: nb, scored: scored, outsAdd: outsAdd, batterTo: batterTo, outRunners: outRunners || [], noRbi: !!noRbi }; };
@@ -832,7 +833,7 @@
     // 中間守備・ゲッツー体制
     if (r1) {
       if (chance(0.9)) {   // 併殺を狙う
-        var pDP = clamp(0.45 - (b.speed - 50) * 0.006 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.002 + (pos === '投' ? -0.1 : 0) + (shift === 'ゲッツー' ? 0.1 : 0), 0.08, 0.85);
+        var pDP = clamp(0.45 - (b.speed - 50) * 0.006 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.002 + (pos === '投' ? -0.1 : 0) + (shift === 'ゲッツー' ? 0.1 : 0), 0.08, 0.85) * dpMul;
         if (chance(pDP)) {
           var sc = outs === 0 ? [r3] : [];   // 一死から併殺なら3つ目のアウトで、得点なし
           return res(name + 'ゴロ、ダブルプレー!' + (sc.length ? '　その間に三塁走者生還' : ''), DIR1[pos] + '併', [null, null, null], sc, 2, 0, [r1.pid], true);
@@ -844,14 +845,16 @@
     if (chance(clamp(0.88 + (r3.speed - 50) * 0.004 + (pos === '二' || pos === '一' ? 0.04 : 0), 0.5, 0.97))) return res(name + 'ゴロ、その間に三塁走者生還', DIR1[pos] + 'ゴ', [null, null, null], [r3], 1, 0);
     return res(name + 'ゴロ、三塁走者は動けず', DIR1[pos] + 'ゴ', [null, null, r3], [], 1, 0);
   }
-  function groundOut(m, b, pos, f, weak) {
+  function groundOut(m, b, pos, f, weak, bb) {
     var bs = m.bases, outs = m.outs, nb = bs.slice(), scored = [];
+    // ボテボテ（球速80未満）や弱い当たりのゴロは、野手が捕るまでに時間がかかるので、ダブルプレーは取れない（弱いゴロは大きく減らす）
+    var bv = bb && bb.v != null ? bb.v : null, dpMul = (weak || (bv != null && bv < 80)) ? 0 : (bv != null && bv < 96 ? 0.4 : 1);
     var ball = { to: jitter(SPOT[pos], 26), arc: 0, kind: 'ground' };
-    if (bs[2] && !bs[1] && outs < 2 && !m.hitRun) return groundOutThird(m, b, pos, f, weak, ball);   // 三塁に走者：守り方（前進・中間・ゲッツー）で変わる
+    if (bs[2] && !bs[1] && outs < 2 && !m.hitRun) return groundOutThird(m, b, pos, f, weak, ball, dpMul);   // 三塁に走者：守り方（前進・中間・ゲッツー）で変わる
     var forced1 = !!bs[0];
     // 併殺
     if (forced1 && outs < 2 && !m.hitRun) {
-      var pDP = clamp(0.45 - (b.speed - 50) * 0.006 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.002 + (pos === '投' ? -0.1 : 0), 0.08, 0.8);
+      var pDP = clamp(0.45 - (b.speed - 50) * 0.006 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.002 + (pos === '投' ? -0.1 : 0), 0.08, 0.8) * dpMul;
       if (chance(pDP)) {
         // 走者進塁（フォースで押し出された分のみ）
         nb = [null, null, null];

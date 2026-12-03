@@ -58,7 +58,7 @@
   }
 
   // ---------- 観客席（テクスチャ） ----------
-  var crowdPat = null;
+  var crowdPat = null, crowdAnchor = null;
   function crowdPattern(ctx) {
     if (crowdPat) return crowdPat;
     // 観客：本家のように、頭と服の2色だけの小さなかたまりを並べる（一人ひとりは描き込まない）
@@ -75,6 +75,28 @@
     return crowdPat;
   }
 
+  // バックスクリーンの電光掲示板：イニングと両チームの得点（頭文字）を、オレンジ色の光る文字で書く
+  function drawBoardScore(ctx, c, corners) {
+    var m = null; try { var S0 = BB.getState && BB.getState(); m = S0 && S0.match; } catch (e) { m = null; }
+    if (!m || !m.R || !m.us || !m.them) return;
+    var pts = polyPts(c, corners); if (pts.length < 4) return;
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    pts.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
+    var w = x1 - x0, h = y1 - y0; if (w < 20 || h < 12) return;
+    var top = m.usHome ? 'them' : 'us', bot = m.usHome ? 'us' : 'them', nm = function (sd) { return (m[sd].name || '').charAt(0); };
+    var rows = [(m.finished ? '試合終了' : m.inning + '回' + (m.half === 'top' ? '表' : '裏')), nm(top) + ' ' + m.R[top], nm(bot) + ' ' + m.R[bot]];
+    var rh = h / 3, fs = Math.min(rh * 0.82, w / 4.2);
+    ctx.save();
+    ctx.fillStyle = '#ffb347'; ctx.shadowColor = 'rgba(255,170,60,.65)'; ctx.shadowBlur = Math.max(1, fs * 0.25);
+    ctx.font = '700 ' + fs + 'px "Archivo", "Noto Sans JP", "Hiragino Sans", sans-serif'; ctx.textBaseline = 'middle';
+    rows.forEach(function (t, i) {
+      var cy = y0 + rh * (i + 0.5);
+      if (i === 0) { ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2, cy); }
+      else { var parts = t.split(' '); ctx.textAlign = 'left'; ctx.fillText(parts[0], x0 + w * 0.2, cy); ctx.textAlign = 'right'; ctx.fillText(parts[1], x0 + w * 0.8, cy); }
+    });
+    ctx.restore();
+  }
+
   // ---------- 球場の描画 ----------
   // セルルックの配色
   // 本家のように平らな色面：芝は1色、土は1色（ふちの濃い線なし）、外野の壁は青
@@ -86,6 +108,13 @@
     var seg = 36, a0 = -1.05, a1 = 1.05;
     var p = function (r, a, z) { return [Math.sin(a) * r, Math.cos(a) * r, z]; };
     var pat = crowdPattern(ctx);
+    // 観客の模様は、画面に固定されたままだと、カメラが動いたとき（打球を追うとき）に、スタンドの形だけが動いて模様が流れ、チカチカして見える。
+    //   模様もスタンドといっしょに動かす（スタンドの中心の画面上の動きに合わせる）
+    var anc = proj(c, [0, FENCE + 40, 30]);
+    if (anc) {
+      if (!crowdAnchor) crowdAnchor = [anc[0], anc[1]];
+      try { if (pat.setTransform) pat.setTransform(new DOMMatrix([1, 0, 0, 1, anc[0] - crowdAnchor[0], anc[1] - crowdAnchor[1]])); } catch (e) { /* 動かせない環境では、そのまま */ }
+    }
     // スタンド（座席）と上段の看板
     for (var i = 0; i < seg; i++) {
       var aa = a0 + (a1 - a0) * i / seg, ab = a0 + (a1 - a0) * (i + 1) / seg;
@@ -94,6 +123,7 @@
     }
     // スコアボード：黒い板だけ（本家と同じく細部は描かない）
     fillPoly(ctx, c, [[-58, FENCE + 86, 40], [58, FENCE + 86, 40], [58, FENCE + 86, 100], [-58, FENCE + 86, 100]], '#141418');
+    drawBoardScore(ctx, c, [[-58, FENCE + 86, 40], [58, FENCE + 86, 40], [58, FENCE + 86, 100], [-58, FENCE + 86, 100]]);   // バックスクリーンの電光掲示板に、いまの得点
     // 芝生（フェンス内）
     var gr = circ(0, 0, FENCE, 40, -1.05, 1.05);
     gr.push([400, -90, 0], [-400, -90, 0]);

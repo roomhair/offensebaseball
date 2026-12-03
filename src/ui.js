@@ -112,7 +112,7 @@
   }
   function pitchCard(pit) {
     return '<dl class="kv"><dt>最速</dt><dd><b class="num">' + pit.v + 'km/h</b></dd><dt>制球</dt><dd>' + rk(pit.c) + '</dd><dt>スタミナ</dt><dd>' + rk(pit.sta) + '</dd>' +
-      '<dt>変化球</dt><dd>' + (pit.ps.length ? pit.ps.map(function (x) { return '<span class="luball">' + esc(x.note || x.t) + ' <b>' + brkLevel(x.k) + '</b></span>'; }).join(' ') : 'ストレートのみ') + '</dd></dl>';
+      '<dt>変化球</dt><dd>' + (pit.ps.length ? pit.ps.map(function (x) { return '<span class="luball">' + esc(BB.pitchLabel(x)) + ' <b>' + brkLevel(x.k) + '</b></span>'; }).join(' ') : 'ストレートのみ') + '</dd></dl>';
   }
   function diffTxt(d) { if (!d) return ''; return d > 0 ? '<span class="up">+' + d + '</span>' : '<span class="redt">' + d + '</span>'; }
 
@@ -476,7 +476,7 @@
     function one(h) {
       var a = A[h]; if (!a) return '';
       var best = a.pit.ps.slice().sort(function (x, y) { return y.k - x.k; })[0];
-      return '<div style="font-size:13px"><span class="badge tbadge">' + a.title + '</span> ' + (a.ours ? pn(BB.byId(S)[a.pid] || { id: a.pid, name: a.name }) : esc(a.name)) + '<br><span class="muted">' + esc(a.school) + '（' + esc(a.pref) + '）' + a.grade + '年　最速' + a.pit.v + 'km/h　制球' + a.pit.c + '　スタミナ' + a.pit.sta + (best ? '・' + esc(best.note || best.t) : '') + '</span></div>';
+      return '<div style="font-size:13px"><span class="badge tbadge">' + a.title + '</span> ' + (a.ours ? pn(BB.byId(S)[a.pid] || { id: a.pid, name: a.name }) : esc(a.name)) + '<br><span class="muted">' + esc(a.school) + '（' + esc(a.pref) + '）' + a.grade + '年　最速' + a.pit.v + 'km/h　制球' + a.pit.c + '　スタミナ' + a.pit.sta + (best ? '・' + esc(BB.pitchLabel(best)) : '') + '</span></div>';
     }
     return '<div class="panel"><h3>' + S.year + '年 世代No.1投手</h3><div style="display:flex;flex-direction:column;gap:6px">' + one('R') + one('L') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">県予選では当たりません。全国大会で、勝ち進めばどこかで必ず当たります。</p></div>';
   }

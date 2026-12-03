@@ -54,6 +54,8 @@ for (let i = 0; i < 80; i++) {
   // 全部の特殊を入れる（強制）：3タイプすべて同じセットに
   const set = S.freshSets[0]; const used = new Set();
   ['スタメン確約', 'ショートスタメン確約', '4番確約'].forEach((t, k) => { set[k] = BB.genSpecial(S, t); });
+  // 4人入る年（4年生が4人いた年）は、4人目に自然に特殊が入ることがある。そのまま重なると、ショート確約が2人になって整わないので、4人目以降は通常の選手にする
+  for (let k = 3; k < set.length; k++) if (set[k].special) set[k] = BB.genPlayer({ grade: 1, pos: set[k].pos, base: 44, year: S.year, school: S.school, used: S.usedNames });
   BB.chooseFreshmen(S, 0);
   const sp = S.players.filter(p => p.special && p.special.locked);
   if (BB.lineupViolations(S, S.lineup).length) autoOk = false;

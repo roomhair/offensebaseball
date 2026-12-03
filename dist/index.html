@@ -2715,7 +2715,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (t === 'スライダー' && chance(0.07)) { r = 0.91 + rnd() * 0.04; note = '高速スライダー'; }
       if (t === 'カーブ' && chance(0.08)) { r = 0.62 + rnd() * 0.07; note = 'スローカーブ'; }
       var k = Math.round(clamp(30 + c * 0.3 + p.arm * 0.2, 15, 99)); // キレ・変化量（あとで球種ごとに得意・苦手の差をつける）
-      if (chance(0.06)) { k = Math.min(99, k + 20); note = note || ('キレ抜群の' + t); }
+      if (chance(0.06)) k = Math.min(99, k + 20);   // キレ抜群（数字のレベルに反映される。名前は変えない）
       ps.push({ t: t, r: Math.round(r * 1000) / 1000, k: k, note: note });
     }
     // 球種ごとのキレ・変化量：投手ぜんたいの水準（制球・肩力）に、投手ごとの上下と、球種ごとの得意・苦手の差を足す。
@@ -2762,6 +2762,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   // 疲れ：球数が「疲れ始める球数」を超えた分。スタミナが低いほど、疲れ始めが早く（スタミナ20で約62球、50で80球、80で約98球）、落ち方も速い。
   //   疲れると、球速（1球ごとに−0.1km/h）に加えて、制球（−0.35）と変化球のキレ・変化量（−0.5）も落ちる（いずれも上限−30）
+  // 球種の表示名：高速スライダー・スローカーブだけは名前が違う球種。それ以外は、球種名そのまま（レベルの数字で強さが分かる）
+  BB.pitchLabel = function (x) { return x.note && /高速|スロー/.test(x.note) ? x.note : x.t; };
   BB.fatigueOf = function (pit, pc) {
     var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta;
     return Math.max(0, (pc || 0) - onset) * (1 + (50 - sta) * 0.012);
@@ -4488,7 +4490,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ---------- 紹介文 ----------
   function avg(arr, f) { return arr.reduce(function (s, x) { return s + f(x); }, 0) / Math.max(1, arr.length); }
   function pitchListText(pit) {
-    return pit.ps.map(function (x) { return (x.note || x.t); }).join('、');
+    return pit.ps.map(function (x) { return BB.pitchLabel(x); }).join('、');
   }
   BB.scoutReport = function (S, m) {
     var T = m.them, by = {};
@@ -4520,7 +4522,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var style = pit.v >= 140 ? '本格派' : (pit.c >= 70 ? '制球力が武器の技巧派' : (pit.v < 118 ? '軟投派' : '先発の柱'));
     var ptxt;
     if (pitcher.title) {
-      ptxt = '注目は' + pitcher.title + 'の' + pitcher.name + '（' + pitcher.grade + '年）。最速' + pit.v + 'km/hの直球' + (best ? 'と' + (best.note || ('鋭い' + best.t)) : '') + 'を武器に、' + pick(['各地の強打者を次々と抑えてきた', '今大会屈指の好投手として名高い', 'スカウトの視線を一身に集める']) + '。' + (pit.c >= 65 ? '制球も安定しており、甘い球は少ない。' : '');
+      ptxt = '注目は' + pitcher.title + 'の' + pitcher.name + '（' + pitcher.grade + '年）。最速' + pit.v + 'km/hの直球' + (best ? 'と' + (best.note && /高速|スロー/.test(best.note) ? best.note : ('鋭い' + best.t)) : '') + 'を武器に、' + pick(['各地の強打者を次々と抑えてきた', '今大会屈指の好投手として名高い', 'スカウトの視線を一身に集める']) + '。' + (pit.c >= 65 ? '制球も安定しており、甘い球は少ない。' : '');
     } else {
       ptxt = 'エースは' + hand + 'の' + pitcher.name + '（' + pitcher.grade + '年）。' + style + 'で、最速' + pit.v + 'km/h。' + (pit.ps.length ? '変化球は' + pitchListText(pit) + '。' : '') + (pit.c >= 68 ? pick(['四球はほとんど出さない。', 'コーナーを丁寧に突く投球が光る。']) : (pit.c < 40 ? pick(['ただし制球にはばらつきがある。', '四球から崩れる場面も。']) : ''));
     }
@@ -6333,7 +6335,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   function pitchCard(pit) {
     return '<dl class="kv"><dt>最速</dt><dd><b class="num">' + pit.v + 'km/h</b></dd><dt>制球</dt><dd>' + rk(pit.c) + '</dd><dt>スタミナ</dt><dd>' + rk(pit.sta) + '</dd>' +
-      '<dt>変化球</dt><dd>' + (pit.ps.length ? pit.ps.map(function (x) { return '<span class="luball">' + esc(x.note || x.t) + ' <b>' + brkLevel(x.k) + '</b></span>'; }).join(' ') : 'ストレートのみ') + '</dd></dl>';
+      '<dt>変化球</dt><dd>' + (pit.ps.length ? pit.ps.map(function (x) { return '<span class="luball">' + esc(BB.pitchLabel(x)) + ' <b>' + brkLevel(x.k) + '</b></span>'; }).join(' ') : 'ストレートのみ') + '</dd></dl>';
   }
   function diffTxt(d) { if (!d) return ''; return d > 0 ? '<span class="up">+' + d + '</span>' : '<span class="redt">' + d + '</span>'; }
 
@@ -6697,7 +6699,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     function one(h) {
       var a = A[h]; if (!a) return '';
       var best = a.pit.ps.slice().sort(function (x, y) { return y.k - x.k; })[0];
-      return '<div style="font-size:13px"><span class="badge tbadge">' + a.title + '</span> ' + (a.ours ? pn(BB.byId(S)[a.pid] || { id: a.pid, name: a.name }) : esc(a.name)) + '<br><span class="muted">' + esc(a.school) + '（' + esc(a.pref) + '）' + a.grade + '年　最速' + a.pit.v + 'km/h　制球' + a.pit.c + '　スタミナ' + a.pit.sta + (best ? '・' + esc(best.note || best.t) : '') + '</span></div>';
+      return '<div style="font-size:13px"><span class="badge tbadge">' + a.title + '</span> ' + (a.ours ? pn(BB.byId(S)[a.pid] || { id: a.pid, name: a.name }) : esc(a.name)) + '<br><span class="muted">' + esc(a.school) + '（' + esc(a.pref) + '）' + a.grade + '年　最速' + a.pit.v + 'km/h　制球' + a.pit.c + '　スタミナ' + a.pit.sta + (best ? '・' + esc(BB.pitchLabel(best)) : '') + '</span></div>';
     }
     return '<div class="panel"><h3>' + S.year + '年 世代No.1投手</h3><div style="display:flex;flex-direction:column;gap:6px">' + one('R') + one('L') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">県予選では当たりません。全国大会で、勝ち進めばどこかで必ず当たります。</p></div>';
   }

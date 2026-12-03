@@ -65,7 +65,7 @@
   // ---------- 紹介文 ----------
   function avg(arr, f) { return arr.reduce(function (s, x) { return s + f(x); }, 0) / Math.max(1, arr.length); }
   function pitchListText(pit) {
-    return pit.ps.map(function (x) { return BB.pitchLabel(x); }).join('、');
+    return pit.ps.map(function (x) { return (x.note || x.t); }).join('、');   // 紹介文では、「キレ抜群のスライダー」などの飾りも使う
   }
   BB.scoutReport = function (S, m) {
     var T = m.them, by = {};
@@ -97,7 +97,7 @@
     var style = pit.v >= 140 ? '本格派' : (pit.c >= 70 ? '制球力が武器の技巧派' : (pit.v < 118 ? '軟投派' : '先発の柱'));
     var ptxt;
     if (pitcher.title) {
-      ptxt = '注目は' + pitcher.title + 'の' + pitcher.name + '（' + pitcher.grade + '年）。最速' + pit.v + 'km/hの直球' + (best ? 'と' + (best.note && /高速|スロー/.test(best.note) ? best.note : ('鋭い' + best.t)) : '') + 'を武器に、' + pick(['各地の強打者を次々と抑えてきた', '今大会屈指の好投手として名高い', 'スカウトの視線を一身に集める']) + '。' + (pit.c >= 65 ? '制球も安定しており、甘い球は少ない。' : '');
+      ptxt = '注目は' + pitcher.title + 'の' + pitcher.name + '（' + pitcher.grade + '年）。最速' + pit.v + 'km/hの直球' + (best ? 'と' + (best.note || ('鋭い' + best.t)) : '') + 'を武器に、' + pick(['各地の強打者を次々と抑えてきた', '今大会屈指の好投手として名高い', 'スカウトの視線を一身に集める']) + '。' + (pit.c >= 65 ? '制球も安定しており、甘い球は少ない。' : '');
     } else {
       ptxt = 'エースは' + hand + 'の' + pitcher.name + '（' + pitcher.grade + '年）。' + style + 'で、最速' + pit.v + 'km/h。' + (pit.ps.length ? '変化球は' + pitchListText(pit) + '。' : '') + (pit.c >= 68 ? pick(['四球はほとんど出さない。', 'コーナーを丁寧に突く投球が光る。']) : (pit.c < 40 ? pick(['ただし制球にはばらつきがある。', '四球から崩れる場面も。']) : ''));
     }

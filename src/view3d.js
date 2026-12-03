@@ -115,14 +115,16 @@
     });
     // B・S・O のランプ（下の段。試合が終わったら出さない）
     if (!m.finished) {
-      var by = y0 + h * 0.04 + rowH * 3.5, rr = Math.max(1, fs * 0.32), lamp = function (lx, on, col) {
+      var sfs = fs * 0.72;   // B・S・O の文字とランプは、得点の表より小さめ
+      ctx.font = '700 ' + sfs + 'px "Archivo", "Noto Sans JP", "Hiragino Sans", sans-serif';
+      var by = y0 + h * 0.04 + rowH * 3.5, rr = Math.max(0.8, sfs * 0.27), lamp = function (lx, on, col) {
         ctx.beginPath(); ctx.arc(lx, by, rr, 0, Math.PI * 2); ctx.fillStyle = on ? col : 'rgba(255,255,255,.12)'; ctx.shadowBlur = on ? rr * 1.5 : 0; ctx.shadowColor = col; ctx.fill();
       };
       var lx = ox + u * 0.3;
       [['B', 3, m.balls, '#4ade80'], ['S', 2, m.strikes, '#ffd23a'], ['O', 2, m.outs, '#ff5a5a']].forEach(function (g) {
-        ctx.shadowBlur = 0; ctx.fillStyle = DIM; ctx.textAlign = 'left'; ctx.fillText(g[0], lx, by); lx += fs * 0.9;
+        ctx.shadowBlur = 0; ctx.fillStyle = DIM; ctx.textAlign = 'left'; ctx.fillText(g[0], lx, by); lx += sfs * 0.85;
         for (var k = 0; k < g[1]; k++) { lamp(lx + rr, k < g[2], g[3]); lx += rr * 2.6; }
-        lx += fs * 0.7;
+        lx += sfs * 0.7;
       });
     }
     ctx.restore();

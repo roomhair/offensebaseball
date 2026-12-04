@@ -7527,7 +7527,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       m.btest.last = e.early ? '早い' : '遅い'; m.btest.lastMs = e.errMs != null ? Math.round(Math.abs(e.errMs)) : null;
       var fb = document.getElementById('fieldbox'); if (!fb) return;   // 打撃テスト：直前の振りが、ちょうどよりどれだけ早い／遅いかを、打者側の足元に小さく表示（左打者は左右逆）
       var el = document.getElementById('bt-dev'); if (!el) { el = document.createElement('div'); el.id = 'bt-dev'; el.className = 'bt-dev'; fb.appendChild(el); }
-      el.textContent = m.btest.last + (m.btest.lastMs != null ? ' ' + m.btest.lastMs + 'ms' : '');
+      var pp = UI.mc && UI.mc.pitch, uu = pp ? (pp.cx != null ? pp.cx : pp.zx) * (pp.inSide || (BB.currentBatter(m).bats === '左' ? 1 : -1)) : null;   // コース：内角＋／外角−（1.00がストライクゾーンの端）
+      el.textContent = m.btest.last + (m.btest.lastMs != null ? ' ' + m.btest.lastMs + 'ms' : '') + (uu != null && isFinite(uu) ? '／' + (uu >= 0 ? '内' : '外') + Math.abs(uu).toFixed(2) : '');
     });   // 打撃テスト：直前の振りが、ちょうどより早いか遅いか
     if (m.btest) evs.forEach(function (e) { if (e && e.type === 'play') { m.btest.n++; if (e.hitType) m.btest.h++; if (e.hr) m.btest.hr++; } });   // 打撃テストの集計
     save();

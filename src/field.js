@@ -432,38 +432,62 @@
         else if (T.harm === 'oom') [1, 3, 5, 7].forEach(function (s) { notes.forEach(function (m) { ev.push({ u: u + s, k: 'stab', f: midiHz(m), d: 1 }); }); });
         else if (T.harm === 'sync') [0, 3, 6].forEach(function (s) { notes.forEach(function (m) { ev.push({ u: u + s, k: 'stab', f: midiHz(m), d: s === 6 ? 2 : 1.5 }); }); });
         else notes.forEach(function (m) { ev.push({ u: u, k: 'pad', f: midiHz(m), d: 8 }); });
-        // ドラム
-        var D = { march: { k: [0, 4], s: [2, 6], h: [1, 3, 5, 7] }, rock: { k: [0, 3, 4], s: [2, 6], h: [0, 1, 2, 3, 4, 5, 6, 7] }, dance: { k: [0, 2, 4, 6], s: [], h: [1, 3, 5, 7] }, ballad: { k: [0], s: [4], h: [2, 6] } }[T.drum];
-        if (D) { D.k.forEach(function (s) { ev.push({ u: u + s, k: 'kick' }); }); D.s.forEach(function (s) { ev.push({ u: u + s, k: 'snare' }); }); D.h.forEach(function (s) { ev.push({ u: u + s, k: 'hat' }); }); if (T.drum === 'dance') [2, 6].forEach(function (s) { ev.push({ u: u + s, k: 'snare' }); }); }
+        // ドラム（拍の頭にバスドラ、2・4拍にスネア、ハイハットは一定。各部分の最後の小節だけ、スネアのフィル）
+        var D = { march: { k: [0, 4], s: [2, 6], h: [0, 1, 2, 3, 4, 5, 6, 7] }, rock: { k: [0, 4], s: [2, 6], h: [0, 1, 2, 3, 4, 5, 6, 7] }, dance: { k: [0, 2, 4, 6], s: [2, 6], h: [1, 3, 5, 7] }, ballad: { k: [0, 4], s: [], h: [0, 2, 4, 6], r: 1 } }[T.drum];
+        if (D) {
+          var fill = bi === 7 && T.drum !== 'ballad';
+          D.k.forEach(function (s) { ev.push({ u: u + s, k: 'kick' }); });
+          D.s.forEach(function (s) { if (!(fill && s === 6)) ev.push({ u: u + s, k: 'snare' }); });
+          D.h.forEach(function (s) { ev.push({ u: u + s, k: 'hat', a: s % 2 ? 0.6 : 1 }); });
+          if (D.r) ev.push({ u: u + 4, k: 'rim' });
+          if (fill) [6, 6.5, 7, 7.5].forEach(function (s, i) { ev.push({ u: u + s, k: 'snare', a: 0.6 + i * 0.12 }); });
+        }
       });
       u0 += 64;
     });
+    ev.sort(function (a, b) { return a.u - b.u; });
     EV[name] = { ev: ev, len: u0, errs: errs };
     return EV[name];
   }
+  AU.events = buildEvents;
   AU.validateTracks = function () { var all = []; Object.keys(TRACKS).forEach(function (n) { all = all.concat(buildEvents(n).errs); }); return all; };
-  // 1周ぶんの出来事を、音声の時計 t0（秒）から鳴らす
-  function playEvents(name, t0, dest, ctxNow) {
-    var T = TRACKS[name], E = buildEvents(name), beat = 60 / T.bpm / 2;
-    E.ev.forEach(function (e) {
-      var w = t0 - ctxNow + e.u * beat, d = (e.d || 1) * beat;
-      switch (e.k) {
-        case 'lead':
-          if (T.lead === 'soft') { tone(e.f, d * 0.95, 'triangle', 0.26, w, dest); tone(e.f * 2, d * 0.7, 'sine', 0.05, w, dest); }
-          else { tone(e.f, d * 0.92, 'square', 0.15, w, dest); tone(e.f * 1.004, d * 0.92, 'triangle', 0.14, w, dest); }
-          break;
-        case 'bass': tone(e.f, d * 0.9, 'triangle', 0.4, w, dest); break;
-        case 'arp': tone(e.f, d * 1.5, 'triangle', 0.11, w, dest); break;
-        case 'stab': tone(e.f, d * 0.8, 'square', 0.035, w, dest); break;
-        case 'pad': tone(e.f, d * 0.98, 'sine', 0.06, w, dest); break;
-        case 'kick': tone(150, 0.13, 'sine', 0.5, w, dest, 42); break;
-        case 'snare': noise(0.11, 0.3, 1900, w, 0.003, dest, 0.5); break;
-        case 'hat': noise(0.035, 0.1, 7500, w, 0.002, dest, 1.2); break;
-      }
-    });
-    return E.len * beat;
+  // 共通のノイズ素材（毎回作らない）
+  var NB = null;
+  function noiseBuf() { var c = AU.ctx; if (!NB || NB.c !== c) { var b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; NB = { c: c, b: b }; } return NB.b; }
+  function hit(w, dur, vol, type, freq, dest) {   // ノイズ打楽器（w＝音声時計の絶対時刻）
+    var c = AU.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = noiseBuf(); s.loop = true; f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, w); g.gain.exponentialRampToValueAtTime(0.0001, w + dur);
+    s.connect(f); f.connect(g); g.connect(dest); s.start(w); s.stop(w + dur + 0.02);
   }
-  AU.playEvents = playEvents;
+  function tone2(freq, dur, type, vol, w, dest, slideTo) {   // 絶対時刻で鳴らす音
+    var c = AU.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, w);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, w + dur);
+    g.gain.setValueAtTime(0.0001, w); g.gain.linearRampToValueAtTime(vol, w + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, w + dur);
+    o.connect(g); g.connect(dest); o.start(w); o.stop(w + dur + 0.02);
+    o.onended = function () { var i = AU.bgmNodes.indexOf(o); if (i >= 0) AU.bgmNodes.splice(i, 1); };
+    (AU.bgmNodes = AU.bgmNodes || []).push(o);
+  }
+  // 出来事1つを、音声時計の時刻 w で鳴らす
+  function playOne(T, e, w, beat, dest) {
+    var d = (e.d || 1) * beat, a = e.a || 1;
+    switch (e.k) {
+      case 'lead':
+        if (T.lead === 'soft') { tone2(e.f, d * 0.95, 'triangle', 0.26, w, dest); tone2(e.f * 2, d * 0.7, 'sine', 0.05, w, dest); }
+        else { tone2(e.f, d * 0.92, 'square', 0.13, w, dest); tone2(e.f * 1.004, d * 0.92, 'triangle', 0.14, w, dest); }
+        break;
+      case 'bass': tone2(e.f, d * 0.9, 'triangle', 0.4, w, dest); break;
+      case 'arp': tone2(e.f, d * 1.5, 'triangle', 0.11, w, dest); break;
+      case 'stab': tone2(e.f, d * 0.8, 'square', 0.03, w, dest); break;
+      case 'pad': tone2(e.f, d * 0.98, 'sine', 0.06, w, dest); break;
+      case 'kick': tone2(170, 0.16, 'sine', 0.75, w, dest, 40); hit(w, 0.012, 0.25, 'lowpass', 2500, dest); break;
+      case 'snare': tone2(210, 0.09, 'triangle', 0.22 * a, w, dest, 150); hit(w, 0.16, 0.5 * a, 'highpass', 1700, dest); break;
+      case 'rim': tone2(900, 0.04, 'square', 0.06, w, dest); break;
+      case 'hat': hit(w, e.a < 1 ? 0.03 : 0.05, 0.16 * a, 'highpass', 8000, dest); break;
+    }
+  }
+  AU.playOne = playOne;
   AU.playBgm = function (name) {
     AU.scene = name; name = AU.SCENES.filter(function (x) { return x[0] === name; })[0][2][(AU.choice[name] || 1) - 1];
     if (!AU.ctx) return;
@@ -471,12 +495,18 @@
     AU.stopBgm();
     AU.track = name;
     if (!TRACKS[name]) return;
-    var loopLen = buildEvents(name).len * (60 / TRACKS[name].bpm / 2);
-    // 音の時刻は音声側の時計で決める（setIntervalのずれで曲が重なったり欠けたりしないように）。先に少しだけ予約していく
-    var nextStart = AU.ctx.currentTime + 0.08;
+    var E = buildEvents(name), T = TRACKS[name], beat = 60 / T.bpm / 2, loopLen = E.len * beat;
+    // 音の時刻は音声側の時計で決める。すこし先（1.2秒分）の出来事だけを予約していく（1周ぶんを一度に作ると、重くなって拍がずれる）
+    var loopStart = AU.ctx.currentTime + 0.1, idx = 0;
     function schedule() {
       if (AU.track !== name || !AU.ctx) return;
-      while (nextStart < AU.ctx.currentTime + 1.5) { playEvents(name, nextStart, AU.bgmGain, AU.ctx.currentTime); nextStart += loopLen; }
+      var horizon = AU.ctx.currentTime + 1.2;
+      while (true) {
+        var e = E.ev[idx], w = loopStart + e.u * beat;
+        if (w > horizon) break;
+        if (w >= AU.ctx.currentTime - 0.05) playOne(T, e, w, beat, AU.bgmGain);
+        if (++idx >= E.ev.length) { idx = 0; loopStart += loopLen; }
+      }
     }
     schedule();
     AU.bgmTimer = setInterval(schedule, 250);

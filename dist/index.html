@@ -261,7 +261,27 @@ table.t tr.click:hover td { background: var(--green-l); }
 .fieldbox.lefty .hud-bat { left: auto; right: 1.6cqw; }
 .bat-strip .pit-st { font-size: .95em; line-height: 1.5; } .bat-strip .pit-st .wt-lb { color: #ffe08a; font-weight: 700; } .bat-strip .pit-st b { color: #fff; } .bat-strip .pit-st .wt-k { display: inline-block; margin-right: 8px; } .bat-strip .pit-st .num { font-style: normal; font-family: var(--font-num); }
 .bat-strip .ps-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .bat-strip .ps-gauge { display: inline-flex; align-items: center; gap: 5px; font-size: .85em; color: #e0d6c4; white-space: nowrap; } .bat-strip .ps-lb { font-size: .78em; margin-right: 4px; color: #d9c9a8; white-space: nowrap; } .bat-strip .ps-bar { display: inline-flex; justify-content: flex-end; width: 7em; height: .8em; border-radius: .4em; background: rgba(255,255,255,.18); overflow: hidden; } .bat-strip .ps-bar i { display: block; height: 100%; }
+.brk-btns { flex-wrap: nowrap !important; gap: 6px; } .brk-btns .btn { flex: 1 1 auto; padding: 8px 6px; font-size: 13px; min-height: 0; white-space: nowrap; }
+/* 大会成績：打順・守・選手名を左に固定して、試合数以降だけ横にスクロール */
+.t.tstats th:nth-child(1), .t.tstats td:nth-child(1) { position: sticky; left: 0; z-index: 2; min-width: 38px; max-width: 38px; background: #fff; }
+.t.tstats th:nth-child(2), .t.tstats td:nth-child(2) { position: sticky; left: 38px; z-index: 2; min-width: 30px; max-width: 30px; background: #fff; }
+.t.tstats th:nth-child(3), .t.tstats td:nth-child(3) { position: sticky; left: 68px; z-index: 2; min-width: 96px; background: #fff; box-shadow: 4px 0 4px -3px rgba(0,0,0,.18); }
+.t.tstats th:nth-child(-n+3) { background: var(--card-2, #f5f8f6); z-index: 3; }
 .t.tstats td, .t.tstats th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; white-space: nowrap; } .t.tstats td.l { font-size: 13px; }
+/* 打撃テストの操作パネル：ラベルを左にそろえた1枚のカード */
+.btq { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; margin: 6px 0 2px; box-shadow: var(--shadow); }
+.btq-r { display: flex; align-items: flex-start; gap: 8px; }
+.btq-l { flex: 0 0 3.2em; font-size: 12px; color: var(--ink-3); font-weight: 700; padding-top: 4px; }
+.btq-c { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.btq .btn.small { padding: 3px 8px; font-size: 12.5px; min-height: 26px; line-height: 1.3; border-radius: 9px; }
+.btq-c.tight { flex-wrap: nowrap; gap: 3px; } .btq-c.tight .btn.small { padding: 3px 6px; }
+.btq-2 .btq-c { flex-wrap: nowrap; gap: 3px; }
+.btq-2 .btn.small { padding: 3px 5px; }
+.btq-v { min-width: 2.4em; text-align: center; font-size: 15px; }
+.btq-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btq-2 .btq-l { flex-basis: 3.2em; }
+.btq-sp { flex: 1 0 8px; }
+.btq-note { font-size: 12px; color: var(--ink-3); line-height: 1.5; border-top: 1px dashed var(--line); padding-top: 5px; }
 .hud-pitch { position: absolute; left: 1.6cqw; top: 1.6cqw; z-index: 3; font-size: clamp(8px, 2.4cqw, 13px); color: #ffe08a; font-weight: 700; text-shadow: 0 0 3px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.7); pointer-events: none; }
 .hud-pitch:empty { display: none; }
 .bat-strip .bs-side:has(.bs-next:empty) { display: none; }
@@ -7116,27 +7136,32 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px 0 4px">' + st('meet', 'ミート') + '<span style="width:8px"></span>' + st('power', 'パワー') + '</div>' +
       '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px 0 4px"><span class="muted" style="font-size:12px">弾道</span>' + [1, 2, 3, 4].map(function (v) { return '<button class="btn small' + (b.traj === v ? ' primary' : '') + '" data-act="bt-traj" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>';
   }
-  // 「打つ」ボタンのすぐ下：球速（−5・−1・＋1・＋5）と球種の切り替え
+  // 打撃テストの操作パネル（「打つ」のすぐ下）：ラベルを左にそろえた、見やすい1枚のカード。球速・球種・コース・打者・相手投手を、ここだけで切り替えられる
   function btQuickHtml(m) {
-    var bt = m.btest, pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null, sel = bt.pitch || 'ストレート';
-    var names = BB.TEST_PITCH_NAMES.concat(BB.SPECIAL_NAMES);
-    var sp = function (d, l) { return '<button class="btn small" data-act="bt-speed" data-v="' + d + '">' + l + '</button>'; };
-    return '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0 2px"><span class="muted" style="font-size:12px">球速</span>' + sp(-5, '−5') + sp(-1, '−1') + '<b class="num" style="min-width:4.6em;text-align:center">' + btKmh(m) + 'km/h</b>' + sp(1, '＋1') + sp(5, '＋5') + '</div>' +
-      '<div class="row" style="gap:5px;flex-wrap:wrap;justify-content:center;margin:2px 0 4px">' + names.map(function (n) { return '<button class="btn small' + (sel === n ? ' primary' : '') + '"' + (BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : '') + ' data-act="bt-pitch" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
-      btBatterHtml(m) +
-      '<div class="row" style="gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:2px 0 4px"><span class="muted" style="font-size:12px">変化球の数字</span>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return '<button class="btn small' + ((bt.level || 0) === L ? ' primary' : '') + '" data-act="bt-level" data-v="' + L + '">' + (L ? L : '自動') + '</button>'; }).join('') + '</div>';
+    var bt = m.btest, b = BB.currentBatter(m), pl = BB.playerById(m, 'them', m.them.pitcher), pit = pl ? BB.pitOf(pl) : null, sel = bt.pitch || 'ストレート';
+    var names = BB.TEST_PITCH_NAMES.concat(BB.SPECIAL_NAMES), c = bt.course;
+    var btn = function (act, v, label, on, extra) { return '<button class="btn small' + (on ? ' primary' : '') + '" data-act="' + act + '" data-v="' + v + '"' + (extra || '') + '>' + label + '</button>'; };
+    var row = function (label, inner, cls) { return '<div class="btq-r"><span class="btq-l">' + label + '</span><div class="btq-c ' + (cls || '') + '">' + inner + '</div></div>'; };
+    var stat = function (k, label) {
+      return '<div class="btq-r"><span class="btq-l">' + label + '</span><div class="btq-c"><button class="btn small" data-act="bt-stat" data-k="' + k + '" data-d="-10">−10</button><b class="num btq-v" style="min-width:2em">' + b[k] + '</b><button class="btn small" data-act="bt-stat" data-k="' + k + '" data-d="10">＋10</button></div></div>';
+    };
+    var gens = [[28, '弱'], [42, '普通'], [54, '強'], [62, '強豪']];
+    var info = bt.gen && pit ? '<div class="btq-note"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + '</div>' : '<div class="btq-note">テスト投手（球速は上で変えられます）。特殊変化球4種を投げ分けられます。</div>';
+    return '<div class="btq">' +
+      row('球速', '<button class="btn small" data-act="bt-speed" data-v="-5">−5</button><button class="btn small" data-act="bt-speed" data-v="-1">−1</button><b class="num btq-v" style="min-width:5em">' + btKmh(m) + 'km/h</b><button class="btn small" data-act="bt-speed" data-v="1">＋1</button><button class="btn small" data-act="bt-speed" data-v="5">＋5</button>') +
+      row('球種', names.map(function (n) { return btn('bt-pitch', esc(n), esc(n), sel === n, BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''); }).join('')) +
+      row('数字', [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return btn('bt-level', L, L ? L : '自動', (bt.level || 0) === L); }).join('')) +
+      row('コース', btn('bt-course', 'in', 'イン', c === 'in') + btn('bt-course', 'mid', '真ん中', c === 'mid') + btn('bt-course', 'out', 'アウト', c === 'out') + btn('bt-course', 'inb', 'イン外', c === 'inb') + btn('bt-course', 'outb', 'アウト外', c === 'outb'), 'tight') +
+      '<div class="btq-2">' + stat('meet', 'ミート') + stat('power', 'パワー') + '</div>' +
+      row('弾道', [1, 2, 3, 4].map(function (v) { return btn('bt-traj', v, v, b.traj === v); }).join('') + '<span class="btq-sp"></span>' + btn('bt-bats', '右', '右打ち', (bt.bats || '右') === '右') + btn('bt-bats', '左', '左打ち', bt.bats === '左')) +
+      row('投手', btn('bt-tester', '', 'テスト', !bt.gen) + gens.map(function (g) { return btn('bt-gen', g[0], g[1], false); }).join('')) + info + '</div>';
   }
   function tokkunPanel() {
     var m = S.match; if (!m || !m.tokkun) return '';
-    if (m.btest) {   // 打撃テスト：コースの選択
-      var c = m.btest.course, bt = function (v, l) { return '<button class="btn' + (c === v ? ' primary' : '') + '" data-act="bt-course" data-v="' + v + '">' + l + '</button>'; };
+    if (m.btest) {   // 打撃テスト：結果の集計と終了（球速・球種・コース・打者・投手の切り替えは、「打つ」の下のパネルに集約）
       var st = m.btest.n ? '打席 ' + m.btest.n + '　安打 ' + m.btest.h + '（' + (m.btest.h / m.btest.n).toFixed(3) + '）　本塁打 ' + m.btest.hr : '―';
-      return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">130km/hのストレートが、選んだコースへ延々と来ます（ボール球は、毎球ちがう際どい位置）。打者：ミート60・パワー60（右打ち／左打ちを選べます）</div>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap">' + bt('in', 'インコース') + bt('mid', '真ん中') + bt('out', 'アウトコース') + '</div>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + bt('inb', 'インコースのボール球') + bt('outb', 'アウトコースのボール球') + '</div>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + ['右', '左'].map(function (h) { return '<button class="btn' + ((m.btest.bats || '右') === h ? ' primary' : '') + '" data-act="bt-bats" data-v="' + h + '">' + h + '打ち</button>'; }).join('') + '</div>' +
-        btPitchPanel(m) +
-        '<div class="muted" style="font-size:13px;margin:8px 0">' + st + '</div><button class="btn" data-act="bt-exit">テストを終える</button>';
+      return '<h3>打撃テスト</h3><div class="muted" style="font-size:12px;margin-bottom:6px">「打つ」の下のパネルで、球速・球種・コース・打者の能力・相手投手を変えながら、何度でも打てます。</div>' +
+        '<div style="font-size:14px;font-weight:700;margin:6px 0">' + st + '</div><button class="btn" data-act="bt-exit">テストを終える</button>';
     }
     var by = BB.byId(S), cur = m.finished ? null : BB.currentBatter(m);
     var rows = m.us.lineup.map(function (e, i) {
@@ -7700,7 +7725,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">試合開始</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
-      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'world' ? '日本代表' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row">' +
+      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'world' ? '日本代表' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
         (S.phase === 'nat' && stage === 'pref' ? '<button class="btn primary" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>' : '') +
         (S.phase === 'world' && stage !== 'world' ? '<button class="btn primary" data-act="go-bracket" data-stage="world">世界大会の組み合わせへ</button>' : '') +
         (S.phase === 'over' ? '<button class="btn primary" data-act="go-tourney-end">大会結果へ</button>' : '') +

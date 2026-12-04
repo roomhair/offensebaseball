@@ -8,7 +8,7 @@ const Re = 1.5 * W.perfect / BB.EARLY_MUL, Rl = 1.5 * W.perfect / BB.LATE_MUL;  
 const bins = [['ライン際(引)', -99, -33], ['三遊間〜(引)', -33, -22], ['左中間寄り(引)', -22, -14], ['センター左', -14, 0], ['センター右', 0, 14], ['右中間寄り', 14, 22], ['右翼寄り', 22, 33], ['ライン際(逆)', 33, 99]];
 function run(zx) {
   const pitch = { zx, zy: 0, type: 'ストレート', kmh: 130, k: 50, inSide: -1, hand: 'R' }, uu = -zx, th = [[], [], []], hist = bins.map(() => 0); let n = 0;
-  for (let i = 0; i < 60000; i++) { const dev = -Rl + Math.random() * (Re + Rl), err = -(BB.TIMING_SHIFT + BB.INSIDE_POINT_MS * uu) - dev; const r = BB.swingOutcome(m, b, pitch, err); if (r.r !== 'inplay') continue;
+  for (let i = 0; i < 60000; i++) { const dev = -Rl + Math.random() * (Re + Rl), err = -(BB.TIMING_SHIFT + (uu > 0 ? BB.INSIDE_POINT_MS_IN : BB.INSIDE_POINT_MS) * uu) - dev; const r = BB.swingOutcome(m, b, pitch, err); if (r.r !== 'inplay') continue;
     const bb = BB.makeBall(Object.assign({ kind: 'fly', b: b, side: '右' }, r)); th[dev > Re / 3 ? 0 : (dev < -Rl / 3 ? 2 : 1)].push(bb.dir); n++; hist[bins.findIndex(([_, a, c]) => bb.dir >= a && bb.dir < c)]++; }
   return { th, hist, n };
 }
@@ -27,7 +27,7 @@ const finer = h => h.filter(x => x > 0).length; as(finer(inn.hist) >= 5 && finer
 as(BB.INSIDE_POINT_MS > 0, '最適なミートポイントがコースで変わる仕様は継続（内角は前、外角は後ろ）');
 // ライン際（右翼線・左翼線きわきわ）のフェアと、ぎりぎりのファウル
 { const lineStat = zx => { const pitch = { zx, zy: 0, type: 'ストレート', kmh: 130, k: 50, inSide: -1, hand: 'R' }, uu = -zx; let c = 0, fl = 0, fo = 0, left = 0, right = 0;
-    for (let i = 0; i < 40000; i++) { const dev = -Rl + Math.random() * (Re + Rl), err = -(BB.TIMING_SHIFT + BB.INSIDE_POINT_MS * uu) - dev, r = BB.swingOutcome(m, b, pitch, err); if (r.r === 'swing') continue; c++;
+    for (let i = 0; i < 40000; i++) { const dev = -Rl + Math.random() * (Re + Rl), err = -(BB.TIMING_SHIFT + (uu > 0 ? BB.INSIDE_POINT_MS_IN : BB.INSIDE_POINT_MS) * uu) - dev, r = BB.swingOutcome(m, b, pitch, err); if (r.r === 'swing') continue; c++;
       if (r.r === 'inplay') { const bb = BB.makeBall(Object.assign({ kind: 'fly', b: b, side: '右' }, r)); if (Math.abs(bb.dir) >= 37) { fl++; if (bb.dir < 0) left++; else right++; } }
       else { const fb = BB.foulBall({ b: b, pull: r.pull, tn: r.tn, pit: r.pit, dir0: r.dir0, side: '右' }), a = Math.abs(Math.atan2(fb.to[0], fb.to[1]) * 57.3); if (fb.to[1] > 0 && a <= 52) fo++; } }
     return { fl: fl / c, fo: fo / c, left, right }; };

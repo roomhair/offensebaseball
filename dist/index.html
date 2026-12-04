@@ -1978,6 +1978,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
   // ベストのタイミングを到達の瞬間より少し前に（ms）。空振り・ファウルになる範囲も同じだけ前にずれる
   BB.INSIDE_POINT_MS = 28; // 内角の球（ゾーンの端で+1.0）はミートポイントを前へ、外角の球（−1.0）は後ろへずらす量（ms）。真ん中は0
+  BB.INSIDE_POINT_MS_IN = 50;   // 内角（ゾーンの端で+1.0）の、ミートポイントを前へずらす量（ms）。外角は上の28のまま
   BB.DIR_SD = 8; BB.DIR_KNEE = 90; BB.DIR_COMP = 1;   // 打球方向：ばらつき（度）／（端を詰める設定：使わない）
   BB.LINE_HUG = { from: 33, p: 0.45, mean: 40.6, sd: 3.0 };   // 引っ張り・逆方向の端（33度以上）に向かう打球のうち、この割合は「ライン際」に寄る（ライン際ぎりぎりのフェアと、ぎりぎりのファウルになる）
   BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
@@ -2001,7 +2002,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     err = err + BB.TIMING_SHIFT;
     // 体に近い球（内角）ほど最適なミートポイントは前（早い側）、体から遠い球（外角）ほど後ろ（遅い側）：内角は早めに、外角は遅めに振るのが「ちょうど」になる
     var inS = pitch.inSide || (b.bats === '左' ? 1 : -1), inU = Math.max(-1.2, Math.min(1.2, (PZX(pitch) || 0) * inS));
-    err += BB.INSIDE_POINT_MS * inU;
+    err += (inU > 0 ? BB.INSIDE_POINT_MS_IN : BB.INSIDE_POINT_MS) * inU;   // 内角は、外角より前（早め）で打たないと詰まるので、「ちょうど」の位置をより前に
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
     var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) * (early ? BB.EARLY_MUL : BB.LATE_MUL);   // 遅い側は、当たる範囲をせまく（本塁を過ぎたボールには当たらない） // 早めの空振りはやや少なく
     // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち
@@ -2268,7 +2269,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var zy = 0;   // 高さの概念はない（ゾーンは平面）。打球の角度・種類には投球位置の縦方向を使わない
     var kmh = pit.kmh || 125;
     var s = 0.5 * u + 0.2 * clamp(tn, -2, 2) + gauss() * 0.18;
-    var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62 + (tn < 0 ? 0.12 * clamp(2 - Math.abs(tn), 0, 1) : 0));   // ちょうどから少し外れただけ（芯の幅の1〜2倍以内）なら、急に当たりが悪くならず、なだらかに下がる
+    var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62 + 0.12 * clamp(2 - Math.abs(tn), 0, 1));   // ちょうどから少し外れただけ（芯の幅の1〜2倍以内）なら、急に当たりが悪くならず、なだらかに下がる
     var q = base + 0.0014 * ((BB.effMeet ? BB.effMeet(b.meet) : b.meet) - 50) - 0.06 * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;
     // 変化の大きい球は芯を外しやすい（ミートが高いほど対応できる）
     if (pit.type && pit.type !== 'ストレート') { var brk = pit.k != null ? (pit.k - 40) / 60 : 0, kq = pit.type === 'チェンジアップ' ? BB.KIRE.chg.q : BB.KIRE.other.q; q -= kq * clamp(0.05 * brk * (1.2 - (b.meet - 50) / 100), -0.04, 0.08); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し

@@ -320,7 +320,7 @@
       us: m.R.us, them: m.R.them, result: m.winner === 'us' ? '勝' : (m.winner === 'them' ? '負' : '分'),
       innings: m.inning, line: { us: m.line.us.slice(), them: m.line.them.slice() }, usHome: m.usHome,
       H: { us: m.H.us, them: m.H.them }, E: { us: m.E.us, them: m.E.them },
-      box: m.us.lineup.map(function (e) { var b = m.box[e.pid]; var p = by[e.pid]; return { pid: e.pid, name: p ? p.name : '?', pos: e.pos, seq: b.seq.slice(), PA: b.PA, AB: b.AB, H: b.H, HR: b.HR, RBI: b.RBI, R: b.R, BB: b.BB + b.HBP, SO: b.SO, SB: b.SB }; })
+      box: m.us.lineup.map(function (e) { var b = m.box[e.pid]; var p = by[e.pid]; return { pid: e.pid, name: p ? p.name : '?', pos: e.pos, seq: b.seq.slice(), PA: b.PA, AB: b.AB, H: b.H, HR: b.HR, RBI: b.RBI, R: b.R, BB: b.BB + b.HBP, SO: b.SO, SB: b.SB, D: b.D, T: b.T, SF: b.SF, SH: b.SH }; })
     };
     S.season.games.push(rec);
     var out = { rec: rec };

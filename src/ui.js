@@ -1573,7 +1573,7 @@
       var cls = 'dr-card' + (show ? (r.rank === 1 ? ' dr-r1' : r.rank === 7 ? ' dr-ik' : r.rank ? ' dr-r' : ' dr-none') + (isNew ? ' dr-new' : '') : ' dr-hid');
       var tapAttr = show ? '' : ' data-act="draft-card" data-id="' + esc(r.id) + '"';
       var badge = !show ? '<div class="dr-badge dr-tap"' + tapAttr + '>？</div>' : r.rank ? '<div class="dr-badge">' + (r.rank === 7 ? '育成' : r.rank + '位') + '</div>' : '<div class="dr-badge dr-badge-n">—</div>';
-      var team = !show ? '<span class="dr-q">タップして指名結果を見る</span>' : r.rank ? '<span class="dr-team">' + esc(r.team) + '</span><span class="dr-lab">' + esc(r.label) + '</span>' : '<span class="dr-lab">指名なし</span>';
+      var team = !show ? '<span class="dr-q">タップして指名結果を見る</span>' : r.rank ? '<span class="dr-lab">' + esc(r.label) + '</span>' : '<span class="dr-lab">指名なし</span>';
       var abil = BB.STAT_KEYS.map(function (k) { return '<span class="dr-ab"><i>' + BB.STAT_LABEL[k] + '</i>' + rk(r.ability[k]) + '</span>'; }).join('');
       return '<div class="' + cls + '">' + badge + '<div class="dr-main"><div class="dr-who">' + pn(person) + '<span class="dr-pos">' + r.pos + '</span><span class="dr-eval">' + esc(r.evalLabel) + '</span></div>' +
         '<div class="dr-abil">' + abil + '</div>' +

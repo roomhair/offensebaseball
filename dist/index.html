@@ -2012,7 +2012,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // 当たる範囲の外側に、ファウルだけになる幅を足す（際どい球を、わざとフェアにならないタイミングで振ってカットできる）
     var foulOnly = a > w.ok && a <= w.ok * (early ? BB.BAL.foulExtEarly : BB.BAL.foulExt);   // 早い側は、ファウルだけになる幅を遅い側より広く取る
     if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
-    var perfect = Math.abs(err) <= w.perfect * (early ? BB.EARLY_PERFECT_MUL : 1);   // 早い側は、ちょうど（芯）の範囲を広く（少し早めに振っても、良い当たりになる）
+    var slowP = pitch.type !== 'ストレート' || (pitch.kmh || 130) <= 116;   // 変化球や遅い球（早く振ると泳ぐ）は、広げない。速いストレートだけ
+    var perfect = Math.abs(err) <= w.perfect * (early && !slowP ? BB.EARLY_PERFECT_MUL : 1);   // 早い側は、ちょうど（芯）の範囲を広く（少し早めに振っても、良い当たりになる）
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     var fork = pitch.type === 'フォーク';
     // バットが届く範囲：横（外・内）はゾーンの外へボール半個〜1個分ほど、縦は少しだけ当たりやすい。
@@ -2042,6 +2043,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var cdir = clamp(inU / 0.8, -1, 1), dir0 = 28 * cdir + 42 * xs + 3 * (b.spray || 0) + BB.gauss() * BB.DIR_SD - 9 * earlyIn;   // 早めの内角は、ライン際へ切れすぎない（ファウルが減り、フェアの良い当たりが増える）
     if (Math.abs(dir0) > BB.LINE_HUG.from && chance(BB.LINE_HUG.p)) dir0 = (dir0 > 0 ? 1 : -1) * (BB.LINE_HUG.mean + BB.gauss() * BB.LINE_HUG.sd);
     if (Math.abs(dir0) > BB.DIR_KNEE) dir0 = (dir0 > 0 ? 1 : -1) * (BB.DIR_KNEE + (Math.abs(dir0) - BB.DIR_KNEE) * BB.DIR_COMP);   // 引っ張り・逆方向の端は、角度の増え方をゆるめる（ライン際に打球が集まる）
+    if (perfect && early && Math.abs(err) > w.perfect && Math.abs(dir0) > 28) dir0 = (dir0 > 0 ? 1 : -1) * (28 + rnd() * 16);   // 広げた「ちょうど」の範囲（少し早め）は、ファウルにならず、三塁線ぎわまでの引っ張りのフェアになる
     if (foulOnly || chance(pFoul)) {
       // 早めのスイングでファウルになるタイミングのうち、約1/3は、ファウルではなく「引っ張り方向への良い打球（フェア）」にする（強いゴロ・ライン際・ライナー・長打・まれに本塁打）
       if (early && chance(BB.PULL_FAIR_P)) return { r: 'inplay', weak: false, perfect: false, pull: Math.max(0.5, pull), boost: 0.7, tn: tnv, pit: pitInfo, fairPull: true };

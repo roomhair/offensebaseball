@@ -497,6 +497,7 @@
       src.connect(g); g.connect(AU.bgmGain);
       AU.fileEl = el; AU.fileCtx = c;
     }
+    try { AU.fileEl.currentTime = 0; } catch (e) { }   // 流し直すときは、いつも曲の最初から
     try { var pr = AU.fileEl.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
   }
   AU.playBgm = function (name) {

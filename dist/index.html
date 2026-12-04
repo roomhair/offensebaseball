@@ -2041,10 +2041,14 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var xs = err < 0 ? Math.min(1.35, -err * BB.EARLY_MUL / (w.perfect * 1.5)) : -Math.min(1.35, err * BB.LATE_MUL / (w.perfect * 1.5));
     var opt = 1 - Math.min(1, Math.abs(xs));
     var earlyIn = xs > 0 ? Math.min(1, xs) * Math.max(0, clamp(inU / 0.8, -1, 1)) : 0;   // 内角を早めに振った度合い（早めの内角は、体の近くをうまくさばいた良い当たりになりやすい）   // そのコースの最適なタイミングにどれだけ近いか（1＝ちょうど、0＝当たる範囲の端）
-    var cdir = clamp(inU / 0.8, -1, 1), dir0 = 28 * cdir + 42 * xs + 3 * (b.spray || 0) + BB.gauss() * BB.DIR_SD - 9 * earlyIn;   // 早めの内角は、ライン際へ切れすぎない（ファウルが減り、フェアの良い当たりが増える）
-    if (Math.abs(dir0) > BB.LINE_HUG.from && chance(BB.LINE_HUG.p)) dir0 = (dir0 > 0 ? 1 : -1) * (BB.LINE_HUG.mean + BB.gauss() * BB.LINE_HUG.sd);
+    var cdir = clamp(inU, -1.05, 1.05), dsd = 3 + (BB.DIR_SD - 3) * Math.min(1, Math.abs(xs) * 1.5);   // 完璧なタイミング（xs≈0）ほど、方向のばらつきは小さい
+    //   コースごとの、完璧なタイミングでの打球方向（右打者から見て。左打者は左右が逆）：内角ギリギリ＝レフト線ぎりぎりフェア（約37度）、内角の真ん中＝レフト（約25度）、真ん中寄りの内角＝左中間（約12度）、真ん中＝センター。外角は左右対称（ライト線ぎりぎり）。
+    //   そこから早く振る（内角）／遅く振る（外角）と、引っ張り側（外角は逆方向側）へ42度×xsずつ寄るので、ギリギリのコースは少しずれるだけでファウルに、真ん中寄りはずれてもフェアのまま
+    var dir0 = 37 * cdir + 42 * xs + 3 * (b.spray || 0) + BB.gauss() * dsd;   // 早めの内角は、ライン際へ切れすぎない（ファウルが減り、フェアの良い当たりが増える）
+    if (Math.abs(dir0) > BB.LINE_HUG.from && chance(BB.LINE_HUG.p * Math.min(1, Math.abs(xs) * 3)))   // （完璧なタイミングの打球は、ライン際に寄せ直さない）
+      dir0 = (dir0 > 0 ? 1 : -1) * (BB.LINE_HUG.mean + BB.gauss() * BB.LINE_HUG.sd);
     if (Math.abs(dir0) > BB.DIR_KNEE) dir0 = (dir0 > 0 ? 1 : -1) * (BB.DIR_KNEE + (Math.abs(dir0) - BB.DIR_KNEE) * BB.DIR_COMP);   // 引っ張り・逆方向の端は、角度の増え方をゆるめる（ライン際に打球が集まる）
-    if (perfect && early && Math.abs(err) > w.perfect && Math.abs(dir0) > 28) dir0 = (dir0 > 0 ? 1 : -1) * (28 + rnd() * 16);   // 広げた「ちょうど」の範囲（少し早め）は、ファウルにならず、三塁線ぎわまでの引っ張りのフェアになる
+    if (perfect && early && Math.abs(err) > w.perfect && Math.abs(inU) < 0.5 && Math.abs(dir0) > 28) dir0 = (dir0 > 0 ? 1 : -1) * (28 + rnd() * 16);   // 広げた「ちょうど」の範囲（少し早め）は、ファウルにならず、三塁線ぎわまでの引っ張りのフェアになる
     if (foulOnly || chance(pFoul)) {
       // 早めのスイングでファウルになるタイミングのうち、約1/3は、ファウルではなく「引っ張り方向への良い打球（フェア）」にする（強いゴロ・ライン際・ライナー・長打・まれに本塁打）
       if (early && chance(BB.PULL_FAIR_P)) return { r: 'inplay', weak: false, perfect: false, pull: Math.max(0.5, pull), boost: 0.7, tn: tnv, pit: pitInfo, fairPull: true };

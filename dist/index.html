@@ -270,11 +270,11 @@ table.t tr.click:hover td { background: var(--green-l); }
 .bat-strip .ps-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .bat-strip .ps-gauge { display: inline-flex; align-items: center; gap: 5px; font-size: .85em; color: #e0d6c4; white-space: nowrap; } .bat-strip .ps-lb { font-size: .78em; margin-right: 4px; color: #d9c9a8; white-space: nowrap; } .bat-strip .ps-bar { display: inline-flex; justify-content: flex-end; width: 7em; height: .8em; border-radius: .4em; background: rgba(255,255,255,.18); overflow: hidden; } .bat-strip .ps-bar i { display: block; height: 100%; }
 .brk-btns { flex-wrap: nowrap !important; gap: 6px; } .brk-btns .btn { flex: 1 1 auto; padding: 8px 6px; font-size: 13px; min-height: 0; white-space: nowrap; }
 /* 大会成績：打順・守・選手名を左に固定して、試合数以降だけ横にスクロール */
-.t.tstats th:nth-child(1), .t.tstats td:nth-child(1) { position: sticky; left: 0; z-index: 2; min-width: 38px; max-width: 38px; background: #fff; }
-.t.tstats th:nth-child(2), .t.tstats td:nth-child(2) { position: sticky; left: 38px; z-index: 2; min-width: 30px; max-width: 30px; background: #fff; }
-.t.tstats th:nth-child(3), .t.tstats td:nth-child(3) { position: sticky; left: 68px; z-index: 2; min-width: 96px; background: #fff; box-shadow: 4px 0 4px -3px rgba(0,0,0,.18); }
+.t.tstats th:nth-child(1), .t.tstats td:nth-child(1) { position: sticky; left: 0; z-index: 2; min-width: 28px; max-width: 28px; padding-left: 2px !important; padding-right: 2px !important; text-align: center; background: #fff; }
+.t.tstats th:nth-child(2), .t.tstats td:nth-child(2) { position: sticky; left: 28px; z-index: 2; min-width: 24px; max-width: 24px; padding-left: 2px !important; padding-right: 2px !important; text-align: center; background: #fff; }
+.t.tstats th:nth-child(3), .t.tstats td:nth-child(3) { position: sticky; left: 52px; z-index: 2; min-width: 78px; padding-left: 3px !important; padding-right: 5px !important; background: #fff; box-shadow: 4px 0 4px -3px rgba(0,0,0,.18); }
 .t.tstats th:nth-child(-n+3) { background: var(--card-2, #f5f8f6); z-index: 3; }
-.t.tstats td, .t.tstats th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; white-space: nowrap; } .t.tstats td.l { font-size: 13px; }
+.t.tstats td, .t.tstats th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; white-space: nowrap; } .t.tstats td.l { font-size: 12.5px; }
 /* 打撃テストの操作パネル：ラベルを左にそろえた1枚のカード */
 .btq { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; margin: 6px 0 2px; box-shadow: var(--shadow); }
 .btq-r { display: flex; align-items: flex-start; gap: 8px; }

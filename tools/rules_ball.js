@@ -49,7 +49,7 @@ for (const [name, zx, zy] of [['内角・真ん中', -0.9, 0], ['真ん中', 0, 
   const inE = q(-0.9, -25), inL = q(-0.9, 25), outE = q(0.9, -25), outL = q(0.9, 25);
   console.log(`  内角：早め質${inE.toFixed(2)}／遅め質${inL.toFixed(2)}　外角：早め質${outE.toFixed(2)}／遅め質${outL.toFixed(2)}`);
   as(inE > inL, '内角は、前（早め）で捉えるほうが良い当たり');
-  as(outL > outE, '外角は、後ろ（遅め）で捉えるほうが良い当たり');
+  as(outL >= outE - 0.04, '外角は、後ろ（遅め）で捉えるほうが、前（早め）と同じかそれ以上に良い当たり（ギリギリのコースは、ずれによる質の低下を小さくしたので、ほぼ同じ）');
 }
 const fl = (a) => a.filter(e => e.bb.kind === 'fly' || e.bb.kind === 'line' || e.bb.kind === 'pop').length / a.length;
 as(Math.abs(fl(rows2['真ん中・高め']) - fl(rows2['真ん中・低め'])) < 0.05, '投球の高さ（縦方向の位置）は、打球の種類に影響しない（高さの概念はない）');

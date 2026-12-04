@@ -896,12 +896,12 @@
       return '<div class="btq-r"><span class="btq-l">' + label + '</span><div class="btq-c"><button class="btn small" data-act="bt-stat" data-k="' + k + '" data-d="-10">−10</button><b class="num btq-v" style="min-width:2em">' + b[k] + '</b><button class="btn small" data-act="bt-stat" data-k="' + k + '" data-d="10">＋10</button></div></div>';
     };
     var gens = [[28, '弱'], [42, '普通'], [54, '強'], [62, '強豪']];
-    var info = bt.gen && pit ? '<div class="btq-note"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + '</div>' : '<div class="btq-note">テスト投手（球速は上で変えられます）。特殊変化球4種を投げ分けられます。</div>';
+    var info = bt.gen && pit ? '<div class="btq-note"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + '　（球種・コース・球速は、この投手がランダムに投げます）</div>' : '<div class="btq-note">テスト投手（球速は上で変えられます）。特殊変化球4種を投げ分けられます。</div>';
     return '<div class="btq">' +
-      row('球速', '<button class="btn small" data-act="bt-speed" data-v="-5">−5</button><button class="btn small" data-act="bt-speed" data-v="-1">−1</button><b class="num btq-v" style="min-width:5em">' + btKmh(m) + 'km/h</b><button class="btn small" data-act="bt-speed" data-v="1">＋1</button><button class="btn small" data-act="bt-speed" data-v="5">＋5</button>') +
-      row('球種', btn('bt-pitch', '投手まかせ', '投手まかせ', sel === '投手まかせ') + names.map(function (n) { return btn('bt-pitch', esc(n), esc(n), sel === n, BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''); }).join('')) +
-      row('変化球', [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return btn('bt-level', L, L ? L : '自動', (bt.level || 0) === L); }).join('')) +
-      row('コース', btn('bt-course', 'in', 'イン', c === 'in') + btn('bt-course', 'mid', '真ん中', c === 'mid') + btn('bt-course', 'out', 'アウト', c === 'out') + btn('bt-course', 'inb', 'イン外', c === 'inb') + btn('bt-course', 'outb', 'アウト外', c === 'outb'), 'tight') +
+      (bt.gen ? '' : row('球速', '<button class="btn small" data-act="bt-speed" data-v="-5">−5</button><button class="btn small" data-act="bt-speed" data-v="-1">−1</button><b class="num btq-v" style="min-width:5em">' + btKmh(m) + 'km/h</b><button class="btn small" data-act="bt-speed" data-v="1">＋1</button><button class="btn small" data-act="bt-speed" data-v="5">＋5</button>')) +
+      (bt.gen ? '' : row('球種', names.map(function (n) { return btn('bt-pitch', esc(n), esc(n), sel === n, BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''); }).join(''))) +
+      (bt.gen ? '' : row('変化球', [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return btn('bt-level', L, L ? L : '自動', (bt.level || 0) === L); }).join(''))) +
+      (bt.gen ? '' : row('コース', btn('bt-course', 'in', 'イン', c === 'in') + btn('bt-course', 'mid', '真ん中', c === 'mid') + btn('bt-course', 'out', 'アウト', c === 'out') + btn('bt-course', 'inb', 'イン外', c === 'inb') + btn('bt-course', 'outb', 'アウト外', c === 'outb'), 'tight')) +
       '<div class="btq-2">' + stat('meet', 'ミート') + stat('power', 'パワー') + '</div>' +
       row('弾道', [1, 2, 3, 4].map(function (v) { return btn('bt-traj', v, v, b.traj === v); }).join('') + '<span class="btq-sp"></span>' + btn('bt-bats', '右', '右打ち', (bt.bats || '右') === '右') + btn('bt-bats', '左', '左打ち', bt.bats === '左')) +
       row('投手', btn('bt-tester', '', 'テスト', !bt.gen) + gens.map(function (g) { return btn('bt-gen', g[0], g[1], false); }).join('')) + info + '</div>';
@@ -1493,7 +1493,7 @@
   //     ポジション補正は、守備の負担が大きい捕手・遊撃手などは加点、一塁手・指名打者などは減点（NPB向けの例：捕+18、遊+10、一−14、DH−15 ※当時の値）。
   //   このゲームでの決め方（すべて推定値）：リーグ平均は、ミート・パワーが標準の打者の成績（打撃のモデル）から、wOBA＝.360、1打席あたり0.125点。
   //     守備は、守備位置ごとに重みをつけた「守備力・肩力・捕球」から。走塁は盗塁と走力から。いずれも143試合ぶんに換算し、実際の出場試合数に合わせる。
-  var LG = { woba: 0.360, scale: 1.24, rpa: 0.125, rpw: 10, repl600: 20 };
+  var LG = { woba: 0.322, scale: 1.24, rpa: 0.125, rpw: 10, repl600: 20 };
   var POS_ADJ143 = { '捕': 12, '遊': 8, '二': 3, '三': 2, '中': 3, '左': -6, '右': -6, '一': -12, '指': -15, '投': 0 };   // 143試合あたりの、ポジション補正（得点）
   var POS_DEF_W = { '捕': { catch: 0.30, arm: 0.45, field: 0.25 }, '一': { catch: 0.60, arm: 0.10, field: 0.30 }, '二': { catch: 0.30, arm: 0.20, field: 0.50 }, '三': { catch: 0.20, arm: 0.40, field: 0.40 },
     '遊': { catch: 0.20, arm: 0.30, field: 0.50 }, '左': { catch: 0.20, arm: 0.30, field: 0.50 }, '中': { catch: 0.25, arm: 0.20, field: 0.55 }, '右': { catch: 0.20, arm: 0.45, field: 0.35 } };
@@ -1540,7 +1540,7 @@
     }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + esc(title) + '</h2>' +
       (rows.length ? '<div class="tbl-wrap"><table class="t tstats"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>二</th><th>三</th><th>本</th><th>打点</th><th>得点</th><th>四死球</th><th>三振</th><th>盗塁</th><th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>wRC+</th><th>WAR</th></tr>' + body + '</table></div>' +
-        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。OPS＝出塁率＋長打率。wRC+＝リーグ平均を100とした、得点を生む力（打撃だけ。150なら平均より50%上）。WAR＝控え選手と比べて何勝ぶん貢献したかの推定値で、<b>143試合に換算</b>しています。打撃・走塁（盗塁と走力）・守備（守備位置ごとに重みをつけた守備力・肩力・捕球）・ポジション補正（捕手・遊撃手は加点、一塁手・指名打者は減点）を合わせて、10点＝1勝で計算します。試合数が少ないうちは、大きくぶれます。' + (games.some(function (g) { return g.box.some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録はまだありません。</p>') +
+        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。WARは<b>143試合に換算</b>した推定値です。' + (games.some(function (g) { return g.box.some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録はまだありません。</p>') +
       '<div class="row"><button class="btn primary" data-act="go-bracket" data-stage="' + stage + '">トーナメント表へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>';
   };
 
@@ -1757,10 +1757,10 @@
       case 'bt-traj': if (S && S.match && S.match.btest) { BB.currentBatter(S.match).traj = +d.v; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-level': if (S && S.match && S.match.btest) { S.match.btest.level = +d.v || null; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-pitch': if (S && S.match && S.match.btest) { S.match.btest.pitch = d.v; updateMatchUI(); BB.Audio.se('click'); } break;
-      case 'bt-tester': if (S && S.match && S.match.btest) { var mt = S.match; mt.btest.gen = false; mt.btest.kmh = null; mt.btest.level = null; mt.btest.pitch = mt.btest.pitch === '投手まかせ' ? mt.btest.pitch : 'ストレート'; updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-tester': if (S && S.match && S.match.btest) { var mt = S.match; mt.btest.gen = false; mt.btest.kmh = null; mt.btest.level = null; mt.btest.pitch = 'ストレート'; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-gen': if (S && S.match && S.match.btest) {   // 強さ別に対戦投手を生成（特殊変化球は、強いほど少しだけ出やすい）
         var mg = S.match, gp = BB.genTestPitcher(+d.v); mg.them.players.push(gp); mg.them.pitcher = gp.id; mg._def = null;
-        mg.btest.gen = true; mg.btest.kmh = null; mg.btest.level = null; mg.btest.pitch = mg.btest.pitch === '投手まかせ' ? mg.btest.pitch : 'ストレート'; updateMatchUI(); BB.Audio.se('click');
+        mg.btest.gen = true; mg.btest.kmh = null; mg.btest.level = null; mg.btest.pitch = '投手まかせ'; updateMatchUI(); BB.Audio.se('click');
       } break;
       case 'bt-bats': if (S && S.match && S.match.btest) {   // 打席の向きをすぐ切り替える
         var tb = BB.currentBatter(S.match); tb.bats = d.v; S.match.btest.bats = d.v;

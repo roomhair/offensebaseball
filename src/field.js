@@ -347,10 +347,22 @@
   // BGM：オリジナルの短いループ（マーチ調・試合用）
   var TRACKS = {
     main: { bpm: 132, mel: 'C5 2,E5 1,G5 1,A5 2,G5 2,E5 2,C5 1,D5 1,E5 4,F5 2,A5 1,F5 1,E5 2,C5 2,D5 2,B4 1,C5 1,D5 4,C5 2,E5 1,G5 1,A5 2,G5 2,F5 2,E5 1,D5 1,C5 2,G4 2,A4 2,B4 2,C5 4,- 4', bass: 'C3 4,G3 4,F3 4,C3 4,F3 4,G3 4,G3 4,G2 4,C3 4,G3 4,F3 4,C3 4,F3 4,G3 4,C3 4,C3 4' },
-    game: { bpm: 150, mel: 'E5 1,E5 1,- 1,E5 1,G5 2,E5 2,D5 1,D5 1,- 1,D5 1,F5 2,D5 2,C5 1,E5 1,G5 1,C6 1,A5 2,G5 2,F5 1,E5 1,D5 1,C5 1,D5 4', bass: 'C3 2,G2 2,C3 2,G2 2,G2 2,D3 2,G2 2,D3 2,A2 2,E3 2,F2 2,C3 2,G2 2,D3 2,G2 4' }
+    game: { bpm: 150, mel: 'E5 1,E5 1,- 1,E5 1,G5 2,E5 2,D5 1,D5 1,- 1,D5 1,F5 2,D5 2,C5 1,E5 1,G5 1,C6 1,A5 2,G5 2,F5 1,E5 1,D5 1,C5 1,D5 4', bass: 'C3 2,G2 2,C3 2,G2 2,G2 2,D3 2,G2 2,D3 2,A2 2,E3 2,F2 2,C3 2,G2 2,D3 2,G2 4' },
+    // 選べる曲（3〜5）：のどか／疾走／夕焼け
+    calm: { bpm: 100, mel: 'E5 2,G5 2,E5 2,D5 2,C5 4,D5 2,E5 2,D5 4,E5 2,G5 2,A5 2,G5 2,E5 4,D5 2,C5 2,C5 4', bass: 'C3 8,G3 8,A3 8,F3 8,C3 8' },
+    dash: { bpm: 168, mel: 'A4 1,C5 1,E5 1,A5 1,G5 2,E5 2,F5 1,E5 1,D5 1,C5 1,B4 2,E5 2,A4 1,C5 1,E5 1,A5 1,C6 2,A5 2,G5 1,F5 1,E5 1,D5 1,E5 4', bass: 'A2 2,A2 2,E3 2,E3 2,F2 2,F2 2,G2 2,G2 2,A2 2,A2 2,E3 2,E3 2,F2 2,G2 2,A2 4' },
+    dusk: { bpm: 84, mel: 'A4 4,C5 2,D5 2,E5 4,D5 2,C5 2,A4 4,G4 2,A4 2,C5 6,- 2,D5 4,E5 2,G5 2,E5 4,D5 2,C5 2,A4 8', bass: 'F3 8,C3 8,G3 8,A3 8,F3 8,C3 8,A3 8' }
+  };
+  // 設定で選ぶ曲（1〜5）。選んでいなければ、ホームは「マーチ」・試合は「ナイター」のまま
+  AU.TRACK_LIST = [['main', 'マーチ'], ['game', 'ナイター'], ['calm', 'のどか'], ['dash', '疾走'], ['dusk', '夕焼け']];
+  AU.chosen = null;
+  AU.setChoice = function (n) {
+    AU.chosen = n >= 1 && n <= 5 ? AU.TRACK_LIST[n - 1][0] : null;
+    if (AU.ctx && AU.track && AU.chosen) AU.playBgm(AU.chosen);
   };
   function parseSeq(s) { return s.split(',').map(function (x) { var p = x.trim().split(' '); return [p[0], +p[1]]; }); }
   AU.playBgm = function (name) {
+    if (AU.chosen) name = AU.chosen;
     if (!AU.ctx) return;
     if (AU.track === name) return;
     AU.stopBgm();

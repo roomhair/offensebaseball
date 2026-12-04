@@ -954,7 +954,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // 打ったファウルの行き先：早すぎ（引っ張り）は引っ張り側、遅すぎ（流し）は流し側のファウルゾーンへ切れていく。
   //   タイミングが合っていて当たりそこね（ボールの上下をこする）は後ろへのファウル（バックネット方向）
   function battedFoul(b, pull, rc, m) {
-    if (BB.foulBall && rc && rc.pit) return BB.foulBall({ b: b, pull: pull, tn: rc.tn, pit: rc.pit, dir0: rc.dir0, side: b.bats === '両' ? (m && BB.battingSide(m) === 'us' ? '左' : '右') : b.bats });
+    if (BB.foulBall && rc && rc.pit) return BB.foulBall({ b: b, pull: pull, tn: rc.tn, pit: rc.pit, dir0: rc.dir0, perfect: !!rc.perfect, side: b.bats === '両' ? (m && BB.battingSide(m) === 'us' ? '左' : '右') : b.bats });
     var pullSide = b.bats === '左' ? 1 : -1; // 右打者の引っ張り＝三塁側
     if (pull == null) pull = (rnd() * 2 - 1);
     if (Math.abs(pull) < 0.25 && chance(0.6)) return { to: [(rnd() - 0.5) * 16, -(6 + rnd() * 8)], arc: 1.4, kind: 'foul', back: true }; // 真上〜後ろ（バックネット）へ
@@ -2056,10 +2056,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (foulOnly || chance(pFoul)) {
       // 早めのスイングでファウルになるタイミングのうち、約1/3は、ファウルではなく「引っ張り方向への良い打球（フェア）」にする（強いゴロ・ライン際・ライナー・長打・まれに本塁打）
       if (early && chance(BB.PULL_FAIR_P)) return { r: 'inplay', weak: false, perfect: false, pull: Math.max(0.5, pull), boost: 0.7, tn: tnv, pit: pitInfo, fairPull: true };
-      return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo, dir0: dir0 };
+      return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo, dir0: dir0, perfect: perfect };
     }
     // フェアゾーンの外へ出る方向（ラインの外）なら、ファウル（ライン際ぎりぎりのファウルになる）
-    if (Math.abs(dir0) > 42) return { r: 'foul', pull: dir0 > 0 ? Math.max(0.3, pull) : Math.min(-0.3, pull), tn: tnv, pit: pitInfo, dir0: dir0 };
+    if (Math.abs(dir0) > 42) return { r: 'foul', pull: dir0 > 0 ? Math.max(0.3, pull) : Math.min(-0.3, pull), tn: tnv, pit: pitInfo, dir0: dir0, perfect: perfect };
     var pl = Math.abs(err) <= 12 ? 0 : pull;
     // コースと打球方向の相性：内角は引っ張ると、外角は流すとよく飛ぶ。真ん中はどの方向でもよく飛ぶ
     var inSide = pitch.inSide || (b.bats === '左' ? 1 : -1), u = clamp(PZX(pitch) * inSide, -1.5, 1.5); // u>0：内角
@@ -2606,7 +2606,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // ファウル：タイミングで向きが決まる（早い＝引っ張り側、遅い＝流し側。これは厳守）。種類は、ライン際ぎりぎり・外野のファウルスタンド・
   //   内野ファウルフライ・バックネット方向・ゴロ・ライナー・高いフライなど。
   BB.foulBall = function (o) {
-    var c = contactOf({ b: o.b, weak: false, perfect: false, pull: o.pull, tn: o.tn, pit: o.pit, side: o.side });
+    var c = contactOf({ b: o.b, weak: false, perfect: !!(o.perfect && o.dir0 != null && Math.abs(o.dir0) > 42), pull: o.pull, tn: o.tn, pit: o.pit, side: o.side });   // 完璧なタイミングで捉えて、方向がラインの外へ出ただけのファウルは、いい当たり（質が高い）のまま
     var pull = o.pull == null ? (rnd() * 2 - 1) : o.pull, sgn = o.side === '右' ? -1 : 1;   // sgn：引っ張る側（右打者は三塁側＝−）
     var v = speedOf(o, c), zyn = clamp(c.zy, -1.2, 1.2);
     var pulled = pull >= 0, side = pulled ? sgn : -sgn, a = Math.min(1, Math.abs(pull));  // side：ファウルになる側（−＝三塁側、＋＝一塁側）

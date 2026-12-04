@@ -354,7 +354,7 @@
   // ファウル：タイミングで向きが決まる（早い＝引っ張り側、遅い＝流し側。これは厳守）。種類は、ライン際ぎりぎり・外野のファウルスタンド・
   //   内野ファウルフライ・バックネット方向・ゴロ・ライナー・高いフライなど。
   BB.foulBall = function (o) {
-    var c = contactOf({ b: o.b, weak: false, perfect: false, pull: o.pull, tn: o.tn, pit: o.pit, side: o.side });
+    var c = contactOf({ b: o.b, weak: false, perfect: !!(o.perfect && o.dir0 != null && Math.abs(o.dir0) > 42), pull: o.pull, tn: o.tn, pit: o.pit, side: o.side });   // 完璧なタイミングで捉えて、方向がラインの外へ出ただけのファウルは、いい当たり（質が高い）のまま
     var pull = o.pull == null ? (rnd() * 2 - 1) : o.pull, sgn = o.side === '右' ? -1 : 1;   // sgn：引っ張る側（右打者は三塁側＝−）
     var v = speedOf(o, c), zyn = clamp(c.zy, -1.2, 1.2);
     var pulled = pull >= 0, side = pulled ? sgn : -sgn, a = Math.min(1, Math.abs(pull));  // side：ファウルになる側（−＝三塁側、＋＝一塁側）

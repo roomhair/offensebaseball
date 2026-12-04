@@ -315,12 +315,21 @@
       //   カメラの振りは「打球の画面上の横位置が戻らない」範囲に抑える
       if (f.posAt) {
         var Pq = f.posAt(ts * 1000), pj = proj(this.camera(), [Pq[0], Pq[1], Pq[2]]);
+        if (!pj) { // 打球がカメラの真上・後ろに出て映らない：打球の方向へ上を向け直す
+          var vq = norm(sub([Pq[0], Pq[1], Math.max(0, Pq[2])], BAT_POS)); w.pit = Math.max(w.pit, Math.min(1.45, Math.asin(vq[2]) - 0.35)); this.applyCam(); pj = proj(this.camera(), [Pq[0], Pq[1], Pq[2]]);
+        }
         if (pj) {
-          if (ts < 0.43) { if (ts >= 0.15 && f.sxA == null) f.sxA = pj[0]; if (f.sxA != null) { var dsx = pj[0] - f.sxA; if (Math.abs(dsx) > 3) f.sgn = dsx > 0 ? 1 : -1; } }
-          else if (f.sgn) {
-            if (f.sxPrev != null && (pj[0] - f.sxPrev) * f.sgn < 0) { w.yaw += (pj[0] - f.sxPrev) / this.camF; this.applyCam(); pj = proj(this.camera(), [Pq[0], Pq[1], Pq[2]]) || pj; }
-          }
           f.sxPrev = pj[0];
+          // 打球が画面の外へ出て見えなくならないように、上下・左右とも画面の端から一定の余白の内側に収める
+          var mgY = H * 0.14, mgX = W * 0.12;
+          for (var it = 0; it < 14 && pj; it++) {
+            var dp = 0, dy2 = 0;
+            if (pj[1] < mgY) dp = (mgY - pj[1]) / this.camF; else if (pj[1] > H - mgY) dp = (H - mgY - pj[1]) / this.camF;
+            if (pj[0] < mgX) dy2 = (pj[0] - mgX) / this.camF; else if (pj[0] > W - mgX) dy2 = (pj[0] - (W - mgX)) / this.camF;
+            if (!dp && !dy2) break;
+            w.pit = Math.max(PIT0, Math.min(1.45, w.pit + dp * 0.9)); w.yaw += dy2 * 0.9; this.applyCam();
+            pj = proj(this.camera(), [Pq[0], Pq[1], Pq[2]]);
+          }
         }
       }
       return;

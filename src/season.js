@@ -1050,7 +1050,22 @@
   }
   BB.serialize = function (S) { return JSON.stringify(strip(S)); };
   // 保存は BB.Store（ブラウザの保存領域＋claude.ai の閲覧者ごとの保存領域）へ
-  BB.autosave = function (S) { try { return BB.Store.set(BB.SAVE_KEY, BB.serialize(S)); } catch (e) { return false; } };
+  // 自動セーブの前の状態を、10分以上あけて2世代まで残す（古いデータで上書きしてしまったときも、ここから戻せる）
+  BB.BAK_KEY = 'yakyubu_story_bak_';
+  BB.BAK_GAP = 10 * 60 * 1000;
+  BB.autosave = function (S) {
+    try {
+      var cur = BB.Store.get(BB.SAVE_KEY), m1 = BB.Store.get(BB.BAK_KEY + '1_at');
+      if (cur && Date.now() - (+m1 || 0) > BB.BAK_GAP) {
+        var b1 = BB.Store.get(BB.BAK_KEY + '1');
+        if (b1) { BB.Store.set(BB.BAK_KEY + '2', b1); BB.Store.set(BB.BAK_KEY + '2_at', BB.Store.get(BB.BAK_KEY + '1_at') || '0'); }
+        BB.Store.set(BB.BAK_KEY + '1', cur); BB.Store.set(BB.BAK_KEY + '1_at', String(BB.Store.at(BB.SAVE_KEY) || Date.now()));
+      }
+      return BB.Store.set(BB.SAVE_KEY, BB.serialize(S));
+    } catch (e) { return false; }
+  };
+  BB.bakAt = function (n) { return +BB.Store.get(BB.BAK_KEY + n + '_at') || 0; };
+  BB.loadBak = function (n) { try { var t = BB.Store.get(BB.BAK_KEY + n); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; } };
   BB.loadAuto = function () {
     try { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
   };
@@ -1069,7 +1084,7 @@
   BB.slotMeta = function (n) {
     try { var t = BB.Store.get(BB.SLOT_KEY + n + '_meta'); return t ? JSON.parse(t) : null; } catch (e) { return null; }
   };
-  BB.STORE_KEYS = [BB.SAVE_KEY].concat([1, 2, 3].reduce(function (a, n) { return a.concat([BB.SLOT_KEY + n, BB.SLOT_KEY + n + '_meta']); }, []));
+  BB.STORE_KEYS = [BB.SAVE_KEY, BB.BAK_KEY + '1', BB.BAK_KEY + '1_at', BB.BAK_KEY + '2', BB.BAK_KEY + '2_at'].concat([1, 2, 3].reduce(function (a, n) { return a.concat([BB.SLOT_KEY + n, BB.SLOT_KEY + n + '_meta']); }, []));
   BB.exportCode = function (S) {
     var json = BB.serialize(S);
     return btoa(unescape(encodeURIComponent(json)));

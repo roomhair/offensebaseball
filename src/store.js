@@ -16,7 +16,11 @@
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) { } }
   var Store = BB.Store = {
-    keys: function (ks) { KEYS = ks; ks.forEach(function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; }); },
+    keys: function (ks) {
+      KEYS = ks; ks.forEach(function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; });
+      try { JSON.parse(lsGet('__pending') || '[]').forEach(function (k) { if (ks.indexOf(k) >= 0) pending[k] = true; }); } catch (e) { }   // 前回、クラウドへ書ききれなかったものは、今回あらためて送る
+    },
+    at: function (k) { return mem[k] ? mem[k].at : 0; },
     get: function (k) { if (!mem[k]) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; } return mem[k] ? mem[k].v : null; },
     set: function (k, v) {
       var at = Date.now();
@@ -32,7 +36,8 @@
     status: function () { return { ready: !!cloud, lastPush: st.lastPush, lastErr: st.lastErr }; },
     flush: function () { if (timer) { clearTimeout(timer); timer = null; } return pushCloud(); }
   };
-  function schedule() { if (!cloud) return; if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; pushCloud(); }, 1500); }
+  function savePending() { try { var ks = Object.keys(pending).filter(function (k) { return pending[k]; }); if (ks.length) lsSet('__pending', JSON.stringify(ks)); else window.localStorage.removeItem('__pending'); } catch (e) { } }   // クラウドへまだ送っていないものを、ブラウザにも覚えておく（途中で閉じられても、次回送り直せる）
+  function schedule() { savePending(); if (!cloud) return; if (timer) clearTimeout(timer); timer = setTimeout(function () { timer = null; pushCloud(); }, 1500); }
   // ドキュメントのパスは偶数個の区切りが必要（data/users/<id> はコレクション）。1人ぶんの保存は data/users/<id>/<ドキュメント名>
   function base() { return 'data/users/' + uid; }
   function metaPath(k) { return base() + '/kv_' + k; }
@@ -41,6 +46,7 @@
   function pushCloud() {
     if (!cloud) return Promise.resolve();
     var ks = Object.keys(pending); pending = {};
+    var done = {}; ks.forEach(function (k) { done[k] = 1; });
     return ks.reduce(function (pr, k) {
       return pr.then(function () {
         if (!mem[k]) return cloud.doc(metaPath(k)).delete().catch(function () { });
@@ -48,7 +54,7 @@
         for (var i = 0; i < n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).set({ s: s.slice(i * CHUNK, (i + 1) * CHUNK), at: at }); }); })(i);
         return chain.then(function () { return cloud.doc(metaPath(k)).set({ at: at, n: n }); }).then(function () { st.lastPush = Date.now(); st.lastErr = ''; });
       }).catch(function (e) { pending[k] = true; st.lastErr = errText(e); });
-    }, Promise.resolve());
+    }, Promise.resolve()).then(savePending);
   }
   function pullCloud() {
     var changed = [];

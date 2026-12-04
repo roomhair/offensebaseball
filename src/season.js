@@ -512,7 +512,12 @@
         });
         if (counts.SB) for (var sbI = 0; sbI < counts.SB; sbI++) acc.speed += fr('speed', rule.SB.speed, BB.OFFICIAL_GROWTH); // 盗塁成功（打席ではないので1回ごとに）
         // 弾道：本塁打のたびに50%で+1
-        for (var hh = 0; hh < counts.HR; hh++) if (chance(BB.HR_TRAJ_P)) BB.grow(p, 'traj', 1);   // 試合後：本塁打1本あたり33%で弾道+1
+        var tmul = BB.trajPowerMul(before.power);
+        for (var hh = 0; hh < counts.HR; hh++) if (chance(BB.HR_TRAJ_P * tmul)) BB.grow(p, 'traj', 1);
+        for (var d2 = 0; d2 < counts['2B']; d2++) if (chance(BB.TRAJ_UP.D2 * tmul)) BB.grow(p, 'traj', 1);   // 二塁打・三塁打・大きな外野フライでも、低い確率で弾道+1（パワーが高いほど出やすい）
+        for (var d3 = 0; d3 < counts['3B']; d3++) if (chance(BB.TRAJ_UP.D3 * tmul)) BB.grow(p, 'traj', 1);
+        evsP.forEach(function (x) { if (x.k === 'OUT' && x.d >= BB.TRAJ_UP.FLY_DIST && chance(BB.TRAJ_UP.FLY * tmul)) BB.grow(p, 'traj', 1); });
+        //   // 試合後：本塁打1本あたり33%で弾道+1
         // 守備・肩・捕球：試合の内容に関係なく、試合に出た選手ごとに独立して完全ランダムで成長（期待値はミート・パワー・走力と同程度）
         ['field', 'arm', 'catch'].forEach(function (k) { if (chance(BB.DEF_GROWTH.p)) acc[k] += BB.DEF_GROWTH.g * BB.ease(p, k) * BB.growSlope(before[k]); });
         // 走力：安打・盗塁での成長に加えて、試合に出た選手ごとに独立してランダムでも成長（走力が伸びにくすぎたため）
@@ -758,6 +763,7 @@
       // 冬の間の成長：1年分の練習の伸び（伸びやすさを掛け、上限まで）と、体の変化（身長・体重）による能力の変化
       var h0 = p.ht, w0 = p.wt;
       BB.STAT_KEYS.forEach(function (k) { var base = BB.YEAR_GROWTH(); if (!base) return; var up = BB.grow(p, k, base); if (up) g[k] = up; });
+      if (p.traj < 4 && chance(BB.TRAJ_UP.WINTER * BB.trajPowerMul(p.power))) { var tu = BB.grow(p, 'traj', 1); if (tu) g.traj = tu; }   // 冬の間にも、低い確率で弾道+1（パワーが高いほど出やすい）
       if (p.ht) {
         BB.growBody(p, p.grade - 1); // 学年はすでに上がっている
         var bc = BB.applyBodyChange(p);

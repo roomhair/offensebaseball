@@ -2056,7 +2056,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     //   コースごとの、完璧なタイミングでの打球方向（右打者から見て。左打者は左右が逆）：内角ギリギリ＝レフト線ぎりぎりフェア（約37度）、内角の真ん中＝レフト（約25度）、真ん中寄りの内角＝左中間（約12度）、真ん中＝センター。外角は左右対称（ライト線ぎりぎり）。
     //   そこから早く振る（内角）／遅く振る（外角）と、引っ張り側（外角は逆方向側）へ42度×xsずつ寄るので、ギリギリのコースは少しずれるだけでファウルに、真ん中寄りはずれてもフェアのまま
     var edgeE = clamp((Math.abs(inU) - 0.6) / 0.4, 0, 1);   // 内角・外角ギリギリは、ずれによる方向の寄り方を少し小さく（ファウルになりにくく）
-    var dir0 = 37 * cdir + 42 * (1 - 0.7 * edgeE) * xs + 3 * (b.spray || 0) + BB.gauss() * dsd;   // 早めの内角は、ライン際へ切れすぎない（ファウルが減り、フェアの良い当たりが増える）
+    var dir0 = 37 * cdir + 42 * (1 - 0.85 * edgeE) * xs + 3 * (b.spray || 0) + BB.gauss() * dsd;   // 早めの内角は、ライン際へ切れすぎない（ファウルが減り、フェアの良い当たりが増える）
     if (Math.abs(dir0) > BB.LINE_HUG.from && chance(BB.LINE_HUG.p * Math.min(1, Math.abs(xs) * 3)))   // （完璧なタイミングの打球は、ライン際に寄せ直さない）
       dir0 = (dir0 > 0 ? 1 : -1) * (BB.LINE_HUG.mean + BB.gauss() * BB.LINE_HUG.sd);
     if (Math.abs(dir0) > BB.DIR_KNEE) dir0 = (dir0 > 0 ? 1 : -1) * (BB.DIR_KNEE + (Math.abs(dir0) - BB.DIR_KNEE) * BB.DIR_COMP);   // 引っ張り・逆方向の端は、角度の増え方をゆるめる（ライン際に打球が集まる）

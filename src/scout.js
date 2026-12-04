@@ -107,7 +107,8 @@
   function pitchListText(pit) {
     return pit.ps.map(introName).join('、');
   }
-  BB.scoutReport = function (S, m) {
+  BB.scoutReport = function (S, m) { return BB.withSeed('scout|' + m.year + '|' + m.label + '|' + m.them.name, function () { return scoutReport0(S, m); }); };
+  function scoutReport0(S, m) {
     var T = m.them, by = {};
     T.players.forEach(function (p) { by[p.id] = p; });
     var lu = T.lineup.map(function (e, i) { return { p: by[e.pid], pos: e.pos, n: i + 1 }; });
@@ -163,5 +164,5 @@
     if (pit.ps.some(function (x) { return x.t === 'ナックル'; })) lines.push('エースは全国でも珍しいナックルボーラー。左右に揺れながら来る遅い球を、どう捉えるかが鍵だ。');
     if (forks && !pitcher.title) lines.push('決め球のフォークには要注意。低めの落ちる球を見極めたい。');
     return { lines: lines, pitcher: pitcher, pit: pit, star: star && star.p, ace: !!pitcher.title, bat: bat, def: def };
-  };
+  }
 })(globalThis.BB = globalThis.BB || {});

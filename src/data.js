@@ -56,7 +56,15 @@
   };
 
   // 乱数（シード不要、Math.random）
-  BB.rnd = Math.random;
+  BB.rnd = function () { return Math.random(); };
+  // 同じ文字列（シード）なら、同じ乱数の並びで処理する（ロードし直しても、同じ相手チーム・同じ紹介文になる）
+  BB.withSeed = function (seed, fn) {
+    var h = 1779033703 ^ String(seed).length, i, c;
+    for (i = 0; i < String(seed).length; i++) { c = String(seed).charCodeAt(i); h = Math.imul(h ^ c, 3432918353); h = (h << 13) | (h >>> 19); }
+    var a = (h ^ (h >>> 16)) >>> 0, orig = Math.random;
+    Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    try { return fn(); } finally { Math.random = orig; }
+  };
   BB.ri = function (a, b) { return a + Math.floor(Math.random() * (b - a + 1)); };
   BB.pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
   BB.clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };

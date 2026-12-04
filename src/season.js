@@ -283,7 +283,7 @@
     } else {
       var T = S.season[kind];
       var t = BB.currentOpponent(T);
-      if (!t.roster) { t.roster = kind === 'world' ? BB.genWorldRoster(t) : BB.genTeam(t.name, t.pref, t.str); if (kind !== 'world') BB.attachAce(S, t); }
+      if (!t.roster) BB.withSeed('roster|' + S.school + '|' + S.year + '|' + kind + '|' + t.name + '|' + (t.pref || ''), function () { t.roster = kind === 'world' ? BB.genWorldRoster(t) : BB.genTeam(t.name, t.pref, t.str); if (kind !== 'world') BB.attachAce(S, t); });   // 乱数は固定（保存前にロードし直しても同じチーム）
       opp = t.roster;
       round = T.round;
       label = (kind === 'pref' ? '県予選 ' : kind === 'world' ? '世界大会 ' : '全国大会 ') + BB.roundName(T, T.round);

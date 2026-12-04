@@ -87,6 +87,7 @@ const shotDir = process.argv[2] || '/tmp';
     await click('[data-act="m-result"]');
     await click('[data-act="go-growth"]');
     if (await page.$('[data-act="go-awaken"]')) { await click('[data-act="go-awaken"]'); await shot('07b_awaken'); }
+    if (!(await page.$('[data-act="go-next"]'))) break;   // 敗退してシーズン終了：次へのボタンはない
     await click('[data-act="go-next"]');
   }
   await shot('09_last_result');

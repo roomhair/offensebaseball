@@ -905,10 +905,17 @@
     if (m.pendingPitch && m.pendingInput) return false;   // 再読み込みで、すでに振っていた球の続き
     return mc.waitKey !== waitKeyOf(m);   // 同じ打者の打席中（投球と投球の間）は出さない。打者・打順・イニングが変わったときだけ
   }
+  // 相手投手のスタミナのゲージ（待機画面）：投げた球数が増えるほど、左から減る。
+  //   疲れ始める球数（BB.fatigueOf の onset）を目安に、残りが約3割になる。残り50%以下で黄、25%以下でオレンジ、10%以下で赤
+  function staGaugeHtml(m, pp, pit) {
+    var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta, pc = (m.oppPC || {})[pp.id] || 0;
+    var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.25 ? '#ffcf33' : rem > 0.1 ? '#ff9a2e' : '#ff4d5a';
+    return '<span class="wt-gauge"><span class="wt-gl">スタミナ</span><span class="wt-bar" title="球数 ' + pc + '"><i style="width:' + Math.round(rem * 100) + '%;background:' + col + '"></i></span></span>';
+  }
   function pitcherInfoHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('');
-    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('');
+    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('') + staGaugeHtml(m, pp, pit);
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
   // 待機画面：相手投手のその試合の投球成績と球数、打者の今日の打撃結果と通算成績

@@ -229,6 +229,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .hud-bl .hb-top { display: flex; align-items: center; gap: 1cqw; font-weight: 700; }
 .wait-ov { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .wt-top { position: absolute; top: 1.6cqw; left: 1.6cqw; right: 1.6cqw; background: rgba(47,38,30,.78); color: #f1e8d6; border-radius: 1.4cqw; padding: .8cqw 1.8cqw; font-size: clamp(9px, 2.2cqw, 13px); line-height: 1.35; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.4cqw; }
+.wt-top .wt-gauge { margin-left: auto; display: inline-flex; align-items: center; gap: 1.2cqw; } .wt-top .wt-gl { font-size: .82em; color: #d9c9a8; } .wt-top .wt-bar { display: inline-flex; justify-content: flex-end; width: 18cqw; height: 1.7cqw; min-height: 6px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; } .wt-top .wt-bar i { display: block; height: 100%; }
 .wt-top b { color: #fff; } .wt-top .wt-lb { color: #ffe08a; font-weight: 700; } .wt-top .wt-k { margin-right: 1cqw; } .wt-top .num, .wt-bot .num { font-style: normal; font-family: var(--font-num); }
 .wt-bot { position: absolute; bottom: 1.6cqw; left: 1.6cqw; right: 33cqw; background: rgba(47,38,30,.82); color: #fff; border-radius: 1.4cqw; padding: 1cqw 1.8cqw; font-size: clamp(9px, 2.4cqw, 14px); line-height: 1.4; display: flex; flex-direction: column; gap: .3cqw; border: 1px solid rgba(255,255,255,.18); }
 .fieldbox.lefty .wt-bot { left: 33cqw; right: 1.6cqw; }
@@ -7176,10 +7177,17 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (m.pendingPitch && m.pendingInput) return false;   // 再読み込みで、すでに振っていた球の続き
     return mc.waitKey !== waitKeyOf(m);   // 同じ打者の打席中（投球と投球の間）は出さない。打者・打順・イニングが変わったときだけ
   }
+  // 相手投手のスタミナのゲージ（待機画面）：投げた球数が増えるほど、左から減る。
+  //   疲れ始める球数（BB.fatigueOf の onset）を目安に、残りが約3割になる。残り50%以下で黄、25%以下でオレンジ、10%以下で赤
+  function staGaugeHtml(m, pp, pit) {
+    var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta, pc = (m.oppPC || {})[pp.id] || 0;
+    var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.25 ? '#ffcf33' : rem > 0.1 ? '#ff9a2e' : '#ff4d5a';
+    return '<span class="wt-gauge"><span class="wt-gl">スタミナ</span><span class="wt-bar" title="球数 ' + pc + '"><i style="width:' + Math.round(rem * 100) + '%;background:' + col + '"></i></span></span>';
+  }
   function pitcherInfoHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('');
-    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('');
+    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('') + staGaugeHtml(m, pp, pit);
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
   // 待機画面：相手投手のその試合の投球成績と球数、打者の今日の打撃結果と通算成績

@@ -1248,6 +1248,7 @@
   BB.LINE_HUG = { from: 33, p: 0.45, mean: 40.6, sd: 3.0 };   // 引っ張り・逆方向の端（33度以上）に向かう打球のうち、この割合は「ライン際」に寄る（ライン際ぎりぎりのフェアと、ぎりぎりのファウルになる）
   BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
+  BB.EARLY_PERFECT_MUL = 1.4;   // 早い側の「ちょうど」の範囲の倍率（遅い側は1倍）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   // 球が打者の近くを通るときの速さ（相対）：投球の長さと、終盤の速さの変わり方（超チェンジの減速・火の玉の加速）から出す。基準は130km/hの直球
   BB.SPEED_RATIO_EXP = 0.75;
@@ -1277,7 +1278,7 @@
     // 当たる範囲の外側に、ファウルだけになる幅を足す（際どい球を、わざとフェアにならないタイミングで振ってカットできる）
     var foulOnly = a > w.ok && a <= w.ok * (early ? BB.BAL.foulExtEarly : BB.BAL.foulExt);   // 早い側は、ファウルだけになる幅を遅い側より広く取る
     if (a > w.ok && !foulOnly) return { r: 'swing', timing: err < 0 ? '早い' : '遅い' };
-    var perfect = Math.abs(err) <= w.perfect;
+    var perfect = Math.abs(err) <= w.perfect * (early ? BB.EARLY_PERFECT_MUL : 1);   // 早い側は、ちょうど（芯）の範囲を広く（少し早めに振っても、良い当たりになる）
     var dist = Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy));
     var fork = pitch.type === 'フォーク';
     // バットが届く範囲：横（外・内）はゾーンの外へボール半個〜1個分ほど、縦は少しだけ当たりやすい。

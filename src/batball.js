@@ -32,7 +32,7 @@
     if (pit.type && pit.type !== 'ストレート') { var brk = pit.k != null ? (pit.k - 40) / 60 : 0, kq = pit.type === 'チェンジアップ' ? BB.KIRE.chg.q : BB.KIRE.other.q; q -= kq * clamp(0.05 * brk * (1.2 - (b.meet - 50) / 100), -0.04, 0.08); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
     if (!o.weak && (o.pull || 0) > 0) q += 0.07 * Math.min(1, o.pull);   // 引っ張りのタイミング：芯に近い、少し良い当たりになりやすい
     if (o.perfect) q = clamp(q, 0.8, 1); else if (o.weak) q = clamp(q, 0.1, 0.5); else q = clamp(q, 0.42, 0.93);
-    if (o.fairPull) { q = clamp(0.66 + rnd() * 0.26 + 0.0014 * (b.meet - 50), 0.6, 0.95); s = 0; }   // 早めに引っ張ったフェア：芯に近い良い当たり
+    if (o.fairPull) { q = clamp(0.70 + rnd() * 0.26 + 0.0014 * (b.meet - 50), 0.6, 0.95); s = 0; }   // 早めに引っ張ったフェア：芯に近い良い当たり
     var off = OFFSPEED[pit.type] || kmh <= 116, fast = kmh >= 138, tag = '';
     if (tn < -0.8 && off && q < 0.7) tag = '泳いだ';
     else if (tn > 0.9 && fast && q < 0.62) tag = '差し込まれた';

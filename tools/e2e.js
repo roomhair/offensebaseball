@@ -27,7 +27,7 @@ const shotDir = process.argv[2] || '/tmp';
   await shot('04_order');
   await click('[data-act="go-home"]');
   // 設定を「はやい」に
-  await click('[data-act="info"]'); await click('[data-act="open-settings"]'); await click('[data-act="set-speed"][data-v="3"]');
+  await click('[data-act="gear"]'); await click('#gear-menu [data-act="open-settings"]'); await click('[data-act="set-speed"][data-v="3"]');
   await click('[data-act="modal-back"]'); await click('[data-act="modal-back"]');
   // 練習試合
   await click('[data-act="tk-pick"]'); // 特訓：選手を1人選んで開始
@@ -120,7 +120,7 @@ const shotDir = process.argv[2] || '/tmp';
     // プロ選手が出なかった場合はテスト用に1人を指名済みにはしない（実データのみ）
     BB.autosave(S); BB.go('home');
   });
-  await click('[data-act="info"]'); await click('.modal [data-act="open-pros"]');
+  await click('[data-act="gear"]'); await click('#gear-menu [data-act="open-info"]'); await click('.modal [data-act="open-pros"]');
   await shot('14_pros');
   const hasPro = await page.$('.modal .pn');
   if (hasPro) { await hasPro.click(); await page.waitForTimeout(200); await shot('15_pro_detail'); }

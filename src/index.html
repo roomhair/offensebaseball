@@ -42,6 +42,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .topbar .school { font-family: var(--font-head); font-weight: 900; font-size: 19px; letter-spacing: .02em; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
 .topbar .school::before { content: ""; width: 12px; height: 12px; background: var(--lamp); transform: rotate(45deg); border-radius: 2px; }
 .topbar .when { font-size: 12.5px; color: #cfe7da; font-weight: 500; }
+.btn-gear { width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid rgba(255,255,255,.55); background: transparent; color: #fff; border-radius: 12px; cursor: pointer; }
+.btn-gear:hover { background: rgba(255,255,255,.12); }
+.gear-menu { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); z-index: 120; min-width: 168px; background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.28); overflow: hidden; border: 1px solid var(--line); }
+.gear-menu button { display: block; width: 100%; text-align: left; padding: 13px 18px; font-size: 15px; font-weight: 700; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line-2, #e6ede8); cursor: pointer; }
+.gear-menu button:last-child { border-bottom: 0; }
+.gear-menu button:hover { background: var(--green-l, #e2f1e8); }
+.gear-menu button:disabled { color: var(--ink-3); cursor: default; background: transparent; }
 .btn-info { height: 34px; padding: 0 16px; border: 1.5px solid rgba(255,255,255,.55); background: transparent; color: #fff; border-radius: 99px; font-family: var(--font-num); font-weight: 800; letter-spacing: .14em; font-size: 13px; }
 .btn-info:hover { background: rgba(255,255,255,.12); }
 

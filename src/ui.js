@@ -70,7 +70,7 @@
     var act = !S ? 'go-title' : onHome ? 'go-title' : (S.match && S.match.btest ? 'bt-exit' : (UI.screen === 'match' && S.match && !S.match.finished ? 'confirm-home' : 'go-home'));
     return '<div class="topbar">' +
       '<div class="tb-l" data-act="' + act + '" style="cursor:pointer">' + (S && !onHome ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">打つだけ高校野球</span>') + '</div>' +
-      '<button class="btn-info" data-act="info">INFO</button></div>';
+      '<button class="btn-gear" data-act="gear" aria-label="メニュー（セーブ・設定・info）"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
   }
 
   function render() {
@@ -236,15 +236,61 @@
     var line = c.ready ? (c.lastErr ? '<span class="redt">クラウド保存：失敗（' + esc(c.lastErr) + '）</span>' : (t ? 'クラウド保存：済み（' + hm + '）' : 'クラウド保存：接続済み（まだ保存していません）')) : 'クラウド保存：つながっていません' + (c.lastErr ? '（' + esc(c.lastErr) + '）' : '');
     return '<div class="muted" style="font-size:12.5px;margin-top:6px">' + line + '</div>' + (S ? '<button class="btn small" data-act="cloud-save-now" style="margin-top:6px">いま保存する</button>' : '');
   }
-  function infoMenu() {
-    return {
-      title: 'INFO', body: '<div class="menu-btns">' +
-        '<button class="btn" data-act="open-settings">設定</button>' +
-        '<button class="btn" data-act="open-pros">プロ入りした選手</button>' +
-        (S ? '<button class="btn" data-act="open-saveload">セーブ・ロード</button>' : '') +
-        (S ? '<button class="btn" data-act="go-title">タイトルへ</button>' : '') +
-        '</div>' + cloudStatusHtml() + '<p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p>'
-    };
+  // ---------- 歯車のメニュー（セーブ・設定・info）と、info（チーム情報・記録） ----------
+  function toggleGearMenu(btn) {
+    var old = document.getElementById('gear-menu'); if (old) { old.remove(); return; }
+    var r = btn.getBoundingClientRect(), m = document.createElement('div'); m.id = 'gear-menu'; m.className = 'gear-menu';
+    m.style.top = Math.round(r.bottom + 6) + 'px';
+    m.innerHTML = '<button data-act="open-saveload"' + (S ? '' : ' disabled') + '>セーブ</button><button data-act="open-settings">設定</button><button data-act="open-info">info</button>';
+    document.body.appendChild(m);
+  }
+  function infoModal() {
+    var np = S ? S.pros.length : 0;
+    return { title: 'info', body: '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>チーム情報</h3><button class="btn" data-act="open-team"' + (S ? '' : ' disabled') + '>選手一覧</button><p class="muted" style="font-size:12.5px;margin:0">部員の能力・守備適性・体格・大会の成績を、一覧で見られます。</p></div>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>記録</h3><button class="btn" data-act="open-pros"' + (S ? '' : ' disabled') + '>プロ入りした選手一覧' + (S ? '（' + np + '人）' : '') + '</button><p class="muted" style="font-size:12.5px;margin:0">これまでにドラフトで指名された選手です。名前を押すと、能力・通算成績・プロでの成績が見られます。「はじめから」をしても残ります。</p></div>' +
+      '<button class="btn" data-act="modal-back">閉じる</button>' };
+  }
+  // 大会ごとの出場・優勝の回数（県予選・全国大会・世界大会）。年度の結果の文字から数える
+  function tourneyFlags(txt) {
+    var t = txt || '', world = /世界/.test(t), worldWin = /世界一|世界大会 優勝/.test(t), natWin = /全国優勝|全国大会 優勝/.test(t) || world, nat = /全国|世界/.test(t);
+    return { pref: 1, prefWin: nat ? 1 : 0, nat: nat ? 1 : 0, natWin: natWin ? 1 : 0, world: world ? 1 : 0, worldWin: worldWin ? 1 : 0 };
+  }
+  function teamModal() {
+    var by = BB.byId(S), order = {}; S.lineup.forEach(function (e, i) { order[e.pid] = { n: i + 1, pos: e.pos }; });
+    var seasons = S.history.map(function (h) { return { year: h.year, text: h.result, games: h.games, now: false }; }).concat([{ year: S.year, text: BB.seasonResultText(S), games: S.season.games, now: true }]);
+    var tot = { pref: [0, 0], nat: [0, 0], world: [0, 0] }, nTourney = 0;
+    seasons.forEach(function (x) {
+      if (!x.games.some(function (g) { return g.kind === 'pref'; })) return;
+      var f = tourneyFlags(x.text); x.f = f;
+      tot.pref[0] += f.pref; tot.pref[1] += f.prefWin; tot.nat[0] += f.nat; tot.nat[1] += f.natWin; tot.world[0] += f.world; tot.world[1] += f.worldWin;
+      nTourney += f.pref + f.nat + f.world;
+    });
+    var row = function (name, v) { return '<div style="font-size:14px"><b>' + name + '</b>　出場 ' + v[0] + '回　優勝 ' + v[1] + '回</div>'; };
+    var hist = seasons.slice().reverse().filter(function (x) { return x.games.length; }).map(function (x) {
+      return '<div class="season-block"><h4>' + x.year + '年度　' + esc(x.text) + (x.now && S.phase !== 'over' && S.phase !== 'retire' ? '（進行中）' : '') + '</h4>' + gamesList(x.games) + '</div>';
+    }).join('');
+    var sort = UI.teamSort || 'order', ab = function (p) { return BB.STAT_KEYS.reduce(function (a, k) { return a + p[k]; }, 0); };
+    var POSO = { '捕': 1, '一': 2, '二': 3, '三': 4, '遊': 5, '左': 6, '中': 7, '右': 8, '投': 9, '指': 10 };
+    var players = S.players.slice().sort(function (a, b) {
+      var oa = order[a.id] ? order[a.id].n : 99, ob = order[b.id] ? order[b.id].n : 99;
+      if (sort === 'grade') return b.grade - a.grade || oa - ob;
+      if (sort === 'ability') return ab(b) - ab(a);
+      if (sort === 'pos') return (POSO[a.pos] || 99) - (POSO[b.pos] || 99) || oa - ob;
+      return oa - ob || b.grade - a.grade;
+    });
+    var det = !!UI.teamDetail;
+    var sb = function (v, l) { return '<button class="btn small' + (sort === v ? ' primary' : '') + '" data-act="team-sort" data-v="' + v + '">' + l + '</button>'; };
+    var table = '<div class="tbl-wrap"><table class="t"><tr><th>年</th><th class="l">選手</th><th>役割</th><th>位置</th><th>利き</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備</th><th>捕球</th>' + (det ? '<th>身長</th><th>体重</th><th>打率</th><th>本塁打</th><th>打点</th>' : '') + '</tr>' +
+      players.map(function (p) {
+        var o = order[p.id], st = BB.calc(p.stats);
+        return '<tr><td>' + p.grade + '</td><td class="l">' + pn(p) + '</td><td>' + (o ? o.n + '番 ' + o.pos : '<span class="muted">控え</span>') + '</td><td>' + p.pos + '</td><td class="muted" style="font-size:12px">' + handTxt(p) + '</td><td>' + trajTxt(p.traj) + '</td>' +
+          BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + (det ? '<td>' + (p.ht ? Math.round(p.ht) + 'cm' : '―') + '</td><td>' + (p.wt ? Math.round(p.wt) + 'kg' : '―') + '</td><td class="gold">' + f3(st.avg) + '</td><td>' + p.stats.HR + '</td><td>' + p.stats.RBI + '</td>' : '') + '</tr>';
+      }).join('') + '</table></div>';
+    return { title: 'チーム情報', body: '<div class="muted" style="font-size:14px">' + esc(S.school) + '　部員' + S.players.length + '人</div>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('県予選', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + '</div>' +
+      '<details class="panel"><summary style="cursor:pointer;font-weight:700">大会の成績（' + nTourney + '大会）</summary>' + (hist || '<div class="muted">まだ試合はありません。</div>') + '</details>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">並び替え</span>' + sb('order', '打順') + sb('grade', '学年') + sb('ability', '能力') + sb('pos', '守備位置') + '<span style="flex:1"></span><button class="btn small' + (det ? ' primary' : '') + '" data-act="team-detail">詳細</button></div>' +
+      table + '<p class="muted" style="font-size:12px;margin:0">選手名を押すと詳細を表示します。「詳細」で、体格と打撃成績も表に加わります。</p>' };
   }
   function settingsModal() {
     var st = UI.settings;
@@ -262,6 +308,7 @@
           '<label class="row"><span style="width:6em">都道府県</span><select id="set-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
           '<div class="row"><button class="btn small primary" data-act="set-school">変更する</button><span id="set-school-msg" class="muted" style="font-size:12px">' + (S.prefNext ? '来年度から ' + esc(S.prefNext) + ' に変わります（今年の夏は ' + esc(S.pref) + '）' : (UI.schoolMsg ? '変更しました' : '')) + '</span></div>' +
           '<p class="muted" style="font-size:12px;margin:0">都道府県は、大会中や大会後に変えると、その夏はそのままで、次の年度（次の特訓）から変わります。</p></div>' : '') +
+        (S ? '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>タイトル・データの保存</h3><div class="row"><button class="btn small" data-act="go-title">タイトルへ</button></div>' + cloudStatusHtml() + '<p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p></div>' : '') +
         (S ? '<div class="panel"><h3>データの削除</h3><p class="muted" style="font-size:12px;margin:0 0 6px">自動セーブのデータを消してタイトルに戻ります。スロットに保存したデータは残ります。</p><div class="row" id="del-area"><button class="btn small red" data-act="del-ask">自動セーブを削除</button></div></div>' : ''),
       after: function () {
         ['bgm', 'se'].forEach(function (k) {
@@ -327,18 +374,28 @@
   }
   function prosModal() {
     var list = S ? S.pros.slice() : [];
-    var body;
+    var body, sort = UI.prosSort || 'new';
+    var SORTS = [['new', 'ドラフトの新しい順'], ['rank', '指名順位（上位から）'], ['pos', 'ポジション'], ['hr', 'プロでの通算本塁打（多い順）'], ['ops', 'プロでの通算OPS（高い順）']];
+    var POSO = { '捕': 1, '一': 2, '二': 3, '三': 4, '遊': 5, '左': 6, '中': 7, '右': 8, '投': 9 };
     if (!list.length) body = '<div class="panel muted">まだプロ入りした選手はいません。3年生が引退するとき、能力と通算成績が優秀な選手はドラフトで指名されます。</div>';
     else {
-      list.sort(function (a, b) { return b.draftYear - a.draftYear || a.draftRank - b.draftRank; });
-      body = '<div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th class="l">出身校</th><th>守備</th><th>ドラフト</th><th class="l">指名球団</th><th class="l">現所属</th><th>状態</th><th>プロ試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>OPS</th><th>高校通算</th></tr>' +
+      var tt = function (p) { return BB.proTotals(p); };
+      list.sort(function (a, b) {
+        if (sort === 'rank') return a.draftRank - b.draftRank || b.draftYear - a.draftYear;
+        if (sort === 'pos') return (POSO[a.pos] || 99) - (POSO[b.pos] || 99) || b.draftYear - a.draftYear;
+        if (sort === 'hr') return tt(b).HR - tt(a).HR || b.draftYear - a.draftYear;
+        if (sort === 'ops') return BB.calc(tt(b)).ops - BB.calc(tt(a)).ops;
+        return b.draftYear - a.draftYear || a.draftRank - b.draftRank;
+      });
+      body = '<div class="row" style="gap:8px;align-items:center"><span class="muted" style="font-size:13px">並び順</span><select id="pros-sort">' + SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th class="l">出身校</th><th>守備</th><th>ドラフト</th><th class="l">指名球団</th><th class="l">現所属</th><th>状態</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>OPS</th><th>高校</th></tr>' +
         list.map(function (p) {
           var t = BB.proTotals(p), c = BB.calc(t), h = BB.calc(p.hsStats);
-          return '<tr><td class="l">' + pn(p) + '</td><td class="l">' + esc(p.school) + '</td><td>' + p.pos + '</td><td>' + p.draftYear + ' ' + p.draftLabel.replace('ドラフト', '') + '</td><td class="l">' + esc(p.draftTeam) + '</td><td class="l">' + (p.status === '引退' ? '<span class="muted">' + p.retireYear + '年引退</span>' : esc(p.team)) + '</td><td>' + p.status + '</td>' +
+          return '<tr><td class="l">' + pn(p) + '</td><td class="l">' + esc(p.school) + '</td><td>' + p.pos + '</td><td>' + p.draftYear + ' ' + p.draftLabel.replace('ドラフト', '') + '</td><td class="l">' + esc(p.draftTeam || '') + '</td><td class="l">' + esc(p.team || '') + '</td><td>' + esc(p.status || '') + '</td>' +
             '<td>' + t.G + '</td><td>' + f3(c.avg) + '</td><td>' + t.HR + '</td><td>' + t.RBI + '</td><td>' + f3(c.ops) + '</td><td class="muted">' + f3(h.avg) + ' ' + p.hsStats.HR + '本</td></tr>';
-        }).join('') + '</table></div><p class="muted" style="font-size:12px;margin:0">選手名を押すと、プロ入り時の能力・年度別成績・通算成績を確認できます。プロの成績は毎年の3年生引退時に1シーズン分ずつ確定します。</p>';
+        }).join('') + '</table></div><p class="muted" style="font-size:12px;margin:0">選手名を押すと、プロ入り時の能力・年度別成績・通算成績を確認できます。プロの成績は毎年、秋の大会が終わるころに1年ぶん増えます。</p>';
     }
-    return { title: 'プロ入りした選手', body: body };
+    return { title: 'プロ入りした選手（' + list.length + '人）', body: body, after: function () { var el = document.getElementById('pros-sort'); if (el) el.onchange = function () { UI.prosSort = el.value; renderModal(); }; } };
   }
 
   // ---------- 画面：タイトル ----------
@@ -1579,7 +1636,9 @@
   function onClick(e) {
     var pnEl = e.target.closest('.pn');
     if (pnEl) { e.preventDefault(); BB.Audio.init(); BB.Audio.se('click'); showPlayer(pnEl.getAttribute('data-pid')); return; }
+    var gm = document.getElementById('gear-menu');
     var el = e.target.closest('[data-act]');
+    if (gm && !(el && el.getAttribute('data-act') === 'gear')) gm.remove();   // 歯車のメニューは、どこかを押したら閉じる（メニューの項目は、そのまま実行される）
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (act === 'modal-bg') { if (e.target === el) closeModal(); return; }
@@ -1587,7 +1646,12 @@
     if (act !== 'm-swing' && act !== 'm-bunt' && act !== 'm-steal') BB.Audio.se('click');
     var d = el.dataset;
     switch (act) {
-      case 'info': openModal(infoMenu); break;
+      case 'gear': toggleGearMenu(el); break;
+      case 'open-info': openModal(infoModal); break;
+      case 'open-team': openModal(teamModal); break;
+      case 'team-sort': UI.teamSort = d.v; renderModal(); break;
+      case 'team-detail': UI.teamDetail = !UI.teamDetail; renderModal(); break;
+      case 'info': openModal(infoModal); break;
       case 'modal-back': closeModal(); break;
       case 'confirm-home': openModal(confirmHomeModal); break;
       case 'confirm-home-yes': closeAllModals(); BB.Audio.playBgm('main'); go('home'); toast('試合は中断しました。ホームの「試合を再開する」で続きから'); break;
@@ -1787,11 +1851,11 @@
     document.addEventListener('click', onClick);
     document.addEventListener('pointerdown', function (e) {
       // 打席に入る前の待機画面：画面のどこかを1回タップすると、打席が始まる（INFO・タイム・バント・盗塁・ホーム・開いている窓は、これまでどおり）
-      if (UI.screen === 'match' && UI.mc && UI.mc.state === 'wait' && !UI.modalStack.length && e.target && e.target.closest && !e.target.closest('[data-act="m-bunt"],[data-act="m-steal"],[data-act="m-time"],[data-act="info"],[data-act="go-home"],[data-act="confirm-home"],[data-act="go-title"],[data-act="m-lineup"],.modal,.pn,summary')) { if (e.target.closest('[data-act="m-swing"]') || true) { e.preventDefault(); startFromWait(); } return; }
+      if (UI.screen === 'match' && UI.mc && UI.mc.state === 'wait' && !UI.modalStack.length && e.target && e.target.closest && !e.target.closest('[data-act="m-bunt"],[data-act="m-steal"],[data-act="m-time"],[data-act="gear"],#gear-menu,[data-act="go-home"],[data-act="confirm-home"],[data-act="go-title"],[data-act="m-lineup"],.modal,.pn,summary')) { if (e.target.closest('[data-act="m-swing"]') || true) { e.preventDefault(); startFromWait(); } return; }
       var el = e.target.closest && e.target.closest('[data-act="m-swing"],[data-act="m-bunt"],[data-act="m-steal"]');
       // 試合中、打席の画面や押せないボタンをタッチしたら、結果表示・チェンジなどの待ち時間を飛ばす
       // 打撃テスト：バットに当たったあと（結果の表示中）に画面をタップすると、打球の行方を待たずにすぐ次の打席へ
-      if (UI.btest && UI.screen === 'match' && UI.mc && UI.mc.state === 'resolving' && e.target.closest && !e.target.closest('[data-act^="bt-"],.modal,summary,[data-act="info"]')) { BB.fastSkip = true; BB.skipNow(); return; }
+      if (UI.btest && UI.screen === 'match' && UI.mc && UI.mc.state === 'resolving' && e.target.closest && !e.target.closest('[data-act^="bt-"],.modal,summary,[data-act="gear"],#gear-menu')) { BB.fastSkip = true; BB.skipNow(); return; }
       if (UI.screen === 'match' && UI.mc && UI.mc.state !== 'flight' && UI.mc.state !== 'windup' && (!el || el.disabled) && e.target.closest && e.target.closest('#fieldbox,#actions,.banner,#banner-slot')) BB.skipNow();
       if (!el || el.disabled) return;
       e.preventDefault();

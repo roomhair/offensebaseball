@@ -227,12 +227,12 @@ const names = (calls) => calls.map((c) => c[0]);
   {
     const a = await open(browser);
     await a.page.evaluate(START);
-    await a.page.evaluate(() => { BB.go('home'); document.querySelector('[data-act="info"]').click(); document.querySelector('[data-act="open-settings"]').click(); });
+    await a.page.evaluate(() => { BB.go('home'); document.querySelector('[data-act="gear"]').click(); document.querySelector('#gear-menu [data-act="open-settings"]').click(); });
     await a.page.waitForTimeout(400);
     ok(await a.page.evaluate(() => !document.getElementById('btn-ad-privacy') && !!document.getElementById('app-licenses')), '必要ない地域では、同意の変更ボタンを出さない（ライセンスは出す）');
     const { page, errs } = await open(browser, { consent: { status: 'OBTAINED', canRequestAds: true, isConsentFormAvailable: true, privacyOptionsRequirementStatus: 'REQUIRED' } });
     await page.evaluate(START);
-    await page.evaluate(() => { BB.go('home'); document.querySelector('[data-act="info"]').click(); document.querySelector('[data-act="open-settings"]').click(); });
+    await page.evaluate(() => { BB.go('home'); document.querySelector('[data-act="gear"]').click(); document.querySelector('#gear-menu [data-act="open-settings"]').click(); });
     await page.waitForTimeout(400);
     ok(await page.evaluate(() => !!document.querySelector('#modal-root #btn-ad-privacy')), '必要な地域では、設定画面に「広告のプライバシー設定」を出す');
     await page.evaluate(() => document.getElementById('btn-ad-privacy').click());
@@ -249,7 +249,7 @@ const names = (calls) => calls.map((c) => c[0]);
   {
     const { page, errs } = await open(browser);
     await page.evaluate(START);
-    await page.evaluate(() => { BB.go('home'); document.querySelector('[data-act="info"]').click(); document.querySelector('[data-act="open-settings"]').click(); });
+    await page.evaluate(() => { BB.go('home'); document.querySelector('[data-act="gear"]').click(); document.querySelector('#gear-menu [data-act="open-settings"]').click(); });
     await page.waitForTimeout(400);
     await page.click('#app-licenses');
     await page.waitForTimeout(300);

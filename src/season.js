@@ -600,7 +600,7 @@
       var snapshot = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { snapshot[k] = p[k]; });
       var base = {
         id: p.id, name: p.name, pos: p.pos, bats: p.bats, throws: p.throws, school: S.school, gradYear: S.year,
-        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
+        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), hsHL: (p.log || []).slice().sort(function (u, v) { var sc = function (g) { return g.HR * 5 + g.RBI * 2 + g.H * 2 - (g.AB - g.H) * 0.2; }; return sc(v) - sc(u); }).slice(0, 3).filter(function (g) { return g.H > 0; }).map(function (g) { return { label: g.label, opp: g.opp, AB: g.AB, H: g.H, HR: g.HR, RBI: g.RBI }; }), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
       };
       if (x.rank) {
         var team;

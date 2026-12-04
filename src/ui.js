@@ -204,15 +204,22 @@
   // プロ選手詳細
   function proDetail(p) {
     var cur = p.ability, base = p.hsAbility;
-    var tot = BB.proTotals(p);
-    var ct = BB.calc(tot);
-    var seasonsHtml = p.seasons.length ? p.seasons.map(function (s) {
-      var c = BB.calc(s);
-      var items = [['試合', s.G], ['打席', s.PA], ['打数', s.AB], ['打率', f3(c.avg)], ['安打', s.H], ['二塁打', s.D], ['三塁打', s.T], ['本塁打', s.HR], ['打点', s.RBI], ['得点', s.R], ['四球', s.BB], ['死球', s.HBP], ['三振', s.SO], ['盗塁', s.SB], ['盗塁死', s.CS], ['出塁率', f3(c.obp)], ['長打率', f3(c.slg)], ['OPS', f3(c.ops)]];
-      return '<div class="season-block"><h4>' + s.year + '年（' + s.n + '年目）<span class="muted" style="font-size:13px">　' + esc(s.team) + (s.ikusei ? '（育成）' : '') + '　' + s.age + '歳</span></h4><dl>' + items.map(function (it) { return '<div><dt>' + it[0] + '</dt><dd>' + esc(it[1]) + '</dd></div>'; }).join('') + '</dl></div>';
-    }).join('') : '<div class="muted">まだプロでのシーズンを終えていません。プロ1年目（' + (p.draftYear + 1) + '年）の成績は、' + (p.draftYear + 1) + '年度の夏の大会が終わり3年生が引退したタイミングで確定します。</div>';
-    var totalItems = [['試合', tot.G], ['打席', tot.PA], ['打数', tot.AB], ['打率', f3(ct.avg)], ['安打', tot.H], ['二塁打', tot.D], ['三塁打', tot.T], ['本塁打', tot.HR], ['打点', tot.RBI], ['得点', tot.R], ['四球', tot.BB], ['死球', tot.HBP], ['三振', tot.SO], ['盗塁', tot.SB], ['盗塁死', tot.CS], ['出塁率', f3(ct.obp)], ['長打率', f3(ct.slg)], ['OPS', f3(ct.ops)]];
+    var f1 = function (v) { return (Math.abs(v) < 0.05 ? '0.0' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1)); };
+    var rows = p.seasons.slice().reverse().map(function (x) {
+      var c = BB.calc(x), pg = {}; pg[p.pos] = x.G;
+      var ew = estWar(Object.assign({ SF: 0 }, x), cur, pg), war = ew ? ew.war * x.G / 143 : 0;
+      return { year: x.year, G: x.G, c: c, HR: x.HR, RBI: x.RBI, SB: x.SB, war: war };
+    });
+    var tot = BB.proTotals(p), ct = BB.calc(tot), wsum = rows.reduce(function (a, r) { return a + r.war; }, 0);
+    var tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th>WAR</th></tr>' +
+      rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.G + '</td><td>' + f3(r.c.avg) + '</td><td>' + r.HR + '</td><td>' + r.RBI + '</td><td>' + r.SB + '</td><td>' + f3(r.c.ops) + '</td><td>' + f1(r.war) + '</td></tr>'; }).join('') +
+      '<tr class="prt-tot"><td>通算</td><td>' + tot.G + '</td><td>' + f3(ct.avg) + '</td><td>' + tot.HR + '</td><td>' + tot.RBI + '</td><td>' + tot.SB + '</td><td>' + f3(ct.ops) + '</td><td>' + f1(wsum) + '</td></tr></table></div>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。WARは推定値です。</p>'
+      : '<div class="muted">まだプロでのシーズンを終えていません。プロ1年目（' + (p.draftYear + 1) + '年）の成績は、' + (p.draftYear + 1) + '年度の夏の大会が終わり3年生が引退したタイミングで確定します。</div>';
     var hist = p.teamHistory.map(function (t) { return t.year + '年〜 ' + esc(t.team) + (t.how ? '（' + t.how + '）' : ''); }).join('<br>');
+    var hl = (p.hsHL || []).map(function (g, i) {
+      return '<li><div class="muted" style="font-size:13px">' + esc(g.label) + '・' + esc(g.opp) + '戦</div><div>' + g.AB + '打数' + g.H + '安打' + (g.HR ? ' ' + g.HR + '本塁打' : '') + (g.RBI ? ' ' + g.RBI + '打点' : '') + '</div></li>';
+    }).join('');
     var body = '<dl class="kv">' +
       '<dt>出身高校</dt><dd>' + esc(p.school) + '（' + p.gradYear + '年卒）</dd>' +
       '<dt>守備位置</dt><dd>' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</dd>' +
@@ -220,9 +227,10 @@
       '<dt>球団の変遷</dt><dd>' + hist + '</dd></dl>' +
       '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>プロ入り時の能力</h3>' + abilityBlock(base) + '</div>' +
       '<div class="panel" style="flex:1 1 260px"><h3>' + (p.status === '引退' ? '引退時の能力' : '現在の能力') + '</h3>' + abilityBlock(cur, base) + '</div></div>' +
-      '<div class="panel"><h3>高校時代の通算成績</h3>' + statsTable(p.hsStats) + '</div>' +
-      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>【プロ野球成績】</h3>' + seasonsHtml +
-      '<div class="season-block total-block"><h4>【プロ通算成績】' + (p.seasons.length ? '（' + p.seasons.length + 'シーズン）' : '') + '</h4><dl>' + totalItems.map(function (it) { return '<div><dt>' + it[0] + '</dt><dd>' + it[1] + '</dd></div>'; }).join('') + '</dl></div></div>';
+      '<div class="prh"><b>高校通算成績</b></div>' + statsTable(p.hsStats) +
+      (hl ? '<div class="prh"><b>活躍シーン</b></div><ol class="prhl">' + hl + '</ol>' : '') +
+      '<div class="prh"><b>プロでの成績</b><span class="muted">' + (p.draftYear + 1) + '年が1年目</span></div>' + tbl +
+      '<button class="btn" data-act="modal-back" style="width:100%;margin-top:10px">一覧に戻る</button>';
     return { title: esc(p.name) + ' <span class="muted" style="font-size:14px">' + (p.status === '引退' ? '引退' : p.status) + '</span>', body: body };
   }
 
@@ -386,12 +394,12 @@
         return b.draftYear - a.draftYear || a.draftRank - b.draftRank;
       });
       body = '<div class="row" style="gap:8px;align-items:center"><span class="muted" style="font-size:13px">並び順</span><select id="pros-sort">' + SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
-        '<div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th class="l">出身校</th><th>守備</th><th>ドラフト</th><th class="l">指名球団</th><th class="l">現所属</th><th>状態</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>OPS</th><th>高校</th></tr>' +
-        list.map(function (p) {
-          var t = BB.proTotals(p), c = BB.calc(t), h = BB.calc(p.hsStats);
-          return '<tr><td class="l">' + pn(p) + '</td><td class="l">' + esc(p.school) + '</td><td>' + p.pos + '</td><td>' + p.draftYear + ' ' + p.draftLabel.replace('ドラフト', '') + '</td><td class="l">' + esc(p.draftTeam || '') + '</td><td class="l">' + esc(p.team || '') + '</td><td>' + esc(p.status || '') + '</td>' +
-            '<td>' + t.G + '</td><td>' + f3(c.avg) + '</td><td>' + t.HR + '</td><td>' + t.RBI + '</td><td>' + f3(c.ops) + '</td><td class="muted">' + f3(h.avg) + ' ' + p.hsStats.HR + '本</td></tr>';
-        }).join('') + '</table></div><p class="muted" style="font-size:12px;margin:0">選手名を押すと、プロ入り時の能力・年度別成績・通算成績を確認できます。プロの成績は毎年、秋の大会が終わるころに1年ぶん増えます。</p>';
+        '<div class="prl">' + list.map(function (p) {
+          return '<div class="prl-i"><div class="prl-h"><span class="prl-n">' + pn(p) + '</span><span class="prl-b">' + esc(p.draftLabel) + '</span></div>' +
+            '<div class="prl-s">' + esc(BB.POS_FULL[p.pos]) + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</div>' +
+            '<div class="prl-s">' + esc(p.school) + '　' + p.draftYear + '年ドラフト</div></div>';
+        }).join('') + '</div>';
+
     }
     return { title: 'プロ入りした選手（' + list.length + '人）', body: body, after: function () { var el = document.getElementById('pros-sort'); if (el) el.onchange = function () { UI.prosSort = el.value; renderModal(); }; } };
   }

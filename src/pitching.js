@@ -390,7 +390,7 @@
       var bt0 = m.btest, cz = { in: 0.9, mid: 0, out: -0.9 }[bt0.course];   // ゾーン単位：±1が画面のホームベースの左右の端（0.9＝端寄りの、ストライクの角）
       if (cz == null) cz = 0;
       var sel = bt0.pitch || 'ストレート', base = bt0.kmh || (bt0.gen ? pit.v : 130), spd = BB.SPECIAL_PITCHES[sel], lvl = bt0.level || 0;   // 球速・数字（レベル1〜7）は選べる（選んでいなければ、投手の最速／テスト投手の130km/h、投手が持つ球ならその球の数字・持たなければ5）
-      t = sel; hbp = false; zx = inSide * cz; zy = 0; k = 50; btestCourse = true;
+      t = sel; hbp = false; zx = inSide * cz + (bt0.shift || 0); zy = 0;   // shift：画面の左右への微調整（＋＝画面の右） k = 50; btestCourse = true;
       if (spd) { kmh = spd.kmh(base); mv = spd.mv(hand, lvl || 5); }                                   // 特殊変化球（打撃テストだけ）
       else if (sel === 'ストレート') { kmh = base; mv = movement('ストレート', 50, hand); }
       else { var inf0 = pit.ps.filter(function (x) { return x.t === sel; })[0], L0 = lvl || (inf0 ? BB.breakLevel(inf0.k) : 5); k = BB.levelK(L0);

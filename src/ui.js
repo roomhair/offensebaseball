@@ -908,6 +908,7 @@
       (bt.gen ? '' : row('球種', names.map(function (n) { return btn('bt-pitch', esc(n), esc(n), sel === n, BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''); }).join(''))) +
       (bt.gen ? '' : row('変化球', [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return btn('bt-level', L, L ? L : '自動', (bt.level || 0) === L); }).join(''))) +
       (bt.gen ? '' : row('コース', btn('bt-course', 'in', 'イン', c === 'in') + btn('bt-course', 'mid', '真ん中', c === 'mid') + btn('bt-course', 'out', 'アウト', c === 'out') + btn('bt-course', 'inb', 'イン外', c === 'inb') + btn('bt-course', 'outb', 'アウト外', c === 'outb'), 'tight')) +
+      (bt.gen ? '' : row('微調整', btn('bt-shift', '-0.1', '◀ 左', false) + '<b class="num btq-v" style="min-width:3.6em">' + ((bt.shift || 0) > 0.001 ? '右' + (bt.shift).toFixed(1) : (bt.shift || 0) < -0.001 ? '左' + (-bt.shift).toFixed(1) : '0') + '</b>' + btn('bt-shift', '0.1', '右 ▶', false) + btn('bt-shift', '0', 'リセット', false), 'tight')) +
       '<div class="btq-2">' + stat('meet', 'ミート') + stat('power', 'パワー') + '</div>' +
       row('弾道', [1, 2, 3, 4].map(function (v) { return btn('bt-traj', v, v, b.traj === v); }).join('') + '<span class="btq-sp"></span>' + btn('bt-bats', '右', '右打ち', (bt.bats || '右') === '右') + btn('bt-bats', '左', '左打ち', bt.bats === '左')) +
       row('投手', btn('bt-tester', '', 'テスト', !bt.gen) + gens.map(function (g) { return btn('bt-gen', g[0], g[1], false); }).join('')) + info + '</div>';
@@ -1774,6 +1775,7 @@
         if (UI.fv) UI.fv.batHand = d.v; var fbx = document.getElementById('fieldbox'); if (fbx) fbx.classList.toggle('lefty', d.v === '左');
         updateMatchUI(); BB.Audio.se('click');
       } break;
+      case 'bt-shift': if (S && S.match && S.match.btest) { var sb = S.match.btest; sb.shift = +d.v === 0 ? 0 : Math.max(-1.6, Math.min(1.6, Math.round(((sb.shift || 0) + (+d.v)) * 10) / 10)); updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-course': if (S && S.match && S.match.btest) { S.match.btest.course = d.v; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-exit': { var PS = UI.btest && UI.btest.prevS; UI.btest = null; closeAllModals(); S = PS || null; BB.Audio.stopBgm(); go(S ? 'home' : 'title'); break; }
       case 'play-practice': if (S.phase === 'preseason' && !S.match && UI.tkSel) { BB.startMatch(S, 'practice', UI.tkSel); S.match.started = true; UI.tkSel = null; save(); go('match'); } break;

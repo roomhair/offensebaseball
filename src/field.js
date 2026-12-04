@@ -488,12 +488,26 @@
     }
   }
   AU.playOne = playOne;
+  // 音声ファイルのBGM（ホーム・大会）。<audio>でくり返し再生し、音量はbgmGainで調整する
+  function playFile(scene) {
+    var c = AU.ctx;
+    if (!AU.fileEl || AU.fileCtx !== c) {
+      var el = new Audio(BB.BGM_FILE[scene]); el.loop = true; el.preload = 'auto';
+      var src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = 0.5;
+      src.connect(g); g.connect(AU.bgmGain);
+      AU.fileEl = el; AU.fileCtx = c;
+    }
+    try { var pr = AU.fileEl.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+  }
   AU.playBgm = function (name) {
     AU.scene = name; name = AU.SCENES.filter(function (x) { return x[0] === name; })[0][2][(AU.choice[name] || 1) - 1];
     if (!AU.ctx) return;
+    var fileKey = AU.scene === 'main' && BB.BGM_FILE && BB.BGM_FILE.main ? 'file:main' : null;
+    if (fileKey) name = fileKey;
     if (AU.track === name) return;
     AU.stopBgm();
     AU.track = name;
+    if (fileKey) { playFile(AU.scene); return; }
     if (!TRACKS[name]) return;
     var E = buildEvents(name), T = TRACKS[name], beat = 60 / T.bpm / 2, loopLen = E.len * beat;
     // 音の時刻は音声側の時計で決める。すこし先（1.2秒分）の出来事だけを予約していく（1周ぶんを一度に作ると、重くなって拍がずれる）
@@ -537,7 +551,7 @@
     });
     window.addEventListener('pageshow', function (e) { recoverAudio(!!(e && e.persisted)); });
     window.addEventListener('focus', function () { recoverAudio(false); });
-    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } if (AU.track === 'file:main' && AU.fileEl && AU.fileEl.paused) { try { AU.fileEl.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
     // 見張り：画面が見えていて曲が流れているのに、音声の時計が進んでいなければ、音声を作り直す
     setInterval(function () {
       if (document.hidden || !AU.ctx) { wdLast = null; return; }
@@ -550,6 +564,7 @@
   // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
   AU.stopBgm = function () {
     if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null;
+    try { if (AU.fileEl) AU.fileEl.pause(); } catch (e) { }
     (AU.bgmNodes || []).splice(0).forEach(function (o) { try { o.onended = null; o.stop(); o.disconnect(); } catch (e) { } });
   };
 })(globalThis.BB = globalThis.BB || {});

@@ -556,11 +556,13 @@
     var ln = clamp(0.12 + (b.meet - 50) * 0.001, 0.08, 0.17);  // ライナーは少なめ、その分外野へのフライを多く
     if (weak) { gb += 0.12; ln -= 0.05; }
     var wg = gb * Math.exp(-0.30 * zyc) * (1 + 0.18 * Math.max(0, tn)), wl = ln * Math.exp(0.08 * zyc), wf = Math.max(0.05, 1 - gb - ln) * Math.exp(0.30 * zyc) * (1 + 0.12 * Math.max(0, -tn));
+    var edgeL = (perfect && K === BB.BAL && pit && pit.zx != null) ? clamp((Math.abs(pit.zx) - 0.6) / 0.4, 0, 1) : 0;   // 内角・外角ギリギリを完璧に捉えたとき：真ん中付近と同じくらい、ちゃんと外野まで飛ぶ当たりになるように（真ん中付近は変えない）
+    if (edgeL > 0) { var gcut = wg * BB.EDGE_GB_CUT * edgeL; wg -= gcut; wl += gcut * 0.45; wf += gcut * 0.55; }
     if (rc && rc.fairPull) { wg = 0.40; wl = 0.28; wf = 0.32; }   // 早めに引っ張ったフェア：強いゴロ・ライナー・フライ（ポップにはしない）
     var r = rnd() * (wg + wl + wf), kind;
     if (r < wg) kind = 'ground';
     else if (r < wg + wl) kind = 'line';
-    else kind = (!(rc && rc.fairPull) && chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * 1.15)) ? 'pop' : 'fly';
+    else kind = (!(rc && rc.fairPull) && chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * 1.15 * (1 - BB.EDGE_POP_CUT * edgeL))) ? 'pop' : 'fly';
     var bb = BB.makeBall({ kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, fairPull: !!(rc && rc.fairPull) });
     kind = bb.kind;
     var geo = BB.ballGeo(bb, d), pos = geo.pos;
@@ -572,7 +574,7 @@
     if (kind === 'fly') {
       var pHR = clamp(K.hrBase + (BB.effPower(b.power) - 50) * K.hrPow + (b.traj - 2) * 0.038 - (pq - 50) * 0.0015 * K.pqF, K.hrMin, 0.55);
       if (weak) pHR *= 0.3;
-      if (perfect) pHR = Math.min(0.7, pHR * 1.3);
+      if (perfect) pHR = Math.min(0.7, pHR * 1.3 * (1 + BB.EDGE_HR_MUL * edgeL));
       // 引っ張った打球はよく飛ぶ（本塁打が出やすい）、流した打球は飛びにくい
       if (rc && rc.opt != null) pHR *= (0.85 + 0.6 * Math.max(rc.opt, 0.3 * clamp(rc.opt / 0.45, 0, 1))) * (1 + 0.5 * (rc.earlyIn || 0));   // 最適に近い範囲は、少しずれても同じようによく飛ぶ（なだらかな山の頂上を広く）   // 最適なタイミングで捉えるほど、本塁打になりやすい（コースの方向・どの方向でも同じ）
       else if (pull) pHR *= pull > 0 ? 1 + 0.6 * pull : 1 + 0.3 * pull; // 相手校の打撃：従来どおり
@@ -1254,6 +1256,9 @@
   BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
   BB.GOOD_HIT_P = 0.66; BB.GOOD_HIT_P_LINE = 0.74; BB.GOOD_HIT_W = 0.9;   // 芯で捉えた鋭いフライ・ライナーのヒット確率の下支え（野手の正面でも、この確率に半分近づく）
+  BB.EDGE_GB_CUT = 0.4;   // ギリギリのコースを完璧に捉えたとき、ゴロになる割合を減らす最大の割合
+  BB.EDGE_HR_MUL = 0.4;   // 同じく、本塁打の出やすさの上乗せ（最大）
+  BB.EDGE_POP_CUT = 0.6; // 同じく、ポップフライを減らす最大の割合
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   // 球が打者の近くを通るときの速さ（相対）：投球の長さと、終盤の速さの変わり方（超チェンジの減速・火の玉の加速）から出す。基準は130km/hの直球
   BB.SPEED_RATIO_EXP = 0.75;

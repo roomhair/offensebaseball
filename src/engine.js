@@ -1345,7 +1345,10 @@
     // 選手の得意な方向（spray>0：引っ張りが得意、<0：流しが得意）と打球方向が合えば、ヒットになりやすく飛ぶ
     var boost = clamp(0.5 * fit + 0.45 * pl * (b.spray || 0), -1, 1);
     var weakX = boost < -0.2 && chance(0.25);
-    return { r: 'inplay', weak: dist > 1.08 || weakX || (!perfect && chance(Math.abs(err) <= w.perfect * 1.6 ? (early ? 0.12 : 0.5) : (pullZone ? 0.25 : (early ? 0.35 : 0.5)))) || (fork && !perfect && chance(0.4)), perfect: perfect && dist <= 1.05, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0, opt: opt, earlyIn: earlyIn };
+    // ゾーンの外（ボール球）：ストライクのきわきわは少し打ちにくいだけで、ホームベースから離れるほど急激に打ちにくくなる（弱い当たり・完璧に捉えにくい）
+    var oz = Math.max(0, dist - 1), pwB = Math.min(1, Math.pow(oz / 0.5, 1.7));
+    var ballWeak = oz > 0 && chance(pwB), perfectE = perfect && !(oz > 0 && chance(Math.min(1, 0.08 + 1.1 * pwB)));
+    return { r: 'inplay', weak: ballWeak || weakX || (!perfectE && chance(Math.abs(err) <= w.perfect * 1.6 ? (early ? 0.12 : 0.5) : (pullZone ? 0.25 : (early ? 0.35 : 0.5)))) || (fork && !perfect && chance(0.4)), perfect: perfectE, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0, opt: opt, earlyIn: earlyIn };
   };
   // 打つ時刻でのボールの位置（コース）：変化球は、本塁に着く位置（zx・zy）ではなく、打者が打つ時刻の位置で、内角・外角・高低を決める
   function PZX(p) { return p.cx != null ? p.cx : p.zx; }

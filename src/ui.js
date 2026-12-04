@@ -1331,6 +1331,7 @@
     if (S.phase === 'over') return 'tourneyEnd';
     return 'home';
   }
+  // 試合前の画面（相手の紹介。まだ「試合開始」を押していない試合）でセーブされたデータは、続きから開いたときも、その画面に戻す（勝手に試合が始まらないように）
   function goNext() { var n = nextAfterMatch(); if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
   SCREENS.growth = function () {
     var L = S.season.lastGrowth || { label: '特訓', official: false, growth: S.season.growth || [], awaken: [] };
@@ -1572,7 +1573,7 @@
         if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'にセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
       case 'slot-save-yes': closeModal(); if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'に上書きセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
       case 'slot-load': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
-        var L = BB.loadSlot(d.n); if (L) { S = L; save(); closeAllModals(); go(S.match ? 'match' : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
+        var L = BB.loadSlot(d.n); if (L) { S = L; save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
       case 'export': if (S) document.getElementById('export-area').value = BB.exportCode(S); else toast('ゲームを開始してから書き出してください'); break;
       case 'copy-export':
         var ta = document.getElementById('export-area');
@@ -1581,7 +1582,7 @@
         else { ta.select(); toast('選択しました。Ctrl+Cでコピーしてください'); }
         break;
       case 'import':
-        try { var NS = BB.importCode(document.getElementById('import-area').value); S = NS; save(); closeAllModals(); go(S.match ? 'match' : 'home'); toast('読み込みました'); }
+        try { var NS = BB.importCode(document.getElementById('import-area').value); S = NS; save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('読み込みました'); }
         catch (er) { toast('コードを読み込めませんでした。全文を貼り付けてください'); }
         break;
       case 'go-title': if (S) save(); closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
@@ -1594,7 +1595,7 @@
       case 'ng-redo':
         UI.ngSchool = document.getElementById('ng-school').value; UI.ngPref = document.getElementById('ng-pref').value; ngNew(); render(); break;
       case 'continue': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
-        S = BB.loadAuto(); if (S) { BB.Audio.playBgm('main'); go(S.match ? 'match' : 'home'); } break;
+        S = BB.loadAuto(); if (S) { BB.Audio.playBgm('main'); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); } break;
       case 'set-school':
         BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); UI.schoolMsg = true; save(); render(); renderModal(); break;
       case 'start-new':
@@ -1752,7 +1753,7 @@
     document.addEventListener('click', onClick);
     document.addEventListener('pointerdown', function (e) {
       // 打席に入る前の待機画面：画面のどこかを1回タップすると、打席が始まる（INFO・タイム・バント・盗塁・ホーム・開いている窓は、これまでどおり）
-      if (UI.screen === 'match' && UI.mc && UI.mc.state === 'wait' && !UI.modalStack.length && e.target && e.target.closest && !e.target.closest('[data-act="m-bunt"],[data-act="m-steal"],[data-act="m-time"],[data-act="info"],[data-act="go-home"],[data-act="go-title"],[data-act="m-lineup"],.modal,.pn,summary')) { if (e.target.closest('[data-act="m-swing"]') || true) { e.preventDefault(); startFromWait(); } return; }
+      if (UI.screen === 'match' && UI.mc && UI.mc.state === 'wait' && !UI.modalStack.length && e.target && e.target.closest && !e.target.closest('[data-act="m-bunt"],[data-act="m-steal"],[data-act="m-time"],[data-act="info"],[data-act="go-home"],[data-act="confirm-home"],[data-act="go-title"],[data-act="m-lineup"],.modal,.pn,summary')) { if (e.target.closest('[data-act="m-swing"]') || true) { e.preventDefault(); startFromWait(); } return; }
       var el = e.target.closest && e.target.closest('[data-act="m-swing"],[data-act="m-bunt"],[data-act="m-steal"]');
       // 試合中、打席の画面や押せないボタンをタッチしたら、結果表示・チェンジなどの待ち時間を飛ばす
       // 打撃テスト：バットに当たったあと（結果の表示中）に画面をタップすると、打球の行方を待たずにすぐ次の打席へ

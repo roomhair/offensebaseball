@@ -302,18 +302,18 @@
     o.connect(g); g.connect(dest || AU.seGain); o.start(t); o.stop(t + dur + 0.02);
     if (dest === AU.bgmGain) { (AU.bgmNodes = AU.bgmNodes || []).push(o); o.onended = function () { var i = AU.bgmNodes.indexOf(o); if (i >= 0) AU.bgmNodes.splice(i, 1); }; }
   }
-  function noise(dur, vol, freq, when, attack) {
+  function noise(dur, vol, freq, when, attack, dest, q) {
     var c = AU.ctx; if (!c) return;
     var t = c.currentTime + (when || 0);
     var len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     var s = c.createBufferSource(); s.buffer = buf;
-    var f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = 0.7;
+    var f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.7;
     var g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol || 0.3, t + (attack || 0.005));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(AU.seGain); s.start(t); s.stop(t + dur);
+    s.connect(f); f.connect(g); g.connect(dest || AU.seGain); s.start(t); s.stop(t + dur);
   }
   var NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C3: 130.8, D3: 146.8, E3: 164.8, F3: 174.6, G3: 196, A3: 220, B3: 246.9, G2: 98, A2: 110, F2: 87.3, C6: 1046.5 };
   AU.se = function (name) {
@@ -344,21 +344,57 @@
       case 'draft': ['G4', 'C5', 'E5', 'G5', 'E5', 'G5'].forEach(function (n, i) { tone(NOTE[n], 0.16, 'square', 0.2, i * 0.11); }); break;
     }
   };
-  // BGM：オリジナルの短いループ（マーチ調・試合用）
+  // ---------- BGM：オリジナル曲10曲（ホーム・大会用5／試合用5） ----------
+  //  1曲は、A・Bの2つの部分（各8小節）をくり返す。メロディ（lead）と、和音の進行（コード）から、
+  //  ベース・伴奏・ドラムを自動で組み立てる。1小節は4拍＝8つの「8分音符」。
+  //  メロディの書き方： '小節|小節|…'、各小節は '音名 長さ,…'（長さは8分音符の数。合計8）、'-'は休み
+  function hz(n) {
+    var m = /^([A-G])([#b]?)(\d)$/.exec(n); if (!m) return 0;
+    var pc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+    return 440 * Math.pow(2, (12 * (+m[3] + 1) + pc - 69) / 12 - 5.75);
+  }
+  function chordOf(sym) {
+    var m = /^([A-G][#b]?)(m7|m|7|dim)?$/.exec(sym); if (!m) return null;
+    var pc = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1][0]] + (m[1][1] === '#' ? 1 : m[1][1] === 'b' ? -1 : 0);
+    var iv = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], dim: [0, 3, 6] }[m[2] || ''];
+    return { pc: ((pc % 12) + 12) % 12, iv: iv };
+  }
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   var TRACKS = {
-    main: { bpm: 132, mel: 'C5 2,E5 1,G5 1,A5 2,G5 2,E5 2,C5 1,D5 1,E5 4,F5 2,A5 1,F5 1,E5 2,C5 2,D5 2,B4 1,C5 1,D5 4,C5 2,E5 1,G5 1,A5 2,G5 2,F5 2,E5 1,D5 1,C5 2,G4 2,A4 2,B4 2,C5 4,- 4', bass: 'C3 4,G3 4,F3 4,C3 4,F3 4,G3 4,G3 4,G2 4,C3 4,G3 4,F3 4,C3 4,F3 4,G3 4,C3 4,C3 4' },
-    game: { bpm: 150, mel: 'E5 1,E5 1,- 1,E5 1,G5 2,E5 2,D5 1,D5 1,- 1,D5 1,F5 2,D5 2,C5 1,E5 1,G5 1,C6 1,A5 2,G5 2,F5 1,E5 1,D5 1,C5 1,D5 4', bass: 'C3 2,G2 2,C3 2,G2 2,G2 2,D3 2,G2 2,D3 2,A2 2,E3 2,F2 2,C3 2,G2 2,D3 2,G2 4' },
-    // 選べる曲（3〜5）：のどか／疾走／夕焼け
-    calm: { bpm: 100, mel: 'E5 2,G5 2,E5 2,D5 2,C5 4,D5 2,E5 2,D5 4,E5 2,G5 2,A5 2,G5 2,E5 4,D5 2,C5 2,C5 4', bass: 'C3 8,G3 8,A3 8,F3 8,C3 8' },
-    dash: { bpm: 168, mel: 'A4 1,C5 1,E5 1,A5 1,G5 2,E5 2,F5 1,E5 1,D5 1,C5 1,B4 2,E5 2,A4 1,C5 1,E5 1,A5 1,C6 2,A5 2,G5 1,F5 1,E5 1,D5 1,E5 4', bass: 'A2 2,A2 2,E3 2,E3 2,F2 2,F2 2,G2 2,G2 2,A2 2,A2 2,E3 2,E3 2,F2 2,G2 2,A2 4' },
-    dusk: { bpm: 84, mel: 'A4 4,C5 2,D5 2,E5 4,D5 2,C5 2,A4 4,G4 2,A4 2,C5 6,- 2,D5 4,E5 2,G5 2,E5 4,D5 2,C5 2,A4 8', bass: 'F3 8,C3 8,G3 8,A3 8,F3 8,C3 8,A3 8' },
-    morning: { bpm: 120, mel: 'C5 1,D5 1,E5 2,G5 2,E5 2,C5 1,D5 1,E5 2,A5 2,G5 2,E5 1,F5 1,G5 2,E5 2,D5 2,C5 4', bass: 'C3 4,G3 4,F3 4,G3 4,C3 4,A3 4,G3 4' },
-    youth: { bpm: 110, mel: 'G4 2,C5 2,E5 2,G5 2,A5 4,G5 4,F5 2,A5 2,G5 2,E5 2,D5 4,C5 4,E5 2,G5 2,C6 4,A5 2,G5 2,E5 4', bass: 'C3 8,F3 8,G3 8,C3 8,F3 8,G3 4,C3 4' },
-    cheer: { bpm: 144, mel: 'C5 1,C5 1,G5 2,G5 1,G5 1,E5 2,F5 1,F5 1,A5 2,A5 1,G5 1,E5 2,C5 1,C5 1,G5 2,C6 2,A5 1,G5 1,F5 1,E5 1,D5 4,- 2', bass: 'C3 4,G3 4,F3 4,C3 4,C3 4,G3 4,G3 4,C3 4' },
-    soul: { bpm: 156, mel: 'A4 2,A4 1,C5 1,E5 2,E5 2,D5 2,C5 2,B4 4,A4 2,C5 2,E5 2,A5 2,G5 2,E5 2,F5 2,D5 2,E5 8', bass: 'A2 4,E3 4,A2 4,E3 4,F2 4,C3 4,G2 4,E3 4,A2 8' },
-    comeback: { bpm: 160, mel: 'G4 1,G4 1,C5 2,E5 2,G5 2,A5 1,G5 1,E5 2,C5 2,D5 2,E5 1,F5 1,G5 2,A5 2,C6 2,G5 2,E5 2,G5 2,C6 2', bass: 'C3 4,C3 4,F3 4,F3 4,G3 4,G3 4,C3 4,G3 4' }
+    // ---- ホーム・大会 ----
+    main: { bpm: 124, bass: 'rf', harm: 'oom', drum: 'march', lead: 'sq',
+      A: { ch: 'C C F C G C F G7', mel: 'E5 2,E5 1,F5 1,G5 2,E5 2|C5 2,D5 1,E5 1,G5 4|A5 2,A5 1,G5 1,F5 2,A5 2|G5 2,E5 2,C5 4|D5 2,D5 1,E5 1,F5 2,D5 2|E5 2,E5 1,G5 1,C6 4|A5 2,F5 2,A5 2,F5 2|G5 4,F5 1,E5 1,D5 2' },
+      B: { ch: 'Am Em F C Dm G C G', mel: 'C6 2,B5 1,A5 1,C6 2,A5 2|G5 2,B5 2,G5 2,E5 2|A5 2,C6 2,A5 2,F5 2|E5 2,G5 2,C6 4|D6 2,C6 1,A5 1,F5 2,A5 2|B5 2,G5 2,D5 2,G5 2|E5 1,G5 1,C6 2,G5 2,E5 2|D5 2,E5 1,F5 1,G5 4' } },
+    calm: { bpm: 92, bass: 'half', harm: 'arp', drum: 'ballad', lead: 'soft',
+      A: { ch: 'G Em C D G Em Am D', mel: 'B4 2,D5 2,G5 4|E5 2,G5 2,B5 2,G5 2|E5 2,G5 2,C6 4|A5 2,F#5 2,D5 4|B5 2,A5 1,G5 1,D5 2,B4 2|G5 2,B5 2,E5 4|C6 2,A5 2,E5 2,C5 2|D5 2,F#5 2,A5 2,F#5 2' },
+      B: { ch: 'C G Am D C Bm Em D', mel: 'E5 2,G5 2,C6 2,G5 2|D5 2,G5 2,B5 4|C6 2,E6 2,C6 2,A5 2|F#5 2,A5 2,D6 4|C6 2,B5 2,A5 2,G5 2|B5 2,D6 2,F#5 2,B5 2|G5 2,E5 2,B5 4|A5 2,F#5 2,D5 4' } },
+    dusk: { bpm: 80, bass: 'half', harm: 'pad', drum: 'ballad', lead: 'soft',
+      A: { ch: 'Am F C G Am F Dm E7', mel: 'E5 4,A5 2,G5 2|A5 4,F5 2,C5 2|E5 2,G5 2,C6 4|B5 4,G5 2,D5 2|C6 2,B5 2,A5 4|C6 4,A5 2,F5 2|D5 2,F5 2,A5 2,D6 2|B5 4,G#5 2,E5 2' },
+      B: { ch: 'C G Am Em F C Dm E7', mel: 'G5 2,E5 2,C6 4|B5 2,D6 2,G5 4|A5 2,C6 2,E6 4|D6 2,B5 2,G5 4|A5 2,C6 2,F6 4|E6 4,C6 2,G5 2|D6 4,A5 2,F5 2|E5 2,G#5 2,B5 2,E6 2' } },
+    morning: { bpm: 128, bass: 'pump', harm: 'sync', drum: 'rock', lead: 'sq',
+      A: { ch: 'D A Bm G D A G A', mel: 'F#5 2,A5 1,F#5 1,D6 4|C#6 2,A5 2,E5 4|D6 2,B5 1,D6 1,F#6 4|D6 2,B5 2,G5 4|A5 1,B5 1,A5 1,F#5 1,D5 4|E5 2,A5 2,C#6 4|B5 2,D6 2,B5 2,G5 2|E6 2,C#6 2,A5 4' },
+      B: { ch: 'Bm G D A Bm G A D', mel: 'B5 2,D6 2,F#6 2,D6 2|B5 2,D6 2,G5 4|A5 2,D6 2,F#6 4|E6 2,C#6 2,A5 2,E5 2|D6 2,F#6 2,B5 4|G5 2,B5 2,D6 2,G6 2|A5 2,C#6 2,E6 2,A6 2|F#6 4,D6 2,A5 2' } },
+    youth: { bpm: 112, bass: 'rf', harm: 'arp', drum: 'rock', lead: 'sq',
+      A: { ch: 'F C Dm Bb F C Bb C', mel: 'A5 2,C6 2,A5 2,F5 2|G5 2,E5 2,G5 4|D5 2,F5 2,A5 2,D6 2|D6 4,C6 2,Bb5 2|A5 2,C6 2,F6 4|E6 2,G5 2,C6 4|D6 2,Bb5 2,F5 2,D5 2|E5 2,G5 2,C6 4' },
+      B: { ch: 'Bb F Gm C Bb F C F', mel: 'D6 2,F6 2,D6 2,Bb5 2|C6 2,A5 2,F5 4|G5 2,Bb5 2,D6 2,G6 2|E6 2,G5 2,C6 4|F6 2,D6 2,Bb5 4|A5 2,C6 2,F6 4|G5 2,E5 2,C5 2,E5 2|F5 2,A5 2,C6 4' } },
+    // ---- 試合中 ----
+    game: { bpm: 152, bass: 'pump', harm: 'sync', drum: 'rock', lead: 'sq',
+      A: { ch: 'Am Am F G Am Em F E', mel: 'A5 2,A5 1,C6 1,E6 2,C6 2|A5 2,C6 2,B5 2,A5 2|A5 2,C6 2,F6 4|D6 2,G5 2,B5 4|A5 2,A5 1,C6 1,E6 2,A6 2|G6 2,E6 2,B5 4|C6 2,F6 2,E6 2,C6 2|B5 2,G#5 2,E5 4' },
+      B: { ch: 'F G Am Am F G E E', mel: 'F6 2,E6 2,C6 2,A5 2|D6 2,B5 2,G5 4|E6 2,A5 2,C6 2,E6 2|A6 4,E6 4|F6 2,A5 2,C6 2,F6 2|G6 2,D6 2,B5 4|E6 2,G#5 2,B5 2,E6 2|G#6 2,E6 2,B5 4' } },
+    dash: { bpm: 172, bass: 'pump', harm: 'arp', drum: 'dance', lead: 'sq',
+      A: { ch: 'Em C G D Em C D B7', mel: 'E5 1,G5 1,B5 2,E6 2,B5 2|C6 1,B5 1,G5 2,E5 4|D5 1,G5 1,B5 2,D6 2,B5 2|A5 2,F#5 2,D5 4|E5 1,G5 1,B5 2,E6 2,G6 2|E6 2,C6 2,G5 4|F#5 2,A5 2,D6 2,F#6 2|D#6 2,B5 2,F#5 4' },
+      B: { ch: 'Am Em C D Am Em B7 Em', mel: 'A5 1,C6 1,E6 2,A6 2,E6 2|G5 1,B5 1,E6 2,G6 2,E6 2|G6 2,E6 2,C6 4|F#6 2,D6 2,A5 4|C6 1,E6 1,A6 2,E6 2,C6 2|B5 2,E6 2,G6 2,B6 2|F#6 2,D#6 2,B5 2,F#5 2|E6 4,B5 2,E5 2' } },
+    cheer: { bpm: 140, bass: 'rf', harm: 'oom', drum: 'march', lead: 'sq',
+      A: { ch: 'C F C G C F G C', mel: 'C5 1,C5 1,G5 2,G5 1,G5 1,E5 2|F5 1,F5 1,A5 2,A5 1,A5 1,F5 2|E5 1,E5 1,G5 2,C6 2,G5 2|D5 2,B5 2,G5 4|C5 1,C5 1,G5 2,G5 1,G5 1,E5 2|A5 2,C6 2,A5 2,F5 2|G5 2,B5 2,D6 2,G6 2|E6 2,C6 2,G5 4' },
+      B: { ch: 'Am Dm G C F C G C', mel: 'E6 2,C6 2,A5 2,E5 2|F6 2,D6 2,A5 2,F5 2|D6 2,B5 2,G5 4|C6 2,E6 2,G6 4|A6 2,F6 2,C6 4|G6 2,E6 2,C6 4|D6 2,G5 2,B5 2,D6 2|C6 2,G5 2,C6 4' } },
+    soul: { bpm: 148, bass: 'pump', harm: 'sync', drum: 'rock', lead: 'sq',
+      A: { ch: 'Dm Dm Bb A Dm Gm A A', mel: 'D5 2,F5 1,A5 1,D6 2,A5 2|D6 2,C6 1,D6 1,E6 2,F6 2|D6 2,Bb5 2,F5 2,D5 2|C#6 2,E6 2,A5 4|D5 2,F5 1,A5 1,D6 2,F6 2|G6 2,D6 2,Bb5 4|A5 2,C#6 2,E6 2,A6 2|G6 2,E6 2,C#6 2,A5 2' },
+      B: { ch: 'Gm Dm A Dm Bb F A A', mel: 'G5 2,Bb5 2,D6 2,G6 2|F6 2,D6 2,A5 4|E6 2,C#6 2,A5 2,E5 2|F6 2,A5 2,D6 4|D6 2,Bb5 2,F6 4|C6 2,A5 2,F6 4|E6 2,A5 2,C#6 2,E6 2|E6 4,C#6 2,A5 2' } },
+    comeback: { bpm: 160, bass: 'pump', harm: 'sync', drum: 'rock', lead: 'sq',
+      A: { ch: 'G D Em C G D C D', mel: 'D5 1,G5 1,B5 2,D6 2,G6 2|F#6 2,D6 2,A5 4|E6 2,B5 2,G5 2,B5 2|C6 2,E6 2,G6 4|B5 1,D6 1,G6 2,B6 2,G6 2|A6 2,F#6 2,D6 4|G6 2,E6 2,C6 2,E6 2|F#6 2,A6 2,D6 4' },
+      B: { ch: 'C G Am D Em C D G', mel: 'E6 2,G6 2,E6 2,C6 2|D6 2,G6 2,B6 4|C6 2,E6 2,A6 4|A6 2,F#6 2,D6 4|G6 2,E6 2,B5 4|C6 2,E6 2,G6 4|A5 2,D6 2,F#6 2,A6 2|G6 4,D6 2,B5 2' } }
   };
-  // 設定で選ぶ曲（1〜5）。場面ごとに選べる：ホーム（main）／試合（game）。初めは、ホームは1・試合は2
+  AU.TRACKS = TRACKS;
   AU.TRACK_NAME = { main: 'マーチ', calm: 'のどか', dusk: '夕焼け', morning: '朝練', youth: '青春', game: '熱闘', dash: '疾走', cheer: '応援歌', soul: '一球入魂', comeback: '逆転' };
   AU.SCENES = [['main', 'ホーム・大会', ['main', 'calm', 'dusk', 'morning', 'youth']], ['game', '試合中', ['game', 'dash', 'cheer', 'soul', 'comeback']]];
   AU.choice = { main: 1, game: 1 };
@@ -368,30 +404,79 @@
     AU.choice[scene] = n;
     if (AU.ctx && AU.scene === scene) { AU.track = null; AU.playBgm(scene); }
   };
-  function parseSeq(s) { return s.split(',').map(function (x) { var p = x.trim().split(' '); return [p[0], +p[1]]; }); }
+  // 曲を「出来事の一覧」にする（時刻は8分音符の数）。メロディ・ベース・伴奏・ドラム
+  var EV = {};
+  function buildEvents(name) {
+    if (EV[name]) return EV[name];
+    var T = TRACKS[name], ev = [], u0 = 0, errs = [];
+    ['A', 'B'].forEach(function (sec) {
+      var S = T[sec], chs = S.ch.split(' '), bars = S.mel.split('|');
+      if (chs.length !== 8 || bars.length !== 8) errs.push(name + sec + ': 小節数');
+      bars.forEach(function (bar, bi) {
+        var u = u0 + bi * 8, sum = 0, c = chordOf(chs[bi]);
+        if (!c) { errs.push(name + sec + bi + ': コード ' + chs[bi]); return; }
+        // メロディ
+        bar.split(',').forEach(function (x) {
+          var p = x.trim().split(' '), n = +p[1]; if (p[0] !== '-') { if (!hz(p[0])) errs.push(name + sec + bi + ': 音 ' + p[0]); ev.push({ u: u + sum, k: 'lead', f: hz(p[0]), d: n }); } sum += n;
+        });
+        if (sum !== 8) errs.push(name + sec + (bi + 1) + ': 小節の長さ ' + sum);
+        // ベース（ルートは低いド付近）
+        var root = 36 + c.pc, fifth = root + 7, st = T.bass;
+        if (st === 'rf') [0, 2, 4, 6].forEach(function (s, i) { ev.push({ u: u + s, k: 'bass', f: midiHz(i % 2 ? fifth : root), d: 2 }); });
+        else if (st === 'half') { ev.push({ u: u, k: 'bass', f: midiHz(root), d: 4 }); ev.push({ u: u + 4, k: 'bass', f: midiHz(fifth), d: 4 }); }
+        else for (var s2 = 0; s2 < 8; s2++) ev.push({ u: u + s2, k: 'bass', f: midiHz(s2 === 3 || s2 === 7 ? root + 12 : root), d: 1 });
+        // 伴奏（和音は、C4付近の高さ）
+        var base = 60 + c.pc; if (c.pc > 5) base -= 12;
+        var notes = c.iv.map(function (i) { return base + i; });
+        if (T.harm === 'arp') { var seq = [0, 1, 2, 1, 0, 1, 2, 1]; for (var s3 = 0; s3 < 8; s3++) ev.push({ u: u + s3, k: 'arp', f: midiHz(notes[seq[s3] % notes.length] + 12), d: 1 }); }
+        else if (T.harm === 'oom') [1, 3, 5, 7].forEach(function (s) { notes.forEach(function (m) { ev.push({ u: u + s, k: 'stab', f: midiHz(m), d: 1 }); }); });
+        else if (T.harm === 'sync') [0, 3, 6].forEach(function (s) { notes.forEach(function (m) { ev.push({ u: u + s, k: 'stab', f: midiHz(m), d: s === 6 ? 2 : 1.5 }); }); });
+        else notes.forEach(function (m) { ev.push({ u: u, k: 'pad', f: midiHz(m), d: 8 }); });
+        // ドラム
+        var D = { march: { k: [0, 4], s: [2, 6], h: [1, 3, 5, 7] }, rock: { k: [0, 3, 4], s: [2, 6], h: [0, 1, 2, 3, 4, 5, 6, 7] }, dance: { k: [0, 2, 4, 6], s: [], h: [1, 3, 5, 7] }, ballad: { k: [0], s: [4], h: [2, 6] } }[T.drum];
+        if (D) { D.k.forEach(function (s) { ev.push({ u: u + s, k: 'kick' }); }); D.s.forEach(function (s) { ev.push({ u: u + s, k: 'snare' }); }); D.h.forEach(function (s) { ev.push({ u: u + s, k: 'hat' }); }); if (T.drum === 'dance') [2, 6].forEach(function (s) { ev.push({ u: u + s, k: 'snare' }); }); }
+      });
+      u0 += 64;
+    });
+    EV[name] = { ev: ev, len: u0, errs: errs };
+    return EV[name];
+  }
+  AU.validateTracks = function () { var all = []; Object.keys(TRACKS).forEach(function (n) { all = all.concat(buildEvents(n).errs); }); return all; };
+  // 1周ぶんの出来事を、音声の時計 t0（秒）から鳴らす
+  function playEvents(name, t0, dest, ctxNow) {
+    var T = TRACKS[name], E = buildEvents(name), beat = 60 / T.bpm / 2;
+    E.ev.forEach(function (e) {
+      var w = t0 - ctxNow + e.u * beat, d = (e.d || 1) * beat;
+      switch (e.k) {
+        case 'lead':
+          if (T.lead === 'soft') { tone(e.f, d * 0.95, 'triangle', 0.26, w, dest); tone(e.f * 2, d * 0.7, 'sine', 0.05, w, dest); }
+          else { tone(e.f, d * 0.92, 'square', 0.15, w, dest); tone(e.f * 1.004, d * 0.92, 'triangle', 0.14, w, dest); }
+          break;
+        case 'bass': tone(e.f, d * 0.9, 'triangle', 0.4, w, dest); break;
+        case 'arp': tone(e.f, d * 1.5, 'triangle', 0.11, w, dest); break;
+        case 'stab': tone(e.f, d * 0.8, 'square', 0.035, w, dest); break;
+        case 'pad': tone(e.f, d * 0.98, 'sine', 0.06, w, dest); break;
+        case 'kick': tone(150, 0.13, 'sine', 0.5, w, dest, 42); break;
+        case 'snare': noise(0.11, 0.3, 1900, w, 0.003, dest, 0.5); break;
+        case 'hat': noise(0.035, 0.1, 7500, w, 0.002, dest, 1.2); break;
+      }
+    });
+    return E.len * beat;
+  }
+  AU.playEvents = playEvents;
   AU.playBgm = function (name) {
     AU.scene = name; name = AU.SCENES.filter(function (x) { return x[0] === name; })[0][2][(AU.choice[name] || 1) - 1];
     if (!AU.ctx) return;
     if (AU.track === name) return;
     AU.stopBgm();
     AU.track = name;
-    var tr = TRACKS[name]; if (!tr) return;
-    var mel = parseSeq(tr.mel), bass = parseSeq(tr.bass);
-    var beat = 60 / tr.bpm / 2;
-    var melLen = mel.reduce(function (a, x) { return a + x[1]; }, 0);
-    var bassLen = bass.reduce(function (a, x) { return a + x[1]; }, 0);
-    var loopLen = Math.max(melLen, bassLen) * beat;
+    if (!TRACKS[name]) return;
+    var loopLen = buildEvents(name).len * (60 / TRACKS[name].bpm / 2);
     // 音の時刻は音声側の時計で決める（setIntervalのずれで曲が重なったり欠けたりしないように）。先に少しだけ予約していく
     var nextStart = AU.ctx.currentTime + 0.08;
     function schedule() {
       if (AU.track !== name || !AU.ctx) return;
-      while (nextStart < AU.ctx.currentTime + 1.2) {
-        var base = nextStart - AU.ctx.currentTime, t = base;
-        mel.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.9, 'square', 0.22, t, AU.bgmGain); t += n[1] * beat; });
-        t = base;
-        bass.forEach(function (n) { if (n[0] !== '-') tone(NOTE[n[0]], n[1] * beat * 0.85, 'triangle', 0.35, t, AU.bgmGain); t += n[1] * beat; });
-        nextStart += loopLen;
-      }
+      while (nextStart < AU.ctx.currentTime + 1.5) { playEvents(name, nextStart, AU.bgmGain, AU.ctx.currentTime); nextStart += loopLen; }
     }
     schedule();
     AU.bgmTimer = setInterval(schedule, 250);

@@ -512,11 +512,12 @@
         });
         if (counts.SB) for (var sbI = 0; sbI < counts.SB; sbI++) acc.speed += fr('speed', rule.SB.speed, BB.OFFICIAL_GROWTH); // 盗塁成功（打席ではないので1回ごとに）
         // 弾道：本塁打のたびに50%で+1
-        var tmul = BB.trajPowerMul(before.power);
-        for (var hh = 0; hh < counts.HR; hh++) if (chance(BB.HR_TRAJ_P * tmul)) BB.grow(p, 'traj', 1);
-        for (var d2 = 0; d2 < counts['2B']; d2++) if (chance(BB.TRAJ_UP.D2 * tmul)) BB.grow(p, 'traj', 1);   // 二塁打・三塁打・大きな外野フライでも、低い確率で弾道+1（パワーが高いほど出やすい）
-        for (var d3 = 0; d3 < counts['3B']; d3++) if (chance(BB.TRAJ_UP.D3 * tmul)) BB.grow(p, 'traj', 1);
-        evsP.forEach(function (x) { if (x.k === 'OUT' && x.d >= BB.TRAJ_UP.FLY_DIST && chance(BB.TRAJ_UP.FLY * tmul)) BB.grow(p, 'traj', 1); });
+        var tmul = BB.trajPowerMul(before.power), trajHit = false;   // 弾道は、1試合で上がるのは+1まで（どのきっかけでも、複数回当たっても+1）
+        for (var hh = 0; hh < counts.HR; hh++) if (chance(BB.HR_TRAJ_P * tmul)) trajHit = true;
+        for (var d2 = 0; d2 < counts['2B']; d2++) if (chance(BB.TRAJ_UP.D2 * tmul)) trajHit = true;   // 二塁打・三塁打・大きな外野フライでも、低い確率で弾道+1（パワーが高いほど出やすい）
+        for (var d3 = 0; d3 < counts['3B']; d3++) if (chance(BB.TRAJ_UP.D3 * tmul)) trajHit = true;
+        evsP.forEach(function (x) { if (x.k === 'OUT' && x.d >= BB.TRAJ_UP.FLY_DIST && chance(BB.TRAJ_UP.FLY * tmul)) trajHit = true; });
+        if (trajHit) BB.grow(p, 'traj', 1);
         //   // 試合後：本塁打1本あたり33%で弾道+1
         // 守備・肩・捕球：試合の内容に関係なく、試合に出た選手ごとに独立して完全ランダムで成長（期待値はミート・パワー・走力と同程度）
         ['field', 'arm', 'catch'].forEach(function (k) { if (chance(BB.DEF_GROWTH.p)) acc[k] += BB.DEF_GROWTH.g * BB.ease(p, k) * BB.growSlope(before[k]); });
@@ -538,6 +539,7 @@
       }
       // 本塁打を打った試合は、パワーが全く上がらないことがないようにする（上限に達していなければ最低+1）
       if (!m.tokkun && counts.HR > 0 && p.power === before.power && p.power < Math.floor(BB.capOf(p, 'power'))) { p.power++; reasons.push({ label: '本塁打（最低保証）', n: counts.HR, text: 'パワー+1' + (BB.isG(p, 'power') ? '（天才）' : '') }); }
+      if (!m.tokkun && p.traj > before.traj + 1) p.traj = before.traj + 1;   // 公式戦：弾道は1試合で+1まで（サイクルヒットのボーナスと重なっても）
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);

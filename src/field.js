@@ -351,12 +351,17 @@
     // 選べる曲（3〜5）：のどか／疾走／夕焼け
     calm: { bpm: 100, mel: 'E5 2,G5 2,E5 2,D5 2,C5 4,D5 2,E5 2,D5 4,E5 2,G5 2,A5 2,G5 2,E5 4,D5 2,C5 2,C5 4', bass: 'C3 8,G3 8,A3 8,F3 8,C3 8' },
     dash: { bpm: 168, mel: 'A4 1,C5 1,E5 1,A5 1,G5 2,E5 2,F5 1,E5 1,D5 1,C5 1,B4 2,E5 2,A4 1,C5 1,E5 1,A5 1,C6 2,A5 2,G5 1,F5 1,E5 1,D5 1,E5 4', bass: 'A2 2,A2 2,E3 2,E3 2,F2 2,F2 2,G2 2,G2 2,A2 2,A2 2,E3 2,E3 2,F2 2,G2 2,A2 4' },
-    dusk: { bpm: 84, mel: 'A4 4,C5 2,D5 2,E5 4,D5 2,C5 2,A4 4,G4 2,A4 2,C5 6,- 2,D5 4,E5 2,G5 2,E5 4,D5 2,C5 2,A4 8', bass: 'F3 8,C3 8,G3 8,A3 8,F3 8,C3 8,A3 8' }
+    dusk: { bpm: 84, mel: 'A4 4,C5 2,D5 2,E5 4,D5 2,C5 2,A4 4,G4 2,A4 2,C5 6,- 2,D5 4,E5 2,G5 2,E5 4,D5 2,C5 2,A4 8', bass: 'F3 8,C3 8,G3 8,A3 8,F3 8,C3 8,A3 8' },
+    morning: { bpm: 120, mel: 'C5 1,D5 1,E5 2,G5 2,E5 2,C5 1,D5 1,E5 2,A5 2,G5 2,E5 1,F5 1,G5 2,E5 2,D5 2,C5 4', bass: 'C3 4,G3 4,F3 4,G3 4,C3 4,A3 4,G3 4' },
+    youth: { bpm: 110, mel: 'G4 2,C5 2,E5 2,G5 2,A5 4,G5 4,F5 2,A5 2,G5 2,E5 2,D5 4,C5 4,E5 2,G5 2,C6 4,A5 2,G5 2,E5 4', bass: 'C3 8,F3 8,G3 8,C3 8,F3 8,G3 4,C3 4' },
+    cheer: { bpm: 144, mel: 'C5 1,C5 1,G5 2,G5 1,G5 1,E5 2,F5 1,F5 1,A5 2,A5 1,G5 1,E5 2,C5 1,C5 1,G5 2,C6 2,A5 1,G5 1,F5 1,E5 1,D5 4,- 2', bass: 'C3 4,G3 4,F3 4,C3 4,C3 4,G3 4,G3 4,C3 4' },
+    soul: { bpm: 156, mel: 'A4 2,A4 1,C5 1,E5 2,E5 2,D5 2,C5 2,B4 4,A4 2,C5 2,E5 2,A5 2,G5 2,E5 2,F5 2,D5 2,E5 8', bass: 'A2 4,E3 4,A2 4,E3 4,F2 4,C3 4,G2 4,E3 4,A2 8' },
+    comeback: { bpm: 160, mel: 'G4 1,G4 1,C5 2,E5 2,G5 2,A5 1,G5 1,E5 2,C5 2,D5 2,E5 1,F5 1,G5 2,A5 2,C6 2,G5 2,E5 2,G5 2,C6 2', bass: 'C3 4,C3 4,F3 4,F3 4,G3 4,G3 4,C3 4,G3 4' }
   };
   // 設定で選ぶ曲（1〜5）。場面ごとに選べる：ホーム（main）／試合（game）。初めは、ホームは1・試合は2
-  AU.TRACK_LIST = [['main', 'マーチ'], ['game', 'ナイター'], ['calm', 'のどか'], ['dash', '疾走'], ['dusk', '夕焼け']];
-  AU.SCENES = [['main', 'ホーム・大会'], ['game', '試合中']];
-  AU.choice = { main: 1, game: 2 };
+  AU.TRACK_NAME = { main: 'マーチ', calm: 'のどか', dusk: '夕焼け', morning: '朝練', youth: '青春', game: '熱闘', dash: '疾走', cheer: '応援歌', soul: '一球入魂', comeback: '逆転' };
+  AU.SCENES = [['main', 'ホーム・大会', ['main', 'calm', 'dusk', 'morning', 'youth']], ['game', '試合中', ['game', 'dash', 'cheer', 'soul', 'comeback']]];
+  AU.choice = { main: 1, game: 1 };
   AU.scene = null;
   AU.setChoice = function (scene, n) {
     if (!(n >= 1 && n <= 5) || !AU.choice.hasOwnProperty(scene)) return;
@@ -365,7 +370,7 @@
   };
   function parseSeq(s) { return s.split(',').map(function (x) { var p = x.trim().split(' '); return [p[0], +p[1]]; }); }
   AU.playBgm = function (name) {
-    AU.scene = name; name = AU.TRACK_LIST[(AU.choice[name] || 1) - 1][0];
+    AU.scene = name; name = AU.SCENES.filter(function (x) { return x[0] === name; })[0][2][(AU.choice[name] || 1) - 1];
     if (!AU.ctx) return;
     if (AU.track === name) return;
     AU.stopBgm();

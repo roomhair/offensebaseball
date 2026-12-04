@@ -299,6 +299,28 @@
     this.camTgt = [BAT_POS[0] + d[0] * 100, BAT_POS[1] + d[1] * 100, BAT_POS[2] + d[2] * 100];
   };
   V.camSettled = function () { var w = this.cw; return Math.abs(w.yaw - YAW0) < 1e-3 && Math.abs(w.pit - PIT0) < 1e-3 && Math.abs(w.vy) < 1e-3 && Math.abs(w.vp) < 1e-3; };
+  // 打球（時刻 tms の位置）が画面の余白の内側に見えるカメラの向きの範囲
+  function ballBounds(f, tms, mgYf, mgXf) {
+    var P = f.posAt(tms), v = sub([P[0], P[1], P[2]], BAT_POS), hd = Math.hypot(v[0], v[1]), e = Math.atan2(v[2], hd), az = Math.atan2(v[0], v[1]);
+    var aa = Math.atan((H / 2 - mgYf * H) / BAT_F), ay = Math.atan((W / 2 - mgXf * W) / BAT_F) / Math.max(0.3, Math.cos(e));
+    var wide = hd < 8; // ほぼ真上：左右の向きは問わない
+    return { az: az, pLo: e - aa, pHi: e + aa, yLo: wide ? -3 : az - ay, yHi: wide ? 3 : az + ay };
+  }
+  // 臨界減衰のばね（ω：速さ、vmax：向きの変わる速さの上限 rad/s）
+  function springTo(w, tY, tP, dt, om, vmax) {
+    var n = Math.max(1, Math.ceil(dt / 0.01)), h = dt / n, k = om * om, c = 2 * om;
+    for (var i = 0; i < n; i++) {
+      w.vy += (k * (tY - w.yaw) - c * w.vy) * h; w.vp += (k * (tP - w.pit) - c * w.vp) * h;
+      w.vy = Math.max(-vmax, Math.min(vmax, w.vy)); w.vp = Math.max(-vmax, Math.min(vmax, w.vp));
+      w.yaw += w.vy * h; w.pit += w.vp * h;
+    }
+  }
+  // 最後の保証：打球は必ず画面の中（ごく狭い余白）に入れる
+  function hardKeep(w, f, tms, dt) {
+    var bd = ballBounds(f, tms, 0.04, 0.04), mx = 6 * Math.max(dt, 0.001), cy = Math.max(bd.yLo, Math.min(bd.yHi, w.yaw)), cp = Math.max(PIT0, Math.min(1.45, Math.max(bd.pLo, Math.min(bd.pHi, w.pit))));
+    // 急に向きを変えすぎない（速さに上限）。ごく速い打球では、一瞬だけ画面の外へ出ることがある
+    w.yaw += Math.max(-mx, Math.min(mx, cy - w.yaw)); w.pit += Math.max(-mx, Math.min(mx, cp - w.pit));
+  }
   // 毎フレーム：経過時間 dt（秒）で更新するので、画面の更新頻度が違っても同じ速さで動く
   V.updateCam = function (dt) {
     var w = this.cw; if (!w) return;
@@ -309,30 +331,12 @@
       var tt = ts <= 0.43 ? ts : 0.43 + (ts - 0.43) / sc.tk;
       var pr = flyScript(tt);
       var ny = YAW0 + pr[1] / 57.2958 * sc.ky, /* ky<0：左へ振る */ np = PIT0 + pr[0] / 57.2958 * sc.kp;
-      w.vy = dt > 0 ? (ny - w.yaw) / dt : 0; w.vp = dt > 0 ? (np - w.pit) / dt : 0;
-      w.yaw = ny; w.pit = np; this.applyCam();
-      // 打球が画面の中で、いったん進んだ向きから逆戻り（左へ飛んでいたのが右へ戻る）して曲がって見えないように、
-      //   カメラの振りは「打球の画面上の横位置が戻らない」範囲に抑える
-      if (f.posAt) {
-        var Pq = f.posAt(ts * 1000), pj = proj(this.camera(), [Pq[0], Pq[1], Pq[2]]);
-        if (!pj) { // 打球がカメラの真上・後ろに出て映らない：打球の方向へ上を向け直す
-          var vq = norm(sub([Pq[0], Pq[1], Math.max(0, Pq[2])], BAT_POS)); w.pit = Math.max(w.pit, Math.min(1.45, Math.asin(vq[2]) - 0.35)); this.applyCam(); pj = proj(this.camera(), [Pq[0], Pq[1], Pq[2]]);
-        }
-        if (pj) {
-          f.sxPrev = pj[0];
-          // 打球が画面の外へ出て見えなくならないように、上下・左右とも画面の端から一定の余白の内側に収める
-          var mgY = H * 0.14, mgX = W * 0.12;
-          for (var it = 0; it < 14 && pj; it++) {
-            var dp = 0, dy2 = 0;
-            if (pj[1] < mgY) dp = (mgY - pj[1]) / this.camF; else if (pj[1] > H - mgY) dp = (H - mgY - pj[1]) / this.camF;
-            if (pj[0] < mgX) dy2 = (pj[0] - mgX) / this.camF; else if (pj[0] > W - mgX) dy2 = (pj[0] - (W - mgX)) / this.camF;
-            if (!dp && !dy2) break;
-            w.pit = Math.max(PIT0, Math.min(1.45, w.pit + dp * 0.9)); w.yaw += dy2 * 0.9; this.applyCam();
-            pj = proj(this.camera(), [Pq[0], Pq[1], Pq[2]]);
-          }
-        }
-      }
-      return;
+      // 本家の動きを「目標」にして、打球が画面の外へ出ないよう目標を打球の見える範囲に収め、ばねでなめらかに追う
+      var bd = ballBounds(f, ts * 1000, 0.14, 0.12);
+      var azc = Math.abs(bd.az - YAW0) < 3 ? bd.az : YAW0, tY0 = Math.max(bd.yLo, Math.min(bd.yHi, YAW0 + (azc - YAW0) * 0.8)), tP0 = Math.max(PIT0, Math.min(1.45, Math.max(bd.pLo, Math.min(bd.pHi, np))));
+      springTo(w, tY0, tP0, dt, 12, 6);
+      hardKeep(w, f, ts * 1000, dt);
+      this.applyCam(); return;
     }
     if (f) {
       var el = performance.now() - f.t0;
@@ -344,7 +348,12 @@
         tY = YAW0 + Math.max(-f.cfg.yawMax, Math.min(f.cfg.yawMax, softDead(yb - YAW0, f.cfg.deadY)));
         tP = PIT0 + Math.max(0, Math.min(f.cfg.pitMax, softDead(pb - PIT0, f.cfg.deadP)));
         if (pb - PIT0 < 0) tP = PIT0; // 下は向かない
-      } else { tY = w.yaw; tP = w.pit; }
+      } else { // 打ってすぐは上下は動かさない。左右は最初から打球の方向へ（止まっていると、打球がいったん外へ流れてから戻って曲がって見える）
+        var q0 = f.posAt(el + f.cfg.lead * 1000), v0 = norm(sub([q0[0], q0[1], Math.max(0, q0[2])], BAT_POS));
+        tY = YAW0 + Math.max(-f.cfg.yawMax, Math.min(f.cfg.yawMax, softDead(Math.atan2(v0[0], v0[1]) - YAW0, f.cfg.deadY))); tP = w.pit;
+      }
+      var bdg = ballBounds(f, el, 0.14, 0.12), tY1 = Math.max(bdg.yLo, Math.min(bdg.yHi, tY)), tP1 = Math.max(PIT0, Math.min(1.45, Math.max(bdg.pLo, Math.min(bdg.pHi, tP))));
+      if (tY1 !== tY || tP1 !== tP) { lim = { vMax: 7, aMax: 80 }; tY = tY1; tP = tP1; }   // 打球が見えなくなりそうなときは、速く向きを合わせる
     } else if (w.back) lim = w.back;
     if (!lim) { if (w.hold || this.camSettled()) return; lim = CAMWORK.ret; }
     var k = CAMWORK.spring, c = 2 * Math.sqrt(k);
@@ -357,6 +366,7 @@
     // 長いフレーム落ちでも飛ばないように、細かく分けて進める
     var n = Math.max(1, Math.ceil(dt / 0.017)); dt = dt / n;
     for (var i = 0; i < n; i++) { var r1 = step(w.yaw, w.vy, tY); w.yaw = r1[0]; w.vy = r1[1]; var r2 = step(w.pit, w.vp, tP); w.pit = r2[0]; w.vp = r2[1]; }
+    if (f) hardKeep(w, f, performance.now() - f.t0, dt * n);
     if (!f && Math.abs(w.yaw - YAW0) < 2e-4 && Math.abs(w.pit - PIT0) < 2e-4 && Math.abs(w.vy) < 2e-3 && Math.abs(w.vp) < 2e-3) { w.yaw = YAW0; w.pit = PIT0; w.vy = 0; w.vp = 0; w.back = null; }
     this.applyCam();
   };
@@ -703,7 +713,7 @@
       if (text) self.text = text;
       // 結果表示の間に、カメラはなめらかに打席の構図へ戻り始める
       // 結果表示の間はカメラをその場に止めておき、終わったら一瞬で打席の構図へ切り替える（動いて戻らない）
-      if (self.cw) { self.cw.follow = null; self.cw.back = null; self.cw.hold = true; }
+      if (self.cw) { self.cw.back = null; self.cw.hold = true; }   // 追従は続ける（打球が落ちた位置は止まっているので、画面の外へ出ていたら収まるところまで向きを直すだけ）
       return BB.swait(1100 * mul);
     }).then(function () {
       self.ball = null; self.text = null;

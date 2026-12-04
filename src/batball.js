@@ -25,7 +25,7 @@
     var u = pit.zx != null ? clamp(pit.zx * inSide, -1.7, 1.7) : gauss() * 0.5;
     var zy = 0;   // 高さの概念はない（ゾーンは平面）。打球の角度・種類には投球位置の縦方向を使わない
     var kmh = pit.kmh || 125;
-    var edgeF = 1 - 0.3 * clamp((Math.abs(u) - 0.6) / 0.4, 0, 1);   // 内角・外角ギリギリは、タイミングのずれによる質の低下を少し小さく
+    var edgeF = 1 - 0.5 * clamp((Math.abs(u) - 0.6) / 0.4, 0, 1);   // 内角・外角ギリギリは、タイミングのずれによる質の低下を少し小さく
     var s = 0.5 * u + 0.2 * edgeF * clamp(tn, -2, 2) + gauss() * 0.18;
     var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62 + 0.12 * clamp(2 - Math.abs(tn), 0, 1));   // ちょうどから少し外れただけ（芯の幅の1〜2倍以内）なら、急に当たりが悪くならず、なだらかに下がる
     var q = base + 0.0014 * ((BB.effMeet ? BB.effMeet(b.meet) : b.meet) - 50) - 0.06 * edgeF * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;

@@ -5294,8 +5294,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       src.connect(g); g.connect(AU.bgmGain);
       AU.fileEl = el; AU.fileCtx = c;
     }
-    try { AU.fileEl.currentTime = 0; } catch (e) { }   // 流し直すときは、いつも曲の最初から
-    try { var pr = AU.fileEl.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+    // 流し直すときは、いつも曲の最初から。位置の移動は非同期なので、移動が終わってから再生する（先に再生すると、前の続きが一瞬流れる）
+    var el = AU.fileEl, go = function () { if (AU.track !== 'file:' + scene || AU.fileEl !== el) return; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } };
+    var pos = 0; try { pos = el.currentTime; } catch (e) { }
+    if (pos > 0.05) { var done = false, once = function () { if (done) return; done = true; el.removeEventListener('seeked', once); go(); }; el.addEventListener('seeked', once); setTimeout(once, 400); try { el.currentTime = 0; } catch (e) { once(); } }
+    else go();
   }
   AU.playBgm = function (name) {
     AU.scene = name; name = AU.SCENES.filter(function (x) { return x[0] === name; })[0][2][(AU.choice[name] || 1) - 1];
@@ -5362,7 +5365,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
   AU.stopBgm = function () {
     if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null;
-    try { if (AU.fileEl) AU.fileEl.pause(); } catch (e) { }
+    try { if (AU.fileEl) { AU.fileEl.pause(); AU.fileEl.currentTime = 0; } } catch (e) { }   // 止めたときに最初へ戻しておく（次に流すとき、前の続きが鳴らないように）
     (AU.bgmNodes || []).splice(0).forEach(function (o) { try { o.onended = null; o.stop(); o.disconnect(); } catch (e) { } });
   };
 })(globalThis.BB = globalThis.BB || {});

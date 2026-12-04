@@ -1339,6 +1339,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     if (rc && rc.opt != null) { if (kind !== 'pop') pHit *= (0.94 + 0.12 * Math.max(rc.opt, 0.3 * clamp(rc.opt / 0.45, 0, 1))) * (1 + 0.55 * (rc.earlyIn || 0)); }   // 最適なタイミングで捉えた打球ほど、ヒットになりやすい
     else if (pull > 0 && kind !== 'pop') pHit *= 1 + 0.12 * Math.min(1, pull);   // 相手校の打撃：従来どおり
     if (rc && rc.fairPull) pHit *= 1.45;   // 早めに引っ張った良い当たり：ヒットになりやすい（ただし必ずではない）
+    if ((kind === 'fly' || kind === 'line') && K === BB.BAL) {   // 芯で捉えた鋭い打球は、野手の正面（レフト方向など）に飛んでも、ヒットになりやすい（左中間などの野手の間だけが有利にならないように）
+      var qb = clamp((bb.q - 0.75) / 0.15, 0, 1);
+      pHit = clamp(pHit, 0, 0.88); pHit += ((kind === 'line' ? BB.GOOD_HIT_P_LINE : BB.GOOD_HIT_P) - pHit) * BB.GOOD_HIT_W * qb;   // 野手の正面なら上へ、野手の間なら下へ寄せる（平均は変えない）
+    }
     if (kind === 'fly') pHit *= 0.92; else if (kind === 'ground') pHit *= 0.97;   // 高さの概念をなくした分（フライの落ち方が変わり、ヒットが増えた）を戻す
     pHit = clamp(pHit * oppF, 0.005, 0.88);
     if (kind === 'pop') pHit = 0;   // 内野に上がったポップフライは、内野手が追えるのでヒットにしない（外野手が追ってヒットになる不自然な打球をなくす）
@@ -1983,6 +1987,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.LINE_HUG = { from: 33, p: 0.45, mean: 40.6, sd: 3.0 };   // 引っ張り・逆方向の端（33度以上）に向かう打球のうち、この割合は「ライン際」に寄る（ライン際ぎりぎりのフェアと、ぎりぎりのファウルになる）
   BB.EARLY_MUL = 1.28;   // 早い側のずれは、この倍率で数える（当たる範囲は ok÷1.28。ミート60なら、ちょうどの位置から約170ms早いまで。それより早いと、バットが届かず空振り）
   BB.LATE_MUL = 1.5;   // 遅い側のずれは、この倍率で重く数える（遅い側の当たる範囲を1/1.5に）
+  BB.GOOD_HIT_P = 0.66; BB.GOOD_HIT_P_LINE = 0.74; BB.GOOD_HIT_W = 0.9;   // 芯で捉えた鋭いフライ・ライナーのヒット確率の下支え（野手の正面でも、この確率に半分近づく）
   BB.TIMING_SHIFT = 5; // 30→15：同じタイミングでも打球がやや引っ張り方向に（空振り・ファウルの境目も同じだけ遅い側へ）
   // 球が打者の近くを通るときの速さ（相対）：投球の長さと、終盤の速さの変わり方（超チェンジの減速・火の玉の加速）から出す。基準は130km/hの直球
   BB.SPEED_RATIO_EXP = 0.75;
@@ -1993,7 +1998,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // 加速する球（火の玉ストレート）は、早い段階の速さで到達を見積もると遅れてしまうので、同じ距離のずれでも空振りしやすい（許容幅がさらに短い）
     return Math.pow(clamp(fe / D / ref, 0.45, 1.6), BB.SPEED_RATIO_EXP) * (1 + 0.25 * Math.max(0, -((mv && mv.prof) || 0)));   // 球が遅いほど許される時間は長く、速いほど短い（その差を少し小さくするため、指数でなだらかに）
   };
-  BB.swingOutcome = function (m, b, pitch, err) {
+  BB.swingOutcome = function (m, b, pitch, err) { BB._lastErr = null; var r = BB.swingOutcome0(m, b, pitch, err); r.early = BB._lastErr == null ? null : BB._lastErr < 0; return r; };
+  BB.swingOutcome0 = function (m, b, pitch, err) {
     // タイミングのずれは「時間」ではなく、ボールがバットからどれだけ離れているか（距離）で決める：遅い球は同じ時間のずれでも距離は小さく、速い球は大きい。
     //   ずれ（距離）＝ 時間のずれ × そのときの球の速さ。ちょうどの位置（本塁の手前の一定の距離）は、時間ではなく距離で決まっている
     var TS = BB.TAP_SHIFT_MS || 0, ratio = BB.arriveSpeedRatio(pitch);
@@ -2002,6 +2008,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // 体に近い球（内角）ほど最適なミートポイントは前（早い側）、体から遠い球（外角）ほど後ろ（遅い側）：内角は早めに、外角は遅めに振るのが「ちょうど」になる
     var inS = pitch.inSide || (b.bats === '左' ? 1 : -1), inU = Math.max(-1.2, Math.min(1.2, (PZX(pitch) || 0) * inS));
     err += (inU > 0 ? BB.INSIDE_POINT_MS_IN : BB.INSIDE_POINT_MS) * inU;   // 内角は、外角より前（早め）で打たないと詰まるので、「ちょうど」の位置をより前に
+    BB._lastErr = err;   // （コースを考えた、ちょうどからのずれ。マイナス＝早い。打撃テストの表示用）
     // 早めに振ったときは許容幅を広く（引っ張った打球になる）。遅いと振り遅れて空振りしやすい
     var w = BB.timingWindow(b), early = err < 0, a = Math.abs(err) * (early ? BB.EARLY_MUL : BB.LATE_MUL);   // 遅い側は、当たる範囲をせまく（本塁を過ぎたボールには当たらない） // 早めの空振りはやや少なく
     // 引っ張り度：芯より少し早い（ミート50で約0.11秒早い）と完全に引っ張り。遅いと流し打ち
@@ -2112,6 +2119,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     }
     var e = resolvePitch(m, b, r); tagQ(e, r, b);
     if (r.timing) e.timing = r.timing;
+    if (r.early != null) e.early = r.early;
     if (e.type === 'pitch' && r.r === 'swing') e.text = '空振り' + (r.timing ? '（' + r.timing + '）' : '');
     var wp = maybeWildPitch(m, e, r);
     return wp ? [e, wp] : [e];
@@ -7242,7 +7250,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     };
     var gens = [[28, '弱'], [42, '普通'], [54, '強'], [62, '強豪']];
     var info = bt.gen && pit ? '<div class="btq-note"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + '　（球種・コース・球速は、この投手がランダムに投げます）</div>' : '<div class="btq-note">テスト投手（球速は上で変えられます）。特殊変化球4種を投げ分けられます。</div>';
-    return '<div class="btq">' +
+    return '<div class="btq">' + (bt.last ? '<div class="btq-note" style="text-align:right;font-size:11px">前の振り：' + bt.last + '</div>' : '') +
       (bt.gen ? '' : row('球速', '<button class="btn small" data-act="bt-speed" data-v="-5">−5</button><button class="btn small" data-act="bt-speed" data-v="-1">−1</button><b class="num btq-v" style="min-width:5em">' + btKmh(m) + 'km/h</b><button class="btn small" data-act="bt-speed" data-v="1">＋1</button><button class="btn small" data-act="bt-speed" data-v="5">＋5</button>')) +
       (bt.gen ? '' : row('球種', names.map(function (n) { return btn('bt-pitch', esc(n), esc(n), sel === n, BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''); }).join(''))) +
       (bt.gen ? '' : row('変化球', [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return btn('bt-level', L, L ? L : '自動', (bt.level || 0) === L); }).join(''))) +
@@ -7482,6 +7490,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   function afterEvents(evs, tok) {
     var m = S.match; if (!m || !alive(tok)) return;
+    if (m.btest) evs.forEach(function (e) { if (e && e.early != null) m.btest.last = e.early ? '早い' : '遅い'; });   // 打撃テスト：直前の振りが、ちょうどより早いか遅いか
     if (m.btest) evs.forEach(function (e) { if (e && e.type === 'play') { m.btest.n++; if (e.hitType) m.btest.h++; if (e.hr) m.btest.hr++; } });   // 打撃テストの集計
     save();
     var v = UI.fv;

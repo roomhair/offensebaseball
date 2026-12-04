@@ -2013,6 +2013,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   };
   BB.swingOutcome = function (m, b, pitch, err) { BB._lastErr = null; var r = BB.swingOutcome0(m, b, pitch, err); r.early = BB._lastErr == null ? null : BB._lastErr < 0; r.errMs = BB._lastErr; return r; };
   BB.swingOutcome0 = function (m, b, pitch, err) {
+    // ストライク（画面の軌道がベースにかすった球）は、ゾーンの端より少し外（コース1.3ほど）でも、打つほうではゾーンの端（1.00）として扱う
+    //   （ストライクと判定された球が、ボール球扱いで必ず弱い当たりになってしまわないように）
+    if (pitch.inZone) {
+      var cl1 = function (v) { return v == null ? v : Math.max(-1, Math.min(1, v)); };
+      if (Math.abs(PZX(pitch)) > 1 || Math.abs(pitch.zx) > 1 || Math.abs(pitch.zy) > 1 || Math.abs(PZY(pitch)) > 1) pitch = Object.assign({}, pitch, { zx: cl1(pitch.zx), zy: cl1(pitch.zy), cx: cl1(pitch.cx), cy: cl1(pitch.cy) });
+    }
     // タイミングのずれは「時間」ではなく、ボールがバットからどれだけ離れているか（距離）で決める：遅い球は同じ時間のずれでも距離は小さく、速い球は大きい。
     //   ずれ（距離）＝ 時間のずれ × そのときの球の速さ。ちょうどの位置（本塁の手前の一定の距離）は、時間ではなく距離で決まっている
     var TS = BB.TAP_SHIFT_MS || 0, ratio = BB.arriveSpeedRatio(pitch);

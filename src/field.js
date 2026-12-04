@@ -489,24 +489,32 @@
   }
   AU.playOne = playOne;
   // 音声ファイルのBGM（ホーム・大会）。<audio>でくり返し再生し、音量はbgmGainで調整する
-  function playFile(scene) {
+  // 音声ファイルのBGM（タイトル・ホーム・大会の試合前・県予選決勝の試合前）。<audio>でくり返し再生し、音量はbgmGainで調整する
+  AU.fileEls = {};
+  function fileEl(scene) {
     var c = AU.ctx;
-    if (!AU.fileEl || AU.fileCtx !== c) {
+    if (AU.fileCtx !== c) { AU.fileEls = {}; AU.fileCtx = c; }   // 音声を作り直したときは、要素も作り直す
+    if (!AU.fileEls[scene]) {
       var el = new Audio(BB.BGM_FILE[scene]); el.loop = true; el.preload = 'auto';
       var src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = 0.5;
       src.connect(g); g.connect(AU.bgmGain);
-      AU.fileEl = el; AU.fileCtx = c;
+      AU.fileEls[scene] = el;
     }
+    return AU.fileEls[scene];
+  }
+  function playFile(scene) {
     // 流し直すときは、いつも曲の最初から。位置の移動は非同期なので、移動が終わってから再生する（先に再生すると、前の続きが一瞬流れる）
-    var el = AU.fileEl, go = function () { if (AU.track !== 'file:' + scene || AU.fileEl !== el) return; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } };
+    var el = fileEl(scene), go = function () { if (AU.track !== 'file:' + scene || AU.fileEls[scene] !== el) return; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } };
     var pos = 0; try { pos = el.currentTime; } catch (e) { }
     if (pos > 0.05) { var done = false, once = function () { if (done) return; done = true; el.removeEventListener('seeked', once); go(); }; el.addEventListener('seeked', once); setTimeout(once, 400); try { el.currentTime = 0; } catch (e) { once(); } }
     else go();
   }
   AU.playBgm = function (name) {
-    AU.scene = name; name = AU.SCENES.filter(function (x) { return x[0] === name; })[0][2][(AU.choice[name] || 1) - 1];
+    if (name === 'main') name = 'home';
+    AU.scene = name;
+    var fileKey = BB.BGM_FILE && BB.BGM_FILE[name] ? 'file:' + name : null;
+    if (!fileKey) { var sc = AU.SCENES.filter(function (x) { return x[0] === name; })[0]; name = sc ? sc[2][(AU.choice[name] || 1) - 1] : name; }
     if (!AU.ctx) return;
-    var fileKey = AU.scene === 'main' && BB.BGM_FILE && BB.BGM_FILE.main ? 'file:main' : null;
     if (fileKey) name = fileKey;
     if (AU.track === name) return;
     AU.stopBgm();
@@ -555,7 +563,7 @@
     });
     window.addEventListener('pageshow', function (e) { recoverAudio(!!(e && e.persisted)); });
     window.addEventListener('focus', function () { recoverAudio(false); });
-    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } if (AU.track === 'file:main' && AU.fileEl && AU.fileEl.paused) { try { AU.fileEl.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } var fe = AU.track && AU.track.slice(0, 5) === 'file:' ? (AU.fileEls || {})[AU.track.slice(5)] : null; if (fe && fe.paused) { try { fe.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
     // 見張り：画面が見えていて曲が流れているのに、音声の時計が進んでいなければ、音声を作り直す
     setInterval(function () {
       if (document.hidden || !AU.ctx) { wdLast = null; return; }
@@ -568,7 +576,7 @@
   // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
   AU.stopBgm = function () {
     if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null;
-    try { if (AU.fileEl) { AU.fileEl.pause(); AU.fileEl.currentTime = 0; } } catch (e) { }   // 止めたときに最初へ戻しておく（次に流すとき、前の続きが鳴らないように）
+    Object.keys(AU.fileEls || {}).forEach(function (k) { var el = AU.fileEls[k]; try { el.pause(); el.currentTime = 0; } catch (e) { } });   // 止めたときに最初へ戻しておく（次に流すとき、前の続きが鳴らないように）
     (AU.bgmNodes || []).splice(0).forEach(function (o) { try { o.onended = null; o.stop(); o.disconnect(); } catch (e) { } });
   };
 })(globalThis.BB = globalThis.BB || {});

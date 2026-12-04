@@ -60,9 +60,26 @@
     UI.screen = screen; UI.param = param || null;
     if (UI.fv) { UI.fv.destroy(); UI.fv = null; }
     render();
+    syncBgm();
     window.scrollTo(0, 0);
   }
   BB.go = go;
+  // 画面に合わせてBGMを選ぶ：タイトル／大会の試合前（県予選の決勝は別の曲）／それ以外（ホームなど）。試合中の曲は試合画面が流す
+  function bgmSceneOf() {
+    var sc = UI.screen;
+    if (sc === 'match') return null;
+    if (sc === 'title' || sc === 'newgame' || !S) return 'title';
+    var m = S.match;
+    if (m && !m.started && !m.btest && (sc === 'preview' || sc === 'order') && m.kind !== 'practice') {
+      var T = S.season && S.season.pref;
+      return m.kind === 'pref' && T && m.round === BB.lastRound(T) ? 'final' : 'pre';
+    }
+    return 'home';
+  }
+  function syncBgm() { var b = bgmSceneOf(); if (b) BB.Audio.playBgm(b); }
+  UI.syncBgm = syncBgm;
+  // どこを触っても（ボタン以外でも）、最初に触れたときにその画面の曲を流し始める
+  document.addEventListener('pointerdown', function () { BB.Audio.init(); if (BB.Audio.ctx && !BB.Audio.track) { if (UI.screen === 'match') BB.Audio.playBgm('game'); else syncBgm(); } }, true);
 
   function topbar() {
     // 学校のホーム画面では「打つだけ高校野球」と書き、押すとタイトル（打つだけ高校野球のホーム）へ。ほかの画面では学校名・年度を書き、押すと学校のホームへ（試合中は確認、打撃テストは終了）
@@ -1707,7 +1724,7 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (act === 'modal-bg') { if (e.target === el) closeModal(); return; }
-    BB.Audio.init();
+    BB.Audio.init(); if (BB.Audio.ctx && !BB.Audio.track) { if (UI.screen === 'match') BB.Audio.playBgm('game'); else syncBgm(); }   // 最初に触れたときに、その画面の曲を流し始める
     if (act !== 'm-swing' && act !== 'm-bunt' && act !== 'm-steal') BB.Audio.se('click');
     var d = el.dataset;
     switch (act) {
@@ -1723,7 +1740,7 @@
       case 'conflict-reload': BB.Store.refresh(BB.SAVE_KEY); closeAllModals(); S = BB.loadAuto(); if (S) { go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('最新のセーブを読み込みました'); } else go('title'); break;
       case 'conflict-keep': BB.Store.forceSet(BB.SAVE_KEY, BB.serialize(S)); closeAllModals(); toast('この画面のデータで上書きしました'); break;
       case 'confirm-home': openModal(confirmHomeModal); break;
-      case 'confirm-home-yes': closeAllModals(); BB.Audio.playBgm('main'); go('home'); toast('試合は中断しました。ホームの「試合を再開する」で続きから'); break;
+      case 'confirm-home-yes': closeAllModals(); go('home'); toast('試合は中断しました。ホームの「試合を再開する」で続きから'); break;
       case 'cloud-save-now': if (S) { save(); BB.Store.flush().then(function () { if (UI.modalStack.length) renderModal(); }); } break;
       case 'open-settings': UI.schoolMsg = false; openModal(settingsModal); break;
       case 'open-pros': openModal(prosModal); break;
@@ -1761,7 +1778,7 @@
       case 'ng-redo':
         UI.ngSchool = document.getElementById('ng-school').value; UI.ngPref = document.getElementById('ng-pref').value; ngNew(); render(); break;
       case 'continue': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
-        S = BB.loadAuto(); if (S) { BB.Audio.playBgm('main'); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); } break;
+        S = BB.loadAuto(); if (S) { go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); } break;
       case 'set-school':
         BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); UI.schoolMsg = true; save(); render(); renderModal(); break;
       case 'start-new':
@@ -1774,8 +1791,8 @@
         var cand = UI.ngRosters[UI.ngPick || 0];
         closeAllModals();
         S = BB.newGame(nm, UI.ngPref || '神奈川', cand); UI.ngRosters = null; BB.Store.release(BB.SAVE_KEY); save();
-        BB.Audio.playBgm('main'); go('home'); break;
-      case 'go-home': BB.Audio.playBgm('main'); if (UI.screen === 'order' && S && S.match && !S.match.started) go('preview'); else { var fromM = UI.screen === 'match' && S && S.match && !S.match.finished; go('home'); if (fromM) toast('試合は中断しました。ホームの「試合を再開する」で続きから'); } break;
+        go('home'); break;
+      case 'go-home': if (UI.screen === 'order' && S && S.match && !S.match.started) go('preview'); else { var fromM = UI.screen === 'match' && S && S.match && !S.match.finished; go('home'); if (fromM) toast('試合は中断しました。ホームの「試合を再開する」で続きから'); } break;
       case 'tab': UI.rosterTab = d.v; render(); break;
       case 'go-order': UI.orderSel = null; go('order'); break;
       case 'order-mode': UI.orderMode = d.v; UI.orderSel = null; render(); break;
@@ -1828,7 +1845,7 @@
       case 'go-awaken-status': go('awakenStatus', { i: +d.i || 0 }); break;
       case 'go-next': goNext(); break;
       case 'enter-tournament': BB.enterTournament(S); save(); go('bracket', { stage: 'pref' }); break;
-      case 'go-bracket': BB.Audio.playBgm('main'); go('bracket', { stage: d.stage }); break;
+      case 'go-bracket': go('bracket', { stage: d.stage }); break;
       case 'play-tourney': if (S.phase === d.stage && !S.match) { BB.startMatch(S, d.stage); save(); go('preview'); } break;
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
       case 'm-skip': if (UI.mc) UI.mc.skip = true; break;
@@ -1858,7 +1875,6 @@
       case 'm-result':
         var res = BB.finishMatch(S); save();
         if (res) {
-          BB.Audio.playBgm('main');
           // 地方大会（県予選）か全国大会で優勝したときは、まず優勝の演出画面。1タップで試合結果へ
           if (res.rec && res.rec.kind === 'pref' && res.advance === 'nat') go('champion', { kind: 'pref', res: res });
           else if (res.rec && res.rec.kind === 'nat' && res.advance === 'world') go('champion', { kind: 'nat', res: res });

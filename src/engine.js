@@ -561,11 +561,6 @@
     if (r < wg) kind = 'ground';
     else if (r < wg + wl) kind = 'line';
     else kind = (!(rc && rc.fairPull) && chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * 1.15)) ? 'pop' : 'fly';
-    if (BB.PERFECT_HR !== false && perfect && K === BB.BAL && rc && rc.perfect) {   // こちらの打者が完璧なタイミングで捉えたら、必ず本塁打（質の低下はタイミングのズレ側で調整する）
-      var pb = BB.makeBall({ kind: 'fly', b: b, weak: false, perfect: true, pull: pull, boost: boost, tn: tn, pit: pit, side: side, hr: true });
-      var ppos = pb.dir < -13 ? '左' : (pb.dir > 13 ? '右' : '中');
-      var prr = homeRun(m, b, ppos); BB.shapeBall(prr, pb, ppos, false, d); return prr;
-    }
     var bb = BB.makeBall({ kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, fairPull: !!(rc && rc.fairPull) });
     kind = bb.kind;
     var geo = BB.ballGeo(bb, d), pos = geo.pos;
@@ -1330,7 +1325,6 @@
       return { r: 'foul', pull: Math.abs(err) <= 12 ? 0 : pull, tn: tnv, pit: pitInfo, dir0: dir0, perfect: perfect };
     }
     // フェアゾーンの外へ出る方向（ラインの外）なら、ファウル（ライン際ぎりぎりのファウルになる）
-    if (perfect && Math.abs(dir0) > 41) dir0 = (dir0 > 0 ? 1 : -1) * 41;   // 完璧なタイミングは、ラインの外（ファウル）にならない
     if (Math.abs(dir0) > 42) return { r: 'foul', pull: dir0 > 0 ? Math.max(0.3, pull) : Math.min(-0.3, pull), tn: tnv, pit: pitInfo, dir0: dir0, perfect: perfect };
     var pl = Math.abs(err) <= 12 ? 0 : pull;
     // コースと打球方向の相性：内角は引っ張ると、外角は流すとよく飛ぶ。真ん中はどの方向でもよく飛ぶ

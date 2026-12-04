@@ -32,6 +32,6 @@ as(BB.INSIDE_POINT_MS > 0, '最適なミートポイントがコースで変わ�
       else { const fb = BB.foulBall({ b: b, pull: r.pull, tn: r.tn, pit: r.pit, dir0: r.dir0, side: '右' }), a = Math.abs(Math.atan2(fb.to[0], fb.to[1]) * 57.3); if (fb.to[1] > 0 && a <= 52) fo++; } }
     return { fl: fl / c, fo: fo / c, left, right }; };
   const L = [0, -0.9, 0.9].map(lineStat); console.log('ライン際（37°以上）のフェア／ぎりぎりのファウル（真ん中・内角・外角）：' + L.map(x => (100 * x.fl).toFixed(0) + '%／' + (100 * x.fo).toFixed(0) + '%').join('　'));
-  as(L.every(x => x.fl > 0.07) && L.some(x => x.fo > 0.01), 'ライン際きわきわのフェアが7%以上出る（完璧なタイミングはファウルにならないので、ファウルはタイミングがずれたときだけ少し出る）');
+  as(L.every(x => x.fl > 0.07) && L.every(x => x.fo > 0.04), 'ライン際きわきわのフェアが7%以上、ぎりぎりのファウルが4%以上出る（真ん中・内角・外角とも）');
   as(L[0].left > 0 && L[0].right > 0, 'レフト線・ライト線の両方に、きわきわの打球が飛ぶ（真ん中：左' + L[0].left + '・右' + L[0].right + '）'); }
 console.log(ok ? '\nALL OK' : '\nFAILED'); process.exit(ok ? 0 : 1);

@@ -2,7 +2,6 @@
 globalThis.localStorage={_d:{},getItem(k){return this._d[k]||null},setItem(k,v){this._d[k]=String(v)}};
 for (const f of ['data','engine','batball','pitching','body','season','scout']) require('../src/'+f+'.js');
 const BB=globalThis.BB;const as=(c,m)=>{console.log(c?'ok  ':'NG  ',m);if(!c)process.exitCode=1};
-BB.PERFECT_HR = false;   // 完璧タイミング＝必ず本塁打の仕様をこのテストでは切る（打球の質などを調べるため）
 function mk(){const S=BB.newGame('A','神奈川');while(S.phase==='preseason'){BB.startMatch(S,'practice',S.players[0].id);BB.simWhole(S.match,'smart');BB.finishMatch(S);}BB.enterTournament(S);BB.startMatch(S,'pref');const m=S.match;m.usHome=false;m.half='top';return {S,m}}
 // 1) 盗塁失敗で3アウト：打席にいた打者が次の回の先頭
 {const {S,m}=mk();const r=S.players[3];m.bases=[{pid:r.id,name:r.name,speed:1},null,null];m.outs=2;m.order.us=4;

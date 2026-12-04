@@ -301,20 +301,20 @@
   function settingsModal() {
     var st = UI.settings;
     return {
-      title: '設定', body: '<div class="panel" style="display:flex;flex-direction:column;gap:12px">' +
-        '<label class="row"><span style="width:7em">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
-        '<label class="row"><span style="width:7em">効果音の音量</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
-        '<div class="row"><span style="width:7em">試合の演出速度</span>' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div>' +
-        '<div class="row"><span style="width:7em">画質</span>' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="row"><span style="width:7em">ストライクゾーン</span>' + [[0, '表示しない'], [1, '表示する']].map(function (o) { return '<button class="btn small' + ((st.zone ? 1 : 0) === o[0] ? ' primary' : '') + '" data-act="set-zone" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="row"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted" style="font-size:12px">ブラウザの仕様上、音は画面を一度クリックした後に鳴ります。</span></div>' +
+      title: '設定', body: '<div class="panel set-panel"><h3>音</h3>' +
+        '<label class="set-slider"><span class="set-lb">BGM</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
+        '<label class="set-slider"><span class="set-lb">効果音</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
+        '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
+        '<div class="panel set-panel"><h3>画面</h3>' +
+        '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '</div>' +
-        (S ? '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>学校</h3>' +
-          '<label class="row"><span style="width:6em">学校名</span><input type="text" id="set-school" maxlength="12" value="' + esc(S.school) + '"></label>' +
-          '<label class="row"><span style="width:6em">都道府県</span><select id="set-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+        (S ? '<div class="panel set-panel"><h3>学校</h3>' +
+          '<label class="set-row"><span class="set-lb">学校名</span><input type="text" id="set-school" maxlength="12" value="' + esc(S.school) + '"></label>' +
+          '<label class="set-row"><span class="set-lb">都道府県</span><select id="set-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
           '<div class="row"><button class="btn small primary" data-act="set-school">変更する</button><span id="set-school-msg" class="muted" style="font-size:12px">' + (S.prefNext ? '来年度から ' + esc(S.prefNext) + ' に変わります（今年の夏は ' + esc(S.pref) + '）' : (UI.schoolMsg ? '変更しました' : '')) + '</span></div>' +
           '<p class="muted" style="font-size:12px;margin:0">都道府県は、大会中や大会後に変えると、その夏はそのままで、次の年度（次の特訓）から変わります。</p></div>' : '') +
-        (S ? '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>タイトル・データの保存</h3><div class="row"><button class="btn small" data-act="go-title">タイトルへ</button></div>' + cloudStatusHtml() + '<p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p></div>' : '') +
+        (S ? '<div class="panel set-panel"><h3>タイトル・データの保存</h3><div class="row"><button class="btn small" data-act="go-title">タイトルへ</button></div>' + cloudStatusHtml() + '<p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p></div>' : '') +
         (S ? '<div class="panel"><h3>データの削除</h3><p class="muted" style="font-size:12px;margin:0 0 6px">自動セーブのデータを消してタイトルに戻ります。スロットに保存したデータは残ります。</p><div class="row" id="del-area"><button class="btn small red" data-act="del-ask">自動セーブを削除</button></div></div>' : ''),
       after: function () {
         ['bgm', 'se'].forEach(function (k) {
@@ -677,7 +677,7 @@
     if (!m) { go('home'); return; }
     var cv = document.getElementById('bat-cv');
     UI.fv = new BB.View3D(cv);
-    UI.fv.showZone = !!UI.settings.zone;
+    UI.fv.showZone = false;   // ストライクゾーンは表示しない
     UI.mc = { busy: false, skip: false, state: 'idle', input: null, tArrive: 0, token: {} };
     setupView();
     updateMatchUI();
@@ -1707,7 +1707,6 @@
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
       case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
-      case 'set-zone': UI.settings.zone = +d.v; saveSettings(); if (UI.fv) UI.fv.showZone = !!UI.settings.zone; renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;
       case 'del-no': renderModal(); break;

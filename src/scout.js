@@ -66,6 +66,44 @@
   function avg(arr, f) { return arr.reduce(function (s, x) { return s + f(x); }, 0) / Math.max(1, arr.length); }
   // 紹介文での球種の呼び方：レベルが6以上（優秀な値）の変化球は、「キレ抜群のスライダー」のように紹介してよい（表示は球種名のまま。新しい性質ではなく、レベルの数字を言葉にしただけ）
   function introName(x) { var base = BB.pitchLabel(x); return x.t !== 'ストレート' && BB.breakLevel(x.k) >= 6 ? 'キレ抜群の' + base : base; }
+  // 球種ごとの持ち味（紹介文用）。利き手と逆へ曲がる球・同じ方へ曲がる球・落ちる球などの特徴を、言葉にする
+  var PITCH_FLAVOR = {
+    'スライダー': ['横に鋭く曲がる', '利き手と逆へ逃げていく', '打者の手元で切れる'],
+    'カーブ': ['大きく縦に割れる', 'タイミングを外す', '山なりに落ちてくる'],
+    'チェンジアップ': ['直球と同じ腕の振りで沈む', '緩急をつける', 'バットの先をかわす'],
+    'カットボール': ['小さく鋭く曲がる', '芯を外してくる', '直球と見分けにくい'],
+    'ツーシーム': ['手元で小さく動く', '打ち損じを誘う', '食い込んでくる'],
+    'シュート': ['内角に食い込む', '右へ鋭く動く', 'ふところをえぐる'],
+    'シンカー': ['沈みながら逃げる', '低めに落ちる', 'ゴロを量産する']
+  };
+  function flavorOf(x) { var f = PITCH_FLAVOR[x.t]; return f ? pick(f) : ''; }
+  // 変化球のリストを、いろいろな言い回しで文にする（持ち球が無いとき・1つ・複数）
+  function breakingSentence(pit) {
+    var list = pit.ps.filter(function (x) { return x.t !== 'ストレート'; });
+    if (!list.length) return pick(['変化球はほとんど投げず、真っすぐで押してくる。', '持ち球は直球が中心で、小細工なしの真っ向勝負。', '直球一本やりで向かってくる。']);
+    var txt = list.map(introName).join('、'), top = list.slice().sort(function (a, b) { return b.k - a.k; })[0], topL = BB.breakLevel(top.k);
+    var base = list.length === 1
+      ? pick(['変化球は' + txt + 'が1つ。', '持ち球は直球と' + txt + '。', '決め球は' + txt + '一本。'])
+      : pick(['変化球は' + txt + '。', '持ち球は' + txt + '。', txt + 'を交えて打者を翻弄する。', '直球に' + txt + 'を織り交ぜてくる。']);
+    var fl = flavorOf(top);
+    return base + (topL >= 5 && fl ? pick(['特に' + top.t + 'は' + fl + '。', '勝負球の' + top.t + 'は' + fl + '。', top.t + 'は' + fl + 'ので要注意。']) : '');
+  }
+  function staminaSentence(pit) {
+    if (pit.sta >= 68) return pick(['スタミナも十分で、終盤まで球威が落ちない。', '完投能力も高く、継投は期待しにくい。']);
+    if (pit.sta < 40) return pick(['スタミナに不安があり、球数が増えると苦しくなる。', '終盤は球威が落ちやすい。']);
+    return '';
+  }
+  function controlSentence(pit) {
+    if (pit.c >= 68) return pick(['四球はほとんど出さない。', 'コーナーを丁寧に突く投球が光る。', '制球は安定していて、甘い球は少ない。', 'コントロールの良さで勝負するタイプ。']);
+    if (pit.c < 40) return pick(['ただし制球にはばらつきがある。', '四球から崩れる場面も。', '荒れ球で、ボール球を見極めたい。', 'コントロールに難があり、つけ込む隙はある。']);
+    return '';
+  }
+  function styleOf(pit) {
+    if (pit.v >= 140) return pick(['本格派', '速球で押す本格派', '力のある直球が持ち味の本格派']);
+    if (pit.c >= 70) return pick(['制球力が武器の技巧派', 'コントロールで勝負する技巧派', '丁寧に低めを突く技巧派']);
+    if (pit.v < 118) return pick(['軟投派', '緩急で打たせて取る軟投派', '打たせて取るのが持ち味の軟投派']);
+    return pick(['先発の柱', '安定感のある先発の柱', '試合を作れる先発']);
+  }
   function pitchListText(pit) {
     return pit.ps.map(introName).join('、');
   }
@@ -99,9 +137,17 @@
     var style = pit.v >= 140 ? '本格派' : (pit.c >= 70 ? '制球力が武器の技巧派' : (pit.v < 118 ? '軟投派' : '先発の柱'));
     var ptxt;
     if (pitcher.title) {
-      ptxt = '注目は' + pitcher.title + 'の' + pitcher.name + '（' + pitcher.grade + '年）。最速' + pit.v + 'km/hの直球' + (best ? 'と' + (BB.breakLevel(best.k) >= 6 ? introName(best) : ('鋭い' + BB.pitchLabel(best))) : '') + 'を武器に、' + pick(['各地の強打者を次々と抑えてきた', '今大会屈指の好投手として名高い', 'スカウトの視線を一身に集める']) + '。' + (pit.c >= 65 ? '制球も安定しており、甘い球は少ない。' : '');
+      var tl = (best ? BB.breakLevel(best.k) >= 6 ? introName(best) : ('鋭い' + BB.pitchLabel(best)) : '');
+      ptxt = pick(['注目は', '今大会最大の難敵は', '最も警戒すべきは']) + pitcher.title + 'の' + pitcher.name + '（' + pitcher.grade + '年）。最速' + pit.v + 'km/hの直球' + (best ? pick(['と', 'に、']) + tl : '') + pick(['を武器に、', 'を操り、']) + pick(['各地の強打者を次々と抑えてきた', '今大会屈指の好投手として名高い', 'スカウトの視線を一身に集める', '数々の強豪を封じてきた']) + '。' + (best && BB.breakLevel(best.k) >= 5 && flavorOf(best) ? best.t + 'は' + flavorOf(best) + '。' : '') + controlSentence(pit) + staminaSentence(pit);
     } else {
-      ptxt = 'エースは' + hand + 'の' + pitcher.name + '（' + pitcher.grade + '年）。' + style + 'で、最速' + pit.v + 'km/h。' + (pit.ps.length ? '変化球は' + pitchListText(pit) + '。' : '') + (pit.c >= 68 ? pick(['四球はほとんど出さない。', 'コーナーを丁寧に突く投球が光る。']) : (pit.c < 40 ? pick(['ただし制球にはばらつきがある。', '四球から崩れる場面も。']) : ''));
+      var nm = pitcher.name + '（' + pitcher.grade + '年）', sty = styleOf(pit);
+      var opener = pick([
+        'エースは' + hand + 'の' + nm + '。' + sty + 'で、最速' + pit.v + 'km/h。',
+        'マウンドに上がるのは' + hand + 'の' + nm + '。' + sty + 'で、最速は' + pit.v + 'km/h。',
+        '先発は' + hand + '・' + nm + '。最速' + pit.v + 'km/hの' + sty + '。',
+        hand + 'エースの' + nm + 'は' + sty + '。最速は' + pit.v + 'km/hを誇る。'
+      ]);
+      ptxt = opener + breakingSentence(pit) + controlSentence(pit) + staminaSentence(pit);
     }
     lines.push(ptxt);
     // 注目打者

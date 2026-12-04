@@ -171,6 +171,15 @@ table.t tr.click:hover td { background: var(--green-l); }
 .title-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .title-actions .btn { width: 100%; min-height: 52px; font-size: 17px; }
 .title-actions .btn.small { grid-column: 1 / -1; min-height: 34px; font-size: 13px; }
+.title-actions .cont-btn { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 84px; padding: 10px 14px; line-height: 1.25; }
+.title-actions .cont-btn .cont-main { font-size: 21px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
+.title-actions .cont-btn .cont-sub { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.title-actions .cont-btn .cont-time { font-size: 12px; font-weight: 500; opacity: .85; white-space: nowrap; }
+.title-actions .btn[data-act="new"] { grid-column: 1 / -1; }
+.sync-note { font-size: 12px; line-height: 1.6; color: var(--muted, #6b7a72); margin: 8px 2px 0; }
+.sync-note p { margin: 0 0 6px; }
+.sync-note.warn { background: #fff4e5; border: 1px solid #f0b46a; color: #7a4a0c; border-radius: 10px; padding: 8px 10px; }
+
 
 /* ---------- ホーム ---------- */
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 16px; }
@@ -557,9 +566,15 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   var st = { ready: false, lastPush: 0, lastErr: '' };
   var alt = {};            // クラウドの新しい保存で置き換えられた、手元の保存（あとから読み込み直せるように残す）
   var conflict = null;     // 別の画面（別のタブ・古い画面）が、より新しい保存を書いていたとき
+  var own = {};           // ゲームが読み込んで使っている保存の「元」：{ seen: 最後に読み書きした時刻, origin: クラウドと一致していると分かっている時刻 }。
+                           //   古い保存を読み込んだ画面が、新しい時刻で書き込んで、本当の最新を上書きしないための目印
+  var forcePush = {};
   var syncing = false;   // 起動直後、クラウドの保存を確かめ終わるまで true（そのあいだに、手元の古いデータで「続きから」を始めて上書きしてしまわないため）
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  // その保存が「どのクラウドの保存から続いているか」（時刻）。端末を閉じても残す
+  function getOrg(k) { return +(lsGet(k + '__org') || 0); }
+  function setOrg(k, a) { lsSet(k + '__org', String(a)); }
   function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) { } }
   var Store = BB.Store = {
     keys: function (ks) {
@@ -568,28 +583,34 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     },
     at: function (k) { return mem[k] ? mem[k].at : 0; },
     get: function (k) { if (!mem[k]) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; } return mem[k] ? mem[k].v : null; },
+    // ゲームがこの保存を読み込んで使い始めた（以後、より新しい保存が別の所で書かれていたら、上書きせずに知らせる）
+    claim: function (k) { var a = mem[k] ? mem[k].at : 0; own[k] = { seen: a, origin: getOrg(k) || a }; },
+    // 新しく始めた・スロットから読み込んだなど、この内容で上書きしてよいとき
+    release: function (k) { own[k] = { fresh: true }; },
     set: function (k, v) {
-      var cur = +(lsGet(k + '__at') || 0);
-      if (!Store.forceWrite && mem[k] && cur > mem[k].at) {   // この画面が最後に知っている保存より新しい保存が、すでにある（別の画面が書いた）：古い内容で上書きしない
+      var cur = Math.max(+(lsGet(k + '__at') || 0), mem[k] ? mem[k].at : 0), o = own[k];
+      if (!Store.forceWrite && o && !o.fresh && (o.stale || cur > o.seen)) {   // 読み込んだときより新しい保存が、すでにある（別の画面・別の端末が書いた）：古い内容で上書きしない
         conflict = { k: k, at: cur }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); return false;
       }
-      var at = Math.max(Date.now(), mem[k] ? mem[k].at + 1 : 0);
+      var at = Math.max(Date.now(), mem[k] ? mem[k].at + 1 : 0, cur + 1);
+      if (o) { if (o.fresh || Store.forceWrite) { own[k] = { seen: at, origin: at }; forcePush[k] = true; } else o.seen = at; setOrg(k, own[k].origin); }
+      else if (Store.forceWrite) forcePush[k] = true;
       mem[k] = { at: at, v: v };
       var ok = lsSet(k, v); lsSet(k + '__at', String(at));
       pending[k] = true; schedule();
       return ok || !!cloud;
     },
-    del: function (k) { delete mem[k]; lsDel(k); lsDel(k + '__at'); pending[k] = 'del'; schedule(); },
+    del: function (k) { delete mem[k]; delete own[k]; lsDel(k); lsDel(k + '__at'); lsDel(k + '__org'); pending[k] = 'del'; schedule(); },
     cloudReady: function () { return !!cloud; },
     conflict: function () { return conflict; },
     // 別の画面が書いた最新の保存を、この画面にも取り込む
-    refresh: function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; conflict = null; },
+    refresh: function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; conflict = null; delete own[k]; },
     alt: function (k) { return alt[k] || null; },
-    useAlt: function (k) { if (!alt[k]) return false; var a = alt[k]; Store.forceWrite = true; try { Store.set(k, a.v); } finally { Store.forceWrite = false; } return true; },
+    useAlt: function (k) { if (!alt[k]) return false; var a = alt[k], prev = mem[k]; delete own[k]; Store.forceWrite = true; try { Store.set(k, a.v); } finally { Store.forceWrite = false; } setOrg(k, mem[k].at); alt[k] = prev ? { at: prev.at, v: prev.v } : null; if (!alt[k]) delete alt[k]; return true; },
     forceSet: function (k, v) { Store.forceWrite = true; try { return Store.set(k, v); } finally { Store.forceWrite = false; conflict = null; } },
     syncing: function () { return syncing; },
     onChange: function (fn) { listeners.push(fn); },
-    status: function () { return { ready: !!cloud, lastPush: st.lastPush, lastErr: st.lastErr }; },
+    status: function () { return { ready: !!cloud, pulled: st.pulled, tried: st.tried, lastPush: st.lastPush, lastErr: st.lastErr }; },
     flush: function () { if (timer) { clearTimeout(timer); timer = null; } return pushCloud(); }
   };
   function savePending() { try { var ks = Object.keys(pending).filter(function (k) { return pending[k]; }); if (ks.length) lsSet('__pending', JSON.stringify(ks)); else window.localStorage.removeItem('__pending'); } catch (e) { } }   // クラウドへまだ送っていないものを、ブラウザにも覚えておく（途中で閉じられても、次回送り直せる）
@@ -599,6 +620,21 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function metaPath(k) { return base() + '/kv_' + k; }
   function chunkPath(k, i) { return base() + '/kvc_' + k + '_' + i; }
   function errText(e) { return (e && (e.code || e.message)) ? String((e.code ? e.code + ' ' : '') + (e.message || '')) : String(e); }
+  // クラウドに、この画面が知らない新しい保存があった：そちらを採用し、この画面の内容は「別のセーブ」として残す
+  function adoptCloud(k, h) {
+    return fetchParts(k, h).then(function (v) {
+      if (v == null) return;
+      if (mem[k]) alt[k] = { at: mem[k].at, v: mem[k].v };
+      mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); setOrg(k, h.at);
+      if (own[k]) { own[k].stale = true; conflict = { k: k, at: h.at }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); }
+      return true;
+    });
+  }
+  function fetchParts(k, h) {
+    var parts = [], chain = Promise.resolve(), bad = false;   // 分割した各部分の時刻が、見出しと同じでなければ、書き込みの途中で切れたデータとして使わない
+    for (var i = 0; i < h.n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).get().then(function (c) { var cd = c && c.exists ? (c.data() || {}) : null; if (!cd || cd.at !== h.at) bad = true; parts[i] = cd ? cd.s || '' : ''; }); }); })(i);
+    return chain.then(function () { if (bad) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return null; } return parts.join(''); });
+  }
   function pushCloud() {
     if (!cloud) return Promise.resolve();
     var ks = Object.keys(pending); pending = {};
@@ -606,11 +642,19 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return ks.reduce(function (pr, k) {
       return pr.then(function () {
         if (!mem[k]) return cloud.doc(metaPath(k)).delete().catch(function () { });
-        var s = mem[k].v, n = Math.max(1, Math.ceil(s.length / CHUNK)), at = mem[k].at, chain = Promise.resolve();
-        for (var i = 0; i < n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).set({ s: s.slice(i * CHUNK, (i + 1) * CHUNK), at: at }); }); })(i);
-        return chain.then(function () { return cloud.doc(metaPath(k)).set({ at: at, n: n }); }).then(function () { st.lastPush = Date.now(); st.lastErr = ''; });
+        var o = own[k], check = (o && !o.fresh && !forcePush[k]) ? cloud.doc(metaPath(k)).get().then(function (sn) { var h = sn && sn.exists ? sn.data() : null; return h && h.n && h.at > o.origin && h.at !== mem[k].at ? h : null; }) : Promise.resolve(null);
+        return check.then(function (newer) {
+          if (newer) return adoptCloud(k, newer);   // 別の端末・画面が、より新しい保存を上げていた：上書きしない
+          return pushOne(k);
+        });
       }).catch(function (e) { pending[k] = true; st.lastErr = errText(e); });
     }, Promise.resolve()).then(savePending);
+  }
+  function pushOne(k) {
+        if (!mem[k]) return Promise.resolve();
+        var s = mem[k].v, n = Math.max(1, Math.ceil(s.length / CHUNK)), at = mem[k].at, chain = Promise.resolve();
+        for (var i = 0; i < n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).set({ s: s.slice(i * CHUNK, (i + 1) * CHUNK), at: at }); }); })(i);
+        return chain.then(function () { return cloud.doc(metaPath(k)).set({ at: at, n: n }); }).then(function () { st.lastPush = Date.now(); st.lastErr = ''; delete forcePush[k]; if (own[k] && !own[k].fresh) own[k].origin = at; setOrg(k, at); });
   }
   function pullCloud() {
     var changed = [];
@@ -619,18 +663,19 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         return cloud.doc(metaPath(k)).get().then(function (snap) {
           var h = snap && snap.exists ? snap.data() : null;
           if (!h || !h.n) { if (mem[k]) pending[k] = true; return; }      // クラウドにまだ無い → 手元のものを上げる
-          if (mem[k] && mem[k].at >= h.at) { if (mem[k].at > h.at) pending[k] = true; return; }
-          var parts = [], chain = Promise.resolve(), bad = false;   // 分割した各部分の時刻が、見出しと同じでなければ、書き込みの途中で切れたデータとして使わない
-          for (var i = 0; i < h.n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).get().then(function (c) { var cd = c && c.exists ? (c.data() || {}) : null; if (!cd || cd.at !== h.at) bad = true; parts[i] = cd ? cd.s || '' : ''; }); }); })(i);
-          return chain.then(function () { if (bad) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return; } var v = parts.join(''); if (mem[k]) alt[k] = { at: mem[k].at, v: mem[k].v }; mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); changed.push(k); });
+          var o = own[k], org = o ? (o.fresh ? 0 : o.origin) : getOrg(k);
+          // 手元の保存は、クラウドの今の保存より前の保存から続いたもの（古いデータで遊んで時刻だけ新しくなった）：手元の時刻が新しくても、クラウドを採用する（手元は「別のセーブ」として残す）
+          if (org && h.at > org && mem[k] && mem[k].at > h.at) return adoptCloud(k, h).then(function (ok) { if (ok) changed.push(k); });
+          if (mem[k] && mem[k].at >= h.at) { if (mem[k].at > h.at) pending[k] = true; else setOrg(k, h.at); if (o && !o.fresh) { o.origin = Math.max(o.origin, h.at); setOrg(k, o.origin); } return; }
+          return adoptCloud(k, h).then(function (ok) { if (ok) changed.push(k); });
         }).catch(function (e) { st.lastErr = errText(e); });
       });
-    }, Promise.resolve()).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
+    }, Promise.resolve()).then(function () { st.pulled = !st.lastErr; }).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
   }
   // claude.ai の閲覧者ごとの保存領域につなぐ（使えないときは何もしない）
   Store.connect = function () {
     if (typeof window === 'undefined' || !window.claude || !window.claude.use) return;
-    syncing = true;
+    syncing = true; st.tried = true; st.lastErr = '';
     var finished = false, finish = function () { if (finished) return; finished = true; syncing = false; listeners.forEach(function (fn) { try { fn([]); } catch (e) { } }); };
     setTimeout(finish, 12000);   // クラウドの返事が来ないときも、いつまでも待たせない
     Promise.all([window.claude.use('db'), window.claude.use('user')]).then(function (r) {
@@ -4538,7 +4583,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.bakAt = function (n) { return +BB.Store.get(BB.BAK_KEY + n + '_at') || 0; };
   BB.loadBak = function (n) { try { var t = BB.Store.get(BB.BAK_KEY + n); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; } };
   BB.loadAuto = function () {
-    try { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
+    try { var t = BB.Store.get(BB.SAVE_KEY); if (t) BB.Store.claim(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
   };
   BB.hasAuto = function () { return !!BB.Store.get(BB.SAVE_KEY); };
   // 保存データの中身の要約（どのデータか見分けるため）：学校名・年度・試合中か
@@ -6997,7 +7042,20 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return topbar() + '<div class="title-screen">' +
       '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">打つだけ高校野球</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
       '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
-      '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button><button class="btn" data-act="continue"' + (hasSave && !syncing ? '' : ' disabled') + '>' + (syncing ? 'データを確認中…' : '続きから' + (hasSave && BB.Store.at(BB.SAVE_KEY) > 1 ? '<br><span style="font-size:11px;font-weight:400">最終セーブ ' + new Date(BB.Store.at(BB.SAVE_KEY)).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + (function () { var sm = hasSave ? BB.autoSummary() : null; return sm ? '<br><span style="font-size:11px;font-weight:400">' + esc(sm.school) + '　' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</span>' : ''; })()) + '</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' +
+      (function () {
+        var fmt = function (t) { return new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+        var sm = hasSave ? BB.autoSummary() : null, at = BB.Store.at(BB.SAVE_KEY);
+        var cont = '<button class="btn cont-btn' + (hasSave ? ' primary' : '') + '" data-act="continue"' + (hasSave && !syncing ? '' : ' disabled') + '>' +
+          '<span class="cont-main">' + (syncing ? 'データを確認中…' : '続きから') + '</span>' +
+          (sm ? '<span class="cont-sub">' + esc(sm.school) + '・' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</span>' : (!hasSave && !syncing ? '<span class="cont-sub">セーブデータがありません</span>' : '')) +
+          (hasSave && at > 1 ? '<span class="cont-time">最終セーブ ' + fmt(at) + '</span>' : '') + '</button>';
+        var stt = BB.Store.status(), note = '';
+        if (syncing) note = '<p class="sync-note">クラウドのセーブを確認しています…</p>';
+        else if (stt.tried && stt.ready && stt.pulled) note = '<p class="sync-note ok">クラウドのセーブと同期しています（ほかの端末で遊んだ続きも、ここに反映されます）</p>';
+        else if (stt.tried) note = '<div class="sync-note warn"><p>クラウドのセーブを確認できませんでした' + (stt.lastErr ? '（' + esc(stt.lastErr) + '）' : '') + '。この端末に残っているセーブを表示しています。ほかの端末で遊んだ続きは、まだ反映されていません。</p><button class="btn small" data-act="store-retry">もう一度確認する</button></div>';
+        return '<div class="title-actions">' + cont + '<button class="btn' + (hasSave ? '' : ' primary') + '" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' +
+          '<button class="btn small" data-act="open-saveload-title">スロット・自動セーブの履歴からロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
+      })() +
       (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
       '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };
@@ -8285,6 +8343,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'team-detail': UI.teamDetail = !UI.teamDetail; renderModal(); break;
       case 'info': openModal(infoModal); break;
       case 'modal-back': closeModal(); break;
+      case 'store-retry': BB.Store.connect(); render(); break;
       case 'use-alt-save': if (BB.Store.useAlt(BB.SAVE_KEY)) { toast('読み込み直しました。「続きから」を押してください'); render(); } break;
       case 'conflict-reload': BB.Store.refresh(BB.SAVE_KEY); closeAllModals(); S = BB.loadAuto(); if (S) { go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('最新のセーブを読み込みました'); } else go('title'); break;
       case 'conflict-keep': BB.Store.forceSet(BB.SAVE_KEY, BB.serialize(S)); closeAllModals(); toast('この画面のデータで上書きしました'); break;
@@ -8303,9 +8362,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'slot-save': if (S && BB.slotMeta(d.n)) { var ovN = d.n; openModal(function () { return overwriteSlotModal(ovN); }); break; }   // データが入っているスロットは、上書きの確認を出す
         if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'にセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
       case 'slot-save-yes': closeModal(); if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'に上書きセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
-      case 'bak-load': { var BL = BB.loadBak(d.n); if (BL) { S = BL; save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('自動セーブの履歴から戻しました'); } break; }
+      case 'bak-load': { var BL = BB.loadBak(d.n); if (BL) { S = BL; BB.Store.release(BB.SAVE_KEY); save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('自動セーブの履歴から戻しました'); } break; }
       case 'slot-load': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
-        var L = BB.loadSlot(d.n); if (L) { S = L; save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
+        var L = BB.loadSlot(d.n); if (L) { S = L; BB.Store.release(BB.SAVE_KEY); save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('スロット' + d.n + 'をロードしました'); } break;
       case 'export': if (S) document.getElementById('export-area').value = BB.exportCode(S); else toast('ゲームを開始してから書き出してください'); break;
       case 'copy-export':
         var ta = document.getElementById('export-area');
@@ -8314,7 +8373,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         else { ta.select(); toast('選択しました。Ctrl+Cでコピーしてください'); }
         break;
       case 'import':
-        try { var NS = BB.importCode(document.getElementById('import-area').value); S = NS; save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('読み込みました'); }
+        try { var NS = BB.importCode(document.getElementById('import-area').value); S = NS; BB.Store.release(BB.SAVE_KEY); save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('読み込みました'); }
         catch (er) { toast('コードを読み込めませんでした。全文を貼り付けてください'); }
         break;
       case 'go-title': if (S) save(); closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
@@ -8339,7 +8398,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var nm = UI.ngSchool || '青葉高校';
         var cand = UI.ngRosters[UI.ngPick || 0];
         closeAllModals();
-        S = BB.newGame(nm, UI.ngPref || '神奈川', cand); UI.ngRosters = null; save();
+        S = BB.newGame(nm, UI.ngPref || '神奈川', cand); UI.ngRosters = null; BB.Store.release(BB.SAVE_KEY); save();
         BB.Audio.playBgm('main'); go('home'); break;
       case 'go-home': BB.Audio.playBgm('main'); if (UI.screen === 'order' && S && S.match && !S.match.started) go('preview'); else { var fromM = UI.screen === 'match' && S && S.match && !S.match.finished; go('home'); if (fromM) toast('試合は中断しました。ホームの「試合を再開する」で続きから'); } break;
       case 'tab': UI.rosterTab = d.v; render(); break;
@@ -8478,7 +8537,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.boot = function () {
     // セーブデータ：ブラウザの保存領域を読み、claude.ai の保存領域とも同期する（新しいほうを使う）
     BB.Store.keys(BB.STORE_KEYS);
-    BB.Store.onChange(function (ch) { if (ch && ch[0] === 'conflict') { if (!UI.modalStack.length || UI.modalStack[UI.modalStack.length - 1] !== conflictModal) openModal(conflictModal); return; } if (UI.screen === 'title' && !UI.modalStack.length) render(); else if (UI.modalStack.length) renderModal(); });
+    BB.Store.onChange(function (ch) { if (ch && ch[0] === 'conflict') { if (!S) { if (UI.screen === 'title' && !UI.modalStack.length) render(); return; } if (!UI.modalStack.length || UI.modalStack[UI.modalStack.length - 1] !== conflictModal) openModal(conflictModal); return; } if (UI.screen === 'title' && !UI.modalStack.length) render(); else if (UI.modalStack.length) renderModal(); });
     BB.Store.connect();
     // 放置していても消えないように、定期的に自動保存する
     setInterval(function () { if (S) save(); }, 30000);

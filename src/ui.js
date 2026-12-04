@@ -41,12 +41,6 @@
   }
   function loadSettings() {
     try { var t = localStorage.getItem(SETTINGS_KEY); if (t) Object.assign(UI.settings, JSON.parse(t)); } catch (e) { }
-    if (UI.settings.bgmV !== 2) {   // 以前の設定（5曲を共通で選ぶ形）を、場面ごとの曲に引き継ぐ
-      var OLD = ['main', 'game', 'calm', 'dash', 'dusk'];
-      BB.Audio.SCENES.forEach(function (sc) { var k = OLD[((sc[0] === 'main' ? UI.settings.bgmMain : UI.settings.bgmGame) || UI.settings.bgmTrack || (sc[0] === 'main' ? 1 : 2)) - 1], ix = sc[2].indexOf(k); UI.settings[sc[0] === 'main' ? 'bgmMain' : 'bgmGame'] = ix >= 0 ? ix + 1 : 1; });
-      UI.settings.bgmV = 2;
-    }
-    BB.Audio.setChoice('main', UI.settings.bgmMain || 1); BB.Audio.setChoice('game', UI.settings.bgmGame || 1);
     if (UI.settings.qv !== 1) { UI.settings.quality = 2; UI.settings.qv = 1; } // 画質の既定を元（高）に戻す
     BB.Audio.settings = UI.settings;
   }
@@ -311,7 +305,6 @@
       title: '設定', body: '<div class="panel set-panel"><h3>音</h3>' +
         '<label class="set-slider"><span class="set-lb">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
         '<label class="set-slider"><span class="set-lb">効果音</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
-        BB.Audio.SCENES.map(function (sc) { var cur = BB.Audio.choice[sc[0]]; return '<div class="set-row"><span class="set-lb">BGM：' + sc[1] + '</span><div class="seg seg-wrap">' + sc[2].map(function (k, i) { return '<button class="btn small' + (cur === i + 1 ? ' primary' : '') + '" data-act="set-bgm-track" data-sc="' + sc[0] + '" data-v="' + (i + 1) + '">' + (i + 1) + ' ' + BB.Audio.TRACK_NAME[k] + '</button>'; }).join('') + '</div></div>'; }).join('') +
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
@@ -1722,9 +1715,6 @@
       case 'open-settings': UI.schoolMsg = false; openModal(settingsModal); break;
       case 'open-pros': openModal(prosModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
-      case 'set-bgm-track': UI.settings[d.sc === 'game' ? 'bgmGame' : 'bgmMain'] = +d.v; saveSettings(); BB.Audio.init(); BB.Audio.setChoice(d.sc, +d.v);
-        if (BB.Audio.ctx && d.sc !== BB.Audio.scene) { UI.bgmRestore = UI.bgmRestore || BB.Audio.scene; BB.Audio.track = null; BB.Audio.playBgm(d.sc); }   // いま流れていない場面の曲を選んだら、その曲を試聴
-        renderModal(); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
       case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;

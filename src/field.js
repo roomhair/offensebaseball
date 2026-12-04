@@ -396,7 +396,7 @@
   };
   AU.TRACKS = TRACKS;
   AU.TRACK_NAME = { main: 'マーチ', calm: 'のどか', dusk: '夕焼け', morning: '朝練', youth: '青春', game: '熱闘', dash: '疾走', cheer: '応援歌', soul: '一球入魂', comeback: '逆転' };
-  AU.SCENES = [['main', 'ホーム・大会', ['main', 'calm', 'dusk', 'morning', 'youth']], ['game', '試合中', ['game', 'dash', 'cheer', 'soul', 'comeback']]];
+  AU.SCENES = [['main', 'ホーム・大会', ['main']], ['game', '試合中', ['game']]];
   AU.choice = { main: 1, game: 1 };
   AU.scene = null;
   AU.setChoice = function (scene, n) {

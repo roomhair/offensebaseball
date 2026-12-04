@@ -353,16 +353,19 @@
     dash: { bpm: 168, mel: 'A4 1,C5 1,E5 1,A5 1,G5 2,E5 2,F5 1,E5 1,D5 1,C5 1,B4 2,E5 2,A4 1,C5 1,E5 1,A5 1,C6 2,A5 2,G5 1,F5 1,E5 1,D5 1,E5 4', bass: 'A2 2,A2 2,E3 2,E3 2,F2 2,F2 2,G2 2,G2 2,A2 2,A2 2,E3 2,E3 2,F2 2,G2 2,A2 4' },
     dusk: { bpm: 84, mel: 'A4 4,C5 2,D5 2,E5 4,D5 2,C5 2,A4 4,G4 2,A4 2,C5 6,- 2,D5 4,E5 2,G5 2,E5 4,D5 2,C5 2,A4 8', bass: 'F3 8,C3 8,G3 8,A3 8,F3 8,C3 8,A3 8' }
   };
-  // 設定で選ぶ曲（1〜5）。選んでいなければ、ホームは「マーチ」・試合は「ナイター」のまま
+  // 設定で選ぶ曲（1〜5）。場面ごとに選べる：ホーム（main）／試合（game）。初めは、ホームは1・試合は2
   AU.TRACK_LIST = [['main', 'マーチ'], ['game', 'ナイター'], ['calm', 'のどか'], ['dash', '疾走'], ['dusk', '夕焼け']];
-  AU.chosen = null;
-  AU.setChoice = function (n) {
-    AU.chosen = n >= 1 && n <= 5 ? AU.TRACK_LIST[n - 1][0] : null;
-    if (AU.ctx && AU.track && AU.chosen) AU.playBgm(AU.chosen);
+  AU.SCENES = [['main', 'ホーム・大会'], ['game', '試合中']];
+  AU.choice = { main: 1, game: 2 };
+  AU.scene = null;
+  AU.setChoice = function (scene, n) {
+    if (!(n >= 1 && n <= 5) || !AU.choice.hasOwnProperty(scene)) return;
+    AU.choice[scene] = n;
+    if (AU.ctx && AU.scene === scene) { AU.track = null; AU.playBgm(scene); }
   };
   function parseSeq(s) { return s.split(',').map(function (x) { var p = x.trim().split(' '); return [p[0], +p[1]]; }); }
   AU.playBgm = function (name) {
-    if (AU.chosen) name = AU.chosen;
+    AU.scene = name; name = AU.TRACK_LIST[(AU.choice[name] || 1) - 1][0];
     if (!AU.ctx) return;
     if (AU.track === name) return;
     AU.stopBgm();
@@ -392,7 +395,7 @@
   //   戻ってきたら、音声を作り直して（古いものは閉じる）曲も流し直す。作り直した直後は、最初に触れたときに再開される。さらに、1秒ごとに音声の時計が進んでいるかを見て、止まっていれば作り直す
   var hiddenAt = 0, wdLast = null;
   function hardResetAudio() {
-    var t = AU.track, old = AU.ctx;
+    var t = AU.scene, old = AU.ctx;
     AU.stopBgm();
     AU.ctx = null; AU.bgmNodes = []; AU.master = null; AU.bgmGain = null; AU.seGain = null;
     try { if (old) { old.onstatechange = null; old.close(); } } catch (e) { }

@@ -28,7 +28,7 @@ const shotDir = process.argv[2] || '/tmp';
   await click('[data-act="go-home"]');
   // 設定を「はやい」に
   await click('[data-act="gear"]'); await click('#gear-menu [data-act="open-settings"]'); await click('[data-act="set-speed"][data-v="3"]');
-  await click('[data-act="modal-back"]'); await click('[data-act="modal-back"]');
+  await click('[data-act="modal-back"]');
   // 練習試合
   await click('[data-act="tk-pick"]'); // 特訓：選手を1人選んで開始
   await click('[data-act="play-practice"]');

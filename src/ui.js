@@ -421,16 +421,15 @@
       (function () {
         var fmt = function (t) { return new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
         var sm = hasSave ? BB.autoSummary() : null, at = BB.Store.at(BB.SAVE_KEY);
-        var cont = '<button class="btn cont-btn' + (hasSave ? ' primary' : '') + '" data-act="continue"' + (hasSave && !syncing ? '' : ' disabled') + '>' +
-          '<span class="cont-main">' + (syncing ? 'データを確認中…' : '続きから') + '</span>' +
-          (sm ? '<span class="cont-sub">' + esc(sm.school) + '・' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</span>' : (!hasSave && !syncing ? '<span class="cont-sub">セーブデータがありません</span>' : '')) +
-          (hasSave && at > 1 ? '<span class="cont-time">最終セーブ ' + fmt(at) + '</span>' : '') + '</button>';
+        var info = hasSave && !syncing ? [at > 1 ? '最終セーブ ' + fmt(at) : '', sm ? esc(sm.school) + '　' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') : ''].filter(Boolean) : [];
+        var cont = '<button class="btn cont-btn" data-act="continue"' + (hasSave && !syncing ? '' : ' disabled') + '><span class="cont-main">' + (syncing ? 'データを確認中…' : '続きから') + '</span>' +
+          (info.length ? '<span class="cont-info">' + info.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</span>' : '') + '</button>';
         var stt = BB.Store.status(), note = '';
         if (syncing) note = '<p class="sync-note">クラウドのセーブを確認しています…</p>';
         else if (stt.tried && stt.ready && stt.pulled) note = '<p class="sync-note ok">クラウドのセーブと同期しています（ほかの端末で遊んだ続きも、ここに反映されます）</p>';
         else if (stt.tried) note = '<div class="sync-note warn"><p>クラウドのセーブを確認できませんでした' + (stt.lastErr ? '（' + esc(stt.lastErr) + '）' : '') + '。この端末に残っているセーブを表示しています。ほかの端末で遊んだ続きは、まだ反映されていません。</p><button class="btn small" data-act="store-retry">もう一度確認する</button></div>';
-        return '<div class="title-actions">' + cont + '<button class="btn' + (hasSave ? '' : ' primary') + '" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' +
-          '<button class="btn small" data-act="open-saveload-title">スロット・自動セーブの履歴からロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
+        return '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' + cont +
+          '<button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
       })() +
       (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
       '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';

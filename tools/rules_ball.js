@@ -3,6 +3,7 @@
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
 for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB; let ok = true;
+BB.PERFECT_HR = false;   // 完璧タイミング＝必ず本塁打の仕様をこのテストでは切る（打球の質などを調べるため）
 const as = (c, msg) => { console.log(c ? 'ok  ' : 'NG  ', msg); if (!c) ok = false; };
 const S = BB.newGame('A', '神奈川');
 while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }

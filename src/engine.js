@@ -1264,7 +1264,7 @@
     // 加速する球（火の玉ストレート）は、早い段階の速さで到達を見積もると遅れてしまうので、同じ距離のずれでも空振りしやすい（許容幅がさらに短い）
     return Math.pow(clamp(fe / D / ref, 0.45, 1.6), BB.SPEED_RATIO_EXP) * (1 + 0.25 * Math.max(0, -((mv && mv.prof) || 0)));   // 球が遅いほど許される時間は長く、速いほど短い（その差を少し小さくするため、指数でなだらかに）
   };
-  BB.swingOutcome = function (m, b, pitch, err) { BB._lastErr = null; var r = BB.swingOutcome0(m, b, pitch, err); r.early = BB._lastErr == null ? null : BB._lastErr < 0; return r; };
+  BB.swingOutcome = function (m, b, pitch, err) { BB._lastErr = null; var r = BB.swingOutcome0(m, b, pitch, err); r.early = BB._lastErr == null ? null : BB._lastErr < 0; r.errMs = BB._lastErr; return r; };
   BB.swingOutcome0 = function (m, b, pitch, err) {
     // タイミングのずれは「時間」ではなく、ボールがバットからどれだけ離れているか（距離）で決める：遅い球は同じ時間のずれでも距離は小さく、速い球は大きい。
     //   ずれ（距離）＝ 時間のずれ × そのときの球の速さ。ちょうどの位置（本塁の手前の一定の距離）は、時間ではなく距離で決まっている
@@ -1386,7 +1386,7 @@
     }
     var e = resolvePitch(m, b, r); tagQ(e, r, b);
     if (r.timing) e.timing = r.timing;
-    if (r.early != null) e.early = r.early;
+    if (r.early != null) { e.early = r.early; e.errMs = r.errMs; }
     if (e.type === 'pitch' && r.r === 'swing') e.text = '空振り' + (r.timing ? '（' + r.timing + '）' : '');
     var wp = maybeWildPitch(m, e, r);
     return wp ? [e, wp] : [e];

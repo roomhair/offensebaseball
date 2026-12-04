@@ -904,7 +904,7 @@
     };
     var gens = [[28, '弱'], [42, '普通'], [54, '強'], [62, '強豪']];
     var info = bt.gen && pit ? '<div class="btq-note"><b>' + esc(pl.name) + '</b>（' + (pl.throws === 'L' ? '左' : '右') + '）最速 ' + pit.v + 'km/h　球種：' + esc(['ストレート'].concat(pit.ps.map(function (x) { return x.t; })).join('・')) + '　（球種・コース・球速は、この投手がランダムに投げます）</div>' : '<div class="btq-note">テスト投手（球速は上で変えられます）。特殊変化球4種を投げ分けられます。</div>';
-    return '<div class="btq">' + (bt.last ? '<div class="btq-note" style="text-align:right;font-size:11px">前の振り：' + bt.last + '</div>' : '') +
+    return '<div class="btq">' + 
       (bt.gen ? '' : row('球速', '<button class="btn small" data-act="bt-speed" data-v="-5">−5</button><button class="btn small" data-act="bt-speed" data-v="-1">−1</button><b class="num btq-v" style="min-width:5em">' + btKmh(m) + 'km/h</b><button class="btn small" data-act="bt-speed" data-v="1">＋1</button><button class="btn small" data-act="bt-speed" data-v="5">＋5</button>')) +
       (bt.gen ? '' : row('球種', names.map(function (n) { return btn('bt-pitch', esc(n), esc(n), sel === n, BB.SPECIAL_PITCHES[n] ? ' style="border-color:#c9a227"' : ''); }).join(''))) +
       (bt.gen ? '' : row('変化球', [0, 1, 2, 3, 4, 5, 6, 7].map(function (L) { return btn('bt-level', L, L ? L : '自動', (bt.level || 0) === L); }).join(''))) +
@@ -1145,7 +1145,13 @@
   }
   function afterEvents(evs, tok) {
     var m = S.match; if (!m || !alive(tok)) return;
-    if (m.btest) evs.forEach(function (e) { if (e && e.early != null) m.btest.last = e.early ? '早い' : '遅い'; });   // 打撃テスト：直前の振りが、ちょうどより早いか遅いか
+    if (m.btest) evs.forEach(function (e) {
+      if (!e || e.early == null) return;
+      m.btest.last = e.early ? '早い' : '遅い'; m.btest.lastMs = e.errMs != null ? Math.round(Math.abs(e.errMs)) : null;
+      var fb = document.getElementById('fieldbox'); if (!fb) return;   // 打撃テスト：直前の振りが、ちょうどよりどれだけ早い／遅いかを、打者側の足元に小さく表示（左打者は左右逆）
+      var el = document.getElementById('bt-dev'); if (!el) { el = document.createElement('div'); el.id = 'bt-dev'; el.className = 'bt-dev'; fb.appendChild(el); }
+      el.textContent = m.btest.last + (m.btest.lastMs != null ? ' ' + m.btest.lastMs + 'ms' : '');
+    });   // 打撃テスト：直前の振りが、ちょうどより早いか遅いか
     if (m.btest) evs.forEach(function (e) { if (e && e.type === 'play') { m.btest.n++; if (e.hitType) m.btest.h++; if (e.hr) m.btest.hr++; } });   // 打撃テストの集計
     save();
     var v = UI.fv;

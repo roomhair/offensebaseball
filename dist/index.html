@@ -7801,6 +7801,35 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'world' ? '日本代表' : S.school) + '。' + (stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
   };
 
+  // ---------- 大会成績の、OPS・wRC+・WAR（推定値） ----------
+  //   調べたこと：wRC+＝wOBAから出した「打席あたりの得点創出」を、リーグ平均を100にそろえた数字（平均より50%よければ150）。
+  //     WAR＝（打撃・走塁・守備の、平均との差の得点＋ポジション補正＋控え選手（リプレースメントレベル）との差）÷ 1勝あたりの得点（約10点）。
+  //     ポジション補正は、守備の負担が大きい捕手・遊撃手などは加点、一塁手・指名打者などは減点（NPB向けの例：捕+18、遊+10、一−14、DH−15 ※当時の値）。
+  //   このゲームでの決め方（すべて推定値）：リーグ平均は、ミート・パワーが標準の打者の成績（打撃のモデル）から、wOBA＝.360、1打席あたり0.125点。
+  //     守備は、守備位置ごとに重みをつけた「守備力・肩力・捕球」から。走塁は盗塁と走力から。いずれも143試合ぶんに換算し、実際の出場試合数に合わせる。
+  var LG = { woba: 0.360, scale: 1.24, rpa: 0.125, rpw: 10, repl600: 20 };
+  var POS_ADJ143 = { '捕': 12, '遊': 8, '二': 3, '三': 2, '中': 3, '左': -6, '右': -6, '一': -12, '指': -15, '投': 0 };   // 143試合あたりの、ポジション補正（得点）
+  var POS_DEF_W = { '捕': { catch: 0.30, arm: 0.45, field: 0.25 }, '一': { catch: 0.60, arm: 0.10, field: 0.30 }, '二': { catch: 0.30, arm: 0.20, field: 0.50 }, '三': { catch: 0.20, arm: 0.40, field: 0.40 },
+    '遊': { catch: 0.20, arm: 0.30, field: 0.50 }, '左': { catch: 0.20, arm: 0.30, field: 0.50 }, '中': { catch: 0.25, arm: 0.20, field: 0.55 }, '右': { catch: 0.20, arm: 0.45, field: 0.35 } };
+  function estWar(a, p, posG) {
+    // a：打撃の合計（G・PA・AB・H・D・T・HR・BB・SF・SB）　p：選手（能力）　posG：出場した守備位置ごとの試合数
+    if (!a.PA || !a.G) return null;
+    var s1 = a.H - a.D - a.T - a.HR, den = a.AB + a.BB + a.SF;
+    var woba = den > 0 ? (0.69 * a.BB + 0.89 * s1 + 1.27 * a.D + 1.62 * a.T + 2.10 * a.HR) / den : 0;
+    var wraaPA = (woba - LG.woba) / LG.scale, wrcPlus = Math.round((wraaPA + LG.rpa) / LG.rpa * 100);
+    var pa143 = a.PA / a.G * 143, bat = wraaPA * pa143;
+    var bsr = (a.SB * 0.2) / a.G * 143 + (((p ? p.speed : 50) - 50) * 0.03) * (pa143 / 100);   // 走塁：盗塁1つ＋0.2点。足の速さは、100打席あたり(走力−50)×0.03点
+    var nG = 0, fld = 0, adj = 0;
+    Object.keys(posG).forEach(function (pos) {
+      var n = posG[pos], w = POS_DEF_W[pos];
+      var rating = w && p ? w.field * p.field + w.arm * p.arm + w.catch * p.catch : 50;
+      fld += n * (w ? (rating - 50) * 0.45 : 0); adj += n * (POS_ADJ143[pos] || 0); nG += n;   // 守備：標準（50）からの差×0.45点（143試合あたり）
+    });
+    fld = nG ? fld / nG : 0; adj = nG ? adj / nG : 0;
+    var repl = LG.repl600 * pa143 / 600;   // 控え選手との差：600打席あたり20点
+    var war = (bat + bsr + fld + adj + repl) / LG.rpw;
+    return { woba: woba, wrc: wrcPlus, war: war };
+  }
   // ---------- 大会成績（県予選・全国大会・世界大会ごとの、全選手の打撃成績。打順の順に上から） ----------
   SCREENS.tourneyStats = function (p) {
     var stage = (p && p.stage) || 'pref';
@@ -7811,6 +7840,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         var a = acc[b.pid] = acc[b.pid] || { pid: b.pid, name: b.name, G: 0, PA: 0, AB: 0, H: 0, D: 0, T: 0, HR: 0, RBI: 0, R: 0, BB: 0, HBP: 0, SO: 0, SB: 0, SF: 0, SH: 0 };
         a.G++; a.PA += b.PA || 0; a.AB += b.AB || 0; a.H += b.H || 0; a.D += b.D || 0; a.T += b.T || 0; a.HR += b.HR || 0; a.RBI += b.RBI || 0; a.R += b.R || 0; a.BB += b.BB || 0; a.SO += b.SO || 0; a.SB += b.SB || 0; a.SF += b.SF || 0; a.SH += b.SH || 0;
         a.pos = b.pos; a.no = i + 1;   // 打順・守備は、最後に出た試合のもの
+        (a.posG = a.posG || {})[b.pos] = ((a.posG || {})[b.pos] || 0) + 1;
       });
     });
     var last = games.length ? games[games.length - 1].box : [];
@@ -7819,12 +7849,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     rows.sort(function (x, y) { return (x.cur === y.cur ? 0 : x.cur ? -1 : 1) || (x.cur ? x.no - y.no : y.PA - x.PA); });   // 最後の試合の先発の打順の順に、そのあとにそれ以外の選手
     var title = (stage === 'pref' ? S.pref + ' 県予選' : stage === 'world' ? '世界大会' : '全国大会') + '　大会成績';
     var body = rows.map(function (a) {
-      var c = BB.calc(a), pl = by[a.pid];
-      return '<tr><td>' + (a.cur ? a.no : '－') + '</td><td>' + esc(a.pos || '') + '</td><td class="l">' + (pl ? pn(pl) : esc(a.name)) + '</td><td>' + a.G + '</td><td>' + a.PA + '</td><td>' + a.AB + '</td><td>' + a.H + '</td><td>' + a.D + '</td><td>' + a.T + '</td><td>' + a.HR + '</td><td>' + a.RBI + '</td><td>' + a.R + '</td><td>' + a.BB + '</td><td>' + a.SO + '</td><td>' + a.SB + '</td><td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td></tr>';
+      var c = BB.calc(a), pl = by[a.pid], ew = estWar(a, pl, a.posG || {});
+      return '<tr><td>' + (a.cur ? a.no : '－') + '</td><td>' + esc(a.pos || '') + '</td><td class="l">' + (pl ? pn(pl) : esc(a.name)) + '</td><td>' + a.G + '</td><td>' + a.PA + '</td><td>' + a.AB + '</td><td>' + a.H + '</td><td>' + a.D + '</td><td>' + a.T + '</td><td>' + a.HR + '</td><td>' + a.RBI + '</td><td>' + a.R + '</td><td>' + a.BB + '</td><td>' + a.SO + '</td><td>' + a.SB + '</td><td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td>' + f3(c.ops) + '</td><td>' + (ew ? ew.wrc : '－') + '</td><td class="gold">' + (ew ? (ew.war >= 0 ? '+' : '−') + Math.abs(ew.war).toFixed(1) : '－') + '</td></tr>';
     }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + esc(title) + '</h2>' +
-      (rows.length ? '<div class="tbl-wrap"><table class="t tstats"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>二</th><th>三</th><th>本</th><th>打点</th><th>得点</th><th>四死球</th><th>三振</th><th>盗塁</th><th>打率</th><th>出塁率</th><th>長打率</th></tr>' + body + '</table></div>' +
-        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。' + (games.some(function (g) { return g.box.some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録はまだありません。</p>') +
+      (rows.length ? '<div class="tbl-wrap"><table class="t tstats"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>二</th><th>三</th><th>本</th><th>打点</th><th>得点</th><th>四死球</th><th>三振</th><th>盗塁</th><th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>wRC+</th><th>WAR</th></tr>' + body + '</table></div>' +
+        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。OPS＝出塁率＋長打率。wRC+＝リーグ平均を100とした、得点を生む力（打撃だけ。150なら平均より50%上）。WAR＝控え選手と比べて何勝ぶん貢献したかの推定値で、<b>143試合に換算</b>しています。打撃・走塁（盗塁と走力）・守備（守備位置ごとに重みをつけた守備力・肩力・捕球）・ポジション補正（捕手・遊撃手は加点、一塁手・指名打者は減点）を合わせて、10点＝1勝で計算します。試合数が少ないうちは、大きくぶれます。' + (games.some(function (g) { return g.box.some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録はまだありません。</p>') +
       '<div class="row"><button class="btn primary" data-act="go-bracket" data-stage="' + stage + '">トーナメント表へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>';
   };
 

@@ -11,6 +11,8 @@
   var cloud = null, uid = null, pending = {}, timer = null, listeners = [];
   var CHUNK = 60000;   // 日本語は1文字が最大3バイトなので、1件の上限（256KiB）に収まるよう小さく分ける
   var st = { ready: false, lastPush: 0, lastErr: '' };
+  var alt = {};            // クラウドの新しい保存で置き換えられた、手元の保存（あとから読み込み直せるように残す）
+  var conflict = null;     // 別の画面（別のタブ・古い画面）が、より新しい保存を書いていたとき
   var syncing = false;   // 起動直後、クラウドの保存を確かめ終わるまで true（そのあいだに、手元の古いデータで「続きから」を始めて上書きしてしまわないため）
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -23,7 +25,11 @@
     at: function (k) { return mem[k] ? mem[k].at : 0; },
     get: function (k) { if (!mem[k]) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; } return mem[k] ? mem[k].v : null; },
     set: function (k, v) {
-      var at = Date.now();
+      var cur = +(lsGet(k + '__at') || 0);
+      if (!Store.forceWrite && mem[k] && cur > mem[k].at) {   // この画面が最後に知っている保存より新しい保存が、すでにある（別の画面が書いた）：古い内容で上書きしない
+        conflict = { k: k, at: cur }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); return false;
+      }
+      var at = Math.max(Date.now(), mem[k] ? mem[k].at + 1 : 0);
       mem[k] = { at: at, v: v };
       var ok = lsSet(k, v); lsSet(k + '__at', String(at));
       pending[k] = true; schedule();
@@ -31,6 +37,12 @@
     },
     del: function (k) { delete mem[k]; lsDel(k); lsDel(k + '__at'); pending[k] = 'del'; schedule(); },
     cloudReady: function () { return !!cloud; },
+    conflict: function () { return conflict; },
+    // 別の画面が書いた最新の保存を、この画面にも取り込む
+    refresh: function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; conflict = null; },
+    alt: function (k) { return alt[k] || null; },
+    useAlt: function (k) { if (!alt[k]) return false; var a = alt[k]; Store.forceWrite = true; try { Store.set(k, a.v); } finally { Store.forceWrite = false; } return true; },
+    forceSet: function (k, v) { Store.forceWrite = true; try { return Store.set(k, v); } finally { Store.forceWrite = false; conflict = null; } },
     syncing: function () { return syncing; },
     onChange: function (fn) { listeners.push(fn); },
     status: function () { return { ready: !!cloud, lastPush: st.lastPush, lastErr: st.lastErr }; },
@@ -66,7 +78,7 @@
           if (mem[k] && mem[k].at >= h.at) { if (mem[k].at > h.at) pending[k] = true; return; }
           var parts = [], chain = Promise.resolve(), bad = false;   // 分割した各部分の時刻が、見出しと同じでなければ、書き込みの途中で切れたデータとして使わない
           for (var i = 0; i < h.n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).get().then(function (c) { var cd = c && c.exists ? (c.data() || {}) : null; if (!cd || cd.at !== h.at) bad = true; parts[i] = cd ? cd.s || '' : ''; }); }); })(i);
-          return chain.then(function () { if (bad) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return; } var v = parts.join(''); mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); changed.push(k); });
+          return chain.then(function () { if (bad) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return; } var v = parts.join(''); if (mem[k]) alt[k] = { at: mem[k].at, v: mem[k].v }; mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); changed.push(k); });
         }).catch(function (e) { st.lastErr = errText(e); });
       });
     }, Promise.resolve()).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
@@ -85,6 +97,7 @@
   };
   // 画面を閉じる・隠すときは、待たずにすぐ書き出す
   if (typeof window !== 'undefined') {
+    window.addEventListener('storage', function (e) { if (e.key && e.key.slice(-4) !== '__at' && KEYS.indexOf(e.key) >= 0) { var at = +(lsGet(e.key + '__at') || 0); if (mem[e.key] && at > mem[e.key].at) { conflict = { k: e.key, at: at }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (x) { } }); } } });
     window.addEventListener('pagehide', function () { Store.flush(); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) Store.flush(); });
   }

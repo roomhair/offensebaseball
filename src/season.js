@@ -1070,6 +1070,11 @@
     try { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
   };
   BB.hasAuto = function () { return !!BB.Store.get(BB.SAVE_KEY); };
+  // 保存データの中身の要約（どのデータか見分けるため）：学校名・年度・試合中か
+  BB.summaryOf = function (txt) {
+    try { var o = JSON.parse(txt); return o && o.school ? { school: o.school, year: o.year, inMatch: !!(o.match && !o.match.finished) } : null; } catch (e) { return null; }
+  };
+  BB.autoSummary = function () { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.summaryOf(t) : null; };
   BB.deleteAuto = function () { BB.Store.del(BB.SAVE_KEY); };
   BB.saveSlot = function (S, n) {
     try {

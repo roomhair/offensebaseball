@@ -334,6 +334,11 @@
   }
   // タイム：控えの選手を代打に送る
   // 試合中に上のバーを押したとき：誤タップで中断しないよう、確認を出す
+  function conflictModal() {
+    var c = BB.Store.conflict(), t = c ? new Date(c.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    return { title: '別の画面で、より新しい保存があります', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><p style="margin:0">この画面を開いている間に、別の画面（別のタブや古い画面）が、より新しいセーブ（' + t + '）を書き込んでいます。このまま進めると、そちらを古い内容で上書きしてしまいます。</p>' +
+      '<div class="row"><button class="btn primary" data-act="conflict-reload">最新のセーブを読み込む</button><button class="btn" data-act="conflict-keep">この画面のデータで上書きする</button></div></div>' };
+  }
   function confirmHomeModal() {
     return { title: 'ホームに戻りますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><p style="margin:0">試合は中断されます。ホームの「試合を再開する」で、続きから遊べます。</p>' +
       '<div class="row"><button class="btn primary" data-act="confirm-home-yes">ホームに戻る</button><button class="btn" data-act="modal-back">試合に戻る</button></div></div>' };
@@ -420,7 +425,8 @@
     return topbar() + '<div class="title-screen">' +
       '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">打つだけ高校野球</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
       '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の県予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
-      '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button><button class="btn" data-act="continue"' + (hasSave && !syncing ? '' : ' disabled') + '>' + (syncing ? 'データを確認中…' : '続きから' + (hasSave && BB.Store.at(BB.SAVE_KEY) > 1 ? '<br><span style="font-size:11px;font-weight:400">最終セーブ ' + new Date(BB.Store.at(BB.SAVE_KEY)).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '')) + '</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' +
+      '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button><button class="btn" data-act="continue"' + (hasSave && !syncing ? '' : ' disabled') + '>' + (syncing ? 'データを確認中…' : '続きから' + (hasSave && BB.Store.at(BB.SAVE_KEY) > 1 ? '<br><span style="font-size:11px;font-weight:400">最終セーブ ' + new Date(BB.Store.at(BB.SAVE_KEY)).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + (function () { var sm = hasSave ? BB.autoSummary() : null; return sm ? '<br><span style="font-size:11px;font-weight:400">' + esc(sm.school) + '　' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</span>' : ''; })()) + '</button><button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' +
+      (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
       '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };
 
@@ -1707,6 +1713,9 @@
       case 'team-detail': UI.teamDetail = !UI.teamDetail; renderModal(); break;
       case 'info': openModal(infoModal); break;
       case 'modal-back': closeModal(); break;
+      case 'use-alt-save': if (BB.Store.useAlt(BB.SAVE_KEY)) { toast('読み込み直しました。「続きから」を押してください'); render(); } break;
+      case 'conflict-reload': BB.Store.refresh(BB.SAVE_KEY); closeAllModals(); S = BB.loadAuto(); if (S) { go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('最新のセーブを読み込みました'); } else go('title'); break;
+      case 'conflict-keep': BB.Store.forceSet(BB.SAVE_KEY, BB.serialize(S)); closeAllModals(); toast('この画面のデータで上書きしました'); break;
       case 'confirm-home': openModal(confirmHomeModal); break;
       case 'confirm-home-yes': closeAllModals(); BB.Audio.playBgm('main'); go('home'); toast('試合は中断しました。ホームの「試合を再開する」で続きから'); break;
       case 'cloud-save-now': if (S) { save(); BB.Store.flush().then(function () { if (UI.modalStack.length) renderModal(); }); } break;
@@ -1900,7 +1909,7 @@
   BB.boot = function () {
     // セーブデータ：ブラウザの保存領域を読み、claude.ai の保存領域とも同期する（新しいほうを使う）
     BB.Store.keys(BB.STORE_KEYS);
-    BB.Store.onChange(function () { if (UI.screen === 'title' && !UI.modalStack.length) render(); else if (UI.modalStack.length) renderModal(); });
+    BB.Store.onChange(function (ch) { if (ch && ch[0] === 'conflict') { if (!UI.modalStack.length || UI.modalStack[UI.modalStack.length - 1] !== conflictModal) openModal(conflictModal); return; } if (UI.screen === 'title' && !UI.modalStack.length) render(); else if (UI.modalStack.length) renderModal(); });
     BB.Store.connect();
     // 放置していても消えないように、定期的に自動保存する
     setInterval(function () { if (S) save(); }, 30000);

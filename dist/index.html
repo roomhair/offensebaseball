@@ -6531,8 +6531,6 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       '<dt>出身高校</dt><dd>' + esc(p.school) + '（' + p.gradYear + '年卒）</dd>' +
       '<dt>守備位置</dt><dd>' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</dd>' +
       '<dt>ドラフト</dt><dd>' + p.draftYear + '年 ' + p.draftLabel + '</dd>' +
-      '<dt>指名球団</dt><dd>' + esc(p.draftTeam) + '</dd>' +
-      '<dt>現在の所属</dt><dd>' + (p.status === '引退' ? '引退（' + p.retireYear + '年）　最終所属：' + esc(p.team) : esc(p.team) + (p.status === '育成' ? '（育成選手）' : '')) + '</dd>' +
       '<dt>球団の変遷</dt><dd>' + hist + '</dd></dl>' +
       '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>プロ入り時の能力</h3>' + abilityBlock(base) + '</div>' +
       '<div class="panel" style="flex:1 1 260px"><h3>' + (p.status === '引退' ? '引退時の能力' : '現在の能力') + '</h3>' + abilityBlock(cur, base) + '</div></div>' +
@@ -7935,7 +7933,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   SCREENS.winter = function () {
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>冬の成長</h2>' +
-      '<p class="muted" style="margin:0;font-size:13px">夏の大会が終わり、3年生が引退しました。冬の間に、残った部員がこれだけ成長しました。</p>' +
+      '<p class="muted" style="margin:0;font-size:13px">夏の大会が終わり、3年生が引退しました。厳しい冬のトレーニングを経て、部員たちはこれだけ成長しました。</p>' +
       '<div class="growth-grid">' + growthCards(winterEntries()) + '</div>' +
       '<div class="row"><button class="btn primary" data-act="go-freshmen">新入生の入部へ</button></div></div>';
   };

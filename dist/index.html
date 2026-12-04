@@ -2905,6 +2905,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     // 以前の保存データの形
     return t <= (mv.start || 1) ? 0 : Math.pow(Math.min(1.3, (t - mv.start) / (1 - mv.start)), mv.pow || 1);
   };
+  BB.COUNT_PLAN = {
+    '0-0': [0.50, 0, 0, 0], '1-0': [0.54, 0.02, 0, -0.02], '2-0': [0.58, 0.07, -0.04, -0.10], '3-0': [0.66, 0.16, -0.08, -0.20],
+    '0-1': [0.48, 0, 0.02, 0.03], '1-1': [0.50, 0.01, 0, 0], '2-1': [0.55, 0.04, -0.02, -0.06], '3-1': [0.64, 0.12, -0.06, -0.16],
+    '0-2': [0.33, -0.04, 0.10, 0.28], '1-2': [0.38, -0.03, 0.08, 0.22], '2-2': [0.50, 0, 0.03, 0.06], '3-2': [0.58, 0.03, 0.04, -0.06]
+  };
   BB.genPitchFull = function (m, pitcher, d) {
     var pit = BB.pitOf(pitcher), hand = pitcher.throws === 'L' ? 'L' : 'R';
     // 球種の選択（ストレート約55%、カウントで変化）
@@ -2930,8 +2935,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     //   制球が良い投手：ゾーンに入る率は少しだけ高い。ストライクもボールも、ゾーンの端ぎりぎりの際どい球が多い。スリーボールからは、ボールを投げる確率がかなり低い
     //   制球が悪い投手：真ん中に甘く入る球と、明らかなボール球が多い
     var cc = Math.max(5, pit.c - Math.min(30, F * 0.35));   // 疲れると制球も落ちる
-    var zoneP = clamp(0.49 + (m.balls - m.strikes) * 0.035 + (cc - 50) * 0.0012, 0.32, 0.66);
-    if (m.balls >= 3) zoneP = clamp(0.555 - 0.035 * m.strikes + (cc - 50) * 0.0085, 0.42, 0.95);   // スリーボール：制球80でボール球は約14%、制球50で約40%、制球20以下で約50%
+    // カウント別の配球（現実に沿わせる）：[ストライクゾーンに投げる率, 真ん中近辺の増減, ゾーンの端ぎりぎりの増減, ボール球が「際どい球」になる率の増減]
+    //   ・追い込んだ（0-2・1-2）：ボールになる際どい球で誘う。ゾーンに入れるときも端を突く。ゾーンに入る率は低い
+    //   ・不利なカウント（2-0・3-0・3-1など）：とにかくストライクがほしいので、真ん中近辺でもストライクを取りにくる。ボール球は少なく、投げても大きく外れやすい
+    //   ・フルカウント（3-2）：四球は避けたいが、打たれたくもないので、ゾーンの中でも端寄りを狙う
+    var CP = BB.COUNT_PLAN, cp = CP[m.balls + '-' + m.strikes] || CP['0-0'];
+    var zoneP = clamp(cp[0] + (cc - 50) * (m.balls >= 3 ? 0.006 : 0.0012), m.balls >= 3 ? 0.45 : 0.2, m.balls >= 3 ? 0.95 : 0.7);
     var zx, zy;
     function pickIn(test, tries0) { var n = 0; do { zx = (rnd() * 2 - 1) * 1.0; zy = (rnd() * 2 - 1) * 1.0; n++; } while (n < tries0 && !test(zx, zy)); }
     if (t === 'フォーク') {
@@ -2940,15 +2949,20 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       zy = chance(0.28 + (cc - 50) * 0.003) ? -(0.45 + rnd() * 0.5) : -(1.1 + rnd() * 0.6);
     } else if (chance(zoneP)) {
       // ゾーン（ホームベースの形）の中：際どい球（端ぎりぎり。ボールの端がかかるかどうかの球を含む）、真ん中付近の甘い球、ふつうの球。判定は常に厳密
-      var pe = clamp(0.12 + (cc - 50) * 0.007, 0.02, 0.42), pm = clamp(0.16 - (cc - 50) * 0.0045, 0.03, 0.4), ru = rnd();
+      // 制球が良いほど、端ぎりぎり（pe）が増え、真ん中の甘い球（pm）と、ふつうのゾーン内の球の中心寄りが減る。カウントで増減する
+      var gd = Math.max(0, cc - 50);
+      var pe = clamp(0.12 + (cc - 50) * 0.007 + gd * 0.0035 + cp[2], 0.02, 0.5), pm = clamp(0.16 - (cc - 50) * 0.0045 - gd * 0.0020 + cp[1], 0.02, 0.5), ru = rnd();
       if (ru < pe) {
         if (chance(0.4)) { var tries = 0; do { zx = (rnd() * 2 - 1) * 1.35; zy = (rnd() * 2 - 1) * 1.35; tries++; } while (tries < 200 && !(BB.zoneDist(zx, zy) > 0.3 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r - 0.15)); }
         else pickIn(function (x, y) { return BB.zoneDist(x, y) === 0 && Math.max(Math.abs(x), Math.abs(y)) >= 0.78; }, 300);
       }
       else if (ru < pe + pm) pickIn(function (x, y) { return BB.zoneDist(x, y) === 0 && Math.abs(x) <= 0.45 && Math.abs(y) <= 0.5; }, 300);
-      else { var t2 = 0; do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && BB.zoneDist(zx, zy) > 0); }
+      else {   // ふつうのゾーン内の球：制球が良い投手は、ど真ん中を避ける
+        var avoidMid = chance(clamp(gd * 0.012 - cp[1] * 2, 0, 0.55)), t2 = 0;
+        do { zx = (rnd() * 2 - 1) * 0.94; zy = (rnd() * 2 - 1) * 0.94; t2++; } while (t2 < 200 && (BB.zoneDist(zx, zy) > 0 || (avoidMid && Math.abs(zx) < 0.4 && Math.abs(zy) < 0.4)));
+      }
     }
-    else if (chance(clamp(0.40 + (cc - 50) * 0.012, 0.12, 0.85))) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球：制球が良いほど多い
+    else if (chance(clamp(0.40 + (cc - 50) * 0.012 + cp[3], 0.08, 0.92))) { // ゾーンのすぐ外（ボールの端がぎりぎりかからない）のきわどい球：制球が良いほど多い
       var t3 = 0; do { zx = (rnd() * 2 - 1) * 1.7; zy = (rnd() * 2 - 1) * 1.7; t3++; } while (t3 < 400 && !(BB.zoneDist(zx, zy) > BB.ZONE_PX.r + 0.15 && BB.zoneDist(zx, zy) <= BB.ZONE_PX.r + 6 && BB.pitchPathDist({ zx: zx, zy: zy, mv: mv, hand: hand, ease: 1.08 }) > BB.PATH_TOL + 0.6));
     }
     else {

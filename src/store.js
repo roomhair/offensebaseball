@@ -23,20 +23,33 @@
   function getOrg(k) { return +(lsGet(k + '__org') || 0); }
   function setOrg(k, a) { lsSet(k + '__org', String(a)); }
   function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) { } }
+  function lsDelAll(k) { lsDel(k); lsDel(k + '__at'); lsDel(k + '__len'); }
+  // 手元の保存を読む。値と一緒に「文字数」を覚えておき、一致しなければ使わない（容量不足などで、値は古いまま時刻だけ新しくなった保存を、新しいものと取り違えないため）
+  function lsRead(k) {
+    var v = lsGet(k); if (v == null) return null;
+    var len = lsGet(k + '__len');
+    if (len != null && +len !== v.length) { st.lsBad = (st.lsBad || 0) + 1; return null; }
+    return { at: len == null ? 1 : +(lsGet(k + '__at') || 1), v: v };   // 文字数の記録がない古い形式は、中身が確かでないので時刻を最も古く扱う（クラウドにあればクラウドを使う）
+  }
+  // 手元に書く。書けなかったら、他の手元のコピー（履歴・スロット）を減らして再挑戦し、それでも書けなければ古い中身を消す（古い中身が残って、あとで最新と取り違えられないため）
+  function lsWrite(k, v, at) {
+    var ok = lsSet(k, v);
+    if (!ok) { for (var i = 0; i < KEYS.length && !ok; i++) { var o = KEYS[i]; if (o !== k && /bak_|slot_/.test(o) && lsGet(o) != null) { lsDelAll(o); ok = lsSet(k, v); } } }
+    if (ok) { lsSet(k + '__len', String(v.length)); lsSet(k + '__at', String(at)); }
+    else { lsDelAll(k); st.lsFail = (st.lsFail || 0) + 1; st.lsFailAt = Date.now(); }
+    return ok;
+  }
   var Store = BB.Store = {
     keys: function (ks) {
-      KEYS = ks; ks.forEach(function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; });
+      KEYS = ks; ks.forEach(function (k) { var r = lsRead(k); if (r) mem[k] = r; });
       try { JSON.parse(lsGet('__pending') || '[]').forEach(function (k) { if (ks.indexOf(k) >= 0) pending[k] = true; }); } catch (e) { }   // 前回、クラウドへ書ききれなかったものは、今回あらためて送る
     },
     at: function (k) { return mem[k] ? mem[k].at : 0; },
-    get: function (k) { if (!mem[k]) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; } return mem[k] ? mem[k].v : null; },
+    get: function (k) { if (!mem[k]) { var r = lsRead(k); if (r) mem[k] = r; } return mem[k] ? mem[k].v : null; },
     // ゲームがこの保存を読み込んで使い始めた（以後、より新しい保存が別の所で書かれていたら、上書きせずに知らせる）
     claim: function (k) { var a = mem[k] ? mem[k].at : 0; own[k] = { seen: a, origin: getOrg(k) || a }; },
     // 新しく始めた・スロットから読み込んだなど、この内容で上書きしてよいとき
     release: function (k) { own[k] = { fresh: true }; },
-    isFresh: function (k) { return !!(own[k] && own[k].fresh); },
-    // ゲームの内容が、保存されているものと別のゲーム（または古い進み具合）だったとき：書き込まずに知らせる
-    flagConflict: function (k) { conflict = { k: k, at: mem[k] ? mem[k].at : 0 }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); },
     set: function (k, v) {
       var cur = Math.max(+(lsGet(k + '__at') || 0), mem[k] ? mem[k].at : 0), o = own[k];
       if (!Store.forceWrite && o && !o.fresh && (o.stale || cur > o.seen)) {   // 読み込んだときより新しい保存が、すでにある（別の画面・別の端末が書いた）：古い内容で上書きしない
@@ -46,15 +59,15 @@
       if (o) { if (o.fresh || Store.forceWrite) { own[k] = { seen: at, origin: at }; forcePush[k] = true; } else o.seen = at; setOrg(k, own[k].origin); }
       else if (Store.forceWrite) forcePush[k] = true;
       mem[k] = { at: at, v: v };
-      var ok = lsSet(k, v); lsSet(k + '__at', String(at));
+      var ok = lsWrite(k, v, at);
       pending[k] = true; schedule();
       return ok || !!cloud;
     },
-    del: function (k) { delete mem[k]; delete own[k]; lsDel(k); lsDel(k + '__at'); lsDel(k + '__org'); pending[k] = 'del'; schedule(); },
+    del: function (k) { delete mem[k]; delete own[k]; lsDelAll(k); lsDel(k + '__org'); pending[k] = 'del'; schedule(); },
     cloudReady: function () { return !!cloud; },
     conflict: function () { return conflict; },
     // 別の画面が書いた最新の保存を、この画面にも取り込む
-    refresh: function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; conflict = null; delete own[k]; },
+    refresh: function (k) { var r = lsRead(k); if (r) mem[k] = r; conflict = null; delete own[k]; },
     alt: function (k) { return alt[k] || null; },
     useAlt: function (k) { if (!alt[k]) return false; var a = alt[k], prev = mem[k]; delete own[k]; Store.forceWrite = true; try { Store.set(k, a.v); } finally { Store.forceWrite = false; } setOrg(k, mem[k].at); alt[k] = prev ? { at: prev.at, v: prev.v } : null; if (!alt[k]) delete alt[k]; return true; },
     forceSet: function (k, v) { Store.forceWrite = true; try { return Store.set(k, v); } finally { Store.forceWrite = false; conflict = null; } },
@@ -75,7 +88,7 @@
     return fetchParts(k, h).then(function (v) {
       if (v == null) return;
       if (mem[k]) alt[k] = { at: mem[k].at, v: mem[k].v };
-      mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); setOrg(k, h.at);
+      mem[k] = { at: h.at, v: v }; lsWrite(k, v, h.at); setOrg(k, h.at);
       if (own[k]) { own[k].stale = true; conflict = { k: k, at: h.at }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); }
       return true;
     });
@@ -106,12 +119,16 @@
         for (var i = 0; i < n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).set({ s: s.slice(i * CHUNK, (i + 1) * CHUNK), at: at }); }); })(i);
         return chain.then(function () { return cloud.doc(metaPath(k)).set({ at: at, n: n }); }).then(function () { st.lastPush = Date.now(); st.lastErr = ''; delete forcePush[k]; if (own[k] && !own[k].fresh) own[k].origin = at; setOrg(k, at); });
   }
+  var diagInfo = null;
+  function sumOf(v) { try { return BB.summaryOf ? BB.summaryOf(v) : null; } catch (e) { return null; } }
   function pullCloud() {
     var changed = [];
     return KEYS.reduce(function (pr, k) {
       return pr.then(function () {
+        var before = mem[k] ? { at: mem[k].at, sum: sumOf(mem[k].v) } : null;   // 確認用の記録（原因の調査用）：起動時に手元にあった保存と、クラウドの保存の比較
         return cloud.doc(metaPath(k)).get().then(function (snap) {
           var h = snap && snap.exists ? snap.data() : null;
+          if (k === KEYS[0]) diagInfo = { t: Date.now(), localBefore: before, cloudAt: h ? h.at : null, lsFail: st.lsFail || 0, lsBad: st.lsBad || 0 };
           if (!h || !h.n) { if (mem[k]) pending[k] = true; return; }      // クラウドにまだ無い → 手元のものを上げる
           var o = own[k], org = o ? (o.fresh ? 0 : o.origin) : getOrg(k);
           // 手元の保存は、クラウドの今の保存より前の保存から続いたもの（古いデータで遊んで時刻だけ新しくなった）：手元の時刻が新しくても、クラウドを採用する（手元は「別のセーブ」として残す）
@@ -120,7 +137,7 @@
           return adoptCloud(k, h).then(function (ok) { if (ok) changed.push(k); });
         }).catch(function (e) { st.lastErr = errText(e); });
       });
-    }, Promise.resolve()).then(function () { st.pulled = !st.lastErr; }).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
+    }, Promise.resolve()).then(function () { st.pulled = !st.lastErr; if (diagInfo) { diagInfo.localAfter = mem[KEYS[0]] ? { at: mem[KEYS[0]].at, sum: sumOf(mem[KEYS[0]].v) } : null; diagInfo.err = st.lastErr || ''; try { cloud.doc(base() + '/diag_boot').set(diagInfo); } catch (e) { } } }).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
   }
   // claude.ai の閲覧者ごとの保存領域につなぐ（使えないときは何もしない）
   Store.connect = function () {

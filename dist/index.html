@@ -587,20 +587,33 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function getOrg(k) { return +(lsGet(k + '__org') || 0); }
   function setOrg(k, a) { lsSet(k + '__org', String(a)); }
   function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) { } }
+  function lsDelAll(k) { lsDel(k); lsDel(k + '__at'); lsDel(k + '__len'); }
+  // 手元の保存を読む。値と一緒に「文字数」を覚えておき、一致しなければ使わない（容量不足などで、値は古いまま時刻だけ新しくなった保存を、新しいものと取り違えないため）
+  function lsRead(k) {
+    var v = lsGet(k); if (v == null) return null;
+    var len = lsGet(k + '__len');
+    if (len != null && +len !== v.length) { st.lsBad = (st.lsBad || 0) + 1; return null; }
+    return { at: len == null ? 1 : +(lsGet(k + '__at') || 1), v: v };   // 文字数の記録がない古い形式は、中身が確かでないので時刻を最も古く扱う（クラウドにあればクラウドを使う）
+  }
+  // 手元に書く。書けなかったら、他の手元のコピー（履歴・スロット）を減らして再挑戦し、それでも書けなければ古い中身を消す（古い中身が残って、あとで最新と取り違えられないため）
+  function lsWrite(k, v, at) {
+    var ok = lsSet(k, v);
+    if (!ok) { for (var i = 0; i < KEYS.length && !ok; i++) { var o = KEYS[i]; if (o !== k && /bak_|slot_/.test(o) && lsGet(o) != null) { lsDelAll(o); ok = lsSet(k, v); } } }
+    if (ok) { lsSet(k + '__len', String(v.length)); lsSet(k + '__at', String(at)); }
+    else { lsDelAll(k); st.lsFail = (st.lsFail || 0) + 1; st.lsFailAt = Date.now(); }
+    return ok;
+  }
   var Store = BB.Store = {
     keys: function (ks) {
-      KEYS = ks; ks.forEach(function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; });
+      KEYS = ks; ks.forEach(function (k) { var r = lsRead(k); if (r) mem[k] = r; });
       try { JSON.parse(lsGet('__pending') || '[]').forEach(function (k) { if (ks.indexOf(k) >= 0) pending[k] = true; }); } catch (e) { }   // 前回、クラウドへ書ききれなかったものは、今回あらためて送る
     },
     at: function (k) { return mem[k] ? mem[k].at : 0; },
-    get: function (k) { if (!mem[k]) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; } return mem[k] ? mem[k].v : null; },
+    get: function (k) { if (!mem[k]) { var r = lsRead(k); if (r) mem[k] = r; } return mem[k] ? mem[k].v : null; },
     // ゲームがこの保存を読み込んで使い始めた（以後、より新しい保存が別の所で書かれていたら、上書きせずに知らせる）
     claim: function (k) { var a = mem[k] ? mem[k].at : 0; own[k] = { seen: a, origin: getOrg(k) || a }; },
     // 新しく始めた・スロットから読み込んだなど、この内容で上書きしてよいとき
     release: function (k) { own[k] = { fresh: true }; },
-    isFresh: function (k) { return !!(own[k] && own[k].fresh); },
-    // ゲームの内容が、保存されているものと別のゲーム（または古い進み具合）だったとき：書き込まずに知らせる
-    flagConflict: function (k) { conflict = { k: k, at: mem[k] ? mem[k].at : 0 }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); },
     set: function (k, v) {
       var cur = Math.max(+(lsGet(k + '__at') || 0), mem[k] ? mem[k].at : 0), o = own[k];
       if (!Store.forceWrite && o && !o.fresh && (o.stale || cur > o.seen)) {   // 読み込んだときより新しい保存が、すでにある（別の画面・別の端末が書いた）：古い内容で上書きしない
@@ -610,15 +623,15 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       if (o) { if (o.fresh || Store.forceWrite) { own[k] = { seen: at, origin: at }; forcePush[k] = true; } else o.seen = at; setOrg(k, own[k].origin); }
       else if (Store.forceWrite) forcePush[k] = true;
       mem[k] = { at: at, v: v };
-      var ok = lsSet(k, v); lsSet(k + '__at', String(at));
+      var ok = lsWrite(k, v, at);
       pending[k] = true; schedule();
       return ok || !!cloud;
     },
-    del: function (k) { delete mem[k]; delete own[k]; lsDel(k); lsDel(k + '__at'); lsDel(k + '__org'); pending[k] = 'del'; schedule(); },
+    del: function (k) { delete mem[k]; delete own[k]; lsDelAll(k); lsDel(k + '__org'); pending[k] = 'del'; schedule(); },
     cloudReady: function () { return !!cloud; },
     conflict: function () { return conflict; },
     // 別の画面が書いた最新の保存を、この画面にも取り込む
-    refresh: function (k) { var v = lsGet(k); if (v != null) mem[k] = { at: +(lsGet(k + '__at') || 1), v: v }; conflict = null; delete own[k]; },
+    refresh: function (k) { var r = lsRead(k); if (r) mem[k] = r; conflict = null; delete own[k]; },
     alt: function (k) { return alt[k] || null; },
     useAlt: function (k) { if (!alt[k]) return false; var a = alt[k], prev = mem[k]; delete own[k]; Store.forceWrite = true; try { Store.set(k, a.v); } finally { Store.forceWrite = false; } setOrg(k, mem[k].at); alt[k] = prev ? { at: prev.at, v: prev.v } : null; if (!alt[k]) delete alt[k]; return true; },
     forceSet: function (k, v) { Store.forceWrite = true; try { return Store.set(k, v); } finally { Store.forceWrite = false; conflict = null; } },
@@ -639,7 +652,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return fetchParts(k, h).then(function (v) {
       if (v == null) return;
       if (mem[k]) alt[k] = { at: mem[k].at, v: mem[k].v };
-      mem[k] = { at: h.at, v: v }; lsSet(k, v); lsSet(k + '__at', String(h.at)); setOrg(k, h.at);
+      mem[k] = { at: h.at, v: v }; lsWrite(k, v, h.at); setOrg(k, h.at);
       if (own[k]) { own[k].stale = true; conflict = { k: k, at: h.at }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); }
       return true;
     });
@@ -670,12 +683,16 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         for (var i = 0; i < n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).set({ s: s.slice(i * CHUNK, (i + 1) * CHUNK), at: at }); }); })(i);
         return chain.then(function () { return cloud.doc(metaPath(k)).set({ at: at, n: n }); }).then(function () { st.lastPush = Date.now(); st.lastErr = ''; delete forcePush[k]; if (own[k] && !own[k].fresh) own[k].origin = at; setOrg(k, at); });
   }
+  var diagInfo = null;
+  function sumOf(v) { try { return BB.summaryOf ? BB.summaryOf(v) : null; } catch (e) { return null; } }
   function pullCloud() {
     var changed = [];
     return KEYS.reduce(function (pr, k) {
       return pr.then(function () {
+        var before = mem[k] ? { at: mem[k].at, sum: sumOf(mem[k].v) } : null;   // 確認用の記録（原因の調査用）：起動時に手元にあった保存と、クラウドの保存の比較
         return cloud.doc(metaPath(k)).get().then(function (snap) {
           var h = snap && snap.exists ? snap.data() : null;
+          if (k === KEYS[0]) diagInfo = { t: Date.now(), localBefore: before, cloudAt: h ? h.at : null, lsFail: st.lsFail || 0, lsBad: st.lsBad || 0 };
           if (!h || !h.n) { if (mem[k]) pending[k] = true; return; }      // クラウドにまだ無い → 手元のものを上げる
           var o = own[k], org = o ? (o.fresh ? 0 : o.origin) : getOrg(k);
           // 手元の保存は、クラウドの今の保存より前の保存から続いたもの（古いデータで遊んで時刻だけ新しくなった）：手元の時刻が新しくても、クラウドを採用する（手元は「別のセーブ」として残す）
@@ -684,7 +701,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
           return adoptCloud(k, h).then(function (ok) { if (ok) changed.push(k); });
         }).catch(function (e) { st.lastErr = errText(e); });
       });
-    }, Promise.resolve()).then(function () { st.pulled = !st.lastErr; }).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
+    }, Promise.resolve()).then(function () { st.pulled = !st.lastErr; if (diagInfo) { diagInfo.localAfter = mem[KEYS[0]] ? { at: mem[KEYS[0]].at, sum: sumOf(mem[KEYS[0]].v) } : null; diagInfo.err = st.lastErr || ''; try { cloud.doc(base() + '/diag_boot').set(diagInfo); } catch (e) { } } }).catch(function (e) { st.lastErr = errText(e); }).then(function () { schedule(); if (changed.length) listeners.forEach(function (fn) { try { fn(changed); } catch (e) { } }); });
   }
   // claude.ai の閲覧者ごとの保存領域につなぐ（使えないときは何もしない）
   Store.connect = function () {
@@ -3572,11 +3589,10 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return { players: players, usedNames: used };
   };
 
-  BB.makeGid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };   // ゲームごとの目印（別のゲームの古いデータで、いまのセーブを上書きしないため）
   BB.newGame = function (school, pref, candidate) {
     school = school || '青葉高校';
     var S = {
-      v: 1, gid: BB.makeGid(), rev: 0, school: school, pref: pref || '神奈川', year: BB.START_YEAR,
+      v: 1, school: school, pref: pref || '神奈川', year: BB.START_YEAR,
       phase: 'preseason', players: [], lineup: [], alumni: [], pros: [], history: [],
       season: null, match: null, pending: null, usedNames: {},
       settings: { bgm: 40, se: 70, speed: 2 }, created: Date.now()
@@ -4555,7 +4571,6 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   BB.migrate = function (S) {
     if (!S) return S;
-    if (S.players && !S.gid) { S.gid = BB.makeGid(); S.rev = S.rev || 0; }
     if (S.players) ourNoPitcher(S);
     if (S.players && S.prestige == null) BB.updateScout(S);   // 古いセーブ：強豪度・スカウトレベルを成績から求める
     if (S.players && !S.scoutLevel) S.scoutLevel = BB.scoutLevelOf(S.prestige);
@@ -4596,12 +4611,6 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (b1) { BB.Store.set(BB.BAK_KEY + '2', b1); BB.Store.set(BB.BAK_KEY + '2_at', BB.Store.get(BB.BAK_KEY + '1_at') || '0'); }
         BB.Store.set(BB.BAK_KEY + '1', cur); BB.Store.set(BB.BAK_KEY + '1_at', String(BB.Store.at(BB.SAVE_KEY) || Date.now()));
       }
-      // いま保存されているのが、別のゲーム、または同じゲームのもっと進んだ状態なら、上書きしない（古いデータが新しいセーブを消すのを防ぐ）
-      if (cur && !BB.Store.isFresh(BB.SAVE_KEY) && S.gid) {
-        var ex = BB.summaryOf(cur);
-        if (ex && ex.gid && (ex.gid !== S.gid || (ex.rev || 0) > (S.rev || 0))) { BB.Store.flagConflict(BB.SAVE_KEY); return false; }
-      }
-      S.rev = (S.rev || 0) + 1;
       return BB.Store.set(BB.SAVE_KEY, BB.serialize(S));
     } catch (e) { return false; }
   };
@@ -4613,16 +4622,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.hasAuto = function () { return !!BB.Store.get(BB.SAVE_KEY); };
   // 保存データの中身の要約（どのデータか見分けるため）：学校名・年度・試合中か
   BB.summaryOf = function (txt) {
-    if (BB._sumTxt === txt) return BB._sumVal; try { var o = JSON.parse(txt); var r = o && o.school ? { school: o.school, year: o.year, phase: o.phase, gid: o.gid, rev: o.rev, inMatch: !!(o.match && !o.match.finished) } : null; BB._sumTxt = txt; BB._sumVal = r; return r; } catch (e) { return null; }
-  };
-  // どれくらい進んだデータか（年度＋時期）
-  BB.progressOf = function (sm) { var PH = { freshmen: 0, preseason: 1, summer: 2, pref: 3, nat: 4, world: 5, over: 6, retire: 7 }; return sm ? sm.year * 10 + (PH[sm.phase] || 0) : 0; };
-  // 自動セーブより進んだデータが、バックアップやスロットにあれば返す（古いデータが「続きから」に出てきたときの救済）
-  BB.moreAdvanced = function () {
-    var cur = BB.autoSummary(), best = null, c = BB.progressOf(cur);
-    var cands = [['bak-load', 1, BB.BAK_KEY + '1', 'バックアップ1'], ['bak-load', 2, BB.BAK_KEY + '2', 'バックアップ2']].concat([1, 2, 3].map(function (n) { return ['slot-load', n, BB.SLOT_KEY + n, 'スロット' + n]; }));
-    cands.forEach(function (x) { var t = BB.Store.get(x[2]), sm = t ? BB.summaryOf(t) : null; if (!sm) return; var p = BB.progressOf(sm); if (p > c && (!best || p > best.p)) best = { p: p, act: x[0], n: x[1], label: x[3], sm: sm }; });
-    return best;
+    try { var o = JSON.parse(txt); return o && o.school ? { school: o.school, year: o.year, inMatch: !!(o.match && !o.match.finished) } : null; } catch (e) { return null; }
   };
   BB.autoSummary = function () { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.summaryOf(t) : null; };
   BB.deleteAuto = function () { BB.Store.del(BB.SAVE_KEY); };
@@ -7157,7 +7157,6 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         return '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' + cont +
           '<button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
       })() +
-      (function () { if (!hasSave || syncing) return ''; var m = BB.moreAdvanced(); return m ? '<div class="panel"><h3>より進んだデータがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">「続きから」のデータより進んだ、<b>' + esc(m.label) + '</b>（' + esc(m.sm.school) + ' ' + m.sm.year + '年度）が残っています。古いデータが出てきたときは、こちらから戻せます。</p><button class="btn small primary" data-act="' + m.act + '" data-n="' + m.n + '">' + esc(m.label) + 'から続ける</button></div>' : ''; })() +
       (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
       '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };

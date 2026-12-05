@@ -1860,7 +1860,8 @@
       case 'play-tourney': if (S.phase === d.stage && !S.match) {
           var TT = S.season[d.stage], isFinal = TT && TT.round === BB.lastRound(TT);
           BB.startMatch(S, d.stage); save();
-          if (isFinal) finalIntro({ pref: '県予選', nat: '全国大会', world: '世界大会' }[d.stage] || '', function () { go('preview'); }); else go('preview');
+          var scr0 = UI.screen;
+          if (isFinal) finalIntro({ pref: '県予選', nat: '全国大会', world: '世界大会' }[d.stage] || '', function () { if (UI.screen === scr0) go('preview'); }); else go('preview');
         } break;
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
       case 'm-skip': if (UI.mc) UI.mc.skip = true; break;

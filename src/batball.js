@@ -28,7 +28,7 @@
     var edgeF = 1 - 0.8 * clamp((Math.abs(u) - 0.6) / 0.4, 0, 1);   // 内角・外角ギリギリは、タイミングのずれによる質の低下を少し小さく
     var s = 0.5 * u + 0.2 * edgeF * clamp(tn, -2, 2) + gauss() * 0.18;
     var base = o.perfect ? 0.9 : (o.weak ? 0.3 : 0.62 + 0.12 * clamp(2 - Math.abs(tn), 0, 1));   // ちょうどから少し外れただけ（芯の幅の1〜2倍以内）なら、急に当たりが悪くならず、なだらかに下がる
-    var q = base + 0.0014 * ((BB.effMeet ? BB.effMeet(b.meet) : b.meet) - 50) - 0.06 * edgeF * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;
+    var q = base + 0.0014 * ((BB.effMeet ? BB.effMeet(b.meet) : b.meet) - 50) - 0.06 * (o.us ? BB.BAL.offQ : 1) * edgeF * Math.min(2.2, Math.abs(tn)) - 0.2 * Math.max(0, Math.abs(s) - 0.45) + gauss() * 0.07;
     // 変化の大きい球は芯を外しやすい（ミートが高いほど対応できる）
     if (pit.type && pit.type !== 'ストレート') { var brk = pit.k != null ? (pit.k - 40) / 60 : 0, kq = pit.type === 'チェンジアップ' ? BB.KIRE.chg.q : BB.KIRE.other.q; q -= kq * clamp(0.05 * brk * (1.2 - (b.meet - 50) / 100), -0.04, 0.08); }   // キレ：チェンジアップは数字で大きく、ほかの球種は少し
     if (!o.weak && (o.pull || 0) > 0) q += 0.07 * Math.min(1, o.pull);   // 引っ張りのタイミング：芯に近い、少し良い当たりになりやすい

@@ -561,7 +561,7 @@
     if (r < wg) kind = 'ground';
     else if (r < wg + wl) kind = 'line';
     else kind = (!(rc && rc.fairPull) && chance((weak ? 0.3 : clamp(0.14 - (b.power - 50) * 0.002, 0.05, 0.22)) * 1.15)) ? 'pop' : 'fly';
-    var bb = BB.makeBall({ kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, fairPull: !!(rc && rc.fairPull) });
+    var bb = BB.makeBall({ us: K === BB.BAL, kind: kind, b: b, weak: weak, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, fairPull: !!(rc && rc.fairPull) });
     kind = bb.kind;
     var geo = BB.ballGeo(bb, d), pos = geo.pos;
     if (BB._calib) BB._calib(kind, geo, bb);
@@ -581,7 +581,7 @@
       pHR *= oppF * (K === BB.BAL_OPP ? K.hrMul : 1);
       if (rc && rc.fairPull) pHR *= 0.45;   // 早めに引っ張ったフェアからの本塁打は、低確率に
       if (chance(pHR)) {
-        var hb = BB.makeBall({ kind: 'fly', b: b, weak: false, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, hr: true, fairPull: !!(rc && rc.fairPull) });
+        var hb = BB.makeBall({ us: K === BB.BAL, kind: 'fly', b: b, weak: false, perfect: perfect, pull: pull, boost: boost, tn: tn, pit: pit, side: side, hr: true, fairPull: !!(rc && rc.fairPull) });
         var hpos = hb.dir < -13 ? '左' : (hb.dir > 13 ? '右' : '中');
         var hrr = homeRun(m, b, hpos); BB.shapeBall(hrr, hb, hpos, false, d); return hrr;
       }
@@ -610,7 +610,6 @@
       pHit = clamp(pHit, 0, 0.88); pHit += ((kind === 'line' ? BB.GOOD_HIT_P_LINE : BB.GOOD_HIT_P) - pHit) * BB.GOOD_HIT_W * qb;   // 野手の正面なら上へ、野手の間なら下へ寄せる（平均は変えない）
     }
     if (kind === 'fly') pHit *= 0.92; else if (kind === 'ground') pHit *= 0.97;   // 高さの概念をなくした分（フライの落ち方が変わり、ヒットが増えた）を戻す
-    if (K === BB.BAL && K.hitMul) pHit *= K.hitMul;   // 自校の打球：ヒットになる確率の全体の調整（本塁打は別）
     pHit = clamp(pHit * oppF, 0.005, 0.88);
     if (kind === 'pop') pHit = 0;   // 内野に上がったポップフライは、内野手が追えるのでヒットにしない（外野手が追ってヒットになる不自然な打球をなくす）
     if (inf) {
@@ -1218,15 +1217,16 @@
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 27, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（難易度調整で32.143→28.5＝ミート50で約75→71ms。ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 25, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（難易度調整で32.143→28.5→27→25。ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
-    hrBase: 0.052, hrPow: 0.004, hrMin: 0.01, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
+    hrBase: 0.058, hrPow: 0.004, hrMin: 0.01, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.255, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
     lBase: 0.70, lMeet: 0.0022, lPow: 0.0007,       // ライナーのヒット（以前 0.003・0.001）
     fBase: 0.32, fPow: 0.001,                     // フライのヒット（以前 0.002）
     pqF: 0.6,                         // 投手の質の効き（強い投手でも低い打者が打てるように。以前 1）
     dblPow: 0.003, distPow: 0.004,    // 二塁打・飛距離へのパワーの効き（飛距離は以前 0.003→0.004、ヒットにも適用）
-    hitMul: 0.9                       // 本塁打以外のヒットになる確率の全体倍率（難易度調整：打率を約1割下げる。芯の幅 28.5→27、本塁打の基本 0.058→0.052 と合わせて）
+    offWeak: 1.5, offQ: 5,             // offQ：芯から外れたときの打球の質（速さ・角度）の落ち方の倍率／offWeak：芯から外れた当たりが打ち損じ（弱い打球）になる割合の倍率。
+    // ※打ちやすさの調整は、当たった後の確率（ヒット・本塁打の確率）ではなく、芯の幅（winBase）と、この芯から外れたときの質の落ち方（offWeak）で行う
   };
   // 相手校の打球は以前の式のまま（相手の強さを変えないため）
   BB.BAL_OPP = { hrBase: 0.035, hrPow: 0.0058, hrMin: 0.003, gBase: 0.25, gMeet: 0.001, gSpeed: 0.003, lBase: 0.71, lMeet: 0.003, lPow: 0.001, fBase: 0.33, fPow: 0.002, dblPow: 0.004, distPow: 0.004, pqF: 1,
@@ -1345,7 +1345,7 @@
     // ゾーンの外（ボール球）：ストライクのきわきわは少し打ちにくいだけで、ホームベースから離れるほど急激に打ちにくくなる（弱い当たり・完璧に捉えにくい）
     var oz = Math.max(0, dist - 1), pwB = Math.min(1, Math.pow(oz / 0.5, 1.7));
     var ballWeak = oz > 0 && chance(pwB), perfectE = perfect && !(oz > 0 && chance(Math.min(1, 0.08 + 1.1 * pwB)));
-    return { r: 'inplay', weak: ballWeak || weakX || (!perfectE && chance(Math.abs(err) <= w.perfect * 1.6 ? (early ? 0.12 : 0.5) : (pullZone ? 0.25 : (early ? 0.35 : 0.5)))) || (fork && !perfect && chance(0.4)), perfect: perfectE, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0, opt: opt, earlyIn: earlyIn };
+    return { r: 'inplay', weak: ballWeak || weakX || (!perfectE && chance(Math.min(0.95, (Math.abs(err) <= w.perfect * 1.6 ? (early ? 0.12 : 0.5) : (pullZone ? 0.25 : (early ? 0.35 : 0.5))) * BB.BAL.offWeak))) || (fork && !perfect && chance(0.4)), perfect: perfectE, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0, opt: opt, earlyIn: earlyIn };
   };
   // 打つ時刻でのボールの位置（コース）：変化球は、本塁に着く位置（zx・zy）ではなく、打者が打つ時刻の位置で、内角・外角・高低を決める
   function PZX(p) { return p.cx != null ? p.cx : p.zx; }

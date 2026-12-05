@@ -1030,7 +1030,7 @@
   //   疲れ始める球数（BB.fatigueOf の onset）を目安に、残りが約3割になる。残り50%以下で黄、25%以下でオレンジ、10%以下で赤
   function staGaugeHtml(m, pp, pit) {
     var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta, pc = (m.oppPC || {})[pp.id] || 0;
-    var rem = Math.max(0, Math.min(1, 1 - pc / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.25 ? '#ffcf33' : rem > 0.1 ? '#ff9a2e' : '#ff4d5a';
+    var rem = Math.max(0, Math.min(1, 1 - pc * BB.STA_DRAIN / (onset * 1.4))), col = rem > 0.5 ? '#34d36b' : rem > 0.25 ? '#ffcf33' : rem > 0.1 ? '#ff9a2e' : '#ff4d5a';
     return '<span class="wt-gauge"><span class="wt-gl">スタミナ</span><span class="wt-bar" title="球数 ' + pc + '"><i style="width:' + Math.round(rem * 100) + '%;background:' + col + '"></i></span></span>';
   }
   function pitcherInfoHtml(m) {

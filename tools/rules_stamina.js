@@ -6,8 +6,8 @@ const mk = () => { const S = BB.newGame('A', '神奈川'); BB.startMatch(S, 'pra
 // 1) 疲れ：スタミナが低いほど早く・速く落ちる
 { const { m } = mk(); const pl = BB.playerById(m, 'them', m.them.pitcher), pit = BB.pitOf(pl); pit.sp = []; pit.c = 70; pit.v = 140; pit.ps = [{ t: 'スライダー', r: 0.88, k: 80, note: '' }];
   const avg = (sta, pc) => { pit.sta = sta; m.oppPC = {}; m.oppPC[pl.id] = pc; let kmh = 0, k = 0, ns = 0, nb = 0, edge = 0, n = 4000; for (let i = 0; i < n; i++) { m.balls = 0; m.strikes = 0; const p = BB.genPitchFull(m, pl, {}); if (p.type === 'ストレート') { kmh += p.kmh; ns++; } else { k += p.k; nb++; } if (p.inZone && Math.max(Math.abs(p.zx), Math.abs(p.zy)) >= 0.78) edge++; } return { kmh: kmh / ns, k: k / nb, edge: edge / n }; };
-  const fresh = avg(50, 30), lo = avg(20, 90), mid = avg(50, 90), hi = avg(80, 90);
-  console.log(`  疲れなし 球速${fresh.kmh.toFixed(1)} キレ${fresh.k.toFixed(0)}　90球：スタミナ20 球速${lo.kmh.toFixed(1)} キレ${lo.k.toFixed(0)}／50 球速${mid.kmh.toFixed(1)} キレ${mid.k.toFixed(0)}／80 球速${hi.kmh.toFixed(1)} キレ${hi.k.toFixed(0)}`);
+  const fresh = avg(50, 30), lo = avg(20, Math.round(90 / BB.STA_DRAIN)), mid = avg(50, Math.round(90 / BB.STA_DRAIN)), hi = avg(80, Math.round(90 / BB.STA_DRAIN));
+  console.log(`  疲れなし 球速${fresh.kmh.toFixed(1)} キレ${fresh.k.toFixed(0)}　${Math.round(90 / BB.STA_DRAIN)}球（以前の90球ぶん）：スタミナ20 球速${lo.kmh.toFixed(1)} キレ${lo.k.toFixed(0)}／50 球速${mid.kmh.toFixed(1)} キレ${mid.k.toFixed(0)}／80 球速${hi.kmh.toFixed(1)} キレ${hi.k.toFixed(0)}`);
   as(lo.kmh < mid.kmh - 1 && mid.kmh < hi.kmh + 0.5 && hi.kmh > fresh.kmh - 1.2, '球速：疲れ始めはスタミナが低いほど早く、落ち方も大きい');
   as(lo.k < mid.k - 3 && mid.k < fresh.k - 1 && hi.k > fresh.k - 2, '変化球のキレ・変化量も、疲れると落ちる（スタミナが低いほど大きく）');
   // 制球：疲れた制球の低い投手は、際どいストライクが減る

@@ -167,9 +167,10 @@
   //   疲れると、球速（1球ごとに−0.1km/h）に加えて、制球（−0.35）と変化球のキレ・変化量（−0.5）も落ちる（いずれも上限−30）
   // 球種の表示名：高速スライダー・スローカーブだけは名前が違う球種。それ以外は、球種名そのまま（レベルの数字で強さが分かる）
   BB.pitchLabel = function (x) { return x.note && /高速|スロー/.test(x.note) ? x.note : x.t; };
+  BB.STA_DRAIN = 2.2;   // スタミナの減る速さ（1球を、この球数ぶんとして数える。以前は1）
   BB.fatigueOf = function (pit, pc) {
     var sta = pit.sta == null ? 50 : pit.sta, onset = 50 + 0.6 * sta;
-    return Math.max(0, (pc || 0) - onset) * (1 + (50 - sta) * 0.012);
+    return Math.max(0, (pc || 0) * BB.STA_DRAIN - onset) * (1 + (50 - sta) * 0.012);
   };
   // 世代No.1投手：制球70以上・スタミナ70以上・変化球3種類以上（レベル5以上の球種が1つ以上）にする（球速は別に決める。強すぎないように）
   BB.makeElite = function (pl) {

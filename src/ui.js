@@ -246,13 +246,15 @@
     var rows = p.seasons.slice().reverse().map(function (x) {
       var c = BB.calc(x), pg = {}; pg[p.pos] = x.G;
       var ew = estWar(Object.assign({ SF: 0 }, x), cur, pg), war = ew ? ew.war * x.G / 143 : 0;
-      return { year: x.year, age: x.age != null ? x.age : x.year - (p.birthYear != null ? p.birthYear : p.gradYear - 18), G: x.G, c: c, HR: x.HR, RBI: x.RBI, SB: x.SB, war: war };
+      return { st: x, year: x.year, age: x.age != null ? x.age : x.year - (p.birthYear != null ? p.birthYear : p.gradYear - 18), G: x.G, c: c, HR: x.HR, RBI: x.RBI, SB: x.SB, war: war };
     });
     var tot = BB.proTotals(p), ct = BB.calc(tot), wsum = rows.reduce(function (a, r) { return a + r.war; }, 0);
-    var tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th>WAR</th></tr>' +
-      rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.age + '</td><td>' + r.G + '</td><td>' + f3(r.c.avg) + '</td><td>' + r.HR + '</td><td>' + r.RBI + '</td><td>' + r.SB + '</td><td>' + f3(r.c.ops) + '</td><td>' + f1(r.war) + '</td></tr>'; }).join('') +
-      '<tr class="prt-tot"><td>通算</td><td></td><td>' + tot.G + '</td><td>' + f3(ct.avg) + '</td><td>' + tot.HR + '</td><td>' + tot.RBI + '</td><td>' + tot.SB + '</td><td>' + f3(ct.ops) + '</td><td>' + f1(wsum) + '</td></tr></table></div>' +
-      '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。WARは推定値です。</p>'
+    var rate = function (st) { var c = BB.calc(st); return '<td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td class="gold">' + f3(c.ops) + '</td>'; };
+    var cnt = function (st) { return STAT_COLS.map(function (x) { return '<td>' + (st[x[0]] || 0) + '</td>'; }).join(''); };   // 高校通算成績と同じ項目
+    var tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>WAR</th></tr>' +
+      rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.age + '</td>' + cnt(r.st) + rate(r.st) + '<td>' + f1(r.war) + '</td></tr>'; }).join('') +
+      '<tr class="prt-tot"><td>通算</td><td></td>' + cnt(tot) + rate(tot) + '<td>' + f1(wsum) + '</td></tr></table></div>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。WARは推定値です。表は横にスクロールできます。</p>'
       : '<div class="muted">まだプロでのシーズンを終えていません。プロ1年目（' + (p.draftYear + 1) + '年）の成績は、' + (p.draftYear + 1) + '年度の夏の大会が終わり3年生が引退したタイミングで確定します。</div>';
     var hist = p.teamHistory.map(function (t) { return t.year + '年〜 ' + esc(t.team) + (t.how ? '（' + t.how + '）' : ''); }).join('<br>');
     var hl = (p.hsHL || []).map(function (g, i) {

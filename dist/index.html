@@ -8251,7 +8251,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     Object.keys(posG).forEach(function (pos) {
       var n = posG[pos], w = POS_DEF_W[pos];
       var rating = w && p ? w.field * p.field + w.arm * p.arm + w.catch * p.catch : 50;
-      fld += n * (w ? (rating - 50) * 0.45 : 0); adj += n * (POS_ADJ143[pos] || 0); nG += n;   // 守備：標準（50）からの差×0.45点（143試合あたり）
+      fld += n * (w ? Math.max(-12, Math.min(12, (rating - 50) * 0.3)) : 0); adj += n * (POS_ADJ143[pos] || 0); nG += n;   // 守備：標準（50）からの差×0.3点（143試合あたり、±12点まで。守備力が極端に低い選手が、守備につかない指名打者より大きく下がりすぎないように）
     });
     fld = nG ? fld / nG : 0; adj = nG ? adj / nG : 0;
     var repl = LG.repl600 * pa143 / 600;   // 控え選手との差：600打席あたり20点

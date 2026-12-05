@@ -598,6 +598,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     claim: function (k) { var a = mem[k] ? mem[k].at : 0; own[k] = { seen: a, origin: getOrg(k) || a }; },
     // 新しく始めた・スロットから読み込んだなど、この内容で上書きしてよいとき
     release: function (k) { own[k] = { fresh: true }; },
+    isFresh: function (k) { return !!(own[k] && own[k].fresh); },
+    // ゲームの内容が、保存されているものと別のゲーム（または古い進み具合）だったとき：書き込まずに知らせる
+    flagConflict: function (k) { conflict = { k: k, at: mem[k] ? mem[k].at : 0 }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); },
     set: function (k, v) {
       var cur = Math.max(+(lsGet(k + '__at') || 0), mem[k] ? mem[k].at : 0), o = own[k];
       if (!Store.forceWrite && o && !o.fresh && (o.stale || cur > o.seen)) {   // 読み込んだときより新しい保存が、すでにある（別の画面・別の端末が書いた）：古い内容で上書きしない
@@ -3569,10 +3572,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return { players: players, usedNames: used };
   };
 
+  BB.makeGid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };   // ゲームごとの目印（別のゲームの古いデータで、いまのセーブを上書きしないため）
   BB.newGame = function (school, pref, candidate) {
     school = school || '青葉高校';
     var S = {
-      v: 1, school: school, pref: pref || '神奈川', year: BB.START_YEAR,
+      v: 1, gid: BB.makeGid(), rev: 0, school: school, pref: pref || '神奈川', year: BB.START_YEAR,
       phase: 'preseason', players: [], lineup: [], alumni: [], pros: [], history: [],
       season: null, match: null, pending: null, usedNames: {},
       settings: { bgm: 40, se: 70, speed: 2 }, created: Date.now()
@@ -4551,6 +4555,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   BB.migrate = function (S) {
     if (!S) return S;
+    if (S.players && !S.gid) { S.gid = BB.makeGid(); S.rev = S.rev || 0; }
     if (S.players) ourNoPitcher(S);
     if (S.players && S.prestige == null) BB.updateScout(S);   // 古いセーブ：強豪度・スカウトレベルを成績から求める
     if (S.players && !S.scoutLevel) S.scoutLevel = BB.scoutLevelOf(S.prestige);
@@ -4591,6 +4596,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         if (b1) { BB.Store.set(BB.BAK_KEY + '2', b1); BB.Store.set(BB.BAK_KEY + '2_at', BB.Store.get(BB.BAK_KEY + '1_at') || '0'); }
         BB.Store.set(BB.BAK_KEY + '1', cur); BB.Store.set(BB.BAK_KEY + '1_at', String(BB.Store.at(BB.SAVE_KEY) || Date.now()));
       }
+      // いま保存されているのが、別のゲーム、または同じゲームのもっと進んだ状態なら、上書きしない（古いデータが新しいセーブを消すのを防ぐ）
+      if (cur && !BB.Store.isFresh(BB.SAVE_KEY) && S.gid) {
+        var ex = BB.summaryOf(cur);
+        if (ex && ex.gid && (ex.gid !== S.gid || (ex.rev || 0) > (S.rev || 0))) { BB.Store.flagConflict(BB.SAVE_KEY); return false; }
+      }
+      S.rev = (S.rev || 0) + 1;
       return BB.Store.set(BB.SAVE_KEY, BB.serialize(S));
     } catch (e) { return false; }
   };
@@ -4602,7 +4613,16 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.hasAuto = function () { return !!BB.Store.get(BB.SAVE_KEY); };
   // 保存データの中身の要約（どのデータか見分けるため）：学校名・年度・試合中か
   BB.summaryOf = function (txt) {
-    try { var o = JSON.parse(txt); return o && o.school ? { school: o.school, year: o.year, inMatch: !!(o.match && !o.match.finished) } : null; } catch (e) { return null; }
+    if (BB._sumTxt === txt) return BB._sumVal; try { var o = JSON.parse(txt); var r = o && o.school ? { school: o.school, year: o.year, phase: o.phase, gid: o.gid, rev: o.rev, inMatch: !!(o.match && !o.match.finished) } : null; BB._sumTxt = txt; BB._sumVal = r; return r; } catch (e) { return null; }
+  };
+  // どれくらい進んだデータか（年度＋時期）
+  BB.progressOf = function (sm) { var PH = { freshmen: 0, preseason: 1, summer: 2, pref: 3, nat: 4, world: 5, over: 6, retire: 7 }; return sm ? sm.year * 10 + (PH[sm.phase] || 0) : 0; };
+  // 自動セーブより進んだデータが、バックアップやスロットにあれば返す（古いデータが「続きから」に出てきたときの救済）
+  BB.moreAdvanced = function () {
+    var cur = BB.autoSummary(), best = null, c = BB.progressOf(cur);
+    var cands = [['bak-load', 1, BB.BAK_KEY + '1', 'バックアップ1'], ['bak-load', 2, BB.BAK_KEY + '2', 'バックアップ2']].concat([1, 2, 3].map(function (n) { return ['slot-load', n, BB.SLOT_KEY + n, 'スロット' + n]; }));
+    cands.forEach(function (x) { var t = BB.Store.get(x[2]), sm = t ? BB.summaryOf(t) : null; if (!sm) return; var p = BB.progressOf(sm); if (p > c && (!best || p > best.p)) best = { p: p, act: x[0], n: x[1], label: x[3], sm: sm }; });
+    return best;
   };
   BB.autoSummary = function () { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.summaryOf(t) : null; };
   BB.deleteAuto = function () { BB.Store.del(BB.SAVE_KEY); };
@@ -7137,6 +7157,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         return '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' + cont +
           '<button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
       })() +
+      (function () { if (!hasSave || syncing) return ''; var m = BB.moreAdvanced(); return m ? '<div class="panel"><h3>より進んだデータがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">「続きから」のデータより進んだ、<b>' + esc(m.label) + '</b>（' + esc(m.sm.school) + ' ' + m.sm.year + '年度）が残っています。古いデータが出てきたときは、こちらから戻せます。</p><button class="btn small primary" data-act="' + m.act + '" data-n="' + m.n + '">' + esc(m.label) + 'から続ける</button></div>' : ''; })() +
       (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
       '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の県予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };

@@ -34,6 +34,9 @@
     claim: function (k) { var a = mem[k] ? mem[k].at : 0; own[k] = { seen: a, origin: getOrg(k) || a }; },
     // 新しく始めた・スロットから読み込んだなど、この内容で上書きしてよいとき
     release: function (k) { own[k] = { fresh: true }; },
+    isFresh: function (k) { return !!(own[k] && own[k].fresh); },
+    // ゲームの内容が、保存されているものと別のゲーム（または古い進み具合）だったとき：書き込まずに知らせる
+    flagConflict: function (k) { conflict = { k: k, at: mem[k] ? mem[k].at : 0 }; listeners.forEach(function (fn) { try { fn(['conflict']); } catch (e) { } }); },
     set: function (k, v) {
       var cur = Math.max(+(lsGet(k + '__at') || 0), mem[k] ? mem[k].at : 0), o = own[k];
       if (!Store.forceWrite && o && !o.fresh && (o.stale || cur > o.seen)) {   // 読み込んだときより新しい保存が、すでにある（別の画面・別の端末が書いた）：古い内容で上書きしない

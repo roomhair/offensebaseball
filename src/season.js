@@ -39,10 +39,11 @@
     return { players: players, usedNames: used };
   };
 
+  BB.makeGid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };   // ゲームごとの目印（別のゲームの古いデータで、いまのセーブを上書きしないため）
   BB.newGame = function (school, pref, candidate) {
     school = school || '青葉高校';
     var S = {
-      v: 1, school: school, pref: pref || '神奈川', year: BB.START_YEAR,
+      v: 1, gid: BB.makeGid(), rev: 0, school: school, pref: pref || '神奈川', year: BB.START_YEAR,
       phase: 'preseason', players: [], lineup: [], alumni: [], pros: [], history: [],
       season: null, match: null, pending: null, usedNames: {},
       settings: { bgm: 40, se: 70, speed: 2 }, created: Date.now()
@@ -1021,6 +1022,7 @@
   }
   BB.migrate = function (S) {
     if (!S) return S;
+    if (S.players && !S.gid) { S.gid = BB.makeGid(); S.rev = S.rev || 0; }
     if (S.players) ourNoPitcher(S);
     if (S.players && S.prestige == null) BB.updateScout(S);   // 古いセーブ：強豪度・スカウトレベルを成績から求める
     if (S.players && !S.scoutLevel) S.scoutLevel = BB.scoutLevelOf(S.prestige);
@@ -1061,6 +1063,12 @@
         if (b1) { BB.Store.set(BB.BAK_KEY + '2', b1); BB.Store.set(BB.BAK_KEY + '2_at', BB.Store.get(BB.BAK_KEY + '1_at') || '0'); }
         BB.Store.set(BB.BAK_KEY + '1', cur); BB.Store.set(BB.BAK_KEY + '1_at', String(BB.Store.at(BB.SAVE_KEY) || Date.now()));
       }
+      // いま保存されているのが、別のゲーム、または同じゲームのもっと進んだ状態なら、上書きしない（古いデータが新しいセーブを消すのを防ぐ）
+      if (cur && !BB.Store.isFresh(BB.SAVE_KEY) && S.gid) {
+        var ex = BB.summaryOf(cur);
+        if (ex && ex.gid && (ex.gid !== S.gid || (ex.rev || 0) > (S.rev || 0))) { BB.Store.flagConflict(BB.SAVE_KEY); return false; }
+      }
+      S.rev = (S.rev || 0) + 1;
       return BB.Store.set(BB.SAVE_KEY, BB.serialize(S));
     } catch (e) { return false; }
   };
@@ -1072,7 +1080,16 @@
   BB.hasAuto = function () { return !!BB.Store.get(BB.SAVE_KEY); };
   // 保存データの中身の要約（どのデータか見分けるため）：学校名・年度・試合中か
   BB.summaryOf = function (txt) {
-    try { var o = JSON.parse(txt); return o && o.school ? { school: o.school, year: o.year, inMatch: !!(o.match && !o.match.finished) } : null; } catch (e) { return null; }
+    if (BB._sumTxt === txt) return BB._sumVal; try { var o = JSON.parse(txt); var r = o && o.school ? { school: o.school, year: o.year, phase: o.phase, gid: o.gid, rev: o.rev, inMatch: !!(o.match && !o.match.finished) } : null; BB._sumTxt = txt; BB._sumVal = r; return r; } catch (e) { return null; }
+  };
+  // どれくらい進んだデータか（年度＋時期）
+  BB.progressOf = function (sm) { var PH = { freshmen: 0, preseason: 1, summer: 2, pref: 3, nat: 4, world: 5, over: 6, retire: 7 }; return sm ? sm.year * 10 + (PH[sm.phase] || 0) : 0; };
+  // 自動セーブより進んだデータが、バックアップやスロットにあれば返す（古いデータが「続きから」に出てきたときの救済）
+  BB.moreAdvanced = function () {
+    var cur = BB.autoSummary(), best = null, c = BB.progressOf(cur);
+    var cands = [['bak-load', 1, BB.BAK_KEY + '1', 'バックアップ1'], ['bak-load', 2, BB.BAK_KEY + '2', 'バックアップ2']].concat([1, 2, 3].map(function (n) { return ['slot-load', n, BB.SLOT_KEY + n, 'スロット' + n]; }));
+    cands.forEach(function (x) { var t = BB.Store.get(x[2]), sm = t ? BB.summaryOf(t) : null; if (!sm) return; var p = BB.progressOf(sm); if (p > c && (!best || p > best.p)) best = { p: p, act: x[0], n: x[1], label: x[3], sm: sm }; });
+    return best;
   };
   BB.autoSummary = function () { var t = BB.Store.get(BB.SAVE_KEY); return t ? BB.summaryOf(t) : null; };
   BB.deleteAuto = function () { BB.Store.del(BB.SAVE_KEY); };

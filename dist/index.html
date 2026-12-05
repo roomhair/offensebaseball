@@ -554,6 +554,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 .seg .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}
 .set-test{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .set-test .muted{font-size:12px}
+.season-block h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.season-block h4 .rec-stat-btn { margin-left: auto; min-height: 30px; padding: 4px 14px; font-size: 13px; }
 </style>
 <div id="app"></div>
 <div id="modal-root"></div>
@@ -6746,7 +6748,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var T = S.season && S.season.pref;
       return m.kind === 'pref' && T && m.round === BB.lastRound(T) ? 'final' : 'pre';
     }
-    if (sc === 'records') return 'home';   // 記録の画面だけは別の曲
+    if (sc === 'records' || (sc === 'tourneyStats' && UI.param && UI.param.fromRec)) return 'home';   // 記録の画面だけは別の曲
     return 'title';   // タイトルの曲を、ホームなどでもそのまま流し続ける
   }
   function syncBgm() { var b = bgmSceneOf(); if (b) BB.Audio.playBgm(b); }
@@ -8246,11 +8248,15 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   }
   // ---------- 大会成績（県予選・全国大会・世界大会ごとの、全選手の打撃成績。打順の順に上から） ----------
   SCREENS.tourneyStats = function (p) {
-    var stage = (p && p.stage) || 'pref';
-    var games = S.season.games.filter(function (g) { return g.kind === stage; });
+    // 過去の年度（記録の「成績」から）：その年の試合で集計する
+    var yr = p && p.year != null && p.year !== S.year ? p.year : null, hist = yr != null ? S.history.filter(function (h) { return h.year === yr; })[0] : null;
+    var allGames = hist ? (hist.games || []) : S.season.games;
+    var stages = ['pref', 'nat', 'world'].filter(function (k) { return allGames.some(function (g) { return g.kind === k; }); });
+    var stage = (p && p.stage) || stages[0] || 'pref';
+    var games = allGames.filter(function (g) { return g.kind === stage; });
     var by = BB.byId(S), acc = {}, order = [];
     games.forEach(function (g) {
-      g.box.forEach(function (b, i) {
+      (g.box || []).forEach(function (b, i) {
         var a = acc[b.pid] = acc[b.pid] || { pid: b.pid, name: b.name, G: 0, PA: 0, AB: 0, H: 0, D: 0, T: 0, HR: 0, RBI: 0, R: 0, BB: 0, HBP: 0, SO: 0, SB: 0, SF: 0, SH: 0 };
         a.G++; a.PA += b.PA || 0; a.AB += b.AB || 0; a.H += b.H || 0; a.D += b.D || 0; a.T += b.T || 0; a.HR += b.HR || 0; a.RBI += b.RBI || 0; a.R += b.R || 0; a.BB += b.BB || 0; a.SO += b.SO || 0; a.SB += b.SB || 0; a.SF += b.SF || 0; a.SH += b.SH || 0;
         a.pos = b.pos; a.no = i + 1;   // 打順・守備は、最後に出た試合のもの
@@ -8261,15 +8267,17 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var rows = Object.keys(acc).map(function (k) { return acc[k]; });
     rows.forEach(function (a) { a.cur = last.some(function (b) { return b.pid === a.pid; }); });
     rows.sort(function (x, y) { return (x.cur === y.cur ? 0 : x.cur ? -1 : 1) || (x.cur ? x.no - y.no : y.PA - x.PA); });   // 最後の試合の先発の打順の順に、そのあとにそれ以外の選手
-    var title = (stage === 'pref' ? S.pref + ' 県予選' : stage === 'world' ? '世界大会' : '全国大会') + '　大会成績';
+    var title = (yr != null ? yr + '年度　' : '') + (stage === 'pref' ? (yr != null ? '' : S.pref + ' ') + '県予選' : stage === 'world' ? '世界大会' : '全国大会') + '　大会成績';
+    var stageTabs = p && p.fromRec && stages.length > 1 ? '<div class="tabs">' + stages.map(function (k) { return '<button data-act="rec-stats" data-year="' + (yr != null ? yr : S.year) + '" data-stage="' + k + '" class="' + (k === stage ? 'on' : '') + '">' + { pref: '県予選', nat: '全国大会', world: '世界大会' }[k] + '</button>'; }).join('') + '</div>' : '';
     var body = rows.map(function (a) {
       var c = BB.calc(a), pl = by[a.pid], ew = estWar(a, pl, a.posG || {});
       return '<tr><td>' + (a.cur ? a.no : '－') + '</td><td>' + esc(a.pos || '') + '</td><td class="l">' + (pl ? pn(pl) : esc(a.name)) + '</td><td>' + a.G + '</td><td>' + a.PA + '</td><td>' + a.AB + '</td><td>' + a.H + '</td><td>' + a.D + '</td><td>' + a.T + '</td><td>' + a.HR + '</td><td>' + a.RBI + '</td><td>' + a.R + '</td><td>' + a.BB + '</td><td>' + a.SO + '</td><td>' + a.SB + '</td><td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td>' + f3(c.ops) + '</td><td>' + (ew ? ew.wrc : '－') + '</td><td class="gold">' + (ew ? (Math.abs(ew.war) < 0.05 ? '0.0' : (ew.war > 0 ? '+' : '−') + Math.abs(ew.war).toFixed(1)) : '－') + '</td></tr>';
     }).join('');
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + esc(title) + '</h2>' +
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + esc(title) + '</h2>' + stageTabs +
       (rows.length ? '<div class="tbl-wrap"><table class="t tstats"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>二</th><th>三</th><th>本</th><th>打点</th><th>得点</th><th>四死球</th><th>三振</th><th>盗塁</th><th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>wRC+</th><th>WAR</th></tr>' + body + '</table></div>' +
-        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。WARは<b>143試合に換算</b>した推定値です。' + (games.some(function (g) { return g.box.some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録はまだありません。</p>') +
-      '<div class="row"><button class="btn primary" data-act="go-bracket" data-stage="' + stage + '">トーナメント表へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>';
+        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。WARは<b>143試合に換算</b>した推定値です。' + (games.some(function (g) { return (g.box || []).some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録はまだありません。</p>') +
+      (p && p.fromRec ? '<div class="row"><button class="btn primary" data-act="go-records">記録へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>'
+        : '<div class="row"><button class="btn primary" data-act="go-bracket" data-stage="' + stage + '">トーナメント表へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>');
   };
 
   // ---------- 大会終了 ----------
@@ -8370,9 +8378,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var tab = UI.recTab || 'history';
     var body = '';
     if (tab === 'history') {
-      var cur = '<div class="season-block"><h4>' + S.year + '年度（進行中）</h4><div>' + esc(BB.seasonResultText(S)) + '</div>' + gamesList(S.season.games) + '</div>';
+      var hasOff = function (gs) { return (gs || []).some(function (g) { return g.kind === 'pref' || g.kind === 'nat' || g.kind === 'world'; }); };
+      var statBtn = function (y, gs) { return hasOff(gs) ? '<button class="btn small rec-stat-btn" data-act="rec-stats" data-year="' + y + '">成績</button>' : ''; };
+      var cur = '<div class="season-block"><h4>' + S.year + '年度（進行中）' + statBtn(S.year, S.season.games) + '</h4><div>' + esc(BB.seasonResultText(S)) + '</div>' + gamesList(S.season.games) + '</div>';
       body = cur + S.history.slice().reverse().map(function (h) {
-        return '<div class="season-block"><h4>' + h.year + '年度　' + esc(h.result) + '</h4>' + gamesList(h.games) +
+        return '<div class="season-block"><h4>' + h.year + '年度　' + esc(h.result) + statBtn(h.year, h.games) + '</h4>' + gamesList(h.games) +
           '<div style="font-size:12px;margin-top:4px">卒業生：' + h.retirees.map(function (r) { return pn({ id: r.id, name: r.name }) + (r.rank ? '<span class="gold">（' + BB.DRAFT_LABEL[r.rank - 1] + '・' + esc(r.team) + '）</span>' : ''); }).join('、') + '</div></div>';
       }).join('');
     } else {
@@ -8517,6 +8527,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
         }
         break;
       case 'go-tourney-stats': go('tourneyStats', { stage: d.stage }); break;
+      case 'rec-stats': go('tourneyStats', { year: +d.year, stage: d.stage || null, fromRec: true }); break;
       case 'go-awaken': go('awaken'); break;
       case 'go-awaken-status': go('awakenStatus', { i: +d.i || 0 }); break;
       case 'go-next': goNext(); break;

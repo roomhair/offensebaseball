@@ -226,7 +226,7 @@
     // 高速カットボール：直球より2〜3km/h遅い。曲がり方はカットボールと同じ（レベル1〜7。いま投げている球はレベル5）
     '高速カットボール': { level: true, kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand, L) { return cutMv(hand, L || 5); } },
     '火の玉ストレート': { kmh: function (b) { return b; }, mv: function () { return { dx: 0, dy: 0, mode: 'none', prof: -0.45 }; } },
-    '高速ツーシーム': { kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand) { var s = hand === 'L' ? -1 : 1; return { dx: -s * 1.05, dy: -0.72, mode: 'late', start: 0.42, pow: 1.9 }; } }
+    '高速ツーシーム': { level: true, kmh: function (b) { return b - 2 - rnd(); }, mv: function (hand, L) { L = L || 5; var s = hand === 'L' ? -1 : 1, f = 0.35 + 0.1625 * (L - 1); return { dx: -s * 1.05 * f, dy: -0.72 * f, mode: 'late', start: 0.42 + (5 - L) * 0.02, pow: 1.9 }; } }   // 数字（レベル1〜7）で曲がり方が変わる。5が従来の曲がり方
   };
   BB.SPECIAL_NAMES = ['高速カットボール', '火の玉ストレート', '高速ツーシーム'];
   BB.TEST_PITCH_NAMES = ['ストレート', 'カットボール', 'スライダー', 'カーブ', 'ツーシーム', 'シュート', 'シンカー', 'チェンジアップ', 'ナックル'];   // 打撃テストで選べる通常の球種（数字＝レベル1〜7も選べる）

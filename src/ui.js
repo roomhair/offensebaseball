@@ -1041,7 +1041,7 @@
   function pitcherInfoHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('');
-    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (pit.spLv && pit.spLv[n] ? ' <b>' + pit.spLv[n] + '</b>' : '') + '</span>'; }).join('') + staGaugeHtml(m, pp, pit);
+    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (BB.SPECIAL_PITCHES[n] && BB.SPECIAL_PITCHES[n].level ? ' <b>' + ((pit.spLv && pit.spLv[n]) || 5) + '</b>' : '') + '</span>'; }).join('') + staGaugeHtml(m, pp, pit);
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
   // 待機画面：相手投手のその試合の投球成績と球数、打者の今日の打撃結果と通算成績

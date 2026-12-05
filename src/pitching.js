@@ -164,7 +164,7 @@
     return noFork(p.pit);
   };
   // 疲れ：球数が「疲れ始める球数」を超えた分。スタミナが低いほど、疲れ始めが早く（スタミナ20で約62球、50で80球、80で約98球）、落ち方も速い。
-  //   疲れると、球速（1球ごとに−0.1km/h）に加えて、制球（−0.35）と変化球のキレ・変化量（−0.5）も落ちる（いずれも上限−30）
+  //   疲れると、球速（1球ごとに−0.2km/h）に加えて、制球（−0.7）と変化球のキレ・変化量（−1.0）も落ちる（上限は球速−15・制球−50・キレ−50。以前は2倍小さかった）
   // 球種の表示名：高速スライダー・スローカーブだけは名前が違う球種。それ以外は、球種名そのまま（レベルの数字で強さが分かる）
   BB.pitchLabel = function (x) { return x.note && /高速|スロー/.test(x.note) ? x.note : x.t; };
   BB.STA_DRAIN = 2.2;   // スタミナの減る速さ（1球を、この球数ぶんとして数える。以前は1）
@@ -326,9 +326,9 @@
     if (spN) t = spN;
     var info = spN ? null : pit.ps.filter(function (x) { return x.t === t; })[0];
     var fpc0 = (m.oppPC || {})[pitcher.id] || 0, F = (!m.tokkun && !m.btest) ? BB.fatigueOf(pit, fpc0) : 0;   // 疲れ（球速・制球・変化球に効く）
-    var k = info ? info.k : 50; if (info && F > 0) k = Math.max(15, k - Math.min(30, F * 0.5));
+    var k = info ? info.k : 50; if (info && F > 0) k = Math.max(10, k - Math.min(50, F * 1.0));
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
-    if (F > 0) kmh -= F * 0.1;   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
+    if (F > 0) kmh -= Math.min(15, F * 0.2);   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
     kmh = Math.round(clamp(kmh, 70, 160));
     var btestCourse = false;
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
@@ -337,7 +337,7 @@
     // 最終到達位置（制球力でゾーン率が変わる）
     //   制球が良い投手：ゾーンに入る率は少しだけ高い。ストライクもボールも、ゾーンの端ぎりぎりの際どい球が多い。スリーボールからは、ボールを投げる確率がかなり低い
     //   制球が悪い投手：真ん中に甘く入る球と、明らかなボール球が多い
-    var cc = Math.max(5, pit.c - Math.min(30, F * 0.35));   // 疲れると制球も落ちる
+    var cc = Math.max(5, pit.c - Math.min(50, F * 0.7));   // 疲れると制球も落ちる
     // カウント別の配球（現実に沿わせる）：[ストライクゾーンに投げる率, 真ん中近辺の増減, ゾーンの端ぎりぎりの増減, ボール球が「際どい球」になる率の増減]
     //   ・追い込んだ（0-2・1-2）：ボールになる際どい球で誘う。ゾーンに入れるときも端を突く。ゾーンに入る率は低い
     //   ・不利なカウント（2-0・3-0・3-1など）：とにかくストライクがほしいので、真ん中近辺でもストライクを取りにくる。ボール球は少なく、投げても大きく外れやすい

@@ -491,25 +491,34 @@
   AU.playOne = playOne;
   // 音声ファイルのBGM（ホーム・大会）。<audio>でくり返し再生し、音量はbgmGainで調整する
   // 音声ファイルのBGM（タイトル・ホーム・大会の試合前・県予選決勝の試合前）。<audio>でくり返し再生し、音量はbgmGainで調整する
+  //   一度流した要素は使い回さない（iPhoneでは、止めたあとに位置を最初へ戻しても反映されず、次に流したとき前の続きが数秒流れてから最初に飛ぶ）。
+  //   流し終えた要素は捨てて、まだ一度も流していない新しい要素を、すぐ裏で用意しておく（切り替えた瞬間に、最初から流れる）
   AU.fileEls = {};
+  function makeFileEl(scene) {
+    var c = AU.ctx, el = new Audio(BB.BGM_FILE[scene]); el.loop = true; el.preload = 'auto';
+    var src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = 0.5;
+    src.connect(g); g.connect(AU.bgmGain);
+    el._nodes = [src, g];
+    return el;
+  }
   function fileEl(scene) {
     var c = AU.ctx;
     if (AU.fileCtx !== c) { AU.fileEls = {}; AU.fileCtx = c; }   // 音声を作り直したときは、要素も作り直す
-    if (!AU.fileEls[scene]) {
-      var el = new Audio(BB.BGM_FILE[scene]); el.loop = true; el.preload = 'auto';
-      var src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = 0.5;
-      src.connect(g); g.connect(AU.bgmGain);
-      AU.fileEls[scene] = el;
-    }
+    if (!AU.fileEls[scene]) AU.fileEls[scene] = makeFileEl(scene);
     return AU.fileEls[scene];
+  }
+  function retireFileEl(scene) {   // 流した要素を捨てて、新しい要素を用意する
+    var el = AU.fileEls[scene]; if (!el) return;
+    try { el.pause(); } catch (e) { }
+    try { el._nodes.forEach(function (n) { n.disconnect(); }); } catch (e) { }
+    try { el.removeAttribute('src'); el.load(); } catch (e) { }
+    delete AU.fileEls[scene];
+    var c = AU.ctx; setTimeout(function () { if (AU.ctx === c && AU.fileCtx === c && !AU.fileEls[scene]) AU.fileEls[scene] = makeFileEl(scene); }, 50);
   }
   AU.preloadFiles = function () { if (!AU.ctx || !BB.BGM_FILE) return; Object.keys(BB.BGM_FILE).forEach(function (k) { fileEl(k); }); };
   function playFile(scene) {
-    // 流し直すときは、いつも曲の最初から。位置の移動は非同期なので、移動が終わってから再生する（先に再生すると、前の続きが一瞬流れる）
-    var el = fileEl(scene), go = function () { if (AU.track !== 'file:' + scene || AU.fileEls[scene] !== el) return; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } };
-    var pos = 0; try { pos = el.currentTime; } catch (e) { }
-    if (pos > 0.05) { var done = false, once = function () { if (done) return; done = true; el.removeEventListener('seeked', once); go(); }; el.addEventListener('seeked', once); setTimeout(once, 400); try { el.currentTime = 0; } catch (e) { once(); } }
-    else go();
+    var el = fileEl(scene); el._used = true;
+    try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
   }
   AU.playBgm = function (name) {
     if (name === 'main') name = 'home';
@@ -578,7 +587,7 @@
   // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
   AU.stopBgm = function () {
     if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null;
-    Object.keys(AU.fileEls || {}).forEach(function (k) { var el = AU.fileEls[k]; try { el.pause(); el.currentTime = 0; } catch (e) { } });   // 止めたときに最初へ戻しておく（次に流すとき、前の続きが鳴らないように）
+    Object.keys(AU.fileEls || {}).forEach(function (k) { var el = AU.fileEls[k]; if (el._used) retireFileEl(k); else { try { el.pause(); } catch (e) { } } });   // 止めたときに最初へ戻しておく（次に流すとき、前の続きが鳴らないように）
     (AU.bgmNodes || []).splice(0).forEach(function (o) { try { o.onended = null; o.stop(); o.disconnect(); } catch (e) { } });
   };
 })(globalThis.BB = globalThis.BB || {});

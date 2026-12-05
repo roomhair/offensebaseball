@@ -323,7 +323,7 @@
       if (sort === 'pos') return (POSO[a.pos] || 99) - (POSO[b.pos] || 99) || oa - ob;
       return oa - ob || b.grade - a.grade;
     });
-    var det = !!UI.teamDetail;
+    var det = false;   // 「詳細」ボタンは廃止（体格・打撃成績の列は出さない）
     var sb = function (v, l) { return '<button class="btn small' + (sort === v ? ' primary' : '') + '" data-act="team-sort" data-v="' + v + '">' + l + '</button>'; };
     var table = '<div class="tbl-wrap"><table class="t"><tr><th>年</th><th class="l">選手</th><th>役割</th><th>位置</th><th>利き</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備</th><th>捕球</th>' + (det ? '<th>身長</th><th>体重</th><th>打率</th><th>本塁打</th><th>打点</th>' : '') + '</tr>' +
       players.map(function (p) {
@@ -334,8 +334,8 @@
     return { title: 'チーム情報', body: '<div class="muted" style="font-size:14px">' + esc(S.school) + '　部員' + S.players.length + '人</div>' +
       '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('県予選', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + '</div>' +
       '<details class="panel"><summary style="cursor:pointer;font-weight:700">大会の成績（' + nTourney + '大会）</summary>' + (hist || '<div class="muted">まだ試合はありません。</div>') + '</details>' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">並び替え</span>' + sb('order', '打順') + sb('grade', '学年') + sb('ability', '能力') + sb('pos', '守備位置') + '<span style="flex:1"></span><button class="btn small' + (det ? ' primary' : '') + '" data-act="team-detail">詳細</button></div>' +
-      table + '<p class="muted" style="font-size:12px;margin:0">選手名を押すと詳細を表示します。「詳細」で、体格と打撃成績も表に加わります。</p>' };
+      '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">並び替え</span>' + sb('order', '打順') + sb('grade', '学年') + sb('ability', '能力') + sb('pos', '守備位置') + '</div>' +
+      table + '<p class="muted" style="font-size:12px;margin:0">選手名を押すと詳細を表示します。</p>' };
   }
   function settingsModal() {
     var st = UI.settings;

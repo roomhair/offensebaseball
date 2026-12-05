@@ -1974,6 +1974,8 @@
       }
     });
     go('title');
+    // 開いた直後から曲を流してみる（ブラウザが許せば、そのまま鳴る。許されないときは、最初に触れたときに鳴り始める）
+    try { BB.Audio.init(); syncBgm(); } catch (e) { }
   };
   BB.getState = function () { return S; };
   BB.setState = function (s) { S = s; };

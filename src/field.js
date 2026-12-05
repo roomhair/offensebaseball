@@ -285,6 +285,7 @@
       AU.bgmGain = AU.ctx.createGain(); AU.seGain = AU.ctx.createGain();
       AU.bgmGain.connect(AU.ctx.destination); AU.seGain.connect(AU.ctx.destination);
       AU.apply();
+      setTimeout(function () { try { AU.preloadFiles(); } catch (e) { } }, 0);   // 曲のファイルを先に読み込んでおく（画面を切り替えた瞬間に流れるように）
     } catch (e) { AU.ctx = null; }
   };
   AU.apply = function () {
@@ -502,6 +503,7 @@
     }
     return AU.fileEls[scene];
   }
+  AU.preloadFiles = function () { if (!AU.ctx || !BB.BGM_FILE) return; Object.keys(BB.BGM_FILE).forEach(function (k) { fileEl(k); }); };
   function playFile(scene) {
     // 流し直すときは、いつも曲の最初から。位置の移動は非同期なので、移動が終わってから再生する（先に再生すると、前の続きが一瞬流れる）
     var el = fileEl(scene), go = function () { if (AU.track !== 'file:' + scene || AU.fileEls[scene] !== el) return; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } };

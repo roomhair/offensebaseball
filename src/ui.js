@@ -85,7 +85,8 @@
       var T = S.season && S.season.pref;
       return m.kind === 'pref' && T && m.round === BB.lastRound(T) ? 'final' : 'pre';
     }
-    return 'home';
+    if (sc === 'records') return 'home';   // 記録の画面だけは別の曲
+    return 'title';   // タイトルの曲を、ホームなどでもそのまま流し続ける
   }
   function syncBgm() { var b = bgmSceneOf(); if (b) BB.Audio.playBgm(b); }
   UI.syncBgm = syncBgm;
@@ -1764,7 +1765,7 @@
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;
       case 'del-no': renderModal(); break;
-      case 'del-yes': BB.deleteAuto(); S = null; closeAllModals(); BB.Audio.stopBgm(); go('title'); toast('自動セーブを削除しました'); break;
+      case 'del-yes': BB.deleteAuto(); S = null; closeAllModals(); go('title'); toast('自動セーブを削除しました'); break;
       case 'slot-save': if (S && BB.slotMeta(d.n)) { var ovN = d.n; openModal(function () { return overwriteSlotModal(ovN); }); break; }   // データが入っているスロットは、上書きの確認を出す
         if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'にセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
       case 'slot-save-yes': closeModal(); if (S && BB.saveSlot(S, d.n)) { toast('スロット' + d.n + 'に上書きセーブしました'); renderModal(); } else toast('セーブできませんでした（ブラウザの保存領域を確認してください）'); break;
@@ -1782,7 +1783,7 @@
         try { var NS = BB.importCode(document.getElementById('import-area').value); S = NS; BB.Store.release(BB.SAVE_KEY); save(); closeAllModals(); go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); toast('読み込みました'); }
         catch (er) { toast('コードを読み込めませんでした。全文を貼り付けてください'); }
         break;
-      case 'go-title': if (S) save(); closeAllModals(); BB.Audio.stopBgm(); S = null; go('title'); break;
+      case 'go-title': if (S) save(); closeAllModals(); S = null; go('title'); break;
       case 'new': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
         UI.ngRosters = null; UI.ngSchool = null; UI.ngPref = null; go('newgame'); break;
       case 'ng-pick':

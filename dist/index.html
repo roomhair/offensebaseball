@@ -430,6 +430,14 @@ table.t tr.click:hover td { background: var(--green-l); }
 .champ-title { font-family: var(--font-head); font-weight: 900; font-size: clamp(38px, 11vw, 76px); color: #ffd34d; text-shadow: 0 0 22px #ff8a3d, 0 5px 0 #6a2a00; letter-spacing: .08em; animation: champIn .9s cubic-bezier(.2,1.4,.4,1) both, awpulse 1.6s ease-in-out .9s infinite; }
 .champ-pref .champ-title { color: #fff; text-shadow: 0 0 22px #3aa0ff, 0 5px 0 #0b2d66; }
 .champ-sub2 { color: #fff; font-weight: 800; font-size: clamp(15px, 4vw, 22px); text-shadow: 0 2px 4px rgba(0,0,0,.6); animation: rise .8s ease-out .5s both; }
+.final-intro { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(8, 20, 14, .82); animation: fiBg .25s ease-out both; }
+.final-intro.out { animation: fiOut .35s ease-in both; }
+.fi-band { width: 100%; text-align: center; padding: 22px 12px 26px; background: linear-gradient(90deg, transparent, rgba(180, 40, 20, .85) 18%, rgba(200, 60, 20, .92) 50%, rgba(180, 40, 20, .85) 82%, transparent); box-shadow: 0 0 0 2px rgba(255, 211, 77, .5); animation: fiBand .45s cubic-bezier(.2, 1.2, .4, 1) both; }
+.fi-sub { color: #fff; font-family: var(--font-head); font-weight: 800; font-size: clamp(16px, 4.6vw, 24px); letter-spacing: .3em; text-shadow: 0 2px 4px rgba(0,0,0,.6); animation: rise .5s ease-out .2s both; }
+.fi-title { font-family: var(--font-head); font-weight: 900; font-size: clamp(56px, 17vw, 110px); line-height: 1.1; color: #ffd34d; letter-spacing: .25em; padding-left: .25em; text-shadow: 0 0 22px #ff8a3d, 0 5px 0 #6a2a00; animation: champIn .7s cubic-bezier(.2, 1.4, .4, 1) .15s both; }
+@keyframes fiBg { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fiOut { to { opacity: 0; } }
+@keyframes fiBand { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes champIn { from { transform: scale(2.4) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
 /* ---- ドラフト会議 ---- */
 .dr-panel { gap: 12px; }
@@ -6704,6 +6712,17 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     window.scrollTo(0, 0);
   }
   BB.go = go;
+  // 決勝へ進むときの短い演出（「県予選／決勝」など）。触れると飛ばせる
+  function finalIntro(sub, done) {
+    var ov = document.createElement('div'), fin = false;
+    ov.className = 'final-intro';
+    ov.innerHTML = '<div class="fi-band"><div class="fi-sub">' + esc(sub) + '</div><div class="fi-title">決勝</div></div>';
+    var end = function () { if (fin) return; fin = true; ov.classList.add('out'); done(); setTimeout(function () { ov.remove(); }, 380); };
+    ov.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); end(); });
+    document.body.appendChild(ov);
+    try { BB.Audio.se('up'); } catch (e) { }
+    setTimeout(end, 1900);
+  }
   // 画面に合わせてBGMを選ぶ：タイトル／大会の試合前（県予選の決勝は別の曲）／それ以外（ホームなど）。試合中の曲は試合画面が流す
   function bgmSceneOf() {
     var sc = UI.screen;
@@ -8164,7 +8183,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var op = BB.currentOpponent(T);
       var stars = Math.max(1, Math.min(5, Math.round((op.str - 25) / 9)));
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + BB.roundName(T, T.round) + '</span><span>vs <b>' + esc(op.name) + '</b>' + (stage === 'nat' ? '（' + esc(op.pref) + '代表）' : '') + '</span><span class="gold">' + '★★★★★'.slice(0, stars) + '<span class="muted">' + '★★★★★'.slice(stars) + '</span></span></div>' +
-        '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">試合開始</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
+        '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'world' ? '日本代表' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
@@ -8486,7 +8505,11 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'go-next': goNext(); break;
       case 'enter-tournament': BB.enterTournament(S); save(); go('bracket', { stage: 'pref' }); break;
       case 'go-bracket': go('bracket', { stage: d.stage }); break;
-      case 'play-tourney': if (S.phase === d.stage && !S.match) { BB.startMatch(S, d.stage); save(); go('preview'); } break;
+      case 'play-tourney': if (S.phase === d.stage && !S.match) {
+          var TT = S.season[d.stage], isFinal = TT && TT.round === BB.lastRound(TT);
+          BB.startMatch(S, d.stage); save();
+          if (isFinal) finalIntro({ pref: '県予選', nat: '全国大会', world: '世界大会' }[d.stage] || '', function () { go('preview'); }); else go('preview');
+        } break;
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
       case 'm-skip': if (UI.mc) UI.mc.skip = true; break;
       case 'm-lineup': openModal(lineupModal); break;

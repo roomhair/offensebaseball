@@ -430,6 +430,14 @@ table.t tr.click:hover td { background: var(--green-l); }
 .champ-title { font-family: var(--font-head); font-weight: 900; font-size: clamp(38px, 11vw, 76px); color: #ffd34d; text-shadow: 0 0 22px #ff8a3d, 0 5px 0 #6a2a00; letter-spacing: .08em; animation: champIn .9s cubic-bezier(.2,1.4,.4,1) both, awpulse 1.6s ease-in-out .9s infinite; }
 .champ-pref .champ-title { color: #fff; text-shadow: 0 0 22px #3aa0ff, 0 5px 0 #0b2d66; }
 .champ-sub2 { color: #fff; font-weight: 800; font-size: clamp(15px, 4vw, 22px); text-shadow: 0 2px 4px rgba(0,0,0,.6); animation: rise .8s ease-out .5s both; }
+.final-intro { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(8, 20, 14, .82); animation: fiBg .25s ease-out both; }
+.final-intro.out { animation: fiOut .35s ease-in both; }
+.fi-band { width: 100%; text-align: center; padding: 22px 12px 26px; background: linear-gradient(90deg, transparent, rgba(180, 40, 20, .85) 18%, rgba(200, 60, 20, .92) 50%, rgba(180, 40, 20, .85) 82%, transparent); box-shadow: 0 0 0 2px rgba(255, 211, 77, .5); animation: fiBand .45s cubic-bezier(.2, 1.2, .4, 1) both; }
+.fi-sub { color: #fff; font-family: var(--font-head); font-weight: 800; font-size: clamp(16px, 4.6vw, 24px); letter-spacing: .3em; text-shadow: 0 2px 4px rgba(0,0,0,.6); animation: rise .5s ease-out .2s both; }
+.fi-title { font-family: var(--font-head); font-weight: 900; font-size: clamp(56px, 17vw, 110px); line-height: 1.1; color: #ffd34d; letter-spacing: .25em; padding-left: .25em; text-shadow: 0 0 22px #ff8a3d, 0 5px 0 #6a2a00; animation: champIn .7s cubic-bezier(.2, 1.4, .4, 1) .15s both; }
+@keyframes fiBg { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fiOut { to { opacity: 0; } }
+@keyframes fiBand { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes champIn { from { transform: scale(2.4) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
 /* ---- ドラフト会議 ---- */
 .dr-panel { gap: 12px; }

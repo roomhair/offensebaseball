@@ -64,6 +64,17 @@
     window.scrollTo(0, 0);
   }
   BB.go = go;
+  // 決勝へ進むときの短い演出（「県予選／決勝」など）。触れると飛ばせる
+  function finalIntro(sub, done) {
+    var ov = document.createElement('div'), fin = false;
+    ov.className = 'final-intro';
+    ov.innerHTML = '<div class="fi-band"><div class="fi-sub">' + esc(sub) + '</div><div class="fi-title">決勝</div></div>';
+    var end = function () { if (fin) return; fin = true; ov.classList.add('out'); done(); setTimeout(function () { ov.remove(); }, 380); };
+    ov.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); end(); });
+    document.body.appendChild(ov);
+    try { BB.Audio.se('up'); } catch (e) { }
+    setTimeout(end, 1900);
+  }
   // 画面に合わせてBGMを選ぶ：タイトル／大会の試合前（県予選の決勝は別の曲）／それ以外（ホームなど）。試合中の曲は試合画面が流す
   function bgmSceneOf() {
     var sc = UI.screen;
@@ -1524,7 +1535,7 @@
       var op = BB.currentOpponent(T);
       var stars = Math.max(1, Math.min(5, Math.round((op.str - 25) / 9)));
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + BB.roundName(T, T.round) + '</span><span>vs <b>' + esc(op.name) + '</b>' + (stage === 'nat' ? '（' + esc(op.pref) + '代表）' : '') + '</span><span class="gold">' + '★★★★★'.slice(0, stars) + '<span class="muted">' + '★★★★★'.slice(stars) + '</span></span></div>' +
-        '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">試合開始</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
+        '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'world' ? '日本代表' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
@@ -1846,7 +1857,11 @@
       case 'go-next': goNext(); break;
       case 'enter-tournament': BB.enterTournament(S); save(); go('bracket', { stage: 'pref' }); break;
       case 'go-bracket': go('bracket', { stage: d.stage }); break;
-      case 'play-tourney': if (S.phase === d.stage && !S.match) { BB.startMatch(S, d.stage); save(); go('preview'); } break;
+      case 'play-tourney': if (S.phase === d.stage && !S.match) {
+          var TT = S.season[d.stage], isFinal = TT && TT.round === BB.lastRound(TT);
+          BB.startMatch(S, d.stage); save();
+          if (isFinal) finalIntro({ pref: '県予選', nat: '全国大会', world: '世界大会' }[d.stage] || '', function () { go('preview'); }); else go('preview');
+        } break;
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
       case 'm-skip': if (UI.mc) UI.mc.skip = true; break;
       case 'm-lineup': openModal(lineupModal); break;

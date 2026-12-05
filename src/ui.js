@@ -237,18 +237,21 @@
       '<div class="row"><button class="btn primary" data-act="edit-player-ok" data-id="' + esc(p.id) + '">変更する</button><button class="btn" data-act="modal-back">やめる</button></div></div>' };
   }
   // プロ選手詳細
+  // プロ選手の年齢：現役は今年度の年齢、引退した選手は引退した年の年齢
+  function proAge(p) { var y = p.status === '引退' && p.retireYear ? p.retireYear : (S ? S.year : p.draftYear); return y - (p.birthYear != null ? p.birthYear : p.gradYear - 18); }
+  function proAgeTxt(p) { return (p.status === '引退' ? '引退時 ' : '') + proAge(p) + '歳'; }
   function proDetail(p) {
     var cur = p.ability, base = p.hsAbility;
     var f1 = function (v) { return (Math.abs(v) < 0.05 ? '0.0' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1)); };
     var rows = p.seasons.slice().reverse().map(function (x) {
       var c = BB.calc(x), pg = {}; pg[p.pos] = x.G;
       var ew = estWar(Object.assign({ SF: 0 }, x), cur, pg), war = ew ? ew.war * x.G / 143 : 0;
-      return { year: x.year, G: x.G, c: c, HR: x.HR, RBI: x.RBI, SB: x.SB, war: war };
+      return { year: x.year, age: x.age != null ? x.age : x.year - (p.birthYear != null ? p.birthYear : p.gradYear - 18), G: x.G, c: c, HR: x.HR, RBI: x.RBI, SB: x.SB, war: war };
     });
     var tot = BB.proTotals(p), ct = BB.calc(tot), wsum = rows.reduce(function (a, r) { return a + r.war; }, 0);
-    var tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th>WAR</th></tr>' +
-      rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.G + '</td><td>' + f3(r.c.avg) + '</td><td>' + r.HR + '</td><td>' + r.RBI + '</td><td>' + r.SB + '</td><td>' + f3(r.c.ops) + '</td><td>' + f1(r.war) + '</td></tr>'; }).join('') +
-      '<tr class="prt-tot"><td>通算</td><td>' + tot.G + '</td><td>' + f3(ct.avg) + '</td><td>' + tot.HR + '</td><td>' + tot.RBI + '</td><td>' + tot.SB + '</td><td>' + f3(ct.ops) + '</td><td>' + f1(wsum) + '</td></tr></table></div>' +
+    var tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th>WAR</th></tr>' +
+      rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.age + '</td><td>' + r.G + '</td><td>' + f3(r.c.avg) + '</td><td>' + r.HR + '</td><td>' + r.RBI + '</td><td>' + r.SB + '</td><td>' + f3(r.c.ops) + '</td><td>' + f1(r.war) + '</td></tr>'; }).join('') +
+      '<tr class="prt-tot"><td>通算</td><td></td><td>' + tot.G + '</td><td>' + f3(ct.avg) + '</td><td>' + tot.HR + '</td><td>' + tot.RBI + '</td><td>' + tot.SB + '</td><td>' + f3(ct.ops) + '</td><td>' + f1(wsum) + '</td></tr></table></div>' +
       '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。WARは推定値です。</p>'
       : '<div class="muted">まだプロでのシーズンを終えていません。プロ1年目（' + (p.draftYear + 1) + '年）の成績は、' + (p.draftYear + 1) + '年度の夏の大会が終わり3年生が引退したタイミングで確定します。</div>';
     var hist = p.teamHistory.map(function (t) { return t.year + '年〜 ' + esc(t.team) + (t.how ? '（' + t.how + '）' : ''); }).join('<br>');
@@ -258,6 +261,7 @@
     var body = '<dl class="kv">' +
       '<dt>出身高校</dt><dd>' + esc(p.school) + '（' + p.gradYear + '年卒）</dd>' +
       '<dt>守備位置</dt><dd>' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</dd>' +
+      '<dt>年齢</dt><dd>' + proAgeTxt(p) + '</dd>' +
       '<dt>ドラフト</dt><dd>' + p.draftYear + '年 ' + p.draftLabel + '</dd>' +
       '<dt>球団の変遷</dt><dd>' + hist + '</dd></dl>' +
       '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>プロ入り時の能力</h3>' + abilityBlock(base) + '</div>' +
@@ -437,8 +441,8 @@
       body = '<div class="row" style="gap:8px;align-items:center"><span class="muted" style="font-size:13px">並び順</span><select id="pros-sort">' + SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
         '<div class="prl">' + list.map(function (p) {
           return '<div class="prl-i"><div class="prl-h"><span class="prl-n">' + pn(p) + '</span><span class="prl-b">' + esc(p.draftLabel) + '</span></div>' +
-            '<div class="prl-s">' + esc(BB.POS_FULL[p.pos]) + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</div>' +
-            '<div class="prl-s">' + esc(p.school) + '　' + p.draftYear + '年ドラフト</div></div>';
+            '<div class="prl-s">' + proAgeTxt(p) + '　' + esc(BB.POS_FULL[p.pos]) + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</div>' +
+            '<div class="prl-s">' + esc(p.school) + '　' + p.draftYear + '年ドラフト' + (p.status === '引退' ? '　引退' : '') + '</div></div>';
         }).join('') + '</div>';
 
     }

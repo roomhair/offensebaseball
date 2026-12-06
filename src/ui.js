@@ -2046,7 +2046,7 @@
   BB.boot = function () {
     // セーブデータ：ブラウザの保存領域を読み、claude.ai の保存領域とも同期する（新しいほうを使う）
     BB.Store.keys(BB.STORE_KEYS);
-    BB.Store.onChange(function (ch) { if (ch && ch[0] === 'conflict') { if (!S) { if (UI.screen === 'title' && !UI.modalStack.length) render(); return; } if (!UI.modalStack.length || UI.modalStack[UI.modalStack.length - 1] !== conflictModal) openModal(conflictModal); return; } if (UI.screen === 'title' && !UI.modalStack.length) render(); else if (UI.modalStack.length) renderModal(); });
+    BB.Store.onChange(function (ch) { if (ch && ch[0] === 'conflict') return; if (UI.screen === 'title' && !UI.modalStack.length) render(); else if (UI.modalStack.length) renderModal(); });
     BB.Store.connect();
     // 放置していても消えないように、定期的に自動保存する
     setInterval(function () { if (S) save(); }, 30000);

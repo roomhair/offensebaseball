@@ -3697,6 +3697,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   BB.setupOpponent = function (T) {
     if (!T || !T.alive) return;
     var mt = BB.usMatchup(T); if (!mt) return;
+    if (T.stage === 'world') return;   // 世界大会の相手は各国代表のまま（高校に差し替えない）
     var oi = mt.a === T.usIdx ? mt.b : mt.a, last = BB.lastRound(T), r = Math.min(T.round, 3);
     var P = BB.OPP_STRONG_P[T.stage] || BB.OPP_STRONG_P.pref, p = P[r];
     if (T.round === last && !T.metStrong) p = 1;

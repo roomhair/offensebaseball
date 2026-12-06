@@ -8440,7 +8440,15 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     return 'home';
   }
   // 試合前の画面（相手の紹介。まだ「試合開始」を押していない試合）でセーブされたデータは、続きから開いたときも、その画面に戻す（勝手に試合が始まらないように）
-  function goNext() { var n = nextAfterMatch(); if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
+  function goNext() { var n = nextAfterMatch(); if (n === 'bracket:world' && S.season && S.season.world && !S.season.worldIntro) { go('worldAdvance'); return; } if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
+  // 全国優勝で世界大会に進むときの案内画面（「世界大会へ」を押すと、世界大会の組み合わせへ）
+  SCREENS.worldAdvance = function () {
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;padding:28px 16px">' +
+      '<div class="muted">' + S.year + '年度　全国大会 優勝</div>' +
+      '<h2 style="font-size:24px;line-height:1.5" class="gold">全国優勝を果たした' + esc(S.school) + 'は、<br>世界大会へ進出した！</h2>' +
+      '<p class="muted" style="margin:0">日本代表として、世界の強豪との戦いが始まる。</p>' +
+      '<button class="btn primary" data-act="go-world">世界大会へ</button></div>';
+  };
   SCREENS.growth = function () {
     var L = S.season.lastGrowth || { label: '特訓', official: false, growth: S.season.growth || [], awaken: [] };
     var rules = BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES).map(function (r) { return r.label + '：' + Object.keys(r.gain).map(function (k) { return BB.STAT_LABEL[k] + '+' + r.gain[k]; }).join(' '); }).join('　/　');
@@ -8849,6 +8857,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       case 'go-awaken': go('awaken'); break;
       case 'go-awaken-status': go('awakenStatus', { i: +d.i || 0 }); break;
       case 'go-next': goNext(); break;
+      case 'go-world': if (S.season) { S.season.worldIntro = 1; save(); } go('bracket', { stage: 'world' }); break;
       case 'enter-tournament': BB.enterTournament(S); save(); go('bracket', { stage: 'pref' }); break;
       case 'go-bracket': go('bracket', { stage: d.stage }); break;
       case 'play-tourney': if (S.phase === d.stage && !S.match) {

@@ -7327,12 +7327,12 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       var m = BB.slotMeta(n);
       // スマホでも、ボタンが画面の外に出ないように、情報の下にボタンを並べる縦並びにする
       return '<div class="slot-card"><div class="slot-h"><b>スロット' + n + '</b>' + (m ? '<span class="slot-info">' + esc(m.school) + '　' + m.year + '年度<br><span class="muted">' + new Date(m.at).toLocaleString('ja-JP') + '</span></span>' : '<span class="muted">空き</span>') + '</div>' +
-        '<div class="row slot-btns"><button class="btn small" data-act="slot-save" data-n="' + n + '"' + (S && S.match ? ' disabled' : '') + '>セーブ</button>' +
+        '<div class="row slot-btns"><button class="btn small" data-act="slot-save" data-n="' + n + '">セーブ</button>' +
         '<button class="btn small primary" data-act="slot-load" data-n="' + n + '"' + (m && !BB.Store.syncing() ? '' : ' disabled') + '>ロード</button></div></div>';
     }).join('');
     return {
       title: 'セーブ・ロード', body: '<div class="panel"><h3>セーブスロット</h3><div class="slot-list">' + slots + '</div>' +
-        (S && S.match ? '<p class="muted" style="font-size:12px">試合中はスロットにセーブできません（自動セーブは有効です）。</p>' : '') + '</div>' +
+
         '<div class="panel"><h3>自動セーブの履歴</h3><p class="muted" style="font-size:12px;margin:0 0 6px">「続きから」のデータが古かったときのために、少し前の自動セーブを2つ残しています。</p>' + [1, 2].map(function (n) { var at = BB.bakAt(n); return '<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0"><span style="font-size:13px">' + (at ? new Date(at).toLocaleString('ja-JP') : '<span class="muted">なし</span>') + '</span><button class="btn small" data-act="bak-load" data-n="' + n + '"' + (at && !BB.Store.syncing() ? '' : ' disabled') + '>ここから戻す</button></div>'; }).join('') + '</div>' +
         '<div class="panel"><h3>セーブデータの書き出し・読み込み</h3><p class="muted" style="font-size:12px;margin:0 0 6px">別のブラウザや端末に引き継ぐときは、書き出したコードをコピーして、読み込み欄に貼り付けてください。</p>' +
         '<div class="row"><button class="btn small" data-act="export">コードを書き出す</button><button class="btn small" data-act="copy-export">コピー</button></div>' +
@@ -7542,7 +7542,8 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function nextActionHtml() {
     var ph = S.phase, html = '';
     if (S.match) {
-      html = '<div class="big">試合中</div><div class="muted">' + esc(S.match.label) + '　vs ' + esc(S.match.them.name) + '</div><button class="btn primary" data-act="resume-match">試合を再開する</button>';
+      var started = !!S.match.started;
+      html = '<div class="big">' + (started ? '試合中' : '試合前') + '</div><div class="muted">' + esc(S.match.label) + '　vs ' + esc(S.match.them.name) + '</div><button class="btn primary" data-act="resume-match">' + (started ? '試合を再開する' : '試合の準備へ（オーダー・開始）') + '</button>';
     } else if (ph === 'preseason') {
       html = tokkunPickHtml();
     } else if (ph === 'summer') {
@@ -7602,7 +7603,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       '<div class="tbl-wrap">' + table + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">選手名を押すと詳細を表示します。</p></div></div>' +
       '<div class="home-side" style="display:flex;flex-direction:column;gap:10px">' +
       '<div class="panel next-card">' + nextActionHtml() + '</div>' +
-      '<div class="panel menu-btns"><button class="btn" data-act="go-order"' + (S.match ? ' disabled' : '') + '>オーダー</button><button class="btn" data-act="go-records">記録</button>' +
+      '<div class="panel menu-btns"><button class="btn" data-act="go-order"' + (S.match && S.match.started ? ' disabled' : '') + '>オーダー</button><button class="btn" data-act="go-records">記録</button>' +
       '<button class="btn" data-act="open-proteam">プロチーム</button><button class="btn" data-act="open-saveload">セーブ</button></div>' +
       (lastGames ? '<div class="panel"><h3>今年度の試合</h3>' + lastGames + '</div>' : '') +
       (S.season.newcomers && S.phase === 'preseason' ? '<div class="panel"><h3>新入部員</h3>' + S.season.newcomers.map(function (id) { var p = by[id]; return p ? '<div style="font-size:13px">' + p.pos + '　' + pn(p) + '</div>' : ''; }).join('') + '</div>' : '') +

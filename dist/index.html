@@ -425,6 +425,24 @@ table.t tr.click:hover td { background: var(--green-l); }
 .slot-info { text-align: right; font-size: 14px; }
 .slot-btns { gap: 8px; }
 .slot-btns .btn { min-width: 110px; }
+/* ---- 世界大会への案内画面 ---- */
+.wa { position: relative; overflow: hidden; border-radius: 20px; min-height: min(78vh, 640px); display: flex; flex-direction: column; background: radial-gradient(120% 70% at 50% 28%, #2b4fb8 0%, #1a2a78 45%, #0c1546 100%); box-shadow: var(--shadow-lg); color: #fff; }
+.wa-rays { position: absolute; left: 50%; top: 31%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(rgba(255,211,77,.13) 0 7deg, transparent 7deg 22deg); animation: waSpin 60s linear infinite; -webkit-mask-image: radial-gradient(closest-side, #000 0, transparent 60%); mask-image: radial-gradient(closest-side, #000 0, transparent 60%); }
+.wa::after { content: ""; position: absolute; inset: 0; background: radial-gradient(2px 2px at 12% 18%, #fff8, transparent), radial-gradient(2px 2px at 84% 12%, #fff9, transparent), radial-gradient(1.5px 1.5px at 70% 40%, #fff8, transparent), radial-gradient(1.5px 1.5px at 20% 52%, #fff7, transparent), radial-gradient(2px 2px at 92% 62%, #fff8, transparent), radial-gradient(1.5px 1.5px at 8% 80%, #fff6, transparent); pointer-events: none; }
+.wa-in { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px 20px 12px; text-align: center; }
+.wa-eyebrow { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: center; font-weight: 800; letter-spacing: .06em; white-space: nowrap; font-size: clamp(12px, 3.5vw, 15px); color: #ffe9a8; animation: rise .6s ease-out both; }
+.wa-eyebrow i { flex: 0 1 40px; height: 2px; background: linear-gradient(90deg, transparent, #ffd34d); } .wa-eyebrow i:last-child { transform: scaleX(-1); }
+.wa-globe { width: clamp(110px, 34vw, 170px); height: auto; margin: 6px 0 0; filter: drop-shadow(0 0 22px rgba(255,211,77,.55)); animation: champIn .9s cubic-bezier(.2,1.4,.4,1) .1s both, waFloat 3.4s ease-in-out 1s infinite; }
+.wa-world { font-family: var(--font-num); font-weight: 900; font-size: clamp(44px, 15vw, 84px); line-height: 1; letter-spacing: .12em; padding-left: .12em; color: #ffd34d; text-shadow: 0 0 20px rgba(255,138,61,.8), 0 4px 0 #6a2a00; animation: champIn .8s cubic-bezier(.2,1.4,.4,1) .25s both; }
+.wa-title { font-family: var(--font-head); font-weight: 900; font-size: clamp(24px, 7.4vw, 38px); letter-spacing: .06em; text-shadow: 0 3px 0 rgba(0,0,0,.35); animation: rise .7s ease-out .45s both; }
+.wa-text b { color: #ffd34d; font-weight: 900; font-size: 1.12em; }
+.wa-text { text-wrap: balance; margin: 8px 0 0; max-width: 21em; font-size: clamp(14px, 3.9vw, 17px); line-height: 1.8; color: #e6ecff; animation: rise .7s ease-out .75s both; }
+.wa-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; animation: rise .7s ease-out .9s both; }
+.wa-chips span { padding: 3px 12px; border: 1.5px solid rgba(255,211,77,.7); border-radius: 99px; font-size: clamp(11.5px, 3.3vw, 13.5px); font-weight: 700; color: #ffe9a8; background: rgba(255,255,255,.06); }
+.wa-btn { position: relative; z-index: 1; margin: 12px 16px 18px; height: 60px; border: 0; border-radius: 99px; background: linear-gradient(180deg, #ff9a47, #e2601c); color: #fff; font-family: var(--font-head); font-weight: 900; font-size: 21px; letter-spacing: .1em; box-shadow: 0 5px 0 #a8420f, 0 10px 22px rgba(0,0,0,.35); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 12px; animation: rise .7s ease-out 1.05s both; }
+.wa-btn span { font-size: 15px; animation: waNudge 1s ease-in-out infinite; } .wa-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #a8420f, 0 5px 12px rgba(0,0,0,.35); }
+@keyframes waSpin { to { transform: rotate(360deg); } } @keyframes waFloat { 50% { transform: translateY(-6px); } } @keyframes waNudge { 50% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { .wa-rays, .wa-globe, .wa-btn span { animation: none; } }
 /* ---- 優勝の演出 ---- */
 .champ { position: relative; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); cursor: pointer; min-height: 360px; background: #173e7a; }
 .champ canvas { display: block; width: 100%; height: auto; min-height: 360px; object-fit: cover; }
@@ -8448,11 +8466,22 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   function goNext() { var n = nextAfterMatch(); if (n === 'bracket:world' && S.season && S.season.world && !S.season.worldIntro) { go('worldAdvance'); return; } if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
   // 全国優勝で世界大会に進むときの案内画面（「世界大会へ」を押すと、世界大会の組み合わせへ）
   SCREENS.worldAdvance = function () {
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;padding:28px 16px">' +
-      '<div class="muted">' + S.year + '年度　全国大会 優勝</div>' +
-      '<h2 style="font-size:24px;line-height:1.5" class="gold">全国優勝を果たした' + esc(S.school) + 'は、<br>世界大会へ進出した！</h2>' +
-      '<p class="muted" style="margin:0">日本代表として、世界の強豪との戦いが始まる。</p>' +
-      '<button class="btn primary" data-act="go-world">世界大会へ</button></div>';
+    var globe = '<svg class="wa-globe" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="wag" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#7fd0ff"/><stop offset=".55" stop-color="#2a7fd4"/><stop offset="1" stop-color="#103a8a"/></radialGradient></defs>' +
+      '<circle cx="60" cy="60" r="52" fill="url(#wag)" stroke="#ffd34d" stroke-width="3"/>' +
+      '<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"><ellipse cx="60" cy="60" rx="52" ry="20"/><ellipse cx="60" cy="60" rx="22" ry="52"/><ellipse cx="60" cy="60" rx="40" ry="52"/><line x1="8" y1="60" x2="112" y2="60"/><line x1="60" y1="8" x2="60" y2="112"/></g>' +
+      '<path d="M84 34l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffd34d" stroke="#fff3b8" stroke-width="1"/></svg>';
+    return topbar() + '<div class="wa">' +
+      '<div class="wa-rays"></div>' +
+      '<div class="wa-in">' +
+        '<div class="wa-eyebrow"><i></i><span>' + S.year + '年度　全国大会 優勝</span><i></i></div>' +
+        globe +
+        '<div class="wa-world">WORLD</div>' +
+        '<h2 class="wa-title">世界大会へ進出！</h2>' +
+        '<p class="wa-text">全国優勝を果たした<b>' + esc(S.school) + '</b>は、<wbr>世界大会へ進出しました。<br>日本代表として、世界の強豪に挑みます。</p>' +
+        '<div class="wa-chips"><span>日本代表</span><span>8チームのトーナメント</span><span>世界一をめざせ</span></div>' +
+      '</div>' +
+      '<button class="wa-btn" data-act="go-world">世界大会へ<span>▶</span></button>' +
+    '</div>';
   };
   SCREENS.growth = function () {
     var L = S.season.lastGrowth || { label: '特訓', official: false, growth: S.season.growth || [], awaken: [] };

@@ -1542,11 +1542,22 @@
   function goNext() { var n = nextAfterMatch(); if (n === 'bracket:world' && S.season && S.season.world && !S.season.worldIntro) { go('worldAdvance'); return; } if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
   // 全国優勝で世界大会に進むときの案内画面（「世界大会へ」を押すと、世界大会の組み合わせへ）
   SCREENS.worldAdvance = function () {
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;padding:28px 16px">' +
-      '<div class="muted">' + S.year + '年度　全国大会 優勝</div>' +
-      '<h2 style="font-size:24px;line-height:1.5" class="gold">全国優勝を果たした' + esc(S.school) + 'は、<br>世界大会へ進出した！</h2>' +
-      '<p class="muted" style="margin:0">日本代表として、世界の強豪との戦いが始まる。</p>' +
-      '<button class="btn primary" data-act="go-world">世界大会へ</button></div>';
+    var globe = '<svg class="wa-globe" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="wag" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#7fd0ff"/><stop offset=".55" stop-color="#2a7fd4"/><stop offset="1" stop-color="#103a8a"/></radialGradient></defs>' +
+      '<circle cx="60" cy="60" r="52" fill="url(#wag)" stroke="#ffd34d" stroke-width="3"/>' +
+      '<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"><ellipse cx="60" cy="60" rx="52" ry="20"/><ellipse cx="60" cy="60" rx="22" ry="52"/><ellipse cx="60" cy="60" rx="40" ry="52"/><line x1="8" y1="60" x2="112" y2="60"/><line x1="60" y1="8" x2="60" y2="112"/></g>' +
+      '<path d="M84 34l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffd34d" stroke="#fff3b8" stroke-width="1"/></svg>';
+    return topbar() + '<div class="wa">' +
+      '<div class="wa-rays"></div>' +
+      '<div class="wa-in">' +
+        '<div class="wa-eyebrow"><i></i><span>' + S.year + '年度　全国大会 優勝</span><i></i></div>' +
+        globe +
+        '<div class="wa-world">WORLD</div>' +
+        '<h2 class="wa-title">世界大会へ進出！</h2>' +
+        '<p class="wa-text">全国優勝を果たした<b>' + esc(S.school) + '</b>は、<wbr>世界大会へ進出しました。<br>日本代表として、世界の強豪に挑みます。</p>' +
+        '<div class="wa-chips"><span>日本代表</span><span>8チームのトーナメント</span><span>世界一をめざせ</span></div>' +
+      '</div>' +
+      '<button class="wa-btn" data-act="go-world">世界大会へ<span>▶</span></button>' +
+    '</div>';
   };
   SCREENS.growth = function () {
     var L = S.season.lastGrowth || { label: '特訓', official: false, growth: S.season.growth || [], awaken: [] };

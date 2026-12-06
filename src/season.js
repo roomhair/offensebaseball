@@ -607,7 +607,7 @@
       var snapshot = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { snapshot[k] = p[k]; });
       var base = {
         id: p.id, name: p.name, pos: p.pos, bats: p.bats, throws: p.throws, school: S.school, gradYear: S.year,
-        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), hsHL: (p.log || []).slice().sort(function (u, v) { var sc = function (g) { return g.HR * 5 + g.RBI * 2 + g.H * 2 - (g.AB - g.H) * 0.2; }; return sc(v) - sc(u); }).slice(0, 3).filter(function (g) { return g.H > 0; }).map(function (g) { return { label: g.label, opp: g.opp, AB: g.AB, H: g.H, HR: g.HR, RBI: g.RBI }; }), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
+        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, apt: p.apt ? JSON.parse(JSON.stringify(p.apt)) : null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), hsHL: (p.log || []).slice().sort(function (u, v) { var sc = function (g) { return g.HR * 5 + g.RBI * 2 + g.H * 2 - (g.AB - g.H) * 0.2; }; return sc(v) - sc(u); }).slice(0, 3).filter(function (g) { return g.H > 0; }).map(function (g) { return { label: g.label, opp: g.opp, AB: g.AB, H: g.H, HR: g.HR, RBI: g.RBI }; }), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
       };
       if (x.rank) {
         var team;
@@ -838,6 +838,24 @@
   BB.proEntryAbility = function (snap) { var a = JSON.parse(JSON.stringify(snap)); BB.STAT_KEYS.forEach(function (k) { a[k] = Math.min(100, a[k]); }); return a; };
   function proBat(a) { return a.meet * 0.45 + a.power * 0.4 + a.speed * 0.15 + (a.traj - 2) * 3; }
   BB.proBat = proBat;
+  // プロでの「打順」と「守備位置」（その年にいちばん多く出た組み合わせ）。選手id・年から決まる（同じ年は何度見ても同じ）
+  function hashU(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; }
+  BB.proRole = function (pro, a, year) {
+    var u1 = hashU(pro.id + ':' + year + ':o'), u2 = hashU(pro.id + ':' + year + ':p');
+    var r = proBat(a), pos = pro.pos || '指';
+    if (pos === '投') return { ord: 9, pos: '投' };
+    // 守備位置：基本は本職。打力はあるが守備が弱い選手は、ときどき指名打者に回る
+    var aptL = pro.apt && pro.apt[pos];
+    var dhP = (r >= 72 ? 0.10 : 0.03) + (aptL && 'DEFG'.indexOf(aptL) >= 0 ? 0.10 : 0) + (pos === '一' || pos === '左' ? 0.05 : 0);
+    var p2 = u2 < dhP ? '指' : pos;
+    // 打順：打力の順位を目安に、俊足なら上位、長打型なら中軸、守備型の捕手・遊撃は下位寄り
+    var base = r >= 86 ? 3 : r >= 78 ? 4 : r >= 70 ? 5 : r >= 62 ? 6.5 : 8;
+    if (a.speed >= 74 && a.power < a.meet + 6) base = r >= 70 ? 1.5 : 2.5;
+    else if (a.power >= 78 && r >= 70) base = 4;
+    else if (a.speed >= 66 && a.meet >= a.power) base = Math.min(base, 3);
+    var o = Math.round(base + (u1 - 0.5) * 3);
+    return { ord: clamp(o, 1, 9), pos: p2 };
+  };
   // ---------- プロ入り後の能力の変化（1年に1回） ----------
   // 参考：野球チームメーカー（roomhair/baseball-statsquiz の team/js/ratings.js）の衰えの仕組み。
   //   毎年、能力ひとつひとつについて「大きく伸びる／伸びる／ほぼ変わらず／落ちる／大きく落ちる」のくじを1回ずつ引く。
@@ -968,6 +986,7 @@
       var res = proSeasonStats(pro, year, age);
       var c = BB.calc(res.s);
       var entry = Object.assign({ year: year, n: n, age: age, team: pro.team, ikusei: pro.status === '育成' }, res.s);
+      if (res.s.G > 0) { var rl = BB.proRole(pro, pro.ability, year); entry.ord = rl.ord; entry.pos = rl.pos; }
       pro.seasons.push(entry);
       var note = [];
       if (moved) note.push(moved + '：' + pro.team);
@@ -988,6 +1007,13 @@
     return report;
   };
 
+  // 最も多く出場した「打順＋守備位置」（例：7遊）。出場試合数で重みを付ける
+  BB.proMainRole = function (pro) {
+    var m = {}, best = null;
+    (pro.seasons || []).forEach(function (x) { if (!(x.G > 0)) return; var rl = x.ord != null ? x : BB.proRole(pro, pro.ability, x.year); var k = rl.ord + rl.pos; m[k] = (m[k] || 0) + x.G; if (!best || m[k] > m[best]) best = k; });
+    return best;
+  };
+  BB.proRoleOf = function (pro, x) { if (!(x.G > 0)) return ''; var rl = x.ord != null ? x : BB.proRole(pro, pro.ability, x.year); return rl.ord + rl.pos; };
   BB.proTotals = function (pro) {
     var t = BB.emptyStats();
     pro.seasons.forEach(function (s) { BB.addStats(t, s); });

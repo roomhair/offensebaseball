@@ -241,6 +241,7 @@
   function proAge(p) { var y = p.status === '引退' && p.retireYear ? p.retireYear : (S ? S.year : p.draftYear); return y - (p.birthYear != null ? p.birthYear : p.gradYear - 18); }
   function proAgeTxt(p) { return (p.status === '引退' ? '引退時 ' : '') + proAge(p) + '歳'; }
   function proDetail(p) {
+    if (!p.apt && p.pos !== '投') BB.genAptitude(p);   // 古いセーブの選手は守備適性を一度だけ作って保存
     var cur = p.ability, base = p.hsAbility;
     var f1 = function (v) { return (Math.abs(v) < 0.05 ? '0.0' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(1)); };
     var rows = p.seasons.slice().reverse().map(function (x) {
@@ -251,10 +252,10 @@
     var tot = BB.proTotals(p), ct = BB.calc(tot), wsum = rows.reduce(function (a, r) { return a + r.war; }, 0);
     var rate = function (st) { var c = BB.calc(st); return '<td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td class="gold">' + f3(c.ops) + '</td>'; };
     var cnt = function (st) { return STAT_COLS.map(function (x) { return '<td>' + (st[x[0]] || 0) + '</td>'; }).join(''); };   // 高校通算成績と同じ項目
-    var tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>WAR</th></tr>' +
-      rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.age + '</td>' + cnt(r.st) + rate(r.st) + '<td>' + f1(r.war) + '</td></tr>'; }).join('') +
-      '<tr class="prt-tot"><td>通算</td><td></td>' + cnt(tot) + rate(tot) + '<td>' + f1(wsum) + '</td></tr></table></div>' +
-      '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。WARは推定値です。表は横にスクロールできます。</p>'
+    var tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th><th>打順守備</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>WAR</th></tr>' +
+      rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.age + '</td><td>' + (BB.proRoleOf(p, r.st) || '－') + '</td>' + cnt(r.st) + rate(r.st) + '<td>' + f1(r.war) + '</td></tr>'; }).join('') +
+      '<tr class="prt-tot"><td>通算</td><td></td><td>' + (BB.proMainRole(p) || '－') + '</td>' + cnt(tot) + rate(tot) + '<td>' + f1(wsum) + '</td></tr></table></div>' +
+      '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。「打順守備」は最も多く出た打順と守備位置（例：7遊＝7番・遊撃、指＝指名打者）で、通算の欄は全年を通していちばん多かったものです。WARは推定値です。表は横にスクロールできます。</p>'
       : '<div class="muted">まだプロでのシーズンを終えていません。プロ1年目（' + (p.draftYear + 1) + '年）の成績は、' + (p.draftYear + 1) + '年度の夏の大会が終わり3年生が引退したタイミングで確定します。</div>';
     var hist = p.teamHistory.map(function (t) { return t.year + '年〜 ' + esc(t.team) + (t.how ? '（' + t.how + '）' : ''); }).join('<br>');
     var hl = (p.hsHL || []).map(function (g, i) {
@@ -264,8 +265,10 @@
       '<dt>出身高校</dt><dd>' + esc(p.school) + '（' + p.gradYear + '年卒）</dd>' +
       '<dt>守備位置</dt><dd>' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</dd>' +
       '<dt>年齢</dt><dd>' + proAgeTxt(p) + '</dd>' +
+      (BB.proMainRole(p) ? '<dt>主な打順・守備</dt><dd>' + BB.proMainRole(p) + '<span class="muted" style="font-size:12px">（通算でいちばん多く出場）</span></dd>' : '') +
       '<dt>ドラフト</dt><dd>' + p.draftYear + '年 ' + p.draftLabel + '</dd>' +
       '<dt>球団の変遷</dt><dd>' + hist + '</dd></dl>' +
+      (p.pos !== '投' ? (function () { return '<div class="aptg" style="margin-top:6px"><span class="aptt">守備適性</span>' + BB.FIELD_POS.map(function (pos) { var l = p.apt[pos] || 'G'; return '<span class="apt1"><span>' + pos + '</span><b class="rk rk-' + l + '">' + l + '</b></span>'; }).join('') + '</div>'; })() : '') +
       '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>プロ入り時の能力</h3>' + abilityBlock(base) + '</div>' +
       '<div class="panel" style="flex:1 1 260px"><h3>' + (p.status === '引退' ? '引退時の能力' : '現在の能力') + '</h3>' + abilityBlock(cur, base) + '</div></div>' +
       '<div class="prh"><b>高校通算成績</b></div>' + statsTable(p.hsStats) +

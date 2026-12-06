@@ -278,7 +278,13 @@
     if (kind === 'practice') {
       // 特訓：選んだ1人が、投手と対戦する（アウトになるまで何打席でも）
       opp = BB.genTeam('特訓', S.pref, 46);
-      opp.players.forEach(function (pl) { var pt = BB.pitOf(pl); pt.sp = []; pt.spLv = {}; if (pt.v > 142) pt.v = 142 - BB.ri(0, 4); });   // 特訓の投手は143km/h以上にしない（超えた分は138〜142に散らす）   // 特訓の投手は、特殊変化球を持たない
+      opp.players.forEach(function (pl) {
+        // 特訓の相手：投手は弱め（球速は130km/h以下、制球は低め、変化球のキレも半分）。守備は全員、守備力・肩力・捕球がG（19以下）
+        var pt = BB.pitOf(pl); pt.sp = []; pt.spLv = {};
+        pt.v = Math.min(130, Math.round(pt.v - 10)); pt.c = Math.min(35, Math.round(pt.c * 0.6));
+        (pt.ps || []).forEach(function (q) { q.k = Math.round(q.k * 0.5); });
+        pl.field = BB.ri(5, 19); pl.arm = BB.ri(5, 19); pl.catch = BB.ri(5, 19);
+      });
       label = '特訓 ' + (BB.TOKKUN_COUNT - BB.tokkunLeft(S) + 1) + '回目';
     } else {
       var T = S.season[kind];

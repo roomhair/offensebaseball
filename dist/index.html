@@ -1197,6 +1197,9 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
       else if (inn >= 4) { p = 0.5; why = '大量失点で流れを変えるため'; }
       else if (inn >= 3 && pc >= lim - 10) { p = 0.4; why = '打ち込まれたため'; }
     }
+    // 次の投手との能力差：差が大きいほど（エースと2番手以降の差が大きいほど）替えにくく、差がほぼないダブルエースのようなチームでは替えやすい
+    var nxt = BB.playerById(m, 'them', rel[0]);
+    if (pl && nxt) { var gap = BB.pitcherTotal(BB.pitOf(pl)) - BB.pitcherTotal(BB.pitOf(nxt)); p *= clamp(1.5 - gap * 0.03, 0.3, 1.5); }
     if (isAce && gRem > 0.1) p *= 0.6;   // エースは続投が多い（ただしスタミナが尽きたら別）
     // 登板したばかりの救援投手は、すぐには替えない（現実では、少なくとも1イニングは投げさせる）。打たれても続投が基本で、
     //   ごくまれに（約5%）、1人に打たれただけで替えることもある。先発は対象外

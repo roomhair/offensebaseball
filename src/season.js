@@ -607,12 +607,10 @@
       var snapshot = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { snapshot[k] = p[k]; });
       var base = {
         id: p.id, name: p.name, pos: p.pos, bats: p.bats, throws: p.throws, school: S.school, gradYear: S.year,
-        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, apt: p.apt ? JSON.parse(JSON.stringify(p.apt)) : null, hsAbility: snapshot, hsStats: JSON.parse(JSON.stringify(p.stats)), hsHL: (p.log || []).slice().sort(function (u, v) { var sc = function (g) { return g.HR * 5 + g.RBI * 2 + g.H * 2 - (g.AB - g.H) * 0.2; }; return sc(v) - sc(u); }).slice(0, 3).filter(function (g) { return g.H > 0; }).map(function (g) { return { label: g.label, opp: g.opp, AB: g.AB, H: g.H, HR: g.HR, RBI: g.RBI }; }), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
+        enrollYear: p.enrollYear, ht: p.ht, wt: p.wt, genius: p.genius || null, geniusX: (p.geniusX || []).slice(), title: p.title || null, apt: p.apt ? JSON.parse(JSON.stringify(p.apt)) : null, hsAbility: snapshot, pitScore: (p.pos === '投' && p.pit) ? clamp(0.5 * (p.pit.v - 60) + 0.3 * p.pit.c + 0.2 * p.pit.sta, 20, 95) : null, hsStats: JSON.parse(JSON.stringify(p.stats)), hsHL: (p.log || []).slice().sort(function (u, v) { var sc = function (g) { return g.HR * 5 + g.RBI * 2 + g.H * 2 - (g.AB - g.H) * 0.2; }; return sc(v) - sc(u); }).slice(0, 3).filter(function (g) { return g.H > 0; }).map(function (g) { return { label: g.label, opp: g.opp, AB: g.AB, H: g.H, HR: g.HR, RBI: g.RBI }; }), eval: x.ev, evalLabel: BB.evalLabel(x.ev.total)
       };
       if (x.rank) {
-        var team;
-        var choices = BB.PRO_TEAMS.filter(function (t) { return !teamsUsed[t + x.rank]; });
-        team = BB.pick(choices.length ? choices : BB.PRO_TEAMS); teamsUsed[team + x.rank] = 1;
+        var team = BB.ensureProLeague(S).us;   // 卒業生は、自校のプロチームに入る
         var pro = Object.assign({}, base, {
           draftYear: S.year, draftRank: x.rank, draftLabel: BB.DRAFT_LABEL[x.rank - 1], draftTeam: team,
           team: team, teamHistory: [{ year: S.year + 1, team: team }], ability: BB.proEntryAbility(snapshot),
@@ -906,14 +904,15 @@
     if (a.traj < 4 && a.power >= 75 && chance(0.25)) a.traj++;
     if (a.traj > 1 && age >= 34 && chance(0.2)) a.traj--;
   }
-  function proSeasonStats(pro, year, age) {
+  function proSeasonStats(pro, year, age, Gfix) {
     var a = pro.ability, r = proBat(a);
     var G = 0;
     var promoted = false;
     if (pro.status === '育成') {
       if (r >= 71 && chance(0.7)) { pro.status = '現役'; pro.ikusei = false; promoted = true; }
     }
-    if (pro.status === '現役') {
+    if (Gfix != null) G = Gfix;
+    else if (pro.status === '現役') {
       var g = (r - 70) * 9 + BB.gauss() * 16 - (year - pro.draftYear === 1 ? 20 : 0);
       if (chance(0.06)) g *= 0.4; // 故障
       G = Math.round(clamp(g, 0, 143));
@@ -921,7 +920,7 @@
     var s = BB.emptyStats();
     s.G = G;
     if (G > 0) {
-      var paPerG = 2.4 + clamp((r - 70) / 14, 0, 1) * 1.8;
+      var paPerG = Gfix != null && Gfix >= 100 ? 4.0 + clamp((r - 70) / 14, 0, 1) * 0.35 : 2.4 + clamp((r - 70) / 14, 0, 1) * 1.8;
       var PA = Math.round(G * paPerG);
       var k = clamp(0.23 - (a.meet - 72) * 0.004 + (a.power - 70) * 0.0015, 0.08, 0.36);
       var bb = clamp(0.07 + (a.meet - 72) * 0.0012 + (a.power - 72) * 0.001, 0.03, 0.15);
@@ -966,57 +965,231 @@
   }
 
   // year のシーズン成績を、draftYear < year の現役選手に生成
+  // ================= プロチーム（卒業生で作るチーム）と、2リーグ×6チームの143試合制シーズン =================
+  // 選手が9人以上そろったら、毎年のシーズンを戦う。2位・3位までポストシーズン（NPBのクライマックスシリーズ→日本シリーズ）に進む。
+  var TEAM_G = 143;
+  var AI_TEAMS = [['北海フロンティアーズ', 0], ['仙台フォレスターズ', 0], ['埼玉ウォリアーズ', 0], ['千葉オーシャンズ', 0], ['東京ブレイズ', 0],
+    ['横浜シーガルズ', 1], ['名古屋アイアンズ', 1], ['大阪キャッスルズ', 1], ['神戸ハーバーズ', 1], ['広島スカーレッツ', 1], ['四国サンライズ', 1]];
+  BB.PRO_LEAGUES = ['東リーグ', '西リーグ'];
+  BB.PRO_MIN = 9;
+  BB.proTeamName = function (school) { var n = String(school || '').replace(/(高等学校|高校|学園|学院)$/, ''); return (n || 'OB') + 'ユナイテッド'; };
+  BB.ensureProLeague = function (S) {
+    var L = S.proLeague;
+    if (!L) {
+      L = S.proLeague = { us: BB.proTeamName(S.school), teams: [], hist: [] };
+      AI_TEAMS.forEach(function (t) { L.teams.push({ name: t[0], lg: t[1], rating: 64 + BB.gauss() * 3.5 }); });
+      L.teams.splice(5, 0, { name: L.us, lg: 0, us: true, rating: 60 });
+    }
+    (S.pros || []).forEach(function (p) {
+      if (!p.seasons) p.seasons = [];
+      p.team = L.us;
+      if (!p.teamHistory || p.teamHistory.length !== 1 || p.teamHistory[0].team !== L.us) p.teamHistory = [{ year: p.draftYear + 1, team: L.us }];
+      if (p.devYear == null) { var my = p.seasons.reduce(function (m, x) { return Math.max(m, x.year); }, 0); p.devYear = my || p.draftYear; }
+      if (p.pos !== '投' && !p.apt) BB.genAptitude(p);
+    });
+    return L;
+  };
+  BB.proSeasonsOf = function (pro) { return (pro.seasons || []).filter(function (x) { return x.lg; }); };   // 旧方式（チームなし）で作った成績は表示しない
+  function pitScoreOf(p) {
+    var a = p.ability, b = p.hsAbility || a, base = p.pitScore != null ? p.pitScore : (b.arm || 50) * 0.9;
+    return base * (b.arm ? clamp(a.arm / b.arm, 0.6, 1.15) : 1);
+  }
+  BB.proPitScore = pitScoreOf;
+  var AP_ORDER = ['遊', '捕', '中', '二', '三', '右', '左', '一'];
+  // 控えを含む全選手から、先発9人（守備位置つき）・打順・投手陣を決める
+  function buildLineup(act) {
+    var fld = act.filter(function (p) { return p.pos !== '投'; }), pit = act.filter(function (p) { return p.pos === '投'; });
+    var used = {}, slots = [];
+    AP_ORDER.forEach(function (pos) {
+      var best = null, bv = -1e9;
+      fld.forEach(function (p) {
+        if (used[p.id]) return;
+        var v = proBat(p.ability) - BB.aptPenalty(BB.aptOf(p, pos)) * 0.9 + (p.pos === pos ? 3 : 0);
+        if (v > bv) { bv = v; best = p; }
+      });
+      if (best) { used[best.id] = 1; slots.push({ p: best, pos: pos, v: proBat(best.ability) - BB.aptPenalty(BB.aptOf(best, pos)) * 0.35 }); }
+    });
+    var dh = fld.filter(function (p) { return !used[p.id]; }).sort(function (a, b) { return proBat(b.ability) - proBat(a.ability); })[0];
+    if (dh) { used[dh.id] = 1; slots.push({ p: dh, pos: '指', v: proBat(dh.ability) }); }
+    // 打順：3番＝最も打てる、4番＝長打、1番＝出塁と足、2番＝ミート、5番＝長打、あとは打力順
+    var rest = slots.slice(), ord = {}, take = function (n, f) { if (!rest.length) return; var b = rest.reduce(function (m, s) { return f(s.p) > f(m.p) ? s : m; }); ord[n] = b; rest.splice(rest.indexOf(b), 1); };
+    take(3, function (p) { return proBat(p.ability); }); take(4, function (p) { return p.ability.power; });
+    take(1, function (p) { return p.ability.meet * 0.5 + p.ability.speed * 0.8; }); take(2, function (p) { return p.ability.meet; });
+    take(5, function (p) { return p.ability.power; });
+    rest.sort(function (a, b) { return proBat(b.p.ability) - proBat(a.p.ability); }); [6, 7, 8, 9].forEach(function (n) { if (rest.length) ord[n] = rest.shift(); });
+    var starters = []; for (var n = 1; n <= 9; n++) if (ord[n]) { ord[n].ord = n; starters.push(ord[n]); }
+    var bench = fld.filter(function (p) { return !used[p.id]; }).sort(function (a, b) { return proBat(b.ability) - proBat(a.ability); });
+    pit.sort(function (a, b) { return pitScoreOf(b) - pitScoreOf(a); });
+    return { starters: starters, bench: bench, pit: pit };
+  }
+  function teamRating(lu) {
+    var bat = 0, i;
+    for (i = 0; i < 9; i++) bat += lu.starters[i] ? lu.starters[i].v : 50;
+    bat /= 9;
+    var W = [.13, .13, .13, .13, .13, .07, .07, .07, .07, .07], pit = 0;
+    for (i = 0; i < 10; i++) pit += W[i] * (lu.pit[i] ? pitScoreOf(lu.pit[i]) : 50);
+    var raw = 0.55 * bat + 0.45 * pit;
+    return { rating: 64 + 7 * Math.tanh((raw - 64) / 10), raw: raw, bat: bat, pit: pit };   // 強さは頭打ち（どれだけ選手が揃っても、勝率は6割台まで）
+  }
+  function binom(n, p) { var k = 0; for (var i = 0; i < n; i++) if (Math.random() < p) k++; return k; }
+  function winP(ra, rb) { return 1 / (1 + Math.exp(-(ra - rb) / 13)); }
+  // 先に needA 勝（advA は最初から持っている勝ち数）したほうが勝つ。maxG 試合まで
+  function series(ra, rb, need, advA, maxG) {
+    var a = advA || 0, b = 0, g = 0, p = winP(ra, rb);
+    while (a < need && b < need && g < maxG) { if (Math.random() < p) a++; else b++; g++; }
+    return { a: a, b: b, aWin: a >= need || (a > b && g >= maxG) };
+  }
+  function playLeague(S, year, usRating) {
+    var L = S.proLeague, T = L.teams;
+    T.forEach(function (t) { if (t.us) t.rating = usRating; else t.rating = clamp(0.55 * t.rating + 0.45 * 64 + BB.gauss() * 2.6, 54, 74); t.w = 0; t.l = 0; });
+    for (var i = 0; i < T.length; i++) for (var j = i + 1; j < T.length; j++) {
+      var g = T[i].lg === T[j].lg ? 25 : 3, w = binom(g, winP(T[i].rating, T[j].rating));
+      T[i].w += w; T[i].l += g - w; T[j].w += g - w; T[j].l += w;
+    }
+    var res = { year: year, lg: [] };
+    [0, 1].forEach(function (lg) {
+      var tm = T.filter(function (t) { return t.lg === lg; }); tm.forEach(function (t) { t.tb = Math.random(); });
+      tm.sort(function (a, b) { return b.w - a.w || b.tb - a.tb; });
+      var s1 = tm[0], s2 = tm[1], s3 = tm[2];
+      var f = series(s2.rating, s3.rating, 2, 0, 3), w1 = f.aWin ? s2 : s3;
+      var fin = series(s1.rating, w1.rating, 4, 1, 6), champ = fin.aWin ? s1 : w1;
+      res.lg.push({ lg: lg, order: tm.map(function (t) { return { name: t.name, w: t.w, l: t.l, us: !!t.us, rating: Math.round(t.rating * 10) / 10 }; }),
+        first: { hi: s2.name, lo: s3.name, a: f.a, b: f.b, win: w1.name }, final: { hi: s1.name, lo: w1.name, a: fin.a + 0, b: fin.b, win: champ.name }, champ: champ.name, pennant: s1.name });
+    });
+    var c0 = T.filter(function (t) { return t.name === res.lg[0].champ; })[0], c1 = T.filter(function (t) { return t.name === res.lg[1].champ; })[0];
+    var js = series(c0.rating, c1.rating, 4, 0, 7); res.js = { e: c0.name, w: c1.name, a: js.a, b: js.b, win: js.aWin ? c0.name : c1.name };
+    return res;
+  }
+  function usOutcome(res, name) {
+    var me = null, lgi = -1, rank = 0;
+    res.lg.forEach(function (r) { r.order.forEach(function (t, i) { if (t.name === name) { me = t; lgi = r.lg; rank = i + 1; } }); });
+    var r = res.lg[lgi], post;
+    if (rank >= 4) post = 'ポストシーズン進出なし';
+    else if (rank === 1 || rank === 2 || rank === 3) {
+      if (res.js.win === name) post = '日本一';
+      else if (r.champ === name) post = '日本シリーズ敗退';
+      else if (rank >= 2 && r.first.win !== name) post = 'クライマックスシリーズ・ファーストステージ敗退';
+      else post = 'クライマックスシリーズ・ファイナルステージ敗退';
+    }
+    return { rank: rank, lg: lgi, w: me.w, l: me.l, pennant: rank === 1, post: post, champion: post === '日本一' };
+  }
+  function proBatG(pro, isStarter, benchIdx) {
+    var inj = Math.random() < 0.07 ? 0.45 : 1;
+    if (isStarter) return Math.round(clamp(TEAM_G * (0.94 + BB.gauss() * 0.04), 100, TEAM_G) * inj);
+    return Math.round(clamp(62 - benchIdx * 9 + (proBat(pro.ability) - 62) * 1.4 + BB.gauss() * 10, 0, 100) * inj);
+  }
+  function pitLine(pro, slot, teamWp) {
+    var sc = pitScoreOf(pro), inj = Math.random() < 0.08 ? 0.45 : 1, sp = slot < 5, line = { G: 0, GS: 0, W: 0, L: 0, SV: 0, outs: 0, H: 0, ER: 0, BB: 0, SO: 0, HR: 0 };
+    if (sp) { line.GS = Math.round(clamp(27 + BB.gauss() * 2.5, 14, 32) * inj); line.G = line.GS; line.outs = Math.round(line.GS * clamp(6.0 + (sc - 60) * 0.03 + BB.gauss() * 0.35, 4.3, 7.9) * 3); }
+    else { line.G = Math.round(clamp(52 + BB.gauss() * 9, 20, 72) * inj); line.outs = Math.round(line.G * clamp(0.95 + BB.gauss() * 0.1, 0.6, 1.4) * 3); if (slot === 5) line.SV = Math.round(line.G * clamp(0.5 + (teamWp - 0.5), 0.2, 0.75)); }
+    var ip = line.outs / 3, era = clamp(4.55 - (sc - 62) * 0.085 + BB.gauss() * 0.4, 1.0, 7.0);
+    line.ER = Math.round(era * ip / 9);
+    line.SO = Math.round(ip / 9 * clamp(6.6 + (sc - 60) * 0.13 + BB.gauss() * 0.6, 3.5, 13));
+    line.BB = Math.round(ip / 9 * clamp(3.3 - (sc - 60) * 0.03 + BB.gauss() * 0.4, 1.0, 5.5));
+    line.H = Math.round(ip / 9 * clamp(8.4 + (era - 3.8) * 0.9, 5.5, 12));
+    line.HR = Math.round(ip / 9 * clamp(0.95 + (era - 3.8) * 0.16, 0.25, 1.9));
+    var dec = sp ? Math.round(line.GS * 0.78) : Math.round(line.G * 0.09), wp = clamp(0.5 + (teamWp - 0.5) * 1.3 + (3.9 - era) * 0.04, 0.12, 0.88);
+    line.W = binom(dec, wp); line.L = dec - line.W;
+    return line;
+  }
+  BB.pitCalc = function (t) { var ip = (t.outs || 0) / 3; return { ip: ip, era: ip ? t.ER * 9 / ip : 0, whip: ip ? (t.H + t.BB) / ip : 0 }; };
+  BB.ipTxt = function (outs) { return Math.floor(outs / 3) + (outs % 3 ? '.' + (outs % 3) : '.0'); };
+  BB.proPitTotals = function (pro) {
+    var t = { G: 0, GS: 0, W: 0, L: 0, SV: 0, outs: 0, H: 0, ER: 0, BB: 0, SO: 0, HR: 0 };
+    BB.proSeasonsOf(pro).forEach(function (s) { if (s.pit) Object.keys(t).forEach(function (k) { t[k] += s.pit[k] || 0; }); });
+    return t;
+  };
+  BB.pitWar = function (pit) { var c = BB.pitCalc(pit); return (5.2 - c.era) * c.ip / 90; };
+  var TITLE_BM = [['首位打者', 'avg', .330, .016], ['本塁打王', 'HR', 40, 8], ['打点王', 'RBI', 112, 13], ['盗塁王', 'SB', 38, 9], ['最多安打', 'H', 182, 11]];
+  var PIT_BM = [['最優秀防御率', 'era', 2.1, .32], ['最多勝', 'W', 16, 2.2], ['最多奪三振', 'SO', 200, 22]];
+  function awardTitles(S, year, lgi, rows, prows, pennant) {
+    var out = [], pa = TEAM_G * 3.1;
+    TITLE_BM.forEach(function (t) {
+      var bm = t[2] + BB.gauss() * t[3], best = null, bv = -1;
+      rows.forEach(function (r) { var c = BB.calc(r.s), v = t[1] === 'avg' ? (r.s.PA >= pa ? c.avg : -1) : r.s[t[1]]; if (v > bv) { bv = v; best = r; } });
+      if (best && bv > bm) out.push({ pid: best.p.id, name: best.p.name, title: t[0], v: t[1] === 'avg' ? f3s(bv) : String(bv) });
+    });
+    PIT_BM.forEach(function (t) {
+      var bm = t[2] + BB.gauss() * t[3], best = null, bv = t[1] === 'era' ? 99 : -1;
+      prows.forEach(function (r) { var c = BB.pitCalc(r.s), v = t[1] === 'era' ? (c.ip >= TEAM_G ? c.era : 99) : r.s[t[1]]; if (t[1] === 'era' ? v < bv : v > bv) { bv = v; best = r; } });
+      if (best && (t[1] === 'era' ? bv < bm : bv > bm)) out.push({ pid: best.p.id, name: best.p.name, title: t[0], v: t[1] === 'era' ? bv.toFixed(2) : String(bv) });
+    });
+    if (pennant) {   // MVP：優勝チームでいちばん貢献した選手
+      var bm2 = null, bw = -99;
+      rows.forEach(function (r) { var w = r.war; if (w > bw) { bw = w; bm2 = r.p; } });
+      prows.forEach(function (r) { var w = BB.pitWar(r.s); if (w > bw) { bw = w; bm2 = r.p; } });
+      if (bm2 && bw >= 3) out.push({ pid: bm2.id, name: bm2.name, title: 'MVP', v: '' });
+    }
+    return out;
+  }
+  function f3s(v) { var s = v.toFixed(3); return s.replace(/^0/, ''); }
+  function batWarOf(s, pro) {
+    // 簡易のWAR（打撃＋出場）。MVPの選考用
+    var c = BB.calc(s); return (c.ops - 0.68) * s.PA / 45 + s.G * 0.012;
+  }
   BB.simulateProSeason = function (S, year) {
-    var report = [];
+    var L = BB.ensureProLeague(S), report = { year: year, team: L.us, formed: false, n: 0 };
+    // ① 年ごとの衰え・成長（シーズンを戦っていない年のぶんも追いつく）。育成選手の支配下登録も
     S.pros.forEach(function (pro) {
       if (pro.status === '引退' || pro.draftYear >= year) return;
-      if (pro.seasons.some(function (x) { return x.year === year; })) return;
-      var age = year - pro.birthYear;
-      // 移籍判定
-      var r0 = proBat(pro.ability);
-      var n = year - pro.draftYear;
-      var moved = null;
-      if (n >= 2 && chance(0.04)) moved = 'トレード';
-      else if (n >= 8 && r0 >= 80 && chance(0.18)) moved = 'FA移籍';
-      if (moved) {
-        var nt = BB.pick(BB.PRO_TEAMS.filter(function (t) { return t !== pro.team; }));
-        pro.team = nt; pro.teamHistory.push({ year: year, team: nt, how: moved });
+      for (var y = (pro.devYear || pro.draftYear) + 1; y <= year; y++) {
+        developPro(pro, y - pro.birthYear); pro.devYear = y;
+        if (pro.status === '育成' && proBat(pro.ability) >= 71 && chance(0.7)) { pro.status = '現役'; pro.ikusei = false; pro.promotedYear = y; }
       }
-      developPro(pro, age);
-      var res = proSeasonStats(pro, year, age);
-      var c = BB.calc(res.s);
-      var entry = Object.assign({ year: year, n: n, age: age, team: pro.team, ikusei: pro.status === '育成' }, res.s);
-      if (res.s.G > 0) { var rl = BB.proRole(pro, pro.ability, year); entry.ord = rl.ord; entry.pos = rl.pos; }
-      pro.seasons.push(entry);
-      var note = [];
-      if (moved) note.push(moved + '：' + pro.team);
-      if (res.promoted) note.push('支配下登録');
-      // 引退判定
-      if (res.s.G === 0) pro.zeroYears++; else pro.zeroYears = 0;
-      var r = proBat(pro.ability);
-      var retire = false, wasIkusei = pro.status === "育成";
-      if (pro.status === "育成" && n >= 4) retire = true;
-      else if (age >= 40) retire = true;
-      else if (age >= 34 && r < 80 && chance(0.45)) retire = true;
-      else if (age >= 33 && res.s.G < 30 && chance(0.4)) retire = true;
-      else if (pro.zeroYears >= 2 && age >= 23 && chance(0.6)) retire = true;
-      else if (n >= 6 && r < 70 && chance(0.4)) retire = true;
-      if (retire) { pro.status = '引退'; pro.retireYear = year; note.push(pro.status === '引退' && n <= 3 && pro.draftRank === 7 ? '育成契約満了で退団' : '現役引退'); }
-      report.push({ id: pro.id, name: pro.name, team: entry.team, year: year, n: n, G: res.s.G, avg: c.avg, HR: res.s.HR, RBI: res.s.RBI, SB: res.s.SB, ops: c.ops, note: note.join('・'), ikusei: entry.ikusei });
     });
+    var act = S.pros.filter(function (p) { return p.status === '現役' && p.draftYear < year; });
+    report.n = act.length;
+    if (act.length < BB.PRO_MIN) return report;   // 9人そろうまで試合はできない
+    report.formed = true;
+    var lu = buildLineup(act), tr = teamRating(lu);
+    var res = playLeague(S, year, tr.rating), me = usOutcome(res, L.us);
+    var wp = me.w / (me.w + me.l);
+    // ② 個人成績
+    var rows = [], prows = [], cur = {};
+    lu.starters.forEach(function (s) { cur[s.p.id] = { p: s.p, st: true, ord: s.ord, pos: s.pos }; });
+    lu.bench.forEach(function (p, i) { cur[p.id] = { p: p, st: false, bi: i, ord: 0, pos: p.pos }; });
+    Object.keys(cur).forEach(function (id) {
+      var c = cur[id], p = c.p, age = year - p.birthYear, G = proBatG(p, c.st, c.bi || 0);
+      var rs = proSeasonStats(p, year, age, G), entry = Object.assign({ year: year, n: year - p.draftYear, age: age, team: L.us, lg: 1, ord: c.ord, pos: c.pos, rk: me.rank }, rs.s);
+      p.seasons.push(entry); rows.push({ p: p, s: entry, war: batWarOf(entry, p), e: entry });
+    });
+    lu.pit.forEach(function (p, i) {
+      var age = year - p.birthYear, ln = pitLine(p, i, wp), e = Object.assign({ year: year, n: year - p.draftYear, age: age, team: L.us, lg: 1, rk: me.rank, pit: ln, pr: i < 5 ? '先発' : '救援' }, BB.emptyStats());
+      p.seasons.push(e); prows.push({ p: p, s: ln, e: e });
+    });
+    var titles = awardTitles(S, year, me.lg, rows, prows, me.pennant);
+    titles.forEach(function (t) { var pr = S.pros.filter(function (p) { return p.id === t.pid; })[0]; if (pr) { var se = pr.seasons[pr.seasons.length - 1]; se.titles = (se.titles || []).concat(t.title); } });
+    // ③ 引退
+    var notes = [];
+    act.forEach(function (pro) {
+      var age = year - pro.birthYear, n = year - pro.draftYear, e = pro.seasons[pro.seasons.length - 1], G = e.pit ? e.pit.G * 2 : e.G;
+      if (G === 0) pro.zeroYears = (pro.zeroYears || 0) + 1; else pro.zeroYears = 0;
+      var r = proBat(pro.ability), retire = false;
+      if (age >= 41) retire = true;
+      else if (age >= 35 && r < 80 && chance(0.45)) retire = true;
+      else if (age >= 33 && G < 30 && chance(0.4)) retire = true;
+      else if (pro.zeroYears >= 2 && age >= 23 && chance(0.6)) retire = true;
+      else if (n >= 6 && r < 70 && chance(0.35)) retire = true;
+      if (retire) { pro.status = '引退'; pro.retireYear = year; notes.push(pro.name); }
+    });
+    S.pros.forEach(function (pro) { if (pro.status === '育成' && year - pro.draftYear >= 4) { pro.status = '引退'; pro.retireYear = year; } });
+    var h = { year: year, rank: me.rank, lg: me.lg, w: me.w, l: me.l, pennant: me.pennant, post: me.post, champion: me.champion, rating: Math.round(tr.rating * 10) / 10, bat: Math.round(tr.bat * 10) / 10, pit: Math.round(tr.pit * 10) / 10, n: act.length, res: res, titles: titles, retired: notes };
+    L.hist.push(h);
+    report.h = h;
     return report;
   };
 
   // 最も多く出場した「打順＋守備位置」（例：7遊）。出場試合数で重みを付ける
   BB.proMainRole = function (pro) {
     var m = {}, best = null;
-    (pro.seasons || []).forEach(function (x) { if (!(x.G > 0)) return; var rl = x.ord != null ? x : BB.proRole(pro, pro.ability, x.year); var k = rl.ord + rl.pos; m[k] = (m[k] || 0) + x.G; if (!best || m[k] > m[best]) best = k; });
+    if (pro.pos === '投') { var gs = 0, g = 0; BB.proSeasonsOf(pro).forEach(function (x) { if (x.pit) { gs += x.pit.GS; g += x.pit.G; } }); return g ? (gs * 2 >= g ? '先発' : '救援') : null; }
+    BB.proSeasonsOf(pro).forEach(function (x) { if (!(x.G > 0)) return; var k = x.ord ? x.ord + x.pos : '控' + x.pos; m[k] = (m[k] || 0) + x.G; if (!best || m[k] > m[best]) best = k; });
     return best;
   };
-  BB.proRoleOf = function (pro, x) { if (!(x.G > 0)) return ''; var rl = x.ord != null ? x : BB.proRole(pro, pro.ability, x.year); return rl.ord + rl.pos; };
+  BB.proRoleOf = function (pro, x) { if (x.pit) return x.pr || ''; if (!(x.G > 0)) return ''; return x.ord ? x.ord + x.pos : '控' + x.pos; };
   BB.proTotals = function (pro) {
     var t = BB.emptyStats();
-    pro.seasons.forEach(function (s) { BB.addStats(t, s); });
+    BB.proSeasonsOf(pro).forEach(function (s) { BB.addStats(t, s); });
     return t;
   };
 

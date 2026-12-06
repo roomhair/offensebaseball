@@ -121,8 +121,8 @@ const shotDir = process.argv[2] || '/tmp';
     // プロ選手が出なかった場合はテスト用に1人を指名済みにはしない（実データのみ）
     BB.autosave(S); BB.go('home');
   });
-  await click('[data-act="gear"]'); await click('#gear-menu [data-act="open-info"]'); await click('.modal [data-act="open-pros"]');
-  await shot('14_pros');
+  await click('[data-act="gear"]'); await click('#gear-menu [data-act="open-info"]'); await click('.modal [data-act="open-proteam"]');
+  await shot('14_proteam');
   const hasPro = await page.$('.modal .pn');
   if (hasPro) { await hasPro.click(); await page.waitForTimeout(200); await shot('15_pro_detail'); }
   for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');

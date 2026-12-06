@@ -1181,19 +1181,23 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
     var lim = cur === m.oppStarter ? m.oppLimit + (isAce ? 15 : 0) + (sta0 - 50) * 0.5 : 55 + (T.str >= 52 ? 10 : 0) + (sta0 - 50) * 0.3;
     var pc = (m.oppPC || {})[cur] || 0, pr = (m.oppPR || {})[cur] || 0, inn = m.oppInnRuns || 0, last = m.oppLastInn || 0;
     var lead = m.R.them - m.R.us, p = 0, why = '';
+    // スタミナのゲージ（画面表示と同じ式）：残りが少ない（球数が疲れ始めを大きく超えた）投手は、球数の目安にかかわらず替えられやすくする
+    var gOn = 50 + 0.6 * sta0, gRem = 1 - pc * (BB.STA_DRAIN || 1) / (gOn * 1.4), gLow = gRem <= 0.05;
     if (!mid) {
       var tired = clamp((pc - (lim - 20)) / 25, 0, 1) * 0.9;
       if (tired > 0) { p += tired; why = '球数がかさんだため'; }
       if (last >= 3) { p += 0.35; why = why || '前の回に大量失点したため'; }
-      if (pr >= 6 && m.inning >= 4) { p += 0.3; why = why || '失点がかさんだため'; }
+      if (gLow) { p += 0.25; why = why || '疲れが見えたため'; }
+      if (pr >= 6 && m.inning >= 4) { p += gLow ? 0.5 : 0.3; why = why || '失点がかさんだため'; }
       if (lead >= 7 && m.inning >= 6) { p += 0.4; why = why || '大量リードで投手を温存するため'; }
-      if (m.inning < 3) p *= 0.3;    // 序盤は替えにくい
+      if (m.inning < 3 && !(gLow && pr >= 4)) p *= 0.3;    // 序盤は替えにくい（スタミナ切れで打ち込まれているときは別）
     } else {
       if (pc >= lim + 15) { p = 0.8; why = '球数がかさんだため'; }
+      else if (gRem <= 0.05 && inn >= 2) { p = 0.7; why = '疲れが見え、打ち込まれたため'; }
       else if (inn >= 4) { p = 0.5; why = '大量失点で流れを変えるため'; }
       else if (inn >= 3 && pc >= lim - 10) { p = 0.4; why = '打ち込まれたため'; }
     }
-    if (isAce) p *= 0.6;
+    if (isAce && gRem > 0.1) p *= 0.6;   // エースは続投が多い（ただしスタミナが尽きたら別）
     // 登板したばかりの救援投手は、すぐには替えない（現実では、少なくとも1イニングは投げさせる）。打たれても続投が基本で、
     //   ごくまれに（約5%）、1人に打たれただけで替えることもある。先発は対象外
     if (cur !== m.oppStarter && pc < 20 && pr < 5) p = (pr >= 2 && pc <= 10) ? Math.max(p * 0.1, 0.05) : p * 0.1;

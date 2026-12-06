@@ -1148,8 +1148,17 @@
     var rows = [], prows = [], cur = {};
     lu.starters.forEach(function (s) { cur[s.p.id] = { p: s.p, st: true, ord: s.ord, pos: s.pos }; });
     lu.bench.forEach(function (p, i) { cur[p.id] = { p: p, st: false, bi: i, ord: 0, pos: p.pos }; });
+    Object.keys(cur).forEach(function (id) { cur[id].G = proBatG(cur[id].p, cur[id].st, cur[id].bi || 0); });
+    // ケガで休んだ先発の代わりに多く出た控えは、先発（出場が多い9人）として扱う
+    var byG = Object.keys(cur).map(function (id) { return cur[id]; }).sort(function (a, b) { return b.G - a.G; }), top9 = byG.slice(0, 9);
+    var outs = lu.starters.map(function (x) { return cur[x.p.id]; }).filter(function (c) { return top9.indexOf(c) < 0; }).sort(function (a, b) { return b.G - a.G; });
+    top9.filter(function (c) { return !c.st; }).forEach(function (c) {
+      var o = outs.shift(); if (!o) return;
+      c.st = true; c.ord = o.ord; c.pos = BB.aptPenalty(BB.aptOf(c.p, o.pos)) <= 15 ? o.pos : c.p.pos;
+      o.st = false; o.ord = 0; o.pos = o.p.pos;
+    });
     Object.keys(cur).forEach(function (id) {
-      var c = cur[id], p = c.p, age = year - p.birthYear, G = proBatG(p, c.st, c.bi || 0);
+      var c = cur[id], p = c.p, age = year - p.birthYear, G = c.G;
       var rs = proSeasonStats(p, year, age, G), entry = Object.assign({ year: year, n: year - p.draftYear, age: age, team: L.us, lg: 1, ord: c.ord, pos: c.pos, rk: me.rank }, rs.s);
       p.seasons.push(entry); rows.push({ p: p, s: entry, war: batWarOf(entry, p), e: entry });
     });

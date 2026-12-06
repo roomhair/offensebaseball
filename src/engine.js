@@ -1032,10 +1032,10 @@
     var bs = m.bases, batR = runnerObj(b), hasRunner = !!(bs[0] || bs[1] || bs[2]);
     var sp = buntSpot(true), ball = { to: sp.to, arc: 0, kind: 'bunt' };   // 一塁セーフになるのは、三塁側に転がったときだけ（方向は連続）
     var nb = bs.slice(), sc = [];
-    if (bs[0]) { if (bs[1]) { if (bs[2]) sc.push(bs[2]); nb[2] = bs[1]; } nb[1] = bs[0]; }
-    nb[0] = batR;
+    // オールセーフ：走者は全員1つ先の塁へ進む（二塁走者のみでも三塁へ、三塁走者は生還）
+    nb = [batR, bs[0], bs[1]]; if (bs[2]) sc.push(bs[2]);
     return {
-      text: hasRunner ? '三塁側に転がる絶妙なバント! 三塁手が処理しきれず、打者も一塁セーフ。オールセーフ' + (sc.length ? '（押し出しで' + sc.length + '点）' : '') : '三塁線ぎりぎりに転がるセーフティバント成功! 三塁手が処理しきれず、打者は一塁セーフ',
+      text: hasRunner ? '三塁側に転がる絶妙なバント! 三塁手が処理しきれず、打者も一塁セーフ。オールセーフ' + (sc.length ? (bs[0] && bs[1] ? '（押し出しで' : '（三塁走者が生還、') + sc.length + '点）' : '') : '三塁線ぎりぎりに転がるセーフティバント成功! 三塁手が処理しきれず、打者は一塁セーフ',
       short: DIR1['三'] + '安', kind: 'bunt', hitType: '1B', fielder: '三', ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, safeBunt: true, safeAll: hasRunner
     };
   }

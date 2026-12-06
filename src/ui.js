@@ -1107,7 +1107,7 @@
   function pitcherInfoHtml(m) {
     var pp = BB.playerById(m, 'them', m.them.pitcher); if (!pp) return '';
     var pit = BB.pitOf(pp), kinds = pit.ps.map(function (x) { return '<span class="wt-k">' + esc(x.note && /高速|スロー/.test(x.note) ? x.note : x.t) + (x.t === 'ストレート' ? '' : ' <b>' + brkLevel(x.k) + '</b>') + '</span>'; }).join('');
-    return '<span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (BB.SPECIAL_PITCHES[n] && BB.SPECIAL_PITCHES[n].level ? ' <b>' + ((pit.spLv && pit.spLv[n]) || 5) + '</b>' : '') + '</span>'; }).join('') + staGaugeHtml(m, pp, pit);
+    return '<span class="wt-h"><span class="wt-lb">相手投手</span> <b>' + esc(pp.name) + '</b>（' + (pp.throws === 'L' ? '左' : '右') + '）　最速 <b class="num">' + pit.v + '</b>km/h　制球 ' + rk1(pit.c) + '　スタミナ ' + rk1(pit.sta) + '</span>　' + kinds + (pit.sp || []).map(function (n) { return '<span class="wt-k" style="border-color:#c9a227;color:#c9a227">★' + esc(n) + (BB.SPECIAL_PITCHES[n] && BB.SPECIAL_PITCHES[n].level ? ' <b>' + ((pit.spLv && pit.spLv[n]) || 5) + '</b>' : '') + '</span>'; }).join('') + staGaugeHtml(m, pp, pit);
   }
   function rk1(v) { var k = BB.rank(v); return '<b class="rk rk-' + k + '">' + k + '</b>'; }
   // 待機画面：相手投手のその試合の投球成績と球数、打者の今日の打撃結果と通算成績
@@ -1125,11 +1125,18 @@
       '<div class="wt-st"><span>弾道<b class="num">' + b.traj + '</b></span><span>ミート' + rkv(b.meet) + '</span><span>パワー' + rkv(b.power) + '</span><span>走力' + rkv(b.speed) + '</span></div>' +
       '<div class="wt-rec">' + (cs ? '通算 <b class="num">' + f3(cs.avg) + '</b>（' + st.H + '安打 ' + st.HR + '本 ' + st.RBI + '打点）' : '通算 ―') + '　今日 ' + esc(today || '―') + '</div>';
   }
+  // 相手投手の名前が長いとき：名前〜スタミナの行（.wt-h）が2行にならないよう、横幅に収まるまで文字を小さく（ギュッと）する
+  function fitWaitHead(ov) {
+    var top = ov && ov.querySelector('.wt-top'), h = top && top.querySelector('.wt-h'); if (!h) return;
+    h.style.fontSize = '';
+    var k = 1; while (h.scrollWidth > h.clientWidth + 1 && k > 0.5) { k -= 0.04; h.style.fontSize = k + 'em'; }   // 横幅に収まらない（はみ出す）間、少しずつ小さく
+  }
   function renderWait() {
     var m = S.match, fb = document.getElementById('fieldbox'); if (!m || !fb) return;
     var mc0 = UI.mc, ov = document.getElementById('wait-ov');
     if (!ov) { ov = document.createElement('div'); ov.id = 'wait-ov'; ov.className = 'wait-ov'; fb.appendChild(ov); }
     ov.innerHTML = '<div class="wt-top">' + pitcherInfoHtml(m) + '</div><div class="wt-bot">' + batterInfoHtml(m) + '<div class="wt-tap">' + (mc0 && mc0.waitReason === 'steal' ? '▼ タップして再開' : '▼ タップして打席開始') + '</div></div>';
+    fitWaitHead(ov);
   }
   function enterWait(tok) {
     var mc = UI.mc, m = S.match; if (!mc || !m) return;

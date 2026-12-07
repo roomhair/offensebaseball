@@ -60,7 +60,9 @@ HEAD = 0.115
 Sb = (190.0 * (1 - HEAD)) / bn.height
 
 meta, src = {}, {}
+SCALE = {'stance': 0.9, 'load': 0.9, 'swing': 1.0, 'bunt': 0.88}   # コマごとの微調整（構え・タメ・バントは少し小さく）
 def place(name, o, s, mirror):
+    s = s * SCALE.get(name, 1.0)
     if mirror: o = o.transpose(Image.FLIP_LEFT_RIGHT)
     w, h = o.width * s, o.height * s
     x0 = REF - foot_x(o) * s; y0 = 8 - h                     # 足の裏を地面（y=8）に

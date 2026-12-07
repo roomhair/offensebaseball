@@ -57,6 +57,31 @@
   var POS_BMI = { C: 1.0, '1B': 1.2, DH: 0.8, '3B': 0.4, SS: -0.5, '2B': -0.4, CF: -0.6, LF: 0.1, RF: 0.3, P: 0.2 };
   var POS_HT = { C: 0.5, '1B': 2.0, DH: 1.0, '3B': 0.8, SS: -1.5, '2B': -1.5, CF: -0.5, LF: 0.4, RF: 0.8, P: 0 };
   function bmiRef(g) { return JP_WT[g] * BODY_SCALE / Math.pow(JP_HT[g] * BODY_SCALE / 100, 2); }
+  // 体重（身長−体重＝D）の確率表：2・3年生は、身長から105（2年）・100（3年）を引いたくらいが体重。パワーが低い選手は軽め（最大で110を引いたくらい）、
+  //   パワーが高い選手ほど重くなる（パワーが高いのに軽いのは不自然なので）。値は [D, 確率]。実際の体重は、D に±1kg弱のばらつきを足して決める
+  BB.WT_TABLE = {
+    3: { top: [[94, .15], [96, .30], [98, .30], [100, .20], [102, .05]],
+         high: [[96, .15], [98, .25], [100, .35], [102, .20], [104, .05]],
+         mid: [[96, .10], [98, .20], [100, .30], [102, .25], [104, .15]],
+         low: [[100, .10], [102, .15], [104, .20], [106, .20], [108, .20], [110, .15]] },
+    2: { top: [[99, .15], [101, .30], [103, .30], [105, .20], [107, .05]],
+         high: [[101, .15], [103, .25], [105, .35], [107, .20], [109, .05]],
+         mid: [[101, .10], [103, .20], [105, .30], [107, .25], [109, .15]],
+         low: [[105, .15], [107, .20], [108, .20], [110, .30], [111, .15]] }
+  };
+  function powerBand(pw) { return pw >= 75 ? 'top' : pw >= 60 ? 'high' : pw >= 40 ? 'mid' : 'low'; }
+  // 1年生：もとの体重（BMIで決めたもの）のまま。ただしパワーが高い選手は、軽すぎないよう下限をつける（身長−体重が大きくなりすぎない）
+  var D_CAP_G1 = { top: 102, high: 106, mid: 110 };
+  BB.targetWeight = function (ht, grade, power, curWt) {
+    var band = powerBand(power || 50);
+    if (grade >= 2) {
+      var tab = BB.WT_TABLE[Math.min(3, grade)][band], r = Math.random(), acc = 0, d = tab[tab.length - 1][0];
+      for (var i = 0; i < tab.length; i++) { acc += tab[i][1]; if (r < acc) { d = tab[i][0]; break; } }
+      return ht - (d + (Math.random() - 0.5) * 1.8);
+    }
+    var cap = D_CAP_G1[band];
+    return cap ? Math.max(curWt, ht - cap) : curWt;
+  };
   BB.genBody = function (p, o) {   // o：{ht：平均の身長への加算(cm)、sd：身長のばらつきの倍率}（新入生で使う）
     o = o || {};
     var g = Math.min(3, Math.max(1, p.grade || 1)), key = POS_KEY[p.pos] || 'LF';
@@ -65,7 +90,8 @@
     var ht = Math.max(HT_MIN, refH + (POS_HT[key] || 0) * BODY_SCALE - HT_SHIFT + zt * (o.sd || 1) * (zt > 0 ? (Math.random() < HT_UP_WIDE_P ? HT_UP_WIDE_SD : HT_UP_SD) : HT_DOWN_SD));
     var bmi = bmiRef(g) + (POS_BMI[key] || 0) / BODY_SCALE + BB.gauss() * 2.0 / BODY_SCALE;
     var r = Math.random();
-    p.ht = Math.round(ht * 10) / 10; p.wt = Math.round(bmi * Math.pow(ht / 100, 2) * 10) / 10;
+    var wt0 = bmi * Math.pow(ht / 100, 2);
+    p.ht = Math.round(ht * 10) / 10; p.wt = Math.round((g >= 2 ? BB.targetWeight(ht, g, p.power, wt0) : BB.targetWeight(ht, 1, p.power, wt0)) * 10) / 10;
     p.htType = r < 0.25 ? -1 : (r < 0.75 ? 0 : 1); // 早熟・普通・晩成（身長の伸び方）
     return p;
   };
@@ -77,7 +103,10 @@
     var dh = Math.max(0, HT_GROW[g] * (HT_TYPE_F[String(p.htType || 0)] || 1) + BB.gauss() * 0.6);
     var nb = bmi + (bmiRef(Math.min(4, g + 1)) - bmiRef(g)) + BB.gauss() * 0.5;
     p.ht = Math.round((p.ht + dh) * 10) / 10; var h1 = p.ht / 100;
-    p.wt = Math.round(nb * h1 * h1 * 10) / 10;
+    var w1 = nb * h1 * h1;
+    // 2・3年生に上がるときは、冬の間に増量する（身長−体重の確率表。いまより軽くはならない：減っても2kgまで）
+    if (g + 1 >= 2) w1 = Math.max(BB.targetWeight(p.ht, Math.min(3, g + 1), p.power, w1), p.wt - 2);
+    p.wt = Math.round(w1 * 10) / 10;
   };
   BB.potLetter = function (v) { return v >= 1.3 ? 'S' : v >= 0.5 ? 'A' : v >= -0.3 ? 'B' : v >= -1.0 ? 'C' : 'D'; };
   BB.POT_MULT = { S: 1.5, A: 1.25, B: 1, C: 0.8, D: 0.6 };

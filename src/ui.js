@@ -87,8 +87,8 @@
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
     var m = S.match;
     if (m && !m.started && !m.btest && (sc === 'preview' || sc === 'order') && m.kind !== 'practice') {
-      var T = S.season && S.season.pref;
-      return m.kind === 'pref' && T && m.round === BB.lastRound(T) ? 'final' : 'pre';
+      var T = S.season && S.season[m.kind];   // 地方大会・全国大会・世界大会のどれでも、決勝の試合前は決勝の曲
+      return T && m.round === BB.lastRound(T) ? 'final' : 'pre';
     }
     if (sc === 'records' || (sc === 'tourneyStats' && UI.param && UI.param.fromRec)) return 'home';   // 記録の画面だけは別の曲
     return 'title';   // タイトルの曲を、ホームなどでもそのまま流し続ける

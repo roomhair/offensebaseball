@@ -260,7 +260,7 @@
     var teams = BB.WORLD_TEAMS.map(function (d) { return { name: d.name, pref: '', str: d.str, world: true, strong: true }; });
     BB.shuffle(teams);
     var pos = ri(0, 7), slots = [], i, k = 0;
-    for (i = 0; i < 8; i++) slots.push(i === pos ? { name: '日本代表', pref: '', str: 0, us: true } : teams[k++]);
+    for (i = 0; i < 8; i++) slots.push(i === pos ? { name: '日本', pref: '', str: 0, us: true } : teams[k++]);
     var r0 = []; for (i = 0; i < 8; i += 2) r0.push({ a: i, b: i + 1, w: null, sa: null, sb: null });
     return { stage: 'world', teams: slots, rounds: [r0], round: 0, alive: true, champion: false, usIdx: pos };
   };
@@ -297,7 +297,7 @@
     }
     var m = BB.createMatch({
       kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || kind === 'world' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
-      us: (function () { var u = BB.ourSide(S); if (kind === 'world') u.name = '日本代表'; return u; })(), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
+      us: (function () { var u = BB.ourSide(S); if (kind === 'world') u.name = '日本'; return u; })(), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
     });
     if (kind === 'practice') {
       m.tokkun = true; m.usHome = false; m.half = 'top';

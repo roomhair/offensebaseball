@@ -552,7 +552,7 @@
   SCREENS.champion = function (p) {
     var wd = p && p.kind === 'world', nat = p && (p.kind === 'nat' || wd);
     return topbar() + '<div class="champ ' + (nat ? 'champ-nat' : 'champ-pref') + '" data-act="champ-next"><canvas id="champ-cv" aria-label="優勝を喜ぶ選手たち"></canvas>' +
-      '<div class="champ-over"><div class="champ-sub">' + S.year + '年度　' + esc(wd ? '日本代表' : S.school) + '</div>' +
+      '<div class="champ-over"><div class="champ-sub">' + S.year + '年度　' + esc(wd ? '日本' : S.school) + '</div>' +
       '<h2 class="champ-title">' + (wd ? '世界大会優勝' : nat ? '全国大会優勝' : '地方大会優勝') + '</h2>' +
       '<div class="champ-sub2">' + (wd ? '世界一の夏になった！' : nat ? '日本一の夏になった！' : '全国大会への切符をつかんだ！') + '</div>' +
       '<div class="push" style="margin-top:14px">▼ タップで試合結果へ</div></div></div>';
@@ -1608,6 +1608,7 @@
   SCREENS.bracket = function (p) {
     var stage = p && p.stage || S.phase;
     var T = S.season[stage];
+    if (T && T.stage === 'world') T.teams.forEach(function (t) { if (t.us && t.name === '日本代表') t.name = '日本'; });   // 以前のセーブ：各国と同じ呼び方（日本だけ「代表」が付かないように）
     if (!T) return topbar() + '<div class="panel">組み合わせがありません。<button class="btn" data-act="go-home">戻る</button></div>';
     var cols = '';
     var LR = BB.lastRound(T);
@@ -1639,7 +1640,7 @@
         '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
-      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'world' ? '日本代表' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
+      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
         (S.phase === 'nat' && stage === 'pref' ? '<button class="btn primary" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>' : '') +
         (S.phase === 'world' && stage !== 'world' ? '<button class="btn primary" data-act="go-bracket" data-stage="world">世界大会の組み合わせへ</button>' : '') +
         (S.phase === 'over' ? '<button class="btn primary" data-act="go-tourney-end">大会結果へ</button>' : '') +
@@ -1648,7 +1649,7 @@
     }
     var tabs = '<div class="tabs"><button data-act="go-bracket" data-stage="pref" class="' + (stage === 'pref' ? 'on' : '') + '">県予選</button>' + (S.season.nat ? '<button data-act="go-bracket" data-stage="nat" class="' + (stage === 'nat' ? 'on' : '') + '">全国大会</button>' : '') + (S.season.world ? '<button data-act="go-bracket" data-stage="world" class="' + (stage === 'world' ? 'on' : '') + '">世界大会</button>' : '') + '</div>';
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? S.pref + ' 県予選' : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
-      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'world' ? '日本代表' : S.school) + '。' + (stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
+      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'world' ? '日本' : S.school) + '。' + (stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
   };
 
   // ---------- 大会成績の、OPS・wRC+・WAR（推定値） ----------

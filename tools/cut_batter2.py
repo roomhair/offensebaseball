@@ -75,7 +75,7 @@ def clean(o, K=12):
     idx = np.where(idx == 255, 255, inv[np.minimum(idx, len(inv) - 1)]).astype(np.uint8); out = uc.astype(np.float32)
     nl = len(out); P = np.zeros((nl,) + idx.shape, np.float32)
     dk = [i for i, c in enumerate(out) if c[0] < 45 and c[1] < 45 and c[2] < 50]
-    for k in range(nl): P[k] = cv2.GaussianBlur((idx == k).astype(np.float32), (0, 0), 6.0 if k in dk else 3.0)   # 輪郭の線は強めに滑らかに   # 各色の領域をぼかして多数決：線の手描きのガタつきを消す
+    for k in range(nl): P[k] = cv2.GaussianBlur((idx == k).astype(np.float32), (0, 0), 4.0)   # 輪郭の線は強めに滑らかに   # 各色の領域をぼかして多数決：線の手描きのガタつきを消す
     idx = np.where(idx == 255, 255, P.argmax(0)).astype(np.uint8)
     mm = m & (idx != 255)
     # 輪郭の線を細くする：濃い紺の領域を、まわりの色で少し食い込ませる（グラウンドの他の選手の細い線と、太さを合わせる）
@@ -97,7 +97,7 @@ def clean(o, K=12):
     if rest.any(): rgb2[rest] = out[lab.flatten()[(~mm[m])] ].astype(np.uint8)
     # 縁：半透明のにじみを減らす（しきい値で締める）
     al = cv2.erode(al, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))   # 外側の線も細く（縁の白っぽいにじみも消える）
-    alb = cv2.GaussianBlur(al, (0, 0), 4.0)   # 縁をなめらかにしてから、しきい値で締める
+    alb = cv2.GaussianBlur(al, (0, 0), 2.2)   # 縁をなめらかにしてから、しきい値で締める
     al2 = np.clip((alb.astype(np.float32) - 120) * 5.0, 0, 255).astype(np.uint8)
     return Image.fromarray(np.dstack([rgb2, al2]), 'RGBA')
 

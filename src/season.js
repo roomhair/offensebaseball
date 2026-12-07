@@ -302,7 +302,7 @@
       if (!t.roster) BB.withSeed('roster|' + S.school + '|' + S.year + '|' + kind + '|' + t.name + '|' + (t.pref || ''), function () { t.roster = kind === 'world' ? BB.genWorldRoster(t) : BB.genTeam(t.name, t.pref, t.str); if (kind !== 'world') BB.attachAce(S, t); });   // 乱数は固定（保存前にロードし直しても同じチーム）
       opp = t.roster;
       round = T.round;
-      label = (kind === 'pref' ? '県予選 ' : kind === 'world' ? '世界大会 ' : '全国大会 ') + BB.roundName(T, T.round);
+      label = (kind === 'pref' ? BB.prefExam(S.pref) + ' ' : kind === 'world' ? '世界大会 ' : '全国大会 ') + BB.roundName(T, T.round);
     }
     var m = BB.createMatch({
       kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || kind === 'world' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
@@ -404,8 +404,8 @@
     }
     if (season.pref) {
       var P = season.pref;
-      if (P.alive) return '県予選 ' + BB.roundName(P, P.round) + '進出';
-      return '県予選 ' + BB.roundName(P, P.finishedRound) + '敗退';
+      if (P.alive) return BB.prefExam(S.pref) + ' ' + BB.roundName(P, P.round) + '進出';
+      return BB.prefExam(S.pref) + ' ' + BB.roundName(P, P.finishedRound) + '敗退';
     }
     return '大会前';
   };

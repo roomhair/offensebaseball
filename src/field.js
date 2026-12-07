@@ -515,10 +515,41 @@
     delete AU.fileEls[scene];
     var c = AU.ctx; setTimeout(function () { if (AU.ctx === c && AU.fileCtx === c && !AU.fileEls[scene]) AU.fileEls[scene] = makeFileEl(scene); }, 50);
   }
-  AU.preloadFiles = function () { if (!AU.ctx || !BB.BGM_FILE) return; Object.keys(BB.BGM_FILE).forEach(function (k) { fileEl(k); }); };
+  // 曲のつなぎ目を無音なしにするため、<audio>のloopではなく、WebAudioのバッファをloopで流す（曲の頭と最後の無音は切り落とす）。
+  //   デコードしたあとの音は大きい（1曲 約60MB）ので、使ったものを最大2曲だけ覚えておく
+  AU.bufCache = {}; AU.bufOrder = [];
+  function decodeScene(scene) {
+    var c = AU.ctx; if (!c) return Promise.reject();
+    if (AU.bufCtx !== c) { AU.bufCache = {}; AU.bufOrder = []; AU.bufCtx = c; }
+    var hit = AU.bufCache[scene]; if (hit) return hit;
+    var uri = BB.BGM_FILE[scene], bin = atob(uri.slice(uri.indexOf(',') + 1)), ab = new ArrayBuffer(bin.length), u8 = new Uint8Array(ab);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var pr = new Promise(function (ok, ng) { c.decodeAudioData(ab, ok, ng); }).then(function (buf) {
+      // 頭と最後の「無音・フェードの小さい音」を切り落とす：50ミリ秒ごとの音の大きさ（RMS）が、曲の平均の約1/6（−16dB）より小さい部分
+      var sr = buf.sampleRate, n = buf.length, w = Math.max(1, Math.round(sr * 0.05)), nw = Math.floor(n / w), rms = [], ch, d, i, j, sum, tot = 0;
+      for (i = 0; i < nw; i++) { sum = 0; for (ch = 0; ch < buf.numberOfChannels; ch++) { d = buf.getChannelData(ch); for (j = i * w; j < (i + 1) * w; j += 4) sum += d[j] * d[j]; } sum = Math.sqrt(sum / (w / 4 * buf.numberOfChannels)); rms.push(sum); tot += sum; }
+      var th = (tot / Math.max(1, nw)) / 6, f0 = 0, l0 = nw - 1;
+      while (f0 < nw - 1 && rms[f0] < th) f0++;
+      while (l0 > f0 && rms[l0] < th) l0--;
+      var first = f0 * w, last = Math.min(n - 1, (l0 + 1) * w - 1);
+      return { buf: buf, ls: first / sr, le: (last + 1) / sr };
+    });
+    AU.bufCache[scene] = pr; AU.bufOrder.push(scene);
+    while (AU.bufOrder.length > 2) { var old = AU.bufOrder.shift(); if (old !== AU.scene) delete AU.bufCache[old]; else AU.bufOrder.push(old); if (AU.bufOrder.length > 3) break; }
+    pr.catch(function () { delete AU.bufCache[scene]; });
+    return pr;
+  }
+  AU.preloadFiles = function () { if (!AU.ctx || !BB.BGM_FILE) return; if (AU.scene && BB.BGM_FILE[AU.scene]) decodeScene(AU.scene).catch(function () { }); };
   function playFile(scene) {
-    var el = fileEl(scene); el._used = true;
-    try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+    var c = AU.ctx, tok = AU.fileTok = (AU.fileTok || 0) + 1;
+    decodeScene(scene).then(function (r) {
+      if (AU.fileTok !== tok || AU.ctx !== c || AU.track !== 'file:' + scene) return;   // 待っている間に、別の曲に替わった
+      var src = c.createBufferSource(), g = c.createGain(); g.gain.value = 0.5;
+      src.buffer = r.buf; src.loop = true; src.loopStart = r.ls; src.loopEnd = r.le;
+      src.connect(g); g.connect(AU.bgmGain);
+      src.start(0, r.ls);
+      AU.fileSrc = { src: src, g: g };
+    }).catch(function () { });
   }
   AU.playBgm = function (name) {
     if (name === 'main') name = 'home';
@@ -587,6 +618,7 @@
   // 曲を止めるときは、すでに予約してある音も止める（前の曲が重なって鳴り続けないように）
   AU.stopBgm = function () {
     if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; AU.track = null;
+    AU.fileTok = (AU.fileTok || 0) + 1; if (AU.fileSrc) { try { AU.fileSrc.src.onended = null; AU.fileSrc.src.stop(); AU.fileSrc.src.disconnect(); AU.fileSrc.g.disconnect(); } catch (e) { } AU.fileSrc = null; }
     Object.keys(AU.fileEls || {}).forEach(function (k) { var el = AU.fileEls[k]; if (el._used) retireFileEl(k); else { try { el.pause(); } catch (e) { } } });   // 止めたときに最初へ戻しておく（次に流すとき、前の続きが鳴らないように）
     (AU.bgmNodes || []).splice(0).forEach(function (o) { try { o.onended = null; o.stop(); o.disconnect(); } catch (e) { } });
   };

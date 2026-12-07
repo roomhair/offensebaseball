@@ -582,14 +582,19 @@
   // ブラウザやアプリを行き来したあと、音が戻らないことがある（スマホでは、バックグラウンドで音声が止められる。戻っても状態が「running」のまま実際は鳴らない、ということもある）：
   //   戻ってきたら、音声を作り直して（古いものは閉じる）曲も流し直す。作り直した直後は、最初に触れたときに再開される。さらに、1秒ごとに音声の時計が進んでいるかを見て、止まっていれば作り直す
   var hiddenAt = 0, wdLast = null, silenced = false;
+  // 画面が見えなくなるとき（スマホを閉じる・アプリを離れる）：OSに音声を途中で止められると「プー」という音が鳴ることがある。
+  //   そうなる前に、出力をつなぎ目から切り離し（すぐ無音）、曲と効果音をすべて止めて、音声そのものを閉じる。戻ってきたら作り直して曲を流し直す
   function silenceAudio() {
-    var c = AU.ctx; if (!c) return;
+    var c = AU.ctx; if (!c || silenced) return;
     silenced = true;
-    try { if (AU.master) { AU.master.gain.cancelScheduledValues(0); AU.master.gain.setValueAtTime(0, c.currentTime); } } catch (e) { }
+    try { if (AU.master) { AU.master.gain.cancelScheduledValues(0); AU.master.gain.value = 0; AU.master.disconnect(); } } catch (e) { }
+    try { if (AU.bgmGain) AU.bgmGain.disconnect(); } catch (e) { }
     try { var t = AU.scene; AU.stopBgm(); AU.scene = t; } catch (e) { }
     try { Object.keys(AU.fileEls || {}).forEach(function (k) { try { AU.fileEls[k].pause(); } catch (e) { } }); } catch (e) { }
-    try { c.suspend(); } catch (e) { }
+    try { c.onstatechange = null; c.close(); } catch (e) { }
+    AU.ctx = null; AU.master = null; AU.bgmGain = null; AU.seGain = null; AU.bgmNodes = []; AU.fileEls = {}; AU.fileCtx = null; AU.bufCache = {}; AU.bufOrder = []; AU.bufCtx = null;
   }
+  function wakeAudio() { if (!silenced) return false; silenced = false; try { AU.init(); } catch (e) { } if (AU.ctx && AU.scene) AU.playBgm(AU.scene); return true; }
   function hardResetAudio() {
     var t = AU.scene, old = AU.ctx;
     AU.stopBgm();
@@ -609,11 +614,14 @@
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { hiddenAt = Date.now(); silenceAudio(); return; }
-      if (silenced) { silenced = false; hardResetAudio(); return; }   // 戻ってきたら、音声を作り直して曲を流し直す
+      if (wakeAudio()) return;   // 戻ってきたら、音声を作り直して曲を流し直す
       recoverAudio(Date.now() - hiddenAt > 400);   // しばらく離れていたら、音声を作り直す
     });
     // スマホを閉じる・アプリを離れるとき：音を先に止める（OSに音声を止められるとき、「プー」という音が鳴ることがあるため）
     window.addEventListener('pagehide', function () { silenceAudio(); });
+    window.addEventListener('blur', function () { if (document.hidden) silenceAudio(); });
+    document.addEventListener('freeze', function () { silenceAudio(); });
+    window.addEventListener('pageshow', function () { wakeAudio(); });
     window.addEventListener('pageshow', function (e) { recoverAudio(!!(e && e.persisted)); });
     window.addEventListener('focus', function () { recoverAudio(false); });
     ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } var fe = AU.track && AU.track.slice(0, 5) === 'file:' ? (AU.fileEls || {})[AU.track.slice(5)] : null; if (fe && fe.paused) { try { fe.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）

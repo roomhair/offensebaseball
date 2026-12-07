@@ -544,8 +544,8 @@
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
     // 打者の絵の読み込みが終わるまでは描かない（代わりの簡易な絵が一瞬出て、あとから差し替わるのを防ぐ）。読み込めたら描き直す
     var IM = BB.BATTER_IMG || {}, ok = function (im) { return im && im.complete && im.naturalWidth; };
-    if (ok(IM.stance) && ok(IM.nobat)) { BB.drawBatterAt(ctx, BB.BAT_CAM, 'stance'); return; }
-    [IM.stance, IM.nobat].forEach(function (im) { if (im && !ok(im)) im.addEventListener('load', function () { if (UI.screen === 'title' && document.getElementById('title-cv') === cv) AFTER.title(); }, { once: true }); });
+    if (ok(IM.stance)) { BB.drawBatterAt(ctx, BB.BAT_CAM, 'stance'); return; }
+    [IM.stance].forEach(function (im) { if (im && !ok(im)) im.addEventListener('load', function () { if (UI.screen === 'title' && document.getElementById('title-cv') === cv) AFTER.title(); }, { once: true }); });
   };
 
   // ---------- 優勝 ----------

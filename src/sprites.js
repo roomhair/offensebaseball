@@ -121,15 +121,13 @@
     ell(g, hc[0], hc[1], 13, 12.5, 'rgba(0,0,0,0)');
   }
   function batterImg(g, pose) {
-    var IM = BB.BATTER_IMG || {}, st = IM.stance, nb = IM.nobat;
-    if (!st || !st.complete || !st.naturalWidth || !nb || !nb.complete || !nb.naturalWidth) return false;
-    if (pose === 'stance') { g.drawImage(st, -49, -182, 96, 190); return true; }
-    if (pose === 'bunt') { g.save(); g.rotate(0.03); batI(g, [112, 190], [170, 190]); g.drawImage(nb, -49, -182, 96, 190); batI(g, [119, 192], [170, 190]); g.restore(); return true; }
-    // 本家のコマ割り：構え → タメ（足を上げる。投手が足を上げた時から）→ 振り抜き。途中のコマは挟まない
-    //   いただいた3コマのうち、タメと振り抜きの絵（tools/cut_swing3.py で切り抜いて構えの座標に合わせたもの）
-    var key = pose === 'stride' ? 'load' : 'swing';
-    var M = (BB.BATTER_GEN || {})[key], img = IM[key];
-    if (!M || !img || !img.complete || !img.naturalWidth) { g.drawImage(st, -49, -182, 96, 190); return true; }
+    // 打者のイラスト（構え・タメ・振り抜き・バント）。位置と大きさは BB.BATTER_GEN（tools/cut_batter2.py）。左右の向きも、そこで決めてある
+    //   コマ割り：構え → タメ（足を上げる。投手が足を上げた時から）→ 振り抜き。途中のコマは挟まない
+    var IM = BB.BATTER_IMG || {}, GEN = BB.BATTER_GEN || {};
+    var key = pose === 'bunt' ? 'bunt' : (pose === 'stride' ? 'load' : (pose === 'stance' ? 'stance' : 'swing'));
+    var img = IM[key], M = GEN[key], st = IM.stance;
+    if (!st || !st.complete || !st.naturalWidth) return false;
+    if (!img || !img.complete || !img.naturalWidth || !M) { var Ms = GEN.stance; g.drawImage(st, Ms.x, Ms.y, Ms.w, Ms.h); return true; }
     g.drawImage(img, M.x, M.y, M.w, M.h);
     return true;
   }

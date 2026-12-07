@@ -47,6 +47,31 @@ def foot_x(o):
     al = np.asarray(o.split()[3]); ys = np.where(al.max(axis=1) > 128)[0]; y1 = ys.max(); y0 = y1 - max(3, int(len(ys) * 0.04))
     xs = np.where(al[y0:y1 + 1].max(axis=0) > 128)[0]; return xs.mean()
 
+def clean(o, K=12):
+    """手描きのにじみ・ざらつきを減らす：色をいくつかに絞り（減色）、輪郭は濃い紺に、色は少し鮮やかに、縁はくっきりさせる"""
+    a = np.asarray(o).copy(); rgb = a[..., :3]; al = a[..., 3]
+    rgb = cv2.bilateralFilter(np.ascontiguousarray(rgb), 7, 40, 5)
+    m = al > 128; px = rgb[m].astype(np.float32)
+    crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5)
+    _, lab, cen = cv2.kmeans(px, K, None, crit, 3, cv2.KMEANS_PP_CENTERS)
+    cen = cen.astype(np.float32)
+    out = []
+    for c in cen:
+        r, g, b = c; lum = 0.299 * r + 0.587 * g + 0.114 * b
+        if lum < 55: c = np.array([18, 30, 70], np.float32)                    # 輪郭：濃い紺
+        else:
+            hsv = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_RGB2HSV)[0, 0].astype(np.float32)
+            if hsv[1] > 40: hsv[1] = min(255, hsv[1] * 1.25); hsv[2] = min(255, hsv[2] * 1.05)   # 色は少し鮮やかに
+            elif hsv[2] > 200: hsv[1] = 0; hsv[2] = 255                         # 白い部分は真っ白に
+            c = cv2.cvtColor(np.uint8([[hsv]]), cv2.COLOR_HSV2RGB)[0, 0].astype(np.float32)
+        out.append(c)
+    out = np.array(out, np.float32)
+    rgb2 = rgb.copy(); rgb2[m] = out[lab.flatten()].astype(np.uint8)
+    # 縁：半透明のにじみを減らす（しきい値で締める）
+    al2 = np.clip((al.astype(np.float32) - 110) * 3.2, 0, 255).astype(np.uint8)
+    return Image.fromarray(np.dstack([rgb2, al2]), 'RGBA')
+
+
 # 基準：以前の構えの絵（288x570 を (-49,-182) に 96x190 で描いていた）の軸足の位置（単位）。再実行しても動かないよう、固定値にしてある
 REF = 2.1667
 
@@ -68,6 +93,7 @@ def place(name, o, s, mirror):
     x0 = REF - foot_x(o) * s; y0 = 8 - h                     # 足の裏を地面（y=8）に
     meta[name] = dict(x=round(x0, 2), y=round(y0, 2), w=round(w, 2), h=round(h, 2))
     o2 = o.resize((max(1, round(w * 3)), max(1, round(h * 3))), Image.LANCZOS)
+    o2 = clean(o2)
     o2.save('assets/batter_%s.png' % name, optimize=True)
 for name, o in zip(['stance', 'load', 'swing'], fr): place(name, o, S, True)
 place('bunt', bn, Sb, False)

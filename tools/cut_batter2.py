@@ -47,78 +47,54 @@ def foot_x(o):
     al = np.asarray(o.split()[3]); ys = np.where(al.max(axis=1) > 128)[0]; y1 = ys.max(); y0 = y1 - max(3, int(len(ys) * 0.04))
     xs = np.where(al[y0:y1 + 1].max(axis=0) > 128)[0]; return xs.mean()
 
-def zs_thin(img):
-    """Zhang-Suen 細線化：太さがバラバラな手描きの線を、中心線（1px）にする"""
-    im = (img > 0).astype(np.uint8); H, W = im.shape
-    def nb(a):
-        p = np.pad(a, 1); return [p[0:H, 1:W+1], p[0:H, 2:W+2], p[1:H+1, 2:W+2], p[2:H+2, 2:W+2], p[2:H+2, 1:W+1], p[2:H+2, 0:W], p[1:H+1, 0:W], p[0:H, 0:W]]
-    for _ in range(60):
-        ch = False
-        for step in (0, 1):
-            P2, P3, P4, P5, P6, P7, P8, P9 = nb(im)
-            B = P2 + P3 + P4 + P5 + P6 + P7 + P8 + P9
-            seq = [P2, P3, P4, P5, P6, P7, P8, P9, P2]
-            A = sum(((seq[i] == 0) & (seq[i + 1] == 1)).astype(np.uint8) for i in range(8))
-            if step == 0: c = (P2 * P4 * P6 == 0) & (P4 * P6 * P8 == 0)
-            else: c = (P2 * P4 * P8 == 0) & (P2 * P6 * P8 == 0)
-            rm = (im == 1) & (B >= 2) & (B <= 6) & (A == 1) & c
-            if rm.any(): im[rm] = 0; ch = True
-        if not ch: break
-    return im
-
-
 def clean(o, K=12):
-    """手描き感を消す：色を「白・青・茶」だけに分け、領域の形を滑らかにし、輪郭は領域の境目から“均一な太さ”で引き直す。
-    手描き感の原因＝①線の太さのムラ ②縁のガタつき・かすれ ③色のにじみ・ざらつき ④色数の多さ。元の線は使わず、描き直す"""
+    """手描きのにじみ・ざらつきを減らす：色をいくつかに絞り（減色）、輪郭は濃い紺に、色は少し鮮やかに、縁はくっきりさせる"""
     a = np.asarray(o).copy(); rgb = a[..., :3]; al = a[..., 3]
     rgb = cv2.bilateralFilter(np.ascontiguousarray(rgb), 9, 55, 7)
-    m = al > 128
-    m = cv2.erode(m.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))) > 0   # 縁の白っぽいにじみ（元の背景の名残）を削る
-    px = rgb[m].astype(np.float32)
+    rgb = cv2.bilateralFilter(rgb, 9, 55, 7)
+    m = al > 128; px = rgb[m].astype(np.float32)
     crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5)
     _, lab, cen = cv2.kmeans(px, K, None, crit, 3, cv2.KMEANS_PP_CENTERS)
-    WHITE, BLUE, BROWN, OL, BG = 0, 1, 2, 3, 4
-    cat = []
+    cen = cen.astype(np.float32)
+    out = []
     for c in cen:
         r, g, b = c; lum = 0.299 * r + 0.587 * g + 0.114 * b
         hs = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_RGB2HSV)[0, 0]
-        if lum < 55 or (hs[1] < 70 and lum < 100): cat.append(OL)
-        elif hs[1] < 70: cat.append(WHITE)   # 影の灰色は白に
-        elif 90 <= hs[0] <= 135 and b >= 170: cat.append(BLUE)
-        elif 90 <= hs[0] <= 135: cat.append(OL)       # 線と青のあいだのにじみ色は線として扱う
-        else: cat.append(BROWN)
-    cat = np.array(cat, np.uint8)
-    L = np.full(al.shape, BG, np.uint8); L[m] = cat[lab.flatten()]
-    ol0 = cv2.dilate((L == OL).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-    ol0 &= (L != BG)
-    # 元の線は捨て、線の下にあった色（まわりの色）で塗りつぶす
-    known = ((L != OL) & (L != BG)).astype(np.uint8)
-    _, lb = cv2.distanceTransformWithLabels(1 - known, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-    ys, xs = np.nonzero(known); order = {}
-    ids = lb[ys, xs]; tab = np.zeros(lb.max() + 1, np.uint8); tab[ids] = L[ys, xs]
-    fillv = tab[lb]
-    R = np.where(ol0, fillv, L).astype(np.uint8); R[~m] = BG
-    # 領域の形をなめらかに（各色をぼかして多数決）
-    P = np.zeros((5,) + R.shape, np.float32)
-    for k in range(5): P[k] = cv2.GaussianBlur((R == k).astype(np.float32), (0, 0), 2.6)
-    R = P.argmax(0).astype(np.uint8)
-    body = (R != BG).astype(np.uint8)
-    # 輪郭：外周は内側へ均一幅、色の境目（元に線があった所だけ）はその幅で
-    T = 4                                    # 外周の線の太さ（px。6px=1単位）
-    er = cv2.erode(body, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * T + 1, 2 * T + 1)))
-    edge_out = (body > 0) & (er == 0)
-    # 内側の線：元の線を滑らかにして中心線に細くし、一定の太さで引き直す（外周の近くは外周の線があるので除く）
-    om = cv2.GaussianBlur(((L == OL) & m).astype(np.float32), (0, 0), 2.5) > 0.5
-    sk = zs_thin(om).astype(np.uint8)
-    far = cv2.erode(body, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (23, 23)))
-    inner = cv2.dilate(sk, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (4, 4))) > 0
-    inner &= far > 0
-    line = (edge_out | inner).astype(np.uint8) * 255
-    line = cv2.GaussianBlur(line, (0, 0), 1.0); line = (line > 110)
-    colors = np.array([[255, 255, 255], [30, 100, 215], [166, 106, 52], [28, 28, 34], [0, 0, 0]], np.uint8)
-    rgb2 = colors[R]; rgb2[line & (body > 0)] = colors[OL]
-    alb = cv2.GaussianBlur(body * 255, (0, 0), 1.6)
-    al2 = np.clip((alb.astype(np.float32) - 128) * 6.0, 0, 255).astype(np.uint8)
+        if lum < 55 or (hs[1] < 70 and lum < 140): c = np.array([28, 28, 34], np.float32)   # 輪郭：黒に近い無彩色（青くしない）
+        elif hs[1] < 70 and lum >= 140: c = np.array([255, 255, 255], np.float32)           # 白い部分：真っ白（ホームベースと同じ）
+        else:
+            hsv = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_RGB2HSV)[0, 0].astype(np.float32)
+            if hsv[1] > 40: hsv[1] = min(255, hsv[1] * 1.3); hsv[2] = min(255, hsv[2] * 1.05)   # 色は少し鮮やかに
+            elif hsv[2] > 200: hsv[1] = 0; hsv[2] = 255                         # 白い部分は真っ白に
+            c = cv2.cvtColor(np.uint8([[hsv]]), cv2.COLOR_HSV2RGB)[0, 0].astype(np.float32)
+        out.append(c)
+    out = np.array(out, np.float32)
+    # 色の境目（特に輪郭の線）のガタつきを、多数決のフィルタでなめらかにする
+    idx = np.full(al.shape, 255, np.uint8); idx[m] = lab.flatten().astype(np.uint8)
+    nl = len(out); P = np.zeros((nl,) + idx.shape, np.float32)
+    for k in range(nl): P[k] = cv2.GaussianBlur((idx == k).astype(np.float32), (0, 0), 3.0)   # 各色の領域をぼかして多数決：線の手描きのガタつきを消す
+    idx = np.where(idx == 255, 255, P.argmax(0)).astype(np.uint8)
+    mm = m & (idx != 255)
+    # 輪郭の線を細くする：濃い紺の領域を、まわりの色で少し食い込ませる（グラウンドの他の選手の細い線と、太さを合わせる）
+    navy = [i for i, c in enumerate(out) if c[0] < 45 and c[1] < 45 and c[2] < 50]
+    if navy:
+        dark = np.isin(idx, navy).astype(np.uint8) * 255
+        er = cv2.erode(dark, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+        thin = (dark > 0) & (er == 0)
+        # 削った画素は、近い別の色の画素の値にする（紺以外の最も近いラベル）
+        other = np.where(np.isin(idx, navy), 255, idx).astype(np.uint8)
+        for _ in range(3):
+            dil = cv2.dilate(np.where(other == 255, 0, other + 1).astype(np.uint8), np.ones((3, 3), np.uint8))
+            fill = thin & (other == 255) & (dil > 0)
+            other[fill] = (dil[fill] - 1).astype(np.uint8)
+        idx = np.where(thin & (other != 255), other, idx)
+    rgb2 = rgb.copy(); rgb2[mm] = out[idx[mm]].astype(np.uint8)
+    # 内側にはみ出た未割当の画素は、近い色で埋める
+    rest = m & ~mm
+    if rest.any(): rgb2[rest] = out[lab.flatten()[(~mm[m])] ].astype(np.uint8)
+    # 縁：半透明のにじみを減らす（しきい値で締める）
+    alb = cv2.GaussianBlur(al, (0, 0), 2.2)   # 縁をなめらかにしてから、しきい値で締める
+    al2 = np.clip((alb.astype(np.float32) - 120) * 5.0, 0, 255).astype(np.uint8)
     return Image.fromarray(np.dstack([rgb2, al2]), 'RGBA')
 
 

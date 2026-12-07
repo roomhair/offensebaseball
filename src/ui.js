@@ -112,6 +112,7 @@
     // 同じ画面の描き直し（選択など）では、横にスクロールした表の位置を保つ
     var sc = null;
     if (UI.lastRendered === UI.screen) sc = [].map.call($app.querySelectorAll('.tbl-wrap'), function (e) { return e.scrollLeft; });
+    $app.classList.toggle('ng-enter', UI.lastRendered !== UI.screen);   // 画面が切り替わったときだけ、入ってくる動きを付ける
     $app.innerHTML = fn(UI.param);
     UI.lastRendered = UI.screen;
     if (sc) [].forEach.call($app.querySelectorAll('.tbl-wrap'), function (e, i) { if (sc[i]) e.scrollLeft = sc[i]; });

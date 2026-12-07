@@ -581,7 +581,15 @@
   };
   // ブラウザやアプリを行き来したあと、音が戻らないことがある（スマホでは、バックグラウンドで音声が止められる。戻っても状態が「running」のまま実際は鳴らない、ということもある）：
   //   戻ってきたら、音声を作り直して（古いものは閉じる）曲も流し直す。作り直した直後は、最初に触れたときに再開される。さらに、1秒ごとに音声の時計が進んでいるかを見て、止まっていれば作り直す
-  var hiddenAt = 0, wdLast = null;
+  var hiddenAt = 0, wdLast = null, silenced = false;
+  function silenceAudio() {
+    var c = AU.ctx; if (!c) return;
+    silenced = true;
+    try { if (AU.master) { AU.master.gain.cancelScheduledValues(0); AU.master.gain.setValueAtTime(0, c.currentTime); } } catch (e) { }
+    try { var t = AU.scene; AU.stopBgm(); AU.scene = t; } catch (e) { }
+    try { Object.keys(AU.fileEls || {}).forEach(function (k) { try { AU.fileEls[k].pause(); } catch (e) { } }); } catch (e) { }
+    try { c.suspend(); } catch (e) { }
+  }
   function hardResetAudio() {
     var t = AU.scene, old = AU.ctx;
     AU.stopBgm();
@@ -600,9 +608,12 @@
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (document.hidden) { hiddenAt = Date.now(); silenceAudio(); return; }
+      if (silenced) { silenced = false; hardResetAudio(); return; }   // 戻ってきたら、音声を作り直して曲を流し直す
       recoverAudio(Date.now() - hiddenAt > 400);   // しばらく離れていたら、音声を作り直す
     });
+    // スマホを閉じる・アプリを離れるとき：音を先に止める（OSに音声を止められるとき、「プー」という音が鳴ることがあるため）
+    window.addEventListener('pagehide', function () { silenceAudio(); });
     window.addEventListener('pageshow', function (e) { recoverAudio(!!(e && e.persisted)); });
     window.addEventListener('focus', function () { recoverAudio(false); });
     ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } var fe = AU.track && AU.track.slice(0, 5) === 'file:' ? (AU.fileEls || {})[AU.track.slice(5)] : null; if (fe && fe.paused) { try { fe.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）

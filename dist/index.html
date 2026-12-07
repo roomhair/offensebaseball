@@ -3016,8 +3016,8 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
   BB.OFFICIAL_GROWTH = 0.502;  // 試合後の成長の発生確率（0.418の1.2倍。もとの0.38の約1.32倍）
   BB.OFFICIAL_ALL_SCALE = 0.85;  // 公式戦の試合後の成長の全体倍率（合算した成長量に掛けてから四捨五入）
   BB.OFFICIAL_STAT_SCALE = { meet: 0.85, power: 0.9, speed: 1.1 };   // 試合後の成長の能力別の倍率（ミート・パワーは少し小さく、走力は僅かに大きく）
-  BB.OFFICIAL_HIT_SCALE = 0.75;  // 公式戦のヒット・本塁打などの成長ポイントの倍率（確率に掛ける）
-  BB.OFFICIAL_OUT_SCALE = Math.sqrt(1 / 3);   // 公式戦の凡退（バットに当たった）の成長：確率にも成長量にも掛ける倍率（期待値は特訓の約1/3）
+  BB.OFFICIAL_HIT_SCALE = 0.86;  // 公式戦のヒット・本塁打などの成長ポイントの倍率（確率に掛ける）
+  BB.OFFICIAL_OUT_SCALE = 0.52;   // 公式戦の凡退（バットに当たった）の成長：確率にも成長量にも掛ける倍率（期待値は特訓の約0.27倍）
   BB.SPEED_GROWTH = { p: 0.35, g: 1.2 };   // 走力：試合に出た選手が、1試合ごとにこの確率で（成長量×伸びやすさ×傾斜）伸びる（安打・盗塁での成長に上乗せ）
   BB.TRAJ_UP = { D2: 0.05, D3: 0.08, FLY: 0.03, WINTER: 0.07, FLY_DIST: 250 };   // 弾道が上がる確率の元（二塁打・三塁打1本／大きな外野フライ1本／冬の間）。試合後の本塁打は下のHR_TRAJ_P
   BB.trajPowerMul = function (power) { return Math.max(0.6, Math.min(1.8, 0.6 + power / 125)); };   // パワーが高いほど弾道が上がりやすい（パワー50で1倍、100で1.4倍、30で約0.84倍）

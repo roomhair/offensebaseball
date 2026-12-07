@@ -50,7 +50,8 @@ def foot_x(o):
 def clean(o, K=12):
     """手描きのにじみ・ざらつきを減らす：色をいくつかに絞り（減色）、輪郭は濃い紺に、色は少し鮮やかに、縁はくっきりさせる"""
     a = np.asarray(o).copy(); rgb = a[..., :3]; al = a[..., 3]
-    rgb = cv2.bilateralFilter(np.ascontiguousarray(rgb), 7, 40, 5)
+    rgb = cv2.bilateralFilter(np.ascontiguousarray(rgb), 9, 55, 7)
+    rgb = cv2.bilateralFilter(rgb, 9, 55, 7)
     m = al > 128; px = rgb[m].astype(np.float32)
     crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5)
     _, lab, cen = cv2.kmeans(px, K, None, crit, 3, cv2.KMEANS_PP_CENTERS)
@@ -61,14 +62,22 @@ def clean(o, K=12):
         if lum < 55: c = np.array([18, 30, 70], np.float32)                    # 輪郭：濃い紺
         else:
             hsv = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_RGB2HSV)[0, 0].astype(np.float32)
-            if hsv[1] > 40: hsv[1] = min(255, hsv[1] * 1.25); hsv[2] = min(255, hsv[2] * 1.05)   # 色は少し鮮やかに
+            if hsv[1] > 40: hsv[1] = min(255, hsv[1] * 1.3); hsv[2] = min(255, hsv[2] * 1.05)   # 色は少し鮮やかに
             elif hsv[2] > 200: hsv[1] = 0; hsv[2] = 255                         # 白い部分は真っ白に
             c = cv2.cvtColor(np.uint8([[hsv]]), cv2.COLOR_HSV2RGB)[0, 0].astype(np.float32)
         out.append(c)
     out = np.array(out, np.float32)
-    rgb2 = rgb.copy(); rgb2[m] = out[lab.flatten()].astype(np.uint8)
+    # 色の境目（特に輪郭の線）のガタつきを、多数決のフィルタでなめらかにする
+    idx = np.full(al.shape, 255, np.uint8); idx[m] = lab.flatten().astype(np.uint8)
+    for _ in range(2): idx = cv2.medianBlur(idx, 7)
+    mm = m & (idx != 255)
+    rgb2 = rgb.copy(); rgb2[mm] = out[idx[mm]].astype(np.uint8)
+    # 内側にはみ出た未割当の画素は、近い色で埋める
+    rest = m & ~mm
+    if rest.any(): rgb2[rest] = out[lab.flatten()[(~mm[m])] ].astype(np.uint8)
     # 縁：半透明のにじみを減らす（しきい値で締める）
-    al2 = np.clip((al.astype(np.float32) - 110) * 3.2, 0, 255).astype(np.uint8)
+    alb = cv2.GaussianBlur(al, (0, 0), 2.2)   # 縁をなめらかにしてから、しきい値で締める
+    al2 = np.clip((alb.astype(np.float32) - 120) * 5.0, 0, 255).astype(np.uint8)
     return Image.fromarray(np.dstack([rgb2, al2]), 'RGBA')
 
 
@@ -92,7 +101,7 @@ def place(name, o, s, mirror):
     w, h = o.width * s, o.height * s
     x0 = REF - foot_x(o) * s; y0 = 8 - h                     # 足の裏を地面（y=8）に
     meta[name] = dict(x=round(x0, 2), y=round(y0, 2), w=round(w, 2), h=round(h, 2))
-    o2 = o.resize((max(1, round(w * 3)), max(1, round(h * 3))), Image.LANCZOS)
+    o2 = o.resize((max(1, round(w * 6)), max(1, round(h * 6))), Image.LANCZOS)   # 6px/単位（以前は3）：なめらかな縁のため
     o2 = clean(o2)
     o2.save('assets/batter_%s.png' % name, optimize=True)
 for name, o in zip(['stance', 'load', 'swing'], fr): place(name, o, S, True)

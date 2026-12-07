@@ -822,7 +822,7 @@
     v.fieldPal = mine ? BB.PAL_THEM : BB.PAL_US; v.batPal = mine ? BB.PAL_US : BB.PAL_THEM;
     v.fieldTeam = mine ? 'them' : 'us'; v.batTeam = mine ? 'us' : 'them';
     v.resetFielders(true); v.batPose = 'stance'; v.pitcherPose = 'set'; v.ball = null;
-    v.hideBatter = m.finished;
+    v.hideBatter = m.finished || !mine;   // 相手の攻撃（守備）のあいだは、相手打者の絵を出さない（チェンジの表示中に一瞬映るのを防ぐ）
     syncPitcherHand();
     if (!m.finished) v.batHand = BB.currentBatter(m).bats === '左' ? '左' : (BB.currentBatter(m).bats === '両' ? (BB.battingSide(m) === 'us' ? '左' : '右') : '右');
     var fb = document.getElementById('fieldbox'); if (fb) fb.classList.toggle('lefty', v.batHand === '左' && !m.finished);

@@ -59,7 +59,9 @@ def clean(o, K=12):
     out = []
     for c in cen:
         r, g, b = c; lum = 0.299 * r + 0.587 * g + 0.114 * b
-        if lum < 55: c = np.array([18, 30, 70], np.float32)                    # 輪郭：濃い紺
+        hs = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_RGB2HSV)[0, 0]
+        if lum < 55 or (hs[1] < 70 and lum < 140): c = np.array([28, 28, 34], np.float32)   # 輪郭：黒に近い無彩色（青くしない）
+        elif hs[1] < 70 and lum >= 140: c = np.array([255, 255, 255], np.float32)           # 白い部分：真っ白（ホームベースと同じ）
         else:
             hsv = cv2.cvtColor(np.uint8([[c]]), cv2.COLOR_RGB2HSV)[0, 0].astype(np.float32)
             if hsv[1] > 40: hsv[1] = min(255, hsv[1] * 1.3); hsv[2] = min(255, hsv[2] * 1.05)   # 色は少し鮮やかに
@@ -69,10 +71,12 @@ def clean(o, K=12):
     out = np.array(out, np.float32)
     # 色の境目（特に輪郭の線）のガタつきを、多数決のフィルタでなめらかにする
     idx = np.full(al.shape, 255, np.uint8); idx[m] = lab.flatten().astype(np.uint8)
-    for _ in range(2): idx = cv2.medianBlur(idx, 7)
+    nl = len(out); P = np.zeros((nl,) + idx.shape, np.float32)
+    for k in range(nl): P[k] = cv2.GaussianBlur((idx == k).astype(np.float32), (0, 0), 3.0)   # 各色の領域をぼかして多数決：線の手描きのガタつきを消す
+    idx = np.where(idx == 255, 255, P.argmax(0)).astype(np.uint8)
     mm = m & (idx != 255)
     # 輪郭の線を細くする：濃い紺の領域を、まわりの色で少し食い込ませる（グラウンドの他の選手の細い線と、太さを合わせる）
-    navy = [i for i, c in enumerate(out) if c[2] < 90 and c[0] < 40]
+    navy = [i for i, c in enumerate(out) if c[0] < 45 and c[1] < 45 and c[2] < 50]
     if navy:
         dark = np.isin(idx, navy).astype(np.uint8) * 255
         er = cv2.erode(dark, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))

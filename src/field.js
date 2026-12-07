@@ -539,8 +539,13 @@
     pr.catch(function () { delete AU.bufCache[scene]; });
     return pr;
   }
-  AU.preloadFiles = function () { if (!AU.ctx || !BB.BGM_FILE) return; if (AU.scene && BB.BGM_FILE[AU.scene]) decodeScene(AU.scene).catch(function () { }); };
+  AU.preloadFiles = function () { if (!AU.ctx || !BB.BGM_FILE) return; if (IOS) { if (AU.scene && BB.BGM_FILE[AU.scene]) fileEl(AU.scene); return; } if (AU.scene && BB.BGM_FILE[AU.scene]) decodeScene(AU.scene).catch(function () { }); };
+  // iPhone・iPadでは、WebAudioのバッファをloopで流すと、画面を閉じたときなどに音声が途中で止められて「プー」と鳴ることがあるため、
+  //   OSが管理する<audio>要素で流す（つなぎ目に、ごくわずかな間が空くことがある）。それ以外の端末はバッファで無音なしにつなぐ
+  var IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  AU.isIOS = IOS;
   function playFile(scene) {
+    if (IOS) { var el = fileEl(scene); el._used = true; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } return; }
     var c = AU.ctx, tok = AU.fileTok = (AU.fileTok || 0) + 1;
     decodeScene(scene).then(function (r) {
       if (AU.fileTok !== tok || AU.ctx !== c || AU.track !== 'file:' + scene) return;   // 待っている間に、別の曲に替わった

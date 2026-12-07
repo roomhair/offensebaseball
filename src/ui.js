@@ -1074,7 +1074,7 @@
       // まず「投手交代」を、ヒット・アウトなどと同じ場所に大きく出し、そのあと新しい投手の情報を知らせる
       (UI.fv ? UI.fv.flash('投手交代', 1100 * speedMul()) : Promise.resolve()).then(function () {
         if (!alive(tok)) return;
-        return banner('相手投手交代　' + pcg.name + '（' + (pcg.throws === 'L' ? '左' : '右') + '）最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
+        return banner('投手交代　' + pcg.name + '（' + (pcg.throws === 'L' ? '左' : '右') + '）最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
       });
       return;
     }
@@ -1457,7 +1457,7 @@
         box.hidden = true; mc.state = 'idle'; mc.hudB = null;
         setupView(); updateMatchUI();
         if (m.finished) return matchEnded();
-        return banner('攻守交代　' + m.inning + '回' + (m.half === 'top' ? '表' : '裏') + '　攻撃', '', 1000 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
+        return pitchLoop();   // 相手の攻撃が終わったら、そのまま次の攻撃へ（「攻守交代」の表示は出さない）
       });
     }
     // 相手の攻撃の始まりも自動では進めず、タッチで1人目の結果を出す

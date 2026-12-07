@@ -384,7 +384,7 @@
     m.oppInnRuns = 0; m.oppLastInn = 0;   // 前の投手の失点は、新しい投手の継投の判断に引き継がない
     var pit = BB.pitOf(np);
     m.pchange = { from: cur, to: next, name: np.name, throws: np.throws, v: pit.v, why: why, inning: m.inning, shown: false };
-    m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' 相手投手交代：' + np.name + '（' + why + '）', side: 'them', runs: 0 });
+    m.log.push({ t: m.inning + '回' + (m.half === 'top' ? '表' : '裏') + ' 投手交代：' + np.name + '（' + why + '）', side: 'them', runs: 0 });
     return true;
   };
 

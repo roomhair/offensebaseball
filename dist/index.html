@@ -668,8 +668,11 @@ textarea:focus, input[type=text]:focus, select:focus { border-color: var(--navy-
 
 /* ---- ホーム：次にやることは、芝生（刈り込みの縞）のカード ---- */
 .next-card { background:
-    linear-gradient(180deg, rgba(4,40,20,.0) 30%, rgba(4,40,20,.42) 100%),
-    repeating-linear-gradient(90deg, #1b8a47 0 34px, #22994f 34px 68px);
+    /* 野球場の芝：斜めに刈り込んだ、ひし形（チェック）の模様 */
+    linear-gradient(180deg, rgba(4,40,20,.0) 30%, rgba(4,40,20,.34) 100%),
+    repeating-linear-gradient(45deg, rgba(0,0,0,.075) 0 30px, transparent 30px 60px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.075) 0 30px, transparent 30px 60px),
+    #23984f;
   border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--green-d), 0 14px 30px rgba(12,94,50,.3); }
 .next-card .big { font-family: var(--font-disp); font-weight: 400; font-size: 28px; font-style: normal; transform: skewX(-6deg); transform-origin: left; text-shadow: 0 3px 0 var(--green-d), 0 0 16px rgba(0,0,0,.25); }
 .next-card .muted { color: #e7f7ec; }

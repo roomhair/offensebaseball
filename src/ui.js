@@ -1074,7 +1074,7 @@
       // まず「投手交代」を、ヒット・アウトなどと同じ場所に大きく出し、そのあと新しい投手の情報を知らせる
       (UI.fv ? UI.fv.flash('投手交代', 1100 * speedMul()) : Promise.resolve()).then(function () {
         if (!alive(tok)) return;
-        return banner('投手交代　' + pcg.name + '（' + (pcg.throws === 'L' ? '左' : '右') + '）最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
+        return banner('投手交代　' + String(pcg.name).replace(/ /g, '\u00a0') + '（' + (pcg.throws === 'L' ? '左' : '右') + '）　最速' + pcg.v + 'km/h', '', 1800 * speedMul()).then(function () { if (alive(tok)) pitchLoop(); });
       });
       return;
     }

@@ -423,9 +423,11 @@
     var lefty = this.batHand === '左';
     var base = this.batterBase(c, lefty); if (!base) return;
     var sc = this.batterScale(c), sx = lefty ? -1 : 1;
-    // 影：足元から左へ伸びる
-    ctx.save(); ctx.translate(base[0] - sx * 26 * sc, base[1] - 12 * sc); ctx.rotate(-sx * 0.12);
-    ctx.fillStyle = 'rgba(150,80,20,.4)'; ctx.beginPath(); ctx.ellipse(0, 0, 34 * sc, 9 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    // 影：足元（絵の地面は、基準点から下へ8単位）に敷く。やわらかい楕円で、足の下から少しだけ左へ伸ばす（絵が宙に浮いて見えないように）
+    var gy = base[1] + 8 * sc, gx = base[0] + sx * 2 * sc - sx * 6 * sc;
+    ctx.save(); ctx.translate(gx, gy); ctx.scale(1, 0.2);
+    var sg = ctx.createRadialGradient(0, 0, 0, 0, 0, 38 * sc); sg.addColorStop(0, 'rgba(60,30,10,.55)'); sg.addColorStop(.55, 'rgba(60,30,10,.32)'); sg.addColorStop(1, 'rgba(60,30,10,0)');
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, 38 * sc, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     var pose = this.batPose;
     BB.drawFigure(ctx, 'batter', this.batTeam, pose, base[0], base[1], sc, lefty);
   };

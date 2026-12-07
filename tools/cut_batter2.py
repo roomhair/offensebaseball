@@ -71,6 +71,19 @@ def clean(o, K=12):
     idx = np.full(al.shape, 255, np.uint8); idx[m] = lab.flatten().astype(np.uint8)
     for _ in range(2): idx = cv2.medianBlur(idx, 7)
     mm = m & (idx != 255)
+    # 輪郭の線を細くする：濃い紺の領域を、まわりの色で少し食い込ませる（グラウンドの他の選手の細い線と、太さを合わせる）
+    navy = [i for i, c in enumerate(out) if c[2] < 90 and c[0] < 40]
+    if navy:
+        dark = np.isin(idx, navy).astype(np.uint8) * 255
+        er = cv2.erode(dark, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+        thin = (dark > 0) & (er == 0)
+        # 削った画素は、近い別の色の画素の値にする（紺以外の最も近いラベル）
+        other = np.where(np.isin(idx, navy), 255, idx).astype(np.uint8)
+        for _ in range(3):
+            dil = cv2.dilate(np.where(other == 255, 0, other + 1).astype(np.uint8), np.ones((3, 3), np.uint8))
+            fill = thin & (other == 255) & (dil > 0)
+            other[fill] = (dil[fill] - 1).astype(np.uint8)
+        idx = np.where(thin & (other != 255), other, idx)
     rgb2 = rgb.copy(); rgb2[mm] = out[idx[mm]].astype(np.uint8)
     # 内側にはみ出た未割当の画素は、近い色で埋める
     rest = m & ~mm

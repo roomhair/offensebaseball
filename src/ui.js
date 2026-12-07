@@ -278,6 +278,7 @@
       '<dt>出身高校</dt><dd>' + esc(p.school) + '（' + p.gradYear + '年卒）</dd>' +
       '<dt>守備位置</dt><dd>' + BB.POS_FULL[p.pos] + '　' + (p.throws === 'L' ? '左投' : '右投') + (p.bats === '両' ? '両打' : p.bats + '打') + '</dd>' +
       '<dt>年齢</dt><dd>' + proAgeTxt(p) + '</dd>' +
+      (p.ht ? '<dt>身長・体重</dt><dd>' + bodyTxt(p).replace('・', '　') + '</dd>' : '') +
       (BB.proMainRole(p) ? '<dt>主な出場</dt><dd>' + BB.proMainRole(p) + '<span class="muted" style="font-size:12px">（通算でいちばん多く出場）</span></dd>' : '') +
       '<dt>ドラフト</dt><dd>' + p.draftYear + '年 ' + p.draftLabel + '</dd>' +
       '<dt>所属</dt><dd>' + hist + '</dd></dl>' +

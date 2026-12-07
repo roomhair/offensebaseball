@@ -7,7 +7,7 @@ BB.enterTournament(S);
 function setup(speed, base) {
   BB.startMatch(S, 'pref'); const m = S.match; m.usHome = false; m.half = 'top'; m.outs = 0;
   m.them.players.forEach(p => { p.arm = 50; p.field = 50; p.catch = 50; p.throws = 'R'; p.apt = {}; BB.FIELD_POS.forEach(pos => { p.apt[pos] = 'A'; }); });   // 守備適性の減点をなくして、平均的な守備側にする
-  const pt = m.them.players.find(x => x.id === m.them.pitcher); if (pt) BB.pitOf(pt).v = 131;   // 投球速度（球速）125km/h＝平均（pitOf.v−6）
+  const pt = m.them.players.find(x => x.id === m.them.pitcher); if (pt) BB.pitOf(pt).v = 128;   // 投球速度（球速）125km/h＝平均（pitOf.v−6）
   const ps = S.players.filter(x => x.id !== BB.currentBatter(m).id);
   m.bases = [0, 1, 2].map(k => base === k ? { pid: ps[k].id, name: 'R' + k, speed } : null);
   m._def = null; return m;

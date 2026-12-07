@@ -1157,6 +1157,7 @@
   BB.STEAL3_RATIO = 0.6;
   BB.STEAL_W = { kmh: 0.40, arm: 0.40, field: 0.15, mid: 0.05 };   // 守備側の影響度（合計100%）
   BB.STEAL_KMH_PTS = 1.5;   // 球速1km/hを能力の何ポイント分として扱うか（125km/hが平均＝50）
+  BB.STEAL_SLOW = 0.004;    // 球速の遅い球ほど、盗塁が成功しやすい上乗せ：その投手の最速（直球）より3km/h以上遅い分、1km/hごとに+0.4ポイント（最大+15ポイント）。直球のときは上乗せなし
   BB.STEAL_C = 0.012;       // 阻止能力が1ポイント高いと、成功率が下がる割合（1.2ポイント）
   BB.stealProb = function (m, kmh) {
     var t = BB.stealTarget(m); if (!t) return 0;
@@ -1164,13 +1165,15 @@
     // 二遊間の捕球能力：二盗は二塁手・遊撃手、三盗は三塁手
     var mid = t.to === 1 ? ((d.byPos['二'] || { catch: 50 }).catch + (d.byPos['遊'] || { catch: 50 }).catch) / 2 : (d.byPos['三'] || { catch: 50 }).catch;
     var cat = d.byPos['捕'] || { arm: 50, field: 50 };
-    if (kmh == null) { var pt = d.pitcher ? BB.pitOf(d.pitcher) : null; kmh = pt ? pt.v - 6 : 126; }
+    var given = kmh != null, ptc = d.pitcher ? BB.pitOf(d.pitcher) : null;
+    if (kmh == null) kmh = ptc ? ptc.v - 6 : 126;
     // 攻撃側：走ってくるランナーの走力だけ（100%）。基準：平均的な守備側のとき、走力50で45%、走力80で70%。走力が1上がるごとに約0.83ポイントずつ均等に上がる
     var p = 0.45 + (t.runner.speed - 50) * (0.25 / 30);
     // 守備側：投手の球速40%・捕手の肩40%・捕手の守備力15%・二遊間の捕球5%の重みで合わせた「阻止能力」D（50が平均）。高いほど成功率が下がる
     var W = BB.STEAL_W, vScore = 50 + (kmh - 125) * BB.STEAL_KMH_PTS;      // 球速も、ほかの能力と同じ目盛り（平均125km/hで50）に直す
     var D = W.kmh * vScore + W.arm * d.catcherArm + W.field * cat.field + W.mid * mid;
     p -= BB.STEAL_C * (D - 50);
+    if (given && ptc) p += Math.min(0.15, Math.max(0, ptc.v - 3 - kmh) * BB.STEAL_SLOW);   // 遅い球のときは成功しやすい
     p = clamp(p, 0.01, 0.99);
     if (t.to === 2) p = Math.max(0.01, p * BB.STEAL3_RATIO); // 三盗の成功率は、二盗の約6割
     return p;

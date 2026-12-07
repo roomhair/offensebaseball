@@ -350,7 +350,7 @@
           BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + (det ? '<td>' + (p.ht ? Math.round(p.ht) + 'cm' : '―') + '</td><td>' + (p.wt ? Math.round(p.wt) + 'kg' : '―') + '</td><td class="gold">' + f3(st.avg) + '</td><td>' + p.stats.HR + '</td><td>' + p.stats.RBI + '</td>' : '') + '</tr>';
       }).join('') + '</table></div>';
     return { title: 'チーム情報', body: '<div class="muted" style="font-size:14px">' + esc(S.school) + '　部員' + S.players.length + '人</div>' +
-      '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('地方予選', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + '</div>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('地方大会', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + '</div>' +
       '<details class="panel"><summary style="cursor:pointer;font-weight:700">大会の成績（' + nTourney + '大会）</summary>' + (hist || '<div class="muted">まだ試合はありません。</div>') + '</details>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">並び替え</span>' + sb('order', '打順') + sb('grade', '学年') + sb('ability', '能力') + sb('pos', '守備位置') + '</div>' +
       table + '<p class="muted" style="font-size:12px;margin:0">選手名を押すと詳細を表示します。</p>' };
@@ -517,7 +517,7 @@
     var hasSave = BB.hasAuto(), syncing = BB.Store.syncing();   // クラウドとの確認が終わるまでは、「続きから」を押せない（手元の古いデータで始めて、新しいデータを上書きしてしまわないため）
     return topbar() + '<div class="title-screen">' +
       '<div class="hero"><canvas id="title-cv" aria-label="球場のイラスト"></canvas><div class="hero__over"><div class="hero__eyebrow">HIGH SCHOOL BASEBALL</div><div class="logo">打つだけ高校野球</div><div class="logo-sub">育て、打ち、夢の<b>全国制覇</b>へ</div></div></div>' +
-      '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の地方予選</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
+      '<div class="panel"><h3>流れ</h3><ol class="flow"><li>部員の確認</li><li>特訓</li><li>夏の地方大会</li><li>全国大会</li><li>引退・ドラフト</li><li>新入生</li></ol></div>' +
       (function () {
         var fmt = function (t) { return new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
         var sm = hasSave ? BB.autoSummary() : null, at = BB.Store.at(BB.SAVE_KEY);
@@ -532,7 +532,7 @@
           '<button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
       })() +
       (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
-      '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の地方予選と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
+      '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の地方大会と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
   };
 
   AFTER.title = function () {
@@ -618,7 +618,7 @@
       '<h2>新しい野球部をつくる</h2>' +
       '<label class="row"><span style="width:6em">学校名</span><input type="text" id="ng-school" maxlength="12" value="' + esc(UI.ngSchool || '青葉高校') + '"></label>' +
       '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (UI.ngPref || '神奈川') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
-      '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：特訓（成長）→ 夏の地方予選（4勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
+      '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：特訓（成長）→ 夏の地方大会（4勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
       '<h3>はじめの部員を選ぶ（3組から1つ）</h3><div id="ng-cards" style="display:flex;flex-direction:column;gap:10px">' + ngCards() + '</div>' +
       '<div class="row"><button class="btn primary" data-act="start-new" id="ng-start"' + (UI.ngPick == null ? ' disabled' : '') + '>この学校で始める</button><button class="btn" data-act="ng-redo">部員を引き直す</button><button class="btn" data-act="go-title">戻る</button></div></div>';
   };
@@ -647,7 +647,7 @@
     } else if (ph === 'preseason') {
       html = tokkunPickHtml();
     } else if (ph === 'summer') {
-      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">地方予選（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">予選の組み合わせを見る</button>';
+      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">地方大会（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">予選の組み合わせを見る</button>';
     } else if (ph === 'pref' || ph === 'nat' || ph === 'world') {
       var T = S.season[ph], op = BB.currentOpponent(T);
       html = '<div class="big">' + (ph === 'pref' ? BB.prefExam(S.pref) : ph === 'world' ? '世界大会' : '全国大会') + ' ' + BB.roundName(T, T.round) + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
@@ -665,7 +665,7 @@
       var best = a.pit.ps.slice().sort(function (x, y) { return y.k - x.k; })[0];
       return '<div style="font-size:13px"><span class="badge tbadge">' + a.title + '</span> ' + (a.ours ? pn(BB.byId(S)[a.pid] || { id: a.pid, name: a.name }) : esc(a.name)) + '<br><span class="muted">' + esc(a.school) + '（' + esc(a.pref) + '）' + a.grade + '年　最速' + a.pit.v + 'km/h　制球' + a.pit.c + '　スタミナ' + a.pit.sta + (best ? '・' + esc(BB.pitchLabel(best)) : '') + '</span></div>';
     }
-    return '<div class="panel"><h3>' + S.year + '年 世代No.1投手</h3><div style="display:flex;flex-direction:column;gap:6px">' + one('R') + one('L') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">地方予選では当たりません。全国大会で、勝ち進めばどこかで必ず当たります。</p></div>';
+    return '<div class="panel"><h3>' + S.year + '年 世代No.1投手</h3><div style="display:flex;flex-direction:column;gap:6px">' + one('R') + one('L') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">地方大会では当たりません。全国大会で、勝ち進めばどこかで必ず当たります。</p></div>';
   }
   SCREENS.home = function () {
     var by = BB.byId(S);
@@ -1655,7 +1655,7 @@
         '<button class="btn" data-act="go-home">ホーム</button></div>';
     }
     var tabs = '<div class="tabs"><button data-act="go-bracket" data-stage="pref" class="' + (stage === 'pref' ? 'on' : '') + '">' + BB.prefExam(S.pref) + '</button>' + (S.season.nat ? '<button data-act="go-bracket" data-stage="nat" class="' + (stage === 'nat' ? 'on' : '') + '">全国大会</button>' : '') + (S.season.world ? '<button data-act="go-bracket" data-stage="world" class="' + (stage === 'world' ? 'on' : '') + '">世界大会</button>' : '') + '</div>';
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? BB.prefExam(S.pref) : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? BB.prefFull(S.pref) + ' 地方大会' : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
       '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'world' ? '日本' : S.school) + '。' + (stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
   };
 
@@ -1709,8 +1709,8 @@
     var rows = Object.keys(acc).map(function (k) { return acc[k]; });
     rows.forEach(function (a) { a.cur = last.some(function (b) { return b.pid === a.pid; }); });
     rows.sort(function (x, y) { return (x.cur === y.cur ? 0 : x.cur ? -1 : 1) || (x.cur ? x.no - y.no : y.PA - x.PA); });   // 最後の試合の先発の打順の順に、そのあとにそれ以外の選手
-    var title = (yr != null ? yr + '年度　' : '') + (stage === 'pref' ? (yr != null ? '地方予選' : BB.prefExam(S.pref)) : stage === 'world' ? '世界大会' : '全国大会') + '　大会成績';
-    var stageTabs = p && p.fromRec && stages.length > 1 ? '<div class="tabs">' + stages.map(function (k) { return '<button data-act="rec-stats" data-year="' + (yr != null ? yr : S.year) + '" data-stage="' + k + '" class="' + (k === stage ? 'on' : '') + '">' + { pref: '地方予選', nat: '全国大会', world: '世界大会' }[k] + '</button>'; }).join('') + '</div>' : '';
+    var title = (yr != null ? yr + '年度　' : '') + (stage === 'pref' ? (yr != null ? '地方大会' : BB.prefExam(S.pref)) : stage === 'world' ? '世界大会' : '全国大会') + '　大会成績';
+    var stageTabs = p && p.fromRec && stages.length > 1 ? '<div class="tabs">' + stages.map(function (k) { return '<button data-act="rec-stats" data-year="' + (yr != null ? yr : S.year) + '" data-stage="' + k + '" class="' + (k === stage ? 'on' : '') + '">' + { pref: '地方大会', nat: '全国大会', world: '世界大会' }[k] + '</button>'; }).join('') + '</div>' : '';
     var body = rows.map(function (a) {
       var c = BB.calc(a), pl = by[a.pid], ew = estWar(a, pl, a.posG || {});
       return '<tr><td>' + (a.cur ? a.no : '－') + '</td><td>' + esc(a.pos || '') + '</td><td class="l">' + (pl ? pn(pl) : esc(a.name)) + '</td><td>' + a.G + '</td><td>' + a.PA + '</td><td>' + a.AB + '</td><td>' + a.H + '</td><td>' + a.D + '</td><td>' + a.T + '</td><td>' + a.HR + '</td><td>' + a.RBI + '</td><td>' + a.R + '</td><td>' + a.BB + '</td><td>' + a.SO + '</td><td>' + a.SB + '</td><td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td>' + f3(c.ops) + '</td><td>' + (ew ? ew.wrc : '－') + '</td><td class="gold">' + (ew ? (Math.abs(ew.war) < 0.05 ? '0.0' : (ew.war > 0 ? '+' : '−') + Math.abs(ew.war).toFixed(1)) : '－') + '</td></tr>';

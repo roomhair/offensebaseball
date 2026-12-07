@@ -8148,7 +8148,7 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
     if (mine && BB.canSteal(m)) {
       var t = BB.stealTarget(m);
       sp.textContent = m.stealDone ? 'この打席は実行済み' : (m.stealCall ? 'スタート予定（もう一度で取消）' : (t.to === 1 ? '二盗' : '三盗') + (t.double ? '（重盗）' : '') + 'を狙う');
-    } else sp.textContent = mine ? '盗塁できる走者なし' : '守備中';
+    } else sp.textContent = mine ? '走者なし' : '守備中';
     document.getElementById('steal-flag').hidden = !m.stealCall;
     document.getElementById('skip-btn').hidden = !(st === 'defense');
     var tb = document.getElementById('time-btn');

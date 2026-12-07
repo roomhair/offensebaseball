@@ -81,3 +81,13 @@ cases.forEach(([name, bases, want]) => {
 { let ng = 0; for (let t = 0; t < 4000; t++) { const { m } = setup(1, [1, 1, 1], 0); const e = BB.userPitch(m, P, { act: 'bunt' })[0]; const ids = m.bases.filter(Boolean).map(x => x.pid); if (new Set(ids).size !== ids.length || m.outs > 3) ng++; S.match = null; }
   as(ng === 0, '満塁・走力1：4000回で塁の重複・アウト数の異常なし'); }
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exitCode = ok ? 0 : 1;
+// 7) 走者なし・2アウトのバントは、セーフなら「セーフティバント成功」、アウトなら「セーフティバント失敗」と表示
+{ let s2 = 0, f2 = 0, s0 = 0, f0 = 0, bad = 0;
+  for (let t = 0; t < 1500; t++) for (const [bases, outs] of [[[], 0], [[1, 1, 0], 2], [[0, 0, 1], 2]]) {
+    const { m } = setup(60, bases, outs); const e = BB.userPitch(m, P, { act: 'bunt' })[0]; S.match = null;
+    if (!e || e.kind !== 'bunt') continue;
+    if (e.safeBunt) { if (/セーフティバント成功/.test(e.text) && !/オールセーフ/.test(e.text)) s2++; else bad++; }
+    else if (e.outsAdd === 1) { if (/セーフティバント失敗/.test(e.text)) f2++; else bad++; }
+  }
+  as(s2 > 0 && f2 > 0 && bad === 0, `走者なし・2アウトのバント：成功${s2}件・失敗${f2}件の表示（食い違い${bad}件）`); }
+console.log(ok ? 'ALL OK' : 'FAILED');

@@ -720,6 +720,21 @@ input[type=range] { accent-color: var(--clay); }
 @media (prefers-reduced-motion: reduce) {
   #app > *, .btn.primary::after, .actions > .btn.primary:not(:disabled), .banner.hr { animation: none !important; }
 }
+
+/* 改行の整え：言葉の途中で折れない・1〜2文字だけが次の行に落ちない */
+.nb { display: inline-block; white-space: nowrap; }
+.sp { display: inline-block; width: .5em; }
+.cl { display: inline-block; }
+.panel h2 > span { min-width: 0; }
+.banner, .big, .ace-banner, .champ-title, .champ-sub2, .wa-text, .dr-stat, h1, h2, h3, h4, .toast { text-wrap: balance; }
+p, li, dd, .today, .meta, td, .log div { text-wrap: pretty; }
+.hp-inn { white-space: nowrap; }
+.tabs button { white-space: nowrap; }
+@media (max-width: 380px) { .tabs button { padding: 2px 9px; font-size: 12.5px; } }
+.logo { white-space: nowrap; font-size: clamp(30px, 9.2vw, 76px); }
+.muted { text-wrap: balance; }
+table.t.fit th, table.t.fit td { white-space: normal; padding: 7px 5px; }
+table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), table.t.fit th:nth-child(3), table.t.fit th:nth-child(4) { white-space: nowrap; }
 </style>
 <div id="app"></div>
 <div id="modal-root"></div>

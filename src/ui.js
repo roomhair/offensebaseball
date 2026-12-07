@@ -794,7 +794,7 @@
       '<div class="mg-side"><div class="panel batter-card" id="batter"></div><div class="panel" id="tk-panel" hidden></div>' +
       '<div class="panel"><h3 id="pitch-hist-h">投球履歴</h3><div class="log" id="pitch-hist"></div></div><div class="panel"><h3>実況</h3><div class="log" id="log"></div></div>' +
       '<div class="row"><button class="btn small" data-act="m-lineup">オーダー表</button></div>' +
-      '<details class="howto"><summary>あそびかた</summary><p class="muted" style="font-size:12px;margin:6px 0 0">投手が投げたボールがホームベース上に届く瞬間に「打つ」。ボールの影で高さが分かります（ストライクゾーンの枠はINFO→設定で表示できます）。振らなければ見送り。ミートが高いほどタイミングの許容幅が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></details></div></div>';
+      '<details class="howto"><summary>あそびかた</summary><p class="muted" style="font-size:12px;margin:6px 0 0">投手が投げたボールがホームベース上に届く瞬間に<span class="nb">「打つ」</span>。<span class="nb">ボールの影</span>で高さが分かります（<span class="nb">ストライクゾーンの枠</span>は<span class="nb">INFO→設定</span>で表示できます）。振らなければ見送り。<span class="nb">ミートが高いほど</span><span class="nb">タイミングの許容幅</span>が広くなります。盗塁は投球前に押すと、次の投球で走者がスタートします。</p></details></div></div>';
   };
   AFTER.match = function () {
     var m = S.match;
@@ -871,7 +871,7 @@
     var nameOf = function (s) { return s === 'us' ? m.us.name : m.them.name; };
     var lampRow = function (lbl, n, max, cls) { var t = '<div class="lr"><b>' + lbl + '</b>'; for (var i = 0; i < max; i++) t += '<i class="' + (i < n ? cls : '') + '"></i>'; return t + '</div>'; };
     document.getElementById('hud-count').innerHTML =
-      (m.tokkun ? '' : '<div class="hp-score"><div class="hp-inn">' + (m.finished ? '試合終了' : half) + '</div>' +
+      (m.tokkun ? '' : '<div class="hp-score"><div class="hp-inn">' + (m.finished ? '終了' : half) + '</div>' +
       '<div class="hp-team' + (!m.finished && BB.battingSide(m) === top ? ' now' : '') + '"><span>' + esc(abbr(nameOf(top), nameOf(bot))) + '</span><b>' + m.R[top] + '</b></div>' +
       '<div class="hp-team' + (!m.finished && BB.battingSide(m) === bot ? ' now' : '') + '"><span>' + esc(abbr(nameOf(bot), nameOf(top))) + '</span><b>' + m.R[bot] + '</b></div></div>') +
       '<div class="hp-count">' + lampRow('B', m.balls, 3, 'b') + lampRow('S', m.strikes, 2, 's') + lampRow('O', m.outs, 2, 'o') + '</div>' +
@@ -920,7 +920,7 @@
     var bq = document.getElementById('bt-quick'); if (bq) { bq.hidden = !m.btest; if (m.btest) bq.innerHTML = btQuickHtml(m); }   // 打撃テスト：「打つ」のすぐ下に、球速と球種の切り替え
     var log = document.getElementById('log');
     runnerTags();
-    log.innerHTML = m.log.slice(-40).reverse().map(function (l) { return '<div class="' + (l.side === 'them' ? 'them' : '') + (l.runs ? ' score' : '') + '">' + esc(l.t) + '</div>'; }).join('');
+    log.innerHTML = m.log.slice(-40).reverse().map(function (l) { return '<div class="' + (l.side === 'them' ? 'them' : '') + (l.runs ? ' score' : '') + '">' + clauses(l.t) + '</div>'; }).join('');
     updateButtons();
   }
   // 投球前だけ、塁上の走者の名前と走力を各塁のあたりに大きく出す（投手が投げ始めたら消える）
@@ -973,9 +973,13 @@
     var tb = document.getElementById('time-btn');
     if (tb) { tb.disabled = !mine; tb.classList.toggle('primary', !!mc.timeCall); var ts = tb.querySelector('small'); if (ts) ts.textContent = mc.timeCall ? '投球後に停止' : '代打'; }
   }
+  // 全角スペースで区切った言葉ごとに、途中で改行されないようにまとめる（改行するなら言葉の切れ目）
+  function phr(t) { return String(t).split(/[　 ]+/).filter(Boolean).map(function (w) { return '<span class="nb">' + esc(w) + '</span>'; }).join('<span class="sp"> </span>'); }
+  // 実況の文章：読点・句点・全角スペースの区切りごとにまとめ、文字の途中では折り返さない（長い区切りは、まとめて次の行へ送る）
+  function clauses(t) { return String(t).replace(/[　]+/g, '　').match(/[^、。！？　：]+[、。！？　：]?|[、。！？　：]/g).map(function (c) { return '<span class="cl">' + esc(c) + '</span>'; }).join(''); }
   function banner(text, cls, ms) {
     var slot = document.getElementById('banner-slot'); if (!slot) return Promise.resolve();
-    var el = document.createElement('div'); el.className = 'banner ' + (cls || ''); el.textContent = text;
+    var el = document.createElement('div'); el.className = 'banner ' + (cls || ''); el.innerHTML = phr(text);
     slot.innerHTML = ''; slot.appendChild(el);
     return BB.swait(ms).then(function () { if (el.parentNode) el.remove(); });
   }
@@ -1419,7 +1423,7 @@
     var box = document.getElementById('jikkyo');
     box.hidden = false;
     box.innerHTML = '<div class="jh pixel">' + m.inning + '回' + (m.half === 'top' ? '表' : '裏') + '　' + esc(m.them.name) + 'の攻撃</div>';
-    function line(t, cls) { var d = document.createElement('div'); d.className = cls || ''; d.textContent = t; box.appendChild(d); while (box.children.length > 9) box.removeChild(box.children[1]); }
+    function line(t, cls) { var d = document.createElement('div'); d.className = cls || ''; d.innerHTML = clauses(t); box.appendChild(d); while (box.children.length > 9) box.removeChild(box.children[1]); }
     function step() {
       if (!alive(tok)) return;
       if (m.finished || BB.battingSide(m) !== 'them') return finishDefense();
@@ -1727,12 +1731,12 @@
   SCREENS.tourneyEnd = function () {
     var champ = S.season.result === 'champion', worldChamp = S.season.worldResult === 'champion';
     var games = S.season.games.filter(function (g) { return g.kind !== 'practice'; }).map(function (g) {
-      return '<tr><td class="l">' + esc(g.label) + '</td><td class="l">' + esc(g.opp) + (g.kind === 'nat' ? '<span class="muted">（' + esc(g.oppPref) + '）</span>' : '') + '</td><td class="' + (g.result === '勝' ? 'gold' : 'redt') + '">' + g.result + '</td><td class="num">' + g.us + ' - ' + g.them + '</td></tr>';
+      return '<tr><td class="l lb">' + esc(g.label) + '</td><td class="l"><span class="nb">' + esc(g.opp) + '</span>' + (g.kind === 'nat' ? '<span class="muted nb">（' + esc(g.oppPref) + '）</span>' : '') + '</td><td class="' + (g.result === '勝' ? 'gold' : 'redt') + '">' + g.result + '</td><td class="num">' + g.us + ' - ' + g.them + '</td></tr>';
     }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:12px;text-align:left">' +
-      '<h2 style="font-size:30px" class="' + (champ ? 'gold' : '') + '">' + (worldChamp ? '世界一！ おめでとう！' : champ ? '全国制覇！ おめでとう！' : '夏の終わり') + '</h2>' +
+      '<h2 style="font-size:30px" class="' + (champ ? 'gold' : '') + '"><span>' + phr(worldChamp ? '世界一！ おめでとう！' : champ ? '全国制覇！ おめでとう！' : '夏の終わり') + '</span></h2>' +
       '<div class="pixel" style="font-size:18px">' + S.year + '年度　' + esc(worldChamp ? '世界大会 優勝（世界一）' : champ && !S.season.world ? '全国大会 優勝' : BB.seasonResultText(S)) + '</div>' +
-      '<div class="tbl-wrap"><table class="t"><tr><th class="l">試合</th><th class="l">相手</th><th>勝敗</th><th>スコア</th></tr>' + games + '</table></div>' +
+      '<div class="tbl-wrap"><table class="t fit"><tr><th class="l">試合</th><th class="l">相手</th><th>勝敗</th><th>スコア</th></tr>' + games + '</table></div>' +
       '<p class="muted" style="margin:0">大会が終わり、3年生はこれで引退です。</p>' +
       '<div class="row"><button class="btn primary" data-act="do-retire">3年生の引退式へ</button><button class="btn" data-act="go-bracket" data-stage="' + (S.season.world ? 'world' : S.season.nat ? 'nat' : 'pref') + '">トーナメント表</button></div></div>';
   };
@@ -1756,7 +1760,7 @@
       var abil = BB.STAT_KEYS.map(function (k) { return '<span class="dr-ab"><i>' + BB.STAT_LABEL[k] + '</i>' + rk(r.ability[k]) + '</span>'; }).join('');
       return '<div class="' + cls + '">' + badge + '<div class="dr-main"><div class="dr-who">' + pn(person) + '<span class="dr-pos">' + r.pos + '</span><span class="dr-eval">' + esc(r.evalLabel) + '</span></div>' +
         '<div class="dr-abil">' + abil + '</div>' +
-        '<div class="dr-stat">通算 ' + r.stats.G + '試合　打率 <b>' + f3(c.avg) + '</b>　本塁打 <b>' + r.stats.HR + '</b>　打点 <b>' + r.stats.RBI + '</b>　盗塁 <b>' + r.stats.SB + '</b>　OPS <b>' + f3(c.ops) + '</b></div>' +
+        '<div class="dr-stat"><span class="nb">通算 ' + r.stats.G + '試合</span>　<span class="nb">打率 <b>' + f3(c.avg) + '</b></span>　<span class="nb">本塁打 <b>' + r.stats.HR + '</b></span>　<span class="nb">打点 <b>' + r.stats.RBI + '</b></span>　<span class="nb">盗塁 <b>' + r.stats.SB + '</b></span>　<span class="nb">OPS <b>' + f3(c.ops) + '</b></span></div>' +
         '<div class="dr-res' + (show ? '' : ' dr-tap') + '"' + tapAttr + '>' + team + '</div></div></div>';
     }).join('');
     var pr = P.proReport && !Array.isArray(P.proReport) ? P.proReport : null, proHtml = '';

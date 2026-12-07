@@ -1217,6 +1217,7 @@
   function resultLabel(ev) {
     // バント：成功なら「バント成功」、失敗なら「バント失敗」（エラーで出塁したときは「エラー」）
     if (ev.kind === 'bunt' || ev.bunt || (ev.kind === 'k' && /バント/.test(ev.text || ''))) {
+      if (ev.safety) return ev.safeBunt ? 'セーフティバント成功' : 'セーフティバント失敗';   // 走者なし・2アウトのバントは、成功・失敗だけを出す
       if (ev.safeBunt) return ev.safeAll ? 'バント成功\n（オールセーフ）' : 'セーフティバント成功'; // 一塁セーフ（走者あり＝オールセーフ、走者なし＝セーフティバント成功）
       if (/失$/.test(ev.short || '') && ev.error) return 'エラー';
       return (ev.hitType || /犠打/.test(ev.short || '')) ? 'バント成功' : 'バント失敗';
@@ -1564,8 +1565,8 @@
         '<div class="wa-eyebrow"><i></i><span>' + S.year + '年度　全国大会 優勝</span><i></i></div>' +
         globe +
         '<div class="wa-world">WORLD</div>' +
-        '<h2 class="wa-title">世界大会へ進出！</h2>' +
-        '<p class="wa-text">全国優勝を果たした<b>' + esc(S.school) + '</b>は、<wbr>世界大会へ進出しました。<br>日本代表として、世界の強豪に挑みます。</p>' +
+        '<h2 class="wa-title">世界大会出場決定！</h2>' +
+        '<p class="wa-text"><b>' + esc(S.school) + '</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、世界の強豪に挑みます。</p>' +
         '<div class="wa-chips"><span>日本代表</span><span>8チームのトーナメント</span><span>世界一をめざせ</span></div>' +
       '</div>' +
       '<button class="wa-btn" data-act="go-world">世界大会へ<span>▶</span></button>' +

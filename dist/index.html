@@ -2106,7 +2106,7 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
     var safety = !hasRunner || m.outs === 2;   // 走者なし・2アウトのバントは送りバントではなくセーフティバント
     return {
       text: safety ? '三塁線ぎりぎりに転がるセーフティバント成功! 三塁手が処理しきれず、打者は一塁セーフ' + (sc.length ? '（' + (bs[0] && bs[1] ? '押し出しで' : '三塁走者が生還、') + sc.length + '点）' : '') : hasRunner ? '三塁側に転がる絶妙なバント! 三塁手が処理しきれず、打者も一塁セーフ。オールセーフ' + (sc.length ? (bs[0] && bs[1] ? '（押し出しで' : '（三塁走者が生還、') + sc.length + '点）' : '') : '',
-      short: DIR1['三'] + '安', kind: 'bunt', hitType: '1B', fielder: '三', ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, safeBunt: true, safeAll: hasRunner
+      short: DIR1['三'] + '安', kind: 'bunt', hitType: '1B', fielder: '三', ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, safeBunt: true, safeAll: hasRunner, safety: safety
     };
   }
   function doBunt(m, forcedZone) {
@@ -2143,7 +2143,7 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
     var hasRunner = !!(bs[0] || bs[1] || bs[2]);
     if (!hasRunner || outs === 2) {
       // 走者なし（または2アウト）で一塁セーフにならなかったバント：打者はアウト
-      return { text: 'セーフティバント失敗! ' + DIR[fPos] + 'が処理してアウト', short: DIR1[fPos] + 'ゴ', kind: 'bunt', fielder: fPos, ball: ball, newBases: bs.slice(), scored: [], outsAdd: 1, batterTo: 0 };
+      return { safety: true, text: 'セーフティバント失敗! ' + DIR[fPos] + 'が処理してアウト', short: DIR1[fPos] + 'ゴ', kind: 'bunt', fielder: fPos, ball: ball, newBases: bs.slice(), scored: [], outsAdd: 1, batterTo: 0 };
     }
     // 送りバント（三塁走者がいればスクイズ）
     var pPop = clamp(0.02 - (b.meet - 50) * 0.0004, 0.005, 0.04);
@@ -8402,6 +8402,7 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
   function resultLabel(ev) {
     // バント：成功なら「バント成功」、失敗なら「バント失敗」（エラーで出塁したときは「エラー」）
     if (ev.kind === 'bunt' || ev.bunt || (ev.kind === 'k' && /バント/.test(ev.text || ''))) {
+      if (ev.safety) return ev.safeBunt ? 'セーフティバント成功' : 'セーフティバント失敗';   // 走者なし・2アウトのバントは、成功・失敗だけを出す
       if (ev.safeBunt) return ev.safeAll ? 'バント成功\n（オールセーフ）' : 'セーフティバント成功'; // 一塁セーフ（走者あり＝オールセーフ、走者なし＝セーフティバント成功）
       if (/失$/.test(ev.short || '') && ev.error) return 'エラー';
       return (ev.hitType || /犠打/.test(ev.short || '')) ? 'バント成功' : 'バント失敗';
@@ -8749,8 +8750,8 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
         '<div class="wa-eyebrow"><i></i><span>' + S.year + '年度　全国大会 優勝</span><i></i></div>' +
         globe +
         '<div class="wa-world">WORLD</div>' +
-        '<h2 class="wa-title">世界大会へ進出！</h2>' +
-        '<p class="wa-text">全国優勝を果たした<b>' + esc(S.school) + '</b>は、<wbr>世界大会へ進出しました。<br>日本代表として、世界の強豪に挑みます。</p>' +
+        '<h2 class="wa-title">世界大会出場決定！</h2>' +
+        '<p class="wa-text"><b>' + esc(S.school) + '</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、世界の強豪に挑みます。</p>' +
         '<div class="wa-chips"><span>日本代表</span><span>8チームのトーナメント</span><span>世界一をめざせ</span></div>' +
       '</div>' +
       '<button class="wa-btn" data-act="go-world">世界大会へ<span>▶</span></button>' +

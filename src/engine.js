@@ -1073,7 +1073,7 @@
     var safety = !hasRunner || m.outs === 2;   // 走者なし・2アウトのバントは送りバントではなくセーフティバント
     return {
       text: safety ? '三塁線ぎりぎりに転がるセーフティバント成功! 三塁手が処理しきれず、打者は一塁セーフ' + (sc.length ? '（' + (bs[0] && bs[1] ? '押し出しで' : '三塁走者が生還、') + sc.length + '点）' : '') : hasRunner ? '三塁側に転がる絶妙なバント! 三塁手が処理しきれず、打者も一塁セーフ。オールセーフ' + (sc.length ? (bs[0] && bs[1] ? '（押し出しで' : '（三塁走者が生還、') + sc.length + '点）' : '') : '',
-      short: DIR1['三'] + '安', kind: 'bunt', hitType: '1B', fielder: '三', ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, safeBunt: true, safeAll: hasRunner
+      short: DIR1['三'] + '安', kind: 'bunt', hitType: '1B', fielder: '三', ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, safeBunt: true, safeAll: hasRunner, safety: safety
     };
   }
   function doBunt(m, forcedZone) {
@@ -1110,7 +1110,7 @@
     var hasRunner = !!(bs[0] || bs[1] || bs[2]);
     if (!hasRunner || outs === 2) {
       // 走者なし（または2アウト）で一塁セーフにならなかったバント：打者はアウト
-      return { text: 'セーフティバント失敗! ' + DIR[fPos] + 'が処理してアウト', short: DIR1[fPos] + 'ゴ', kind: 'bunt', fielder: fPos, ball: ball, newBases: bs.slice(), scored: [], outsAdd: 1, batterTo: 0 };
+      return { safety: true, text: 'セーフティバント失敗! ' + DIR[fPos] + 'が処理してアウト', short: DIR1[fPos] + 'ゴ', kind: 'bunt', fielder: fPos, ball: ball, newBases: bs.slice(), scored: [], outsAdd: 1, batterTo: 0 };
     }
     // 送りバント（三塁走者がいればスクイズ）
     var pPop = clamp(0.02 - (b.meet - 50) * 0.0004, 0.005, 0.04);

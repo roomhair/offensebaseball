@@ -1472,7 +1472,7 @@
     updateMatchUI();
     if (m.tokkun) { BB.Audio.se('up'); return banner('特訓終了', '', 1800); }
     BB.Audio.se(m.winner === 'us' ? 'win' : 'lose');
-    return banner('試合終了' + (m.cold ? '（コールド）' : '') + '　' + m.R.us + ' - ' + m.R.them + '　' + (m.winner === 'us' ? S.school + 'の勝利！' : m.them.name + 'の勝利'), m.winner === 'us' ? 'hr' : '', 2200);
+    return banner('試合終了' + (m.cold ? '（コールド）' : '') + '　' + m.R.us + '\u00a0-\u00a0' + m.R.them + '　' + (m.winner === 'us' ? S.school + 'の勝利！' : m.them.name + 'の勝利'), m.winner === 'us' ? 'hr' : '', 2200);
   }
 
   // ---------- 試合前：対戦相手紹介 ----------

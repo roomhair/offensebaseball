@@ -1477,7 +1477,7 @@
       '<div class="scout">' + rep.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' +
       '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>先発投手　' + pn(rep.pitcher) + '</h3>' + pitchCard(rep.pit).replace('<dl class="kv">', '<dl class="kv"><dt>投打</dt><dd><b>' + (rep.pitcher && rep.pitcher.throws === 'L' ? '左' : '右') + '投' + (rep.pitcher && rep.pitcher.bats === '両' ? '両' : ((rep.pitcher && rep.pitcher.bats) || '右')) + '打</b></dd>') + '</div>' +
       '<div class="panel" style="flex:2 1 360px;min-width:0"><h3>スタメン</h3><div class="tbl-wrap"><table class="t"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th></tr>' + lu + '</table></div></div></div>' +
-      '<div class="row"><button class="btn primary" data-act="start-match">試合開始</button><button class="btn" data-act="go-order">オーダー変更</button></div></div>';
+      '<div class="row"><button class="btn primary" data-act="start-match">試合開始</button><button class="btn" data-act="go-order">オーダー変更</button>' + (m.kind === 'pref' || m.kind === 'nat' || m.kind === 'world' ? '<button class="btn" data-act="go-bracket" data-stage="' + m.kind + '">トーナメント表</button>' : '') + '</div></div>';
   };
 
   // ---------- 試合結果 ----------
@@ -1975,7 +1975,8 @@
           BB.startMatch(S, d.stage); save();
           var scr0 = UI.screen;
           if (isFinal) finalIntro({ pref: '県予選', nat: '全国大会', world: '世界大会' }[d.stage] || '', function () { if (UI.screen === scr0) go('preview'); }); else go('preview');
-        } break;
+        } else if (S.phase === d.stage && S.match) go(S.match.started ? 'match' : 'preview');   // すでに試合の準備をしてある（試合前の画面から、トーナメント表を見に来た）：その画面へ戻る
+        break;
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
       case 'm-skip': if (UI.mc) UI.mc.skip = true; break;
       case 'm-lineup': openModal(lineupModal); break;

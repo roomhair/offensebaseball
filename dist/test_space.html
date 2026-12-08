@@ -4497,8 +4497,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
           var ups = {};
           for (var i = 0; i < n; i++) for (var k in rule.gain) {
             var up;
-            if (k === 'traj') { if (rule.key === 'HR' && !chance(0.5)) continue; up = BB.grow(p, 'traj', 1); }
-            else up = BB.tokkunGrow(p, k, rule.gain[k]);
+            if (k === 'traj') continue;   // 弾道は下でまとめて判定（特訓1回で+1まで）
+            up = BB.tokkunGrow(p, k, rule.gain[k]);
             ups[k] = (ups[k] || 0) + up;
           }
           add(rule.label, n, ups);
@@ -4509,6 +4509,13 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
           var pts = BB.tokkunPowerPts(o.d); if (pts) u2.power = (u2.power || 0) + BB.tokkunGrow(p, 'power', pts);
         });
         add('凡退（バットに当たった）', outs.length, u1); add('凡退の飛距離', outs.length, u2);
+        // 弾道：打球の質（本塁打・二塁打・三塁打・大きな外野フライ）ごとに低確率で判定。特訓1回で最高でも+1（パワーが高いほど出やすい）
+        var tm = BB.trajPowerMul(before.power), th = false;
+        for (var q = 0; q < counts.HR; q++) if (chance(0.25 * tm)) th = true;
+        for (q = 0; q < counts['2B']; q++) if (chance(BB.TRAJ_UP.D2 * tm)) th = true;
+        for (q = 0; q < counts['3B']; q++) if (chance(BB.TRAJ_UP.D3 * tm)) th = true;
+        outs.forEach(function (o) { if (o.d >= BB.TRAJ_UP.FLY_DIST && chance(BB.TRAJ_UP.FLY * tm)) th = true; });
+        if (th) { var tg = BB.grow(p, 'traj', 1); if (tg) reasons.push({ label: '打球の質', n: 1, text: '弾道+' + tg }); }
       } else {
         // 公式戦：成長は打席ごとに判定して、成長量を小数のまま計算し、全打席ぶんを合算してから最後に四捨五入して整数にする
         //   （各打席で整数にしてしまうと、小さな成長が何度あっても0になってしまうため）。同じ打席の判定は1回だけ（engine の m.paEv に1打席1件）
@@ -4561,7 +4568,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       }
       // 本塁打を打った試合は、パワーが全く上がらないことがないようにする（上限に達していなければ最低+1）
       if (!m.tokkun && counts.HR > 0 && p.power === before.power && p.power < Math.floor(BB.capOf(p, 'power'))) { p.power++; reasons.push({ label: '本塁打（最低保証）', n: counts.HR, text: 'パワー+1' + (BB.isG(p, 'power') ? '（天才）' : '') }); }
-      if (!m.tokkun && p.traj > before.traj + 1) p.traj = before.traj + 1;   // 公式戦：弾道は1試合で+1まで（サイクルヒットのボーナスと重なっても）
+      if (p.traj > before.traj + 1) p.traj = before.traj + 1;   // 公式戦：弾道は1試合で+1まで（サイクルヒットのボーナスと重なっても）
       var after = { traj: p.traj }; BB.STAT_KEYS.forEach(function (k) { after[k] = p[k]; });
       var dlt = {}; ['traj'].concat(BB.STAT_KEYS).forEach(function (k) { if (after[k] !== before[k]) dlt[k] = after[k] - before[k]; });
       BB.logGrowth(p, S.year, m.label + '（' + m.them.name + '戦）', dlt);
@@ -5818,7 +5825,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   };
   AU.apply = function () {
     if (!AU.ctx) return;
-    AU.bgmGain.gain.value = (AU.settings.bgm / 100) * 0.16;
+    AU.bgmGain.gain.value = (AU.settings.bgm / 100) * 0.32;
     AU.seGain.gain.value = (AU.settings.se / 100) * 0.5;
   };
   function tone(freq, dur, type, vol, when, dest, slideTo) {

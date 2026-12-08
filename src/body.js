@@ -203,8 +203,8 @@
     if (!p.bodyV2) { KEYS.forEach(function (k) { p.bodyOff[k] = (p.bodyOff[k] || 0) + offset(p, k) - offset(p, k, true); }); p.bodyV2 = 1; }   // 旧データ：旧式の補正との差をそろえ、能力が急に動かないようにする
     KEYS.forEach(function (k) {
       var target = offset(p, k), done = p.bodyOff[k] || 0, d = target - done;
-      // 1年に上がるのは多くて+8、下がるのは多くて−4まで（体重のぶれで能力が急に大きく動かないように）
-      var step = Math.max(-4, Math.min(8, d));
+      // 冬の間に能力は下がらない（体重が増えても走力などは減らない）。上がるのは1年に多くて+8まで（体重のぶれで能力が急に大きく動かないように）
+      var step = Math.max(0, Math.min(8, d));
       p.bodyOff[k] = done + step;
       var whole = Math.round(step); if (!whole) return;
       var before = p[k], cap = BB.isG(p, k) ? BB.GENIUS_CAP : 100;

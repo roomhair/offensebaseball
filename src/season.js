@@ -883,7 +883,7 @@
         var bc = BB.applyBodyChange(p);
         for (var bk in bc) g[bk] = (g[bk] || 0) + bc[bk];
       }
-      BB.logGrowth(p, S.year, '冬の間の成長（' + p.grade + '年生に）', g, h0, w0);
+      BB.logGrowth(p, S.year, '冬の間の成長（' + (p.grade - 1) + '年生→' + p.grade + '年生）', g, h0, w0);
       growth.push({ id: p.id, name: p.name, g: g });
     });
     // 新入生：部員A〜Cの3セットをつくり、その中から1セットを選ぶ（ゲーム開始時と同じ）。ポジションの不足を補う

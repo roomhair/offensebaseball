@@ -3710,8 +3710,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     if (!p.bodyV2) { KEYS.forEach(function (k) { p.bodyOff[k] = (p.bodyOff[k] || 0) + offset(p, k) - offset(p, k, true); }); p.bodyV2 = 1; }   // 旧データ：旧式の補正との差をそろえ、能力が急に動かないようにする
     KEYS.forEach(function (k) {
       var target = offset(p, k), done = p.bodyOff[k] || 0, d = target - done;
-      // 1年に上がるのは多くて+8、下がるのは多くて−4まで（体重のぶれで能力が急に大きく動かないように）
-      var step = Math.max(-4, Math.min(8, d));
+      // 冬の間に能力は下がらない（体重が増えても走力などは減らない）。上がるのは1年に多くて+8まで（体重のぶれで能力が急に大きく動かないように）
+      var step = Math.max(0, Math.min(8, d));
       p.bodyOff[k] = done + step;
       var whole = Math.round(step); if (!whole) return;
       var before = p[k], cap = BB.isG(p, k) ? BB.GENIUS_CAP : 100;
@@ -4689,7 +4689,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
         var bc = BB.applyBodyChange(p);
         for (var bk in bc) g[bk] = (g[bk] || 0) + bc[bk];
       }
-      BB.logGrowth(p, S.year, '冬の間の成長（' + p.grade + '年生に）', g, h0, w0);
+      BB.logGrowth(p, S.year, '冬の間の成長（' + (p.grade - 1) + '年生→' + p.grade + '年生）', g, h0, w0);
       growth.push({ id: p.id, name: p.name, g: g });
     });
     // 新入生：部員A〜Cの3セットをつくり、その中から1セットを選ぶ（ゲーム開始時と同じ）。ポジションの不足を補う
@@ -7383,7 +7383,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     if (!S) return '';
     // 試合中は、その試合が何の試合か（県予選 2回戦、全国大会 準決勝 など）を書く
     if (UI.screen === 'match' && S.match && S.match.label) return S.year + '年度　' + ({ pref: '7月 ', nat: '8月 ', world: '8月 ' }[S.match.kind] || '') + S.match.label;
-    var m = { freshmen: S.winterSeen ? '新入部員を選ぶ' : '冬の成長', preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の' + BB.prefExam(S.pref), nat: '8月 全国大会', world: '8月 世界大会', space: '8月 宇宙大会', over: '8月 大会終了', retire: '9月 引退・ドラフト' };
+    var m = { freshmen: S.winterSeen ? '新入部員を選ぶ' : '冬の間の成長', preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の' + BB.prefExam(S.pref), nat: '8月 全国大会', world: '8月 世界大会', space: '8月 宇宙大会', over: '8月 大会終了', retire: '9月 引退・ドラフト' };
     return S.year + '年度　' + (m[S.phase] || '');
   }
 
@@ -7750,7 +7750,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
         var fmt = function (v) { return k === 'traj' ? String(v) : BB.rank(v) + v; };
         return '<span class="glog-st">' + BB.STAT_LABEL[k] + ' ' + (e.s[k] > 0 ? '+' : '') + e.s[k] + '（' + fmt(before) + '→' + fmt(after) + '）</span>';
       }).join('');
-      return head + '<li class="glog-row"><span class="glog-l">' + esc(String(e.label).replace(/^\u9032\u7d1a（/, '冬の間の成長（')) + '</span><span class="glog-b">身長' + (e.ht != null ? e.ht.toFixed(1) : '-') + 'cm' + (e.dh ? '（' + (e.dh > 0 ? '+' : '') + e.dh + '）' : '') + '　体重' + (e.wt != null ? e.wt.toFixed(1) : '-') + 'kg' + (e.dw ? '（' + (e.dw > 0 ? '+' : '') + e.dw + '）' : '') + '</span>' + st + '</li>';
+      return head + '<li class="glog-row"><span class="glog-l">' + esc(String(e.label).replace(/^\u9032\u7d1a（/, '冬の間の成長（').replace(/（(\d)年生に）/, function (mm, n) { return '（' + (+n - 1) + '年生→' + n + '年生）'; })) + '</span><span class="glog-b">身長' + (e.ht != null ? e.ht.toFixed(1) : '-') + 'cm' + (e.dh ? '（' + (e.dh > 0 ? '+' : '') + e.dh + '）' : '') + '　体重' + (e.wt != null ? e.wt.toFixed(1) : '-') + 'kg' + (e.dw ? '（' + (e.dw > 0 ? '+' : '') + e.dw + '）' : '') + '</span>' + st + '</li>';
     }).join('');
     return { title: esc(p.name) + '　成長履歴', body: log.length ? '<ul class="glog">' + rows + '</ul>' : '<p class="muted">まだ成長の記録はありません。試合や冬の間の成長で能力が変わると、ここに残ります。</p>' };
   }
@@ -9161,7 +9161,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     }).filter(Boolean);
   }
   SCREENS.winter = function () {
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>冬の成長</h2>' +
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>冬の間の成長</h2>' +
       '<p class="muted" style="margin:0;font-size:13px">夏の大会が終わり、3年生が引退しました。厳しい冬のトレーニングを経て、部員たちはこれだけ成長しました。</p>' +
       '<div class="growth-grid">' + growthCards(winterEntries()) + '</div>' +
       '<div class="row"><button class="btn primary" data-act="go-freshmen">新入生の入部へ</button></div></div>';

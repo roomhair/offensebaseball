@@ -1395,7 +1395,8 @@
   BB.bakAt = function (n) { return +BB.Store.get(BB.BAK_KEY + n + '_at') || 0; };
   BB.loadBak = function (n) { try { var t = BB.Store.get(BB.BAK_KEY + n); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; } };
   BB.loadAuto = function () {
-    try { var t = BB.Store.get(BB.SAVE_KEY); if (t) BB.Store.claim(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { return null; }
+    BB.lastLoadError = '';
+    try { var t = BB.Store.get(BB.SAVE_KEY); if (t) BB.Store.claim(BB.SAVE_KEY); return t ? BB.migrate(JSON.parse(t)) : null; } catch (e) { BB.lastLoadError = (e && e.message) || String(e); return null; }   // 読み込めなくても、保存データ自体は消さない
   };
   BB.hasAuto = function () { return !!BB.Store.get(BB.SAVE_KEY); };
   // 保存データの中身の要約（どのデータか見分けるため）：学校名・年度・試合中か

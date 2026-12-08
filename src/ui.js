@@ -40,9 +40,9 @@
   }
   function f3(v) { return BB.fmt3(v); }
   function save() { if (S && !UI.btest) BB.autosave(S); }   // 打撃テスト中は、セーブを上書きしない
-  function toast(msg) {
+  function toast(msg, ms) {
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, 1800);
+    setTimeout(function () { t.remove(); }, ms || 1800);
   }
   function loadSettings() {
     try { var t = localStorage.getItem(SETTINGS_KEY); if (t) Object.assign(UI.settings, JSON.parse(t)); } catch (e) { }
@@ -1988,7 +1988,11 @@
       case 'ng-redo':
         UI.ngSchool = document.getElementById('ng-school').value; UI.ngPref = document.getElementById('ng-pref').value; ngNew(); render(); break;
       case 'continue': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
-        S = BB.loadAuto(); if (S) { go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); } break;
+        // 読み込めない・開けないときは、何も起きないままにせず、理由を出して、自動バックアップ（スロットからロード）へ案内する。保存データは消さない
+        S = BB.loadAuto();
+        if (S) { try { go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); } catch (e) { var why = (e && e.message) || String(e); S = null; UI.screen = 'title'; UI.param = null; try { render(); } catch (e2) { } toast('セーブは消えていません。開くときにエラーが出ました（' + why + '）。「スロットからロード」で、1つ前の自動バックアップを選べます', 9000); } }
+        else { toast('セーブは消えていません。読み込めませんでした' + (BB.lastLoadError ? '（' + BB.lastLoadError + '）' : '') + '。「スロットからロード」で、1つ前の自動バックアップを選べます', 9000); }
+        break;
       case 'set-school':
         BB.setSchoolInfo(S, document.getElementById('set-school').value, document.getElementById('set-pref').value); UI.schoolMsg = true; save(); render(); renderModal(); break;
       case 'start-new':

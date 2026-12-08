@@ -2,7 +2,7 @@
 (function (BB) {
   'use strict';
   var S = null;
-  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2, quality: 2, qv: 1 } };
+  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, seVer: 2, speed: 2, quality: 2, qv: 1 } };
   // 画質：0=低（半分の解像度でドット感のある表示）、1=標準、2=高（高精細画面）
   BB.renderScale = function () { var q = UI.settings.quality; return q === 2 ? Math.min(2, window.devicePixelRatio || 1) : (q === 1 ? 1 : 0.5); };
   BB.UI = UI;
@@ -389,6 +389,7 @@
       title: '設定', body: '<div class="panel set-panel"><h3>音</h3>' +
         '<label class="set-slider"><span class="set-lb">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
         '<label class="set-slider"><span class="set-lb">効果音</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
+        '<div class="set-row"><span class="set-lb">効果音の種類</span><div class="seg">' + [[1, 'ver.1.0'], [2, 'ver.2.0']].map(function (o) { return '<button class="btn small' + ((st.seVer || 2) === o[0] ? ' primary' : '') + '" data-act="set-sever" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
@@ -1957,6 +1958,7 @@
       case 'open-proteam': openModal(proTeamModal); break;
       case 'proteam-year': UI.proYear = +d.y; openModal(proYearModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
+      case 'set-sever': UI.settings.seVer = +d.v; saveSettings(); renderModal(); BB.Audio.se('hit'); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
       case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;

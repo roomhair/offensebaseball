@@ -5867,7 +5867,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     s.connect(f); f.connect(g); g.connect(dest || AU.seGain); s.start(t); s.stop(t + dur);
   }
   var NOTE = { C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, C3: 130.8, D3: 146.8, E3: 164.8, F3: 174.6, G3: 196, A3: 220, B3: 246.9, G2: 98, A2: 110, F2: 87.3, C6: 1046.5 };
-  AU.se = function (name) {
+  // 効果音 ver.1.0（これまでの効果音。設定で選べる）
+  AU.seV1 = function (name) {
     if (!AU.ctx || AU.settings.se <= 0) return;
     // 音が重なって濁らないように：同じ音は短い間隔では鳴らさず、長い歓声系は同時に1つだけ
     var now = performance.now(); AU._last = AU._last || {};
@@ -5895,6 +5896,120 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       case 'draft': ['G4', 'C5', 'E5', 'G5', 'E5', 'G5'].forEach(function (n, i) { tone(NOTE[n], 0.16, 'square', 0.2, i * 0.11); }); break;
     }
   };
+  // 効果音 ver.2.0：より本格的な野球場の音（金属バット・ミットの捕球音・観客・ブラスバンド・サイレン・ベル）。残響（スタジアムのひびき）つき
+  var SE2 = {};
+  function seNoiseBuf() {
+    var c = AU.ctx; if (SE2.nb && SE2.nbCtx === c) return SE2.nb;
+    var len = c.sampleRate * 3, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    SE2.nb = b; SE2.nbCtx = c; return b;
+  }
+  function seWet() {   // スタジアムの残響（ノイズが減衰していく響きを畳み込み）
+    var c = AU.ctx; if (SE2.rev && SE2.revCtx === c) return SE2.rev;
+    var len = Math.floor(c.sampleRate * 1.8), b = c.createBuffer(2, len, c.sampleRate);
+    for (var ch = 0; ch < 2; ch++) { var d = b.getChannelData(ch); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    var cv = c.createConvolver(); cv.buffer = b; var g = c.createGain(); g.gain.value = 0.32; cv.connect(g); g.connect(AU.seGain);
+    SE2.rev = cv; SE2.revCtx = c; return cv;
+  }
+  // 雑音の1発：type＝フィルターの種類、f＝中心（f2を指定すると、そこへ滑らせる）、wet＝残響に送る量
+  function nz(t, dur, o) {
+    var c = AU.ctx, s = c.createBufferSource(); s.buffer = seNoiseBuf();
+    var f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.frequency.setValueAtTime(o.f || 1500, t); if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + dur); f.Q.value = o.q || 0.8;
+    var g = c.createGain(), a = o.a || 0.003, v = o.v || 0.3;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(AU.seGain); if (o.wet) { var w = c.createGain(); w.gain.value = o.wet; g.connect(w); w.connect(seWet()); }
+    s.start(t, Math.random() * 2, dur + 0.05);
+  }
+  // 音程のある音：sine/triangle/sawtooth。f2へ滑らせる、decay＝減衰、wet＝残響
+  function pt(t, f, dur, o) {
+    var c = AU.ctx, os = c.createOscillator(), g = c.createGain(), a = o.a || 0.002, v = o.v || 0.2;
+    os.type = o.type || 'sine'; os.frequency.setValueAtTime(f, t); if (o.f2) os.frequency.exponentialRampToValueAtTime(o.f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    var out = g;
+    if (o.lp) { var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp; os.connect(lp); lp.connect(g); } else os.connect(g);
+    out.connect(AU.seGain); if (o.wet) { var w = c.createGain(); w.gain.value = o.wet; out.connect(w); w.connect(seWet()); }
+    os.start(t); os.stop(t + dur + 0.05);
+  }
+  function brass(t, f, dur, v, wet) {   // トランペット風：のこぎり波2本（わずかにずらす）をローパス、立ち上がりに少し吹き込み
+    var c = AU.ctx;
+    [1, 1.004].forEach(function (k) {
+      var os = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+      os.type = 'sawtooth'; os.frequency.setValueAtTime(f * k * 0.985, t); os.frequency.exponentialRampToValueAtTime(f * k, t + 0.04);
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(3200, t + 0.06); lp.frequency.exponentialRampToValueAtTime(1800, t + dur); lp.Q.value = 1.2;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * 0.5, t + 0.03); g.gain.setValueAtTime(v * 0.42, t + Math.max(0.04, dur - 0.08)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      os.connect(lp); lp.connect(g); g.connect(AU.seGain); if (wet) { var w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(seWet()); }
+      os.start(t); os.stop(t + dur + 0.05);
+    });
+  }
+  function crowd(t, dur, v, o) {   // 観客のどよめき・歓声：帯域の違う雑音を重ね、ゆっくり膨らませ、拍手のぱらぱらを散らす
+    o = o || {};
+    nz(t, dur, { f: 520, q: 0.5, v: v * 0.9, a: dur * 0.22, wet: 0.5 });
+    nz(t, dur, { f: 1250, q: 0.6, v: v * 0.7, a: dur * 0.2, wet: 0.4 });
+    nz(t + 0.05, dur * 0.9, { f: 2600, q: 0.7, v: v * 0.25, a: dur * 0.25 });
+    var n = o.claps == null ? Math.round(dur * 9) : o.claps;
+    for (var i = 0; i < n; i++) nz(t + Math.random() * dur * 0.9, 0.025, { f: 1800 + Math.random() * 1800, q: 0.9, v: v * (0.12 + Math.random() * 0.14), a: 0.001 });
+  }
+  function siren(t, dur, v, hi) {   // 試合終了のサイレン：低い音から上がって保ち、ゆっくり下がる。わずかなゆらぎ（ビブラート）つき
+    var c = AU.ctx, os = c.createOscillator(), os2 = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+    var lo = 520, top = hi || 820;
+    [os, os2].forEach(function (o, i) { o.type = i ? 'triangle' : 'sine'; o.frequency.setValueAtTime(lo * (i ? 2 : 1), t); o.frequency.linearRampToValueAtTime(top * (i ? 2 : 1), t + dur * 0.28); o.frequency.setValueAtTime(top * (i ? 2 : 1), t + dur * 0.62); o.frequency.linearRampToValueAtTime(lo * 0.9 * (i ? 2 : 1), t + dur); });
+    lfo.frequency.value = 5.5; lg.gain.value = 6; lfo.connect(lg); lg.connect(os.frequency); lg.connect(os2.frequency);
+    var g2 = c.createGain(); g2.gain.value = 0.25; os2.connect(g2); g2.connect(g); os.connect(g);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.5); g.gain.setValueAtTime(v, t + dur - 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(AU.seGain); var w = c.createGain(); w.gain.value = 0.35; g.connect(w); w.connect(seWet());
+    os.start(t); os2.start(t); lfo.start(t); os.stop(t + dur + 0.05); os2.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+  }
+  function bat(t, k, wet) {   // 金属バットの打球音：芯に当たる鋭いアタック＋筒が鳴る高い余韻＋ボールのこもった衝撃。ふつう毎回わずかに違う
+    k = k || 1; var r = 1 + (Math.random() - 0.5) * 0.08, f0 = 1850 * r;
+    nz(t, 0.014, { type: 'highpass', f: 3200, v: 0.9 * k, a: 0.0008 });
+    nz(t, 0.04, { f: 900, q: 0.8, v: 0.5 * k, a: 0.001 });
+    pt(t, 230, 0.07, { f2: 95, v: 0.38 * k, a: 0.001 });
+    [[1, 0.26, 0.34], [1.52, 0.17, 0.26], [2.36, 0.1, 0.18], [3.41, 0.06, 0.12], [0.62, 0.12, 0.14]].forEach(function (p) { pt(t, f0 * p[0], p[2], { v: p[1] * k, a: 0.0015, wet: wet == null ? 0.25 : wet }); });
+  }
+  function mitt(t, k, soft) {   // ミットに収まる「パシッ」：革の衝撃＋低いこもり
+    k = k || 1; var q = soft ? 0.55 : 1;
+    nz(t, 0.05, { f: soft ? 650 : 1150, q: 1.3, v: 0.85 * k * q, a: 0.0012 });
+    nz(t, 0.02, { type: 'highpass', f: 3000, v: 0.3 * k * q, a: 0.0008 });
+    pt(t, 150, 0.09, { f2: 62, v: 0.5 * k * q, a: 0.001 });
+  }
+  var BELL = { C5: 523.3, E5: 659.3, G5: 784, C6: 1046.5, G4: 392, E4: 329.6, C4: 261.6 };
+  function bell(t, f, v) { pt(t, f, 0.9, { v: v, a: 0.002, wet: 0.3 }); pt(t, f * 2.76, 0.45, { v: v * 0.35, a: 0.002 }); pt(t, f * 5.4, 0.2, { v: v * 0.12, a: 0.002 }); }
+  AU.seV2 = function (name) {
+    if (!AU.ctx || AU.settings.se <= 0) return;
+    var now = performance.now(); AU._last = AU._last || {};
+    var gap = { click: 50, ball: 80, strike: 80, foul: 80, hit: 90, out: 150, up: 120 }[name];
+    if (gap) { if (now - (AU._last[name] || 0) < gap) return; AU._last[name] = now; }
+    var dur = { cheer: 1600, hr: 2800, win: 4300, lose: 4300, draft: 1900, score: 800 }[name];
+    if (dur) { if (name !== 'hr' && now < (AU._long || 0)) return; AU._long = now + dur; }
+    var t = AU.ctx.currentTime + 0.005;
+    switch (name) {
+      case 'click': pt(t, 2300, 0.03, { f2: 1500, v: 0.07, a: 0.001 }); nz(t, 0.01, { type: 'highpass', f: 4500, v: 0.05, a: 0.0008 }); break;
+      case 'ball': mitt(t, 0.8, true); break;
+      case 'strike': mitt(t, 1); break;
+      case 'foul': nz(t, 0.025, { f: 2800, q: 1, v: 0.35, a: 0.001 }); pt(t, 1450 * (1 + Math.random() * 0.06), 0.12, { v: 0.1, a: 0.001 }); pt(t, 210, 0.05, { f2: 120, v: 0.18, a: 0.001 }); break;
+      case 'hit': bat(t, 1); break;
+      case 'out': mitt(t, 0.8); nz(t + 0.12, 0.9, { f: 800, f2: 320, q: 0.7, v: 0.2, a: 0.18, wet: 0.4 }); break;
+      case 'cheer': crowd(t, 1.5, 0.4); break;
+      case 'hr':
+        bat(t, 1.1, 0.4); crowd(t + 0.18, 2.5, 0.5);
+        nz(t + 0.35, 1.5, { type: 'highpass', f: 6000, v: 0.12, a: 0.01, wet: 0.5 });
+        [['C5', 0.3, 0.16], ['E5', 0.43, 0.16], ['G5', 0.56, 0.16], ['C6', 0.69, 0.9]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[2], 0.16, 0.35); });
+        break;
+      case 'score': crowd(t, 0.7, 0.3, { claps: 5 }); [['G4', 0], ['C5', 0.1], ['E5', 0.2]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[0] === 'E5' ? 0.35 : 0.1, 0.14, 0.3); }); break;
+      case 'win': siren(t, 4.2, 0.12, 840); crowd(t + 0.3, 3.4, 0.38); break;
+      case 'lose': siren(t, 4.2, 0.1, 780); nz(t + 0.5, 3, { f: 550, f2: 300, q: 0.6, v: 0.13, a: 0.8, wet: 0.5 }); break;
+      case 'up': [['C5', 0], ['E5', 0.075], ['G5', 0.15], ['C6', 0.23]].forEach(function (n) { bell(t + n[1], BELL[n[0]], 0.11); }); break;
+      case 'draft': {
+        for (var i = 0; i < 16; i++) nz(t + i * 0.035, 0.05, { f: 1900, q: 0.7, v: 0.08 + i * 0.012, a: 0.002 });
+        nz(t + 0.58, 1.4, { type: 'highpass', f: 5500, v: 0.28, a: 0.003, wet: 0.5 });
+        [['C4', 1], ['E4', 1], ['G4', 1], ['C5', 1]].forEach(function (n) { brass(t + 0.58, BELL[n[0]], 0.95, 0.1, 0.4); });
+        crowd(t + 0.6, 1.3, 0.4);
+        break;
+      }
+    }
+  };
+  // 効果音の入口：設定の seVer（1＝ver.1.0、2＝ver.2.0）で切り替える。通常は2.0
+  AU.se = function (name) { if (AU.settings.seVer === 1) AU.seV1(name); else AU.seV2(name); };
   // ---------- BGM：オリジナル曲10曲（ホーム・大会用5／試合用5） ----------
   //  1曲は、A・Bの2つの部分（各8小節）をくり返す。メロディ（lead）と、和音の進行（コード）から、
   //  ベース・伴奏・ドラムを自動で組み立てる。1小節は4拍＝8つの「8分音符」。
@@ -7513,7 +7628,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
 (function (BB) {
   'use strict';
   var S = null;
-  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, speed: 2, quality: 2, qv: 1 } };
+  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, seVer: 2, speed: 2, quality: 2, qv: 1 } };
   // 画質：0=低（半分の解像度でドット感のある表示）、1=標準、2=高（高精細画面）
   BB.renderScale = function () { var q = UI.settings.quality; return q === 2 ? Math.min(2, window.devicePixelRatio || 1) : (q === 1 ? 1 : 0.5); };
   BB.UI = UI;
@@ -7900,6 +8015,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       title: '設定', body: '<div class="panel set-panel"><h3>音</h3>' +
         '<label class="set-slider"><span class="set-lb">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
         '<label class="set-slider"><span class="set-lb">効果音</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
+        '<div class="set-row"><span class="set-lb">効果音の種類</span><div class="seg">' + [[1, 'ver.1.0'], [2, 'ver.2.0']].map(function (o) { return '<button class="btn small' + ((st.seVer || 2) === o[0] ? ' primary' : '') + '" data-act="set-sever" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
@@ -9468,6 +9584,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       case 'open-proteam': openModal(proTeamModal); break;
       case 'proteam-year': UI.proYear = +d.y; openModal(proYearModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
+      case 'set-sever': UI.settings.seVer = +d.v; saveSettings(); renderModal(); BB.Audio.se('hit'); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
       case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;

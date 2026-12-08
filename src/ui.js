@@ -93,7 +93,7 @@
     if (sc === 'records' || (sc === 'tourneyStats' && UI.param && UI.param.fromRec)) return 'home';   // 記録の画面だけは別の曲
     return 'title';   // タイトルの曲を、ホームなどでもそのまま流し続ける
   }
-  function matchBgm() { return S && S.match && S.match.kind === 'nat' ? 'nat' : 'game'; }   // 全国大会の試合中は専用の曲
+  function matchBgm() { var k = S && S.match && S.match.kind; return k === 'nat' ? 'nat' : k === 'world' ? 'wld' : 'game'; }   // 全国大会・世界大会の試合中は、それぞれ専用の曲
   function syncBgm() { var b = bgmSceneOf(); if (b) BB.Audio.playBgm(b); }
   UI.syncBgm = syncBgm;
   // どこを触っても（ボタン以外でも）、最初に触れたときにその画面の曲を流し始める

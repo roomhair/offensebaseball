@@ -36,7 +36,7 @@
     var ok = lsSet(k, v);
     if (!ok) { for (var i = 0; i < KEYS.length && !ok; i++) { var o = KEYS[i]; if (o !== k && /bak_|slot_/.test(o) && lsGet(o) != null) { lsDelAll(o); ok = lsSet(k, v); } } }
     if (ok) { lsSet(k + '__len', String(v.length)); lsSet(k + '__at', String(at)); }
-    else { lsDelAll(k); st.lsFail = (st.lsFail || 0) + 1; st.lsFailAt = Date.now(); }
+    else { st.lsFail = (st.lsFail || 0) + 1; st.lsFailAt = Date.now(); }   // 書けなかったときは、手元に残っている前の保存（中身と時刻と文字数が一致したまま）は消さない
     return ok;
   }
   var Store = BB.Store = {
@@ -79,7 +79,8 @@
   // ドキュメントのパスは偶数個の区切りが必要（data/users/<id> はコレクション）。1人ぶんの保存は data/users/<id>/<ドキュメント名>
   function base() { return 'data/users/' + uid; }
   function metaPath(k) { return base() + '/kv_' + k; }
-  function chunkPath(k, i) { return base() + '/kvc_' + k + '_' + i; }
+  function chunkPath(k, i) { return base() + '/kvc_' + k + '_' + i; }   // 古い形式（版を区別しない）
+  function chunkPath2(k, at, i) { return base() + '/kvc_' + k + '_' + at + '_' + i; }   // 新しい形式：版（時刻）ごとに別のドキュメント。次の版を書いている途中で切れても、いまの版は壊れない
   function errText(e) { return (e && (e.code || e.message)) ? String((e.code ? e.code + ' ' : '') + (e.message || '')) : String(e); }
   // クラウドに、この画面が知らない新しい保存があった：そちらを採用し、この画面の内容は「別のセーブ」として残す
   function adoptCloud(k, h) {
@@ -93,8 +94,31 @@
   }
   function fetchParts(k, h) {
     var parts = [], chain = Promise.resolve(), bad = false;   // 分割した各部分の時刻が、見出しと同じでなければ、書き込みの途中で切れたデータとして使わない
-    for (var i = 0; i < h.n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).get().then(function (c) { var cd = c && c.exists ? (c.data() || {}) : null; if (!cd || cd.at !== h.at) bad = true; parts[i] = cd ? cd.s || '' : ''; }); }); })(i);
-    return chain.then(function () { if (bad) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return null; } return parts.join(''); });
+    var path = function (i) { return h.v === 2 ? chunkPath2(k, h.at, i) : chunkPath(k, i); };
+    for (var i = 0; i < h.n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(path(i)).get().then(function (c) { var cd = c && c.exists ? (c.data() || {}) : null; if (!cd || cd.at !== h.at) bad = true; parts[i] = cd ? cd.s || '' : ''; }); }); })(i);
+    return chain.then(function () {
+      if (!bad) return parts.join('');
+      if (h.v === 2) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return null; }
+      return recoverOld(k, h);   // 古い形式で、見出しと部分の時刻が食い違った：部分がすべてそろっていれば、そのまま使う
+    });
+  }
+  // 古い形式の保存で、見出し（時刻・個数）だけが古い／新しい、などの食い違い：部分を最後まで読み、すべて同じ時刻で、全体が正しいデータとして読めれば、それを使う
+  function recoverOld(k, h) {
+    var parts = [], ats = {}, i = 0;
+    function next() {
+      if (i >= 400) return Promise.resolve();
+      return cloud.doc(chunkPath(k, i)).get().then(function (c) {
+        var cd = c && c.exists ? (c.data() || {}) : null; if (!cd) return;
+        parts[i] = cd.s || ''; ats[cd.at] = 1; i++; return next();
+      });
+    }
+    return next().then(function () {
+      var keys = Object.keys(ats), txt = parts.join('');
+      if (keys.length !== 1 || !txt) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return null; }
+      try { JSON.parse(txt); } catch (e) { st.lastErr = 'クラウドの保存が書き込みの途中でした（手元のデータを使います）'; return null; }
+      h.at = +keys[0]; h.n = parts.length; h.v = undefined; st.recovered = (st.recovered || 0) + 1;
+      return txt;
+    });
   }
   function pushCloud() {
     if (!cloud) return Promise.resolve();
@@ -111,11 +135,16 @@
       }).catch(function (e) { pending[k] = true; st.lastErr = errText(e); });
     }, Promise.resolve()).then(savePending);
   }
+  var cloudAt = {}, cloudN = {};   // クラウドに今ある版の時刻（次の版が書けたあとに、古い版の部分を消すため）
   function pushOne(k) {
         if (!mem[k]) return Promise.resolve();
-        var s = mem[k].v, n = Math.max(1, Math.ceil(s.length / CHUNK)), at = mem[k].at, chain = Promise.resolve();
-        for (var i = 0; i < n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath(k, i)).set({ s: s.slice(i * CHUNK, (i + 1) * CHUNK), at: at }); }); })(i);
-        return chain.then(function () { return cloud.doc(metaPath(k)).set({ at: at, n: n }); }).then(function () { st.lastPush = Date.now(); st.lastErr = ''; delete forcePush[k]; if (own[k] && !own[k].fresh) own[k].origin = at; setOrg(k, at); });
+        var s = mem[k].v, n = Math.max(1, Math.ceil(s.length / CHUNK)), at = mem[k].at, chain = Promise.resolve(), prevAt = cloudAt[k], prevN = cloudN[k] || 0, prevV2 = cloudAt[k + '_v2'];
+        for (var i = 0; i < n; i++) (function (i) { chain = chain.then(function () { return cloud.doc(chunkPath2(k, at, i)).set({ s: s.slice(i * CHUNK, (i + 1) * CHUNK), at: at }); }); })(i);
+        // 全部の部分が書けてから、見出しを切り替える（見出しが指す版は、いつも全部そろっている）
+        return chain.then(function () { return cloud.doc(metaPath(k)).set({ at: at, n: n, v: 2 }); }).then(function () {
+          st.lastPush = Date.now(); st.lastErr = ''; delete forcePush[k]; if (own[k] && !own[k].fresh) own[k].origin = at; setOrg(k, at); cloudAt[k] = at; cloudN[k] = n; cloudAt[k + '_v2'] = true;
+          if (prevAt && prevAt !== at && prevV2) { for (var j = 0; j < prevN; j++) cloud.doc(chunkPath2(k, prevAt, j)).delete().catch(function () { }); }   // 古い版の部分を片付ける（失敗しても困らない）
+        });
   }
   var diagInfo = null;
   function sumOf(v) { try { return BB.summaryOf ? BB.summaryOf(v) : null; } catch (e) { return null; } }
@@ -127,6 +156,7 @@
         return cloud.doc(metaPath(k)).get().then(function (snap) {
           var h = snap && snap.exists ? snap.data() : null;
           if (k === KEYS[0]) diagInfo = { t: Date.now(), localBefore: before, cloudAt: h ? h.at : null, lsFail: st.lsFail || 0, lsBad: st.lsBad || 0 };
+          if (h) { cloudAt[k] = h.at; cloudN[k] = h.n; cloudAt[k + '_v2'] = h.v === 2; }
           if (!h || !h.n) { if (mem[k]) pending[k] = true; return; }      // クラウドにまだ無い → 手元のものを上げる
           var o = own[k], org = o ? (o.fresh ? 0 : o.origin) : getOrg(k);
           // 手元の保存は、クラウドの今の保存より前の保存から続いたもの（古いデータで遊んで時刻だけ新しくなった）：手元の時刻が新しくても、クラウドを採用する（手元は「別のセーブ」として残す）

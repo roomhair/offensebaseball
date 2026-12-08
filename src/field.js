@@ -639,9 +639,10 @@
     var c = AU.ctx; if (!c) return Promise.reject();
     if (AU.bufCtx !== c) { AU.bufCache = {}; AU.bufOrder = []; AU.bufCtx = c; }
     var hit = AU.bufCache[scene]; if (hit) return hit;
-    var uri = BB.BGM_FILE[scene], bin = atob(uri.slice(uri.indexOf(',') + 1)), ab = new ArrayBuffer(bin.length), u8 = new Uint8Array(ab);
-    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    var pr = new Promise(function (ok, ng) { c.decodeAudioData(ab, ok, ng); }).then(function (buf) {
+    var uri = BB.BGM_FILE[scene], getAb;   // 曲は別ファイル（相対パス）。埋め込み（data:）のときも読める
+    if (uri.indexOf('data:') === 0) { var bin = atob(uri.slice(uri.indexOf(',') + 1)), ab0 = new ArrayBuffer(bin.length), u8 = new Uint8Array(ab0); for (var i0 = 0; i0 < bin.length; i0++) u8[i0] = bin.charCodeAt(i0); getAb = Promise.resolve(ab0); }
+    else getAb = fetch(uri).then(function (r) { if (!r.ok) throw new Error('bgm ' + r.status); return r.arrayBuffer(); });
+    var pr = getAb.then(function (ab) { return new Promise(function (ok, ng) { c.decodeAudioData(ab, ok, ng); }); }).then(function (buf) {
       // 頭と最後の「無音・フェードの小さい音」を切り落とす：50ミリ秒ごとの音の大きさ（RMS）が、曲の平均の約1/6（−16dB）より小さい部分
       var sr = buf.sampleRate, n = buf.length, w = Math.max(1, Math.round(sr * 0.05)), nw = Math.floor(n / w), rms = [], ch, d, i, j, sum, tot = 0;
       for (i = 0; i < nw; i++) { sum = 0; for (ch = 0; ch < buf.numberOfChannels; ch++) { d = buf.getChannelData(ch); for (j = i * w; j < (i + 1) * w; j += 4) sum += d[j] * d[j]; } sum = Math.sqrt(sum / (w / 4 * buf.numberOfChannels)); rms.push(sum); tot += sum; }

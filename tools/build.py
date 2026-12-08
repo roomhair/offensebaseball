@@ -11,6 +11,9 @@ out = root / 'dist' / 'index.html'
 out.parent.mkdir(exist_ok=True)
 out.write_text(html, encoding='utf-8')
 print('built', out, len(html) // 1024, 'KB')
+# BGMのmp3は別ファイルとして dist/bgm/ に置く（ページ本体に埋め込まない）
+import shutil
+shutil.copytree(src / 'bgm', root / 'dist' / 'bgm', dirs_exist_ok=True)
 
 # テスト版：世界大会／宇宙大会からスタートできる（同じゲームに、タイトルの「○○から始める」ボタンを足したもの）
 for kind in ('world', 'space'):

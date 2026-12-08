@@ -30,16 +30,16 @@ function toWorldFinal(natMargin, worldMargin) {
   BB.retireSeniors(S); as(/世界一（宇宙大会 .+敗退）/.test(S.history[S.history.length - 1].result), '履歴：' + S.history[S.history.length - 1].result); }
 { const { S, last } = toWorldFinal(6, 4); as(S.phase === 'over' && !S.season.space && last.over && S.season.worldResult === 'champion', '世界大会の決勝が4点差以下なら、宇宙大会には進まない'); }
 as(BB.oppStrF(69, 'space') > BB.oppStrF(66, 'world'), '宇宙大会の相手は、世界大会の相手よりもう少し打たれやすい補正が大きい');
-// 世界大会・宇宙大会の相手：天才（野手は天才の能力が必ず101以上、投手は球速170km/hか制球101以上）
-function scan(gen, defs, n) { let batters = 0, gB = 0, gBok = 0, pit = 0, gP = 0, gPok = 0, v170 = 0, c101 = 0, maxV = 0; for (let i = 0; i < n; i++) for (const d of defs) { const R = gen({ name: d.name, str: d.str });
-  R.players.forEach(p => { if (p.pos === '投' || R.relievers.includes(p.id)) { pit++; const pt = BB.pitOf(p); maxV = Math.max(maxV, pt.v); if (p.genius === 'pitch') { gP++; if (pt.v >= 170) v170++; if (pt.c >= 101) c101++; if (pt.v >= 170 || pt.c >= 101) gPok++; } return; }
-    batters++; if (p.genius) { gB++; if (BB.geniusKinds(p).every(k => p[k] > 100)) gBok++; } }); } return { batters, gB, gBok, pit, gP, gPok, v170, c101, maxV }; }
+// 世界大会・宇宙大会の相手：天才（野手は天才の能力が必ず101以上、投手は球速170km/h・制球101以上・スタミナ101以上のどれか）
+function scan(gen, defs, n) { let batters = 0, gB = 0, gBok = 0, pit = 0, gP = 0, gPok = 0, v170 = 0, c101 = 0, s101 = 0, maxV = 0; for (let i = 0; i < n; i++) for (const d of defs) { const R = gen({ name: d.name, str: d.str });
+  R.players.forEach(p => { if (p.pos === '投' || R.relievers.includes(p.id)) { pit++; const pt = BB.pitOf(p); maxV = Math.max(maxV, pt.v); if (['velo', 'ctrl', 'stam'].includes(p.genius)) { gP++; if (p.genius === 'velo' && pt.v >= 170) { v170++; gPok++; } if (p.genius === 'ctrl' && pt.c >= 101) { c101++; gPok++; } if (p.genius === 'stam' && pt.sta >= 101) { s101++; gPok++; } } return; }
+    batters++; if (p.genius) { gB++; if (BB.geniusKinds(p).every(k => p[k] > 100)) gBok++; } }); } return { batters, gB, gBok, pit, gP, gPok, v170, c101, s101, maxV }; }
 const w = scan(BB.genWorldRoster, BB.WORLD_TEAMS, 60), sp = scan(BB.genSpaceRoster, BB.SPACE_TEAMS, 60);
 const pc = (a, b) => (100 * a / b).toFixed(1) + '%';
-console.log('  世界：野手の天才 ' + pc(w.gB, w.batters) + '、投手の天才 ' + pc(w.gP, w.pit) + '（170km/h ' + w.v170 + '人、制球101以上 ' + w.c101 + '人）、最速 ' + w.maxV + '　宇宙：野手の天才 ' + pc(sp.gB, sp.batters) + '、投手の天才 ' + pc(sp.gP, sp.pit) + '（170km/h ' + sp.v170 + '人、制球101以上 ' + sp.c101 + '人）、最速 ' + sp.maxV);
+console.log('  世界：野手の天才 ' + pc(w.gB, w.batters) + '、投手の天才 ' + pc(w.gP, w.pit) + '（170km/h ' + w.v170 + '人、制球101以上 ' + w.c101 + '人、スタミナ101以上 ' + w.s101 + '人）、最速 ' + w.maxV + '　宇宙：野手の天才 ' + pc(sp.gB, sp.batters) + '、投手の天才 ' + pc(sp.gP, sp.pit) + '（170km/h ' + sp.v170 + '人、制球101以上 ' + sp.c101 + '人、スタミナ101以上 ' + sp.s101 + '人）、最速 ' + sp.maxV);
 as(w.gB > 0 && sp.gB > 0 && w.gP > 0 && sp.gP > 0, '世界大会・宇宙大会の相手に、野手の天才も投手の天才も出る');
-as(w.gBok === w.gB && sp.gBok === sp.gB && w.gPok === w.gP && sp.gPok === sp.gP, '天才は、野手は能力101以上、投手は球速170km/hか制球101以上');
-as(w.v170 > 0 && w.c101 > 0 && sp.v170 > 0 && sp.c101 > 0, '投手の天才は、球速型も制球型も出る');
+as(w.gBok === w.gB && sp.gBok === sp.gB && w.gPok === w.gP && sp.gPok === sp.gP, '天才は、野手は能力101以上、投手は球速170km/h・制球101以上・スタミナ101以上のどれか');
+as(w.v170 > 0 && w.c101 > 0 && w.s101 > 0 && sp.v170 > 0 && sp.c101 > 0 && sp.s101 > 0, '投手の天才は、球速型・制球型・スタミナ型が出る');
 as(w.gP / w.pit < 0.12 && sp.gP / sp.pit < 0.2 && sp.gB > w.gB, '低確率（投手：世界<12%、宇宙<20%）で、宇宙のほうが天才が多い');
 as(Math.max(w.maxV, sp.maxV) <= BB.KMH_MAX && BB.KMH_MAX === 170, '球速の上限は170km/h');
 { const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }

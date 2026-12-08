@@ -3119,7 +3119,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   //   ボールの縁とベースの縁がほぼ接している（約2px以内＝画面では約4px以内）ときも、見た目では「かすっている」ので、ストライクにする。ボール球は、そこからさらに離れた（約2.6px以上）位置に作る
   BB.PATH_TOL = 2.0;
   BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= BB.PATH_TOL; };
-  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力', pitch: '投球' };   // pitch＝世界大会・宇宙大会の相手投手の天才（球速170km/hか、制球101以上）
+  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力', velo: '球速', ctrl: '制球', stam: 'スタミナ' };   // 球速・制球・スタミナ＝世界大会・宇宙大会の相手投手の天才（球速170km/h、制球101以上、スタミナ101以上のどれか）
   BB.KMH_MAX = 170;   // 球速の上限（これ以上の球は投げられない）
 
   // ---------- 投手の生成 ----------
@@ -4094,15 +4094,15 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   // 世界大会・宇宙大会の相手には、天才（ミート・パワー・走力のどれか）が低確率で出る。天才のうち一部は、能力が101以上（天才の能力は上限なし）
   //   rate＝野手1人・1能力あたりの天才になる確率、hi＝天才になった能力が101以上になる確率、span＝101から上にどこまで伸びるか
   BB.OPP_GENIUS = { world: { rate: 0.025, span: 14, pit: 0.08 }, space: { rate: 0.04, span: 26, pit: 0.14 } };
-  //   野手：天才の能力は、必ず101以上（上限超え）。投手：天才は、球速170km/h（球速の上限）か、制球101以上のどちらか（先発は pit の確率、控えはその半分）
+  //   野手：天才の能力は、必ず101以上（上限超え）。投手：天才は、球速170km/h（球速の上限）・制球101以上・スタミナ101以上のどれか（先発は pit の確率、控えはその半分）
   function rollOppGenius(R, kind) {
     var G = BB.OPP_GENIUS[kind]; if (!G) return;
     R.players.forEach(function (p) {
       var rel = (R.relievers || []).indexOf(p.id) >= 0;
       if (p.pos === '投' || rel) {
         if (!chance(rel ? G.pit / 2 : G.pit)) return;
-        var pt = BB.pitOf(p); p.genius = 'pitch';
-        if (chance(0.5)) pt.v = BB.KMH_MAX; else pt.c = 101 + ri(0, G.span);
+        var pt = BB.pitOf(p), gk = BB.pick(['velo', 'ctrl', 'stam']); p.genius = gk;   // 球速・制球・スタミナのどれか（3分の1ずつ）
+        if (gk === 'velo') pt.v = BB.KMH_MAX; else if (gk === 'ctrl') pt.c = 101 + ri(0, G.span); else pt.sta = 101 + ri(0, G.span);
         return;
       }
       BB.GENIUS_KINDS.forEach(function (k) {

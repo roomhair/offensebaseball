@@ -81,7 +81,7 @@
   //   ボールの縁とベースの縁がほぼ接している（約2px以内＝画面では約4px以内）ときも、見た目では「かすっている」ので、ストライクにする。ボール球は、そこからさらに離れた（約2.6px以上）位置に作る
   BB.PATH_TOL = 2.0;
   BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= BB.PATH_TOL; };
-  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力', pitch: '投球' };   // pitch＝世界大会・宇宙大会の相手投手の天才（球速170km/hか、制球101以上）
+  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力', velo: '球速', ctrl: '制球', stam: 'スタミナ' };   // 球速・制球・スタミナ＝世界大会・宇宙大会の相手投手の天才（球速170km/h、制球101以上、スタミナ101以上のどれか）
   BB.KMH_MAX = 170;   // 球速の上限（これ以上の球は投げられない）
 
   // ---------- 投手の生成 ----------

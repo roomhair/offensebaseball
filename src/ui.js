@@ -115,6 +115,10 @@
     $app.classList.toggle('ng-enter', UI.lastRendered !== UI.screen);   // 画面が切り替わったときだけ、入ってくる動きを付ける
     $app.innerHTML = fn(UI.param);
     UI.lastRendered = UI.screen;
+    // 世界大会に入ってからは世界大会風、宇宙大会に入ってからは宇宙大会風の背景（その年度の夏が終わるまで）
+    var stg = S && S.season && S.phase !== 'title' ? (S.season.space ? 'space' : S.season.world ? 'world' : '') : '';
+    if (UI.screen === 'title' || UI.screen === 'newgame') stg = '';
+    if (stg) document.documentElement.setAttribute('data-stage', stg); else document.documentElement.removeAttribute('data-stage');
     if (sc) [].forEach.call($app.querySelectorAll('.tbl-wrap'), function (e, i) { if (sc[i]) e.scrollLeft = sc[i]; });
     if (AFTER[UI.screen]) AFTER[UI.screen](UI.param);
   }

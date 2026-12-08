@@ -736,6 +736,37 @@ p, li, dd, .today, .meta, td, .log div { text-wrap: pretty; }
 .muted { text-wrap: balance; }
 table.t.fit th, table.t.fit td { white-space: normal; padding: 7px 5px; }
 table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), table.t.fit th:nth-child(3), table.t.fit th:nth-child(4) { white-space: nowrap; }
+
+/* ---- 世界大会に入ってから：夜の国際大会風（濃い紺の夜空、スタジアムの照明の光、金の光の筋） ---- */
+html[data-stage="world"] body {
+  background:
+    radial-gradient(30vmax 22vmax at 14% -4%, rgba(255,248,214,.55), rgba(255,248,214,0) 70%),
+    radial-gradient(30vmax 22vmax at 86% -4%, rgba(255,248,214,.55), rgba(255,248,214,0) 70%),
+    radial-gradient(50vmax 14vmax at 50% 112%, rgba(255,196,60,.35), rgba(255,196,60,0) 70%),
+    repeating-linear-gradient(100deg, rgba(255,255,255,.035) 0 2px, rgba(255,255,255,0) 2px 46px),
+    linear-gradient(180deg, #0b1d4e 0%, #17338a 45%, #1f4aa8 75%, #2a5fc4 100%);
+  background-attachment: fixed;
+}
+html[data-stage="world"] body::before { background: #08143a; }
+html[data-stage="world"] .topbar { box-shadow: 0 3px 0 #ffd34d, 0 7px 0 var(--uni-red), 0 10px 18px rgba(0,0,0,.4); }
+
+/* ---- 宇宙大会に入ってから：宇宙風（星空と星雲） ---- */
+html[data-stage="space"] body {
+  background:
+    radial-gradient(2.6px 2.6px at 8% 12%, #fff, transparent 60%), radial-gradient(2px 2px at 22% 38%, #fff, transparent 60%),
+    radial-gradient(2.6px 2.6px at 36% 8%, #ffe9a8, transparent 60%), radial-gradient(2px 2px at 48% 52%, #fff, transparent 60%),
+    radial-gradient(2.6px 2.6px at 63% 22%, #fff, transparent 60%), radial-gradient(2px 2px at 74% 64%, #cfe0ff, transparent 60%),
+    radial-gradient(2.6px 2.6px at 88% 10%, #fff, transparent 60%), radial-gradient(2px 2px at 94% 44%, #ffe9a8, transparent 60%),
+    radial-gradient(2px 2px at 15% 78%, #fff, transparent 60%), radial-gradient(2.6px 2.6px at 55% 88%, #fff, transparent 60%),
+    radial-gradient(2px 2px at 82% 90%, #fff, transparent 60%), radial-gradient(2px 2px at 30% 62%, #cfe0ff, transparent 60%),
+    radial-gradient(60vmax 40vmax at 90% 8%, rgba(150,80,255,.38), rgba(150,80,255,0) 70%),
+    radial-gradient(50vmax 34vmax at 6% 92%, rgba(40,150,255,.30), rgba(40,150,255,0) 70%),
+    radial-gradient(40vmax 28vmax at 50% 50%, rgba(255,80,160,.12), rgba(255,80,160,0) 70%),
+    linear-gradient(180deg, #05041a 0%, #0c0a35 55%, #170f4d 100%);
+  background-attachment: fixed;
+}
+html[data-stage="space"] body::before { background: #05041a; }
+html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78cff, 0 7px 0 #5a3cc8, 0 10px 18px rgba(0,0,0,.5); }
 </style>
 <div id="app"></div>
 <div id="modal-root"></div>
@@ -7375,6 +7406,10 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
     $app.classList.toggle('ng-enter', UI.lastRendered !== UI.screen);   // 画面が切り替わったときだけ、入ってくる動きを付ける
     $app.innerHTML = fn(UI.param);
     UI.lastRendered = UI.screen;
+    // 世界大会に入ってからは世界大会風、宇宙大会に入ってからは宇宙大会風の背景（その年度の夏が終わるまで）
+    var stg = S && S.season && S.phase !== 'title' ? (S.season.space ? 'space' : S.season.world ? 'world' : '') : '';
+    if (UI.screen === 'title' || UI.screen === 'newgame') stg = '';
+    if (stg) document.documentElement.setAttribute('data-stage', stg); else document.documentElement.removeAttribute('data-stage');
     if (sc) [].forEach.call($app.querySelectorAll('.tbl-wrap'), function (e, i) { if (sc[i]) e.scrollLeft = sc[i]; });
     if (AFTER[UI.screen]) AFTER[UI.screen](UI.param);
   }

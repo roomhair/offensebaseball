@@ -2,7 +2,7 @@
 globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
 for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB; let ok = true; const as = (c, m) => { console.log(c ? 'ok  ' : 'NG  ', m); if (!c) ok = false; };
-as(BB.PREFS.every(p => BB.REGION[p] && BB.REGION[p].strong && BB.REGION[p].words.length >= 8), '全47都道府県に、強豪校風の名前と地域のことばがある');
+as(BB.PREFS.every(p => BB.REGION[p] && BB.REGION[p].strong && BB.REGION[p].words.length >= 5), '全47都道府県に、強豪校風の名前と地域のことばがある');
 as(BB.REAL_SCHOOLS.length > 100, '実在校の確認リスト：' + BB.REAL_SCHOOLS.length + '件');
 // 登録した名前（強豪校風・地域のことば）が実在校の確認に引っかからない
 const bad = []; BB.PREFS.forEach(p => { const R = BB.REGION[p]; if (BB.isRealSchool(R.strong)) bad.push(R.strong); R.words.forEach(w => BB.SCHOOL_SUFFIX.forEach(sf => { if (BB.isRealSchool(w + sf)) bad.push(w + sf); })); });

@@ -7433,6 +7433,26 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       '<button class="btn-gear" data-act="gear" aria-label="メニュー（セーブ・設定・info）"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
   }
 
+  // 画面の説明文などの長い文章：読点・句点・スペースの区切りごとにまとめ、言葉の途中では折り返さない（表・ボタン・実況欄は対象外）
+  function wrapProse(root) {
+    if (!root || !document.createTreeWalker) return;
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
+    while ((n = tw.nextNode())) if (n.nodeValue.length >= 12) list.push(n);
+    list.forEach(function (t) {
+      var par = t.parentNode;
+      if (!par || par.closest('table,button,select,textarea,svg,canvas,script,style,.nb,.cl,.banner,.tbl-wrap,[data-nowrap]')) return;
+      var d = getComputedStyle(par).display;
+      if (d.indexOf('flex') >= 0 || d.indexOf('grid') >= 0 || d === 'table-cell') return;
+      var f = document.createDocumentFragment();
+      String(t.nodeValue).replace(/([^、。！？：\s\u3000]+[、。！？：]?)|([\s\u3000]+)/g, function (m, w, sp) {
+        if (w) { var e = document.createElement('span'); e.className = 'cl'; e.textContent = w; f.appendChild(e); }
+        else f.appendChild(document.createTextNode(sp));
+        return '';
+      });
+      par.replaceChild(f, t);
+    });
+  }
+
   function render() {
     var fn = SCREENS[UI.screen] || SCREENS.title;
     // 同じ画面の描き直し（選択など）では、横にスクロールした表の位置を保つ
@@ -7446,6 +7466,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     if (UI.screen === 'title' || UI.screen === 'newgame') stg = '';
     if (stg) document.documentElement.setAttribute('data-stage', stg); else document.documentElement.removeAttribute('data-stage');
     if (sc) [].forEach.call($app.querySelectorAll('.tbl-wrap'), function (e, i) { if (sc[i]) e.scrollLeft = sc[i]; });
+    wrapProse($app);
     if (AFTER[UI.screen]) AFTER[UI.screen](UI.param);
   }
 
@@ -7462,6 +7483,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       '<div class="mhead"><h2>' + r.title + '</h2><button class="btn small" data-act="modal-back">' + (UI.modalStack.length > 1 ? '◀ 戻る' : '× 閉じる') + '</button></div>' +
       r.body + '</div></div>';
     if (r.after) r.after();
+    wrapProse($modal);
     var bg = $modal.querySelector('.modal-bg'); if (bg) bg.scrollTop = 0;
   }
   BB.openModal = openModal;

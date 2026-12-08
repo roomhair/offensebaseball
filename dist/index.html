@@ -5926,7 +5926,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   }
   function fileEl(scene) {
     var c = AU.ctx;
-    if (AU.fileCtx !== c) { AU.fileEls = {}; AU.fileCtx = c; }   // 音声を作り直したときは、要素も作り直す
+    if (AU.fileCtx !== c) { AU.fileEls = {}; AU.fileNext = {}; AU.fileCtx = c; }   // 音声を作り直したときは、要素も作り直す
     if (!AU.fileEls[scene]) AU.fileEls[scene] = makeFileEl(scene);
     return AU.fileEls[scene];
   }
@@ -5968,15 +5968,60 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   //   OSが管理する<audio>要素で流す（つなぎ目に、ごくわずかな間が空くことがある）。それ以外の端末はバッファで無音なしにつなぐ
   var IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   AU.isIOS = IOS;
+  // ---- iPhone：曲のつなぎ目を、要素を重ねて（クロスフェード）無音なしにつなぐ ----
+  var XF = 0.1;   // 重ねる秒数
+  AU.fileNext = {};
+  function prepNext(scene, lp) {   // まだ一度も流していない次の要素を作り、くり返し区間の頭（の少し手前）に合わせておく
+    var c = AU.ctx; if (!c || AU.fileCtx !== c) return;
+    var old = AU.fileNext[scene]; if (old) { try { old.pause(); old._nodes.forEach(function (n) { n.disconnect(); }); old.removeAttribute('src'); old.load(); } catch (e) { } }
+    var nx = makeFileEl(scene); nx._nodes[1].gain.value = 0; nx._ready = false; AU.fileNext[scene] = nx;
+    var p0 = Math.max(0, lp[0] - XF);
+    function setPos() { try { nx.currentTime = p0; } catch (e) { } nx._ready = true; }
+    if (nx.readyState >= 1) setPos(); else nx.addEventListener('loadedmetadata', setPos, { once: true });
+  }
+  function crossfade(scene, cur, nx, lp) {
+    var c = AU.ctx, t = c.currentTime, gc = cur._nodes[1].gain, gn = nx._nodes[1].gain;
+    cur._xf = true; AU.fileNext[scene] = null;
+    try {
+      gc.cancelScheduledValues(t); gc.setValueAtTime(0.5, t); gc.linearRampToValueAtTime(0, t + XF);
+      gn.cancelScheduledValues(t); gn.setValueAtTime(0, t); gn.linearRampToValueAtTime(0.5, t + XF);
+    } catch (e) { }
+    nx._used = true; AU.fileEls[scene] = nx;
+    var pr; try { pr = nx.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+    setTimeout(function () {
+      try { cur.pause(); } catch (e) { }
+      try { cur._nodes.forEach(function (n) { n.disconnect(); }); } catch (e) { }
+      try { cur.removeAttribute('src'); cur.load(); } catch (e) { }
+      if (cur._loopTimer) { clearInterval(cur._loopTimer); cur._loopTimer = null; }
+      if (AU.ctx === c && AU.fileEls[scene] === nx) {
+        nx._loopTimer = setInterval(function () {
+          if (AU.fileEls[scene] !== nx) { clearInterval(nx._loopTimer); nx._loopTimer = null; return; }
+          if (nx.paused || nx._xf || nx.currentTime < lp[1] - XF) return;
+          var n2 = AU.fileNext && AU.fileNext[scene];
+          if (n2 && n2._ready && AU.ctx && AU.fileCtx === AU.ctx) crossfade(scene, nx, n2, lp);
+          else if (nx.currentTime >= lp[1] - 0.04) { try { nx.currentTime = lp[0]; } catch (e) { } }
+        }, 10);
+        setTimeout(function () { if (AU.ctx === c && AU.fileEls[scene] === nx) prepNext(scene, lp); }, 500);
+      } else { try { nx.pause(); } catch (e) { } }
+    }, XF * 1000 + 80);
+  }
   function playFile(scene) {
     if (IOS) {
       var el = fileEl(scene); el._used = true; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
-      // <audio>のloopは、曲の最後の無音と、頭の無音・フェードの分だけ間が空くので、最後の手前で、くり返し区間の頭へ自分で戻す（失敗しても、元のloopでつながる）
+      // <audio>のloopは、曲の最後の無音と、頭の無音・フェードの分だけ間が空き、つなぎ目で「ブチッ」と切れる。
+      //   そこで、次の要素を（くり返し区間の頭へ）先に用意しておき、最後の0.1秒で、いまの要素を小さくしながら次の要素を大きくして重ねる（間もブチッという音もなくなる）。
+      //   用意できていないときは、最後の手前で頭へ飛ばす／それも失敗したら元のloopでつなぐ
       var lp = BB.BGM_LOOP && BB.BGM_LOOP[scene];
-      if (lp && !el._loopTimer) el._loopTimer = setInterval(function () {
-        if (AU.fileEls[scene] !== el) { clearInterval(el._loopTimer); el._loopTimer = null; return; }
-        if (!el.paused && el.currentTime >= lp[1] - 0.04) { try { el.currentTime = lp[0]; } catch (e) { } }
-      }, 20);
+      if (lp && !el._loopTimer) {
+        prepNext(scene, lp);
+        el._loopTimer = setInterval(function () {
+          if (AU.fileEls[scene] !== el) { clearInterval(el._loopTimer); el._loopTimer = null; return; }
+          if (el.paused || el._xf || el.currentTime < lp[1] - XF) return;
+          var nx = AU.fileNext && AU.fileNext[scene];
+          if (nx && nx._ready && AU.ctx && AU.fileCtx === AU.ctx) crossfade(scene, el, nx, lp);
+          else if (el.currentTime >= lp[1] - 0.04) { try { el.currentTime = lp[0]; } catch (e) { } }
+        }, 10);
+      }
       return;
     }
     var c = AU.ctx, tok = AU.fileTok = (AU.fileTok || 0) + 1;
@@ -6030,7 +6075,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     try { var t = AU.scene; AU.stopBgm(); AU.scene = t; } catch (e) { }
     try { Object.keys(AU.fileEls || {}).forEach(function (k) { try { AU.fileEls[k].pause(); } catch (e) { } }); } catch (e) { }
     try { c.onstatechange = null; c.close(); } catch (e) { }
-    AU.ctx = null; AU.master = null; AU.bgmGain = null; AU.seGain = null; AU.bgmNodes = []; AU.fileEls = {}; AU.fileCtx = null; AU.bufCache = {}; AU.bufOrder = []; AU.bufCtx = null;
+    AU.ctx = null; AU.master = null; AU.bgmGain = null; AU.seGain = null; AU.bgmNodes = []; AU.fileEls = {}; AU.fileNext = {}; AU.fileCtx = null; AU.bufCache = {}; AU.bufOrder = []; AU.bufCtx = null;
   }
   function wakeAudio() { if (!silenced) return false; silenced = false; try { AU.init(); } catch (e) { } if (AU.ctx && AU.scene) AU.playBgm(AU.scene); return true; }
   function hardResetAudio() {

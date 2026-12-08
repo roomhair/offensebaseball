@@ -8120,6 +8120,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       '<div class="home-side" style="display:flex;flex-direction:column;gap:10px">' +
       '<div class="panel next-card">' + nextActionHtml() + '</div>' +
       '<div class="panel menu-btns"><button class="btn" data-act="go-order"' + (S.match && S.match.started ? ' disabled' : '') + '>オーダー</button><button class="btn" data-act="go-records">記録</button>' +
+      (S.season && S.season.pref ? '<button class="btn" data-act="go-bracket" data-stage="' + (S.season.space ? 'space' : S.season.world ? 'world' : S.season.nat ? 'nat' : 'pref') + '">トーナメント表</button>' : '') +
       '<button class="btn" data-act="open-proteam">プロチーム</button><button class="btn" data-act="open-saveload">セーブ</button></div>' +
       (lastGames ? '<div class="panel"><h3>今年度の試合</h3>' + lastGames + '</div>' : '') +
       (S.season.newcomers && S.phase === 'preseason' ? '<div class="panel"><h3>新入部員</h3>' + S.season.newcomers.map(function (id) { var p = by[id]; return p ? '<div style="font-size:13px">' + p.pos + '　' + pn(p) + '</div>' : ''; }).join('') + '</div>' : '') +

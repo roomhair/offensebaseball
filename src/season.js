@@ -289,16 +289,23 @@
 
   // 世界大会・宇宙大会の相手には、天才（ミート・パワー・走力のどれか）が低確率で出る。天才のうち一部は、能力が101以上（天才の能力は上限なし）
   //   rate＝野手1人・1能力あたりの天才になる確率、hi＝天才になった能力が101以上になる確率、span＝101から上にどこまで伸びるか
-  BB.OPP_GENIUS = { world: { rate: 0.025, hi: 0.3, span: 14 }, space: { rate: 0.04, hi: 0.45, span: 26 } };
+  BB.OPP_GENIUS = { world: { rate: 0.025, span: 14, pit: 0.08 }, space: { rate: 0.04, span: 26, pit: 0.14 } };
+  //   野手：天才の能力は、必ず101以上（上限超え）。投手：天才は、球速170km/h（球速の上限）か、制球101以上のどちらか（先発は pit の確率、控えはその半分）
   function rollOppGenius(R, kind) {
     var G = BB.OPP_GENIUS[kind]; if (!G) return;
     R.players.forEach(function (p) {
-      if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) return;
+      var rel = (R.relievers || []).indexOf(p.id) >= 0;
+      if (p.pos === '投' || rel) {
+        if (!chance(rel ? G.pit / 2 : G.pit)) return;
+        var pt = BB.pitOf(p); p.genius = 'pitch';
+        if (chance(0.5)) pt.v = BB.KMH_MAX; else pt.c = 101 + ri(0, G.span);
+        return;
+      }
       BB.GENIUS_KINDS.forEach(function (k) {
         if (!chance(G.rate)) return;
         BB.makeGenius(p, k);
-        if (chance(G.hi)) p[k] = 101 + ri(0, G.span);
-        if (k === 'power') p.traj = p.power > 100 ? 4 : Math.max(p.traj, 3);
+        p[k] = 101 + ri(0, G.span);
+        if (k === 'power') p.traj = 4;
       });
     });
   }

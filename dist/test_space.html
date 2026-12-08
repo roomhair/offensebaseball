@@ -3120,7 +3120,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   //   ボールの縁とベースの縁がほぼ接している（約2px以内＝画面では約4px以内）ときも、見た目では「かすっている」ので、ストライクにする。ボール球は、そこからさらに離れた（約2.6px以上）位置に作る
   BB.PATH_TOL = 2.0;
   BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= BB.PATH_TOL; };
-  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
+  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力', pitch: '投球' };   // pitch＝世界大会・宇宙大会の相手投手の天才（球速170km/hか、制球101以上）
+  BB.KMH_MAX = 170;   // 球速の上限（これ以上の球は投げられない）
 
   // ---------- 投手の生成 ----------
   // 球速：高校生の分布（中心120km/h台、強豪校の主力135〜139、全国上位145〜、150以上は極めて稀）
@@ -3368,7 +3369,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var k = info ? info.k : 50; if (info && F > 0) k = Math.max(10, k - Math.min(50, F * 1.0));
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     if (F > 0) kmh -= Math.min(15, F * 0.2);   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
-    kmh = Math.round(clamp(kmh, 70, 160));
+    kmh = Math.round(clamp(kmh, 70, BB.KMH_MAX));
     var btestCourse = false;
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     //   コース（ゾーン内の位置）は、「打者が打つ場所」（ボールが打者の手の高さまで来たところ）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる
@@ -4093,16 +4094,23 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
 
   // 世界大会・宇宙大会の相手には、天才（ミート・パワー・走力のどれか）が低確率で出る。天才のうち一部は、能力が101以上（天才の能力は上限なし）
   //   rate＝野手1人・1能力あたりの天才になる確率、hi＝天才になった能力が101以上になる確率、span＝101から上にどこまで伸びるか
-  BB.OPP_GENIUS = { world: { rate: 0.025, hi: 0.3, span: 14 }, space: { rate: 0.04, hi: 0.45, span: 26 } };
+  BB.OPP_GENIUS = { world: { rate: 0.025, span: 14, pit: 0.08 }, space: { rate: 0.04, span: 26, pit: 0.14 } };
+  //   野手：天才の能力は、必ず101以上（上限超え）。投手：天才は、球速170km/h（球速の上限）か、制球101以上のどちらか（先発は pit の確率、控えはその半分）
   function rollOppGenius(R, kind) {
     var G = BB.OPP_GENIUS[kind]; if (!G) return;
     R.players.forEach(function (p) {
-      if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) return;
+      var rel = (R.relievers || []).indexOf(p.id) >= 0;
+      if (p.pos === '投' || rel) {
+        if (!chance(rel ? G.pit / 2 : G.pit)) return;
+        var pt = BB.pitOf(p); p.genius = 'pitch';
+        if (chance(0.5)) pt.v = BB.KMH_MAX; else pt.c = 101 + ri(0, G.span);
+        return;
+      }
       BB.GENIUS_KINDS.forEach(function (k) {
         if (!chance(G.rate)) return;
         BB.makeGenius(p, k);
-        if (chance(G.hi)) p[k] = 101 + ri(0, G.span);
-        if (k === 'power') p.traj = p.power > 100 ? 4 : Math.max(p.traj, 3);
+        p[k] = 101 + ri(0, G.span);
+        if (k === 'power') p.traj = 4;
       });
     });
   }

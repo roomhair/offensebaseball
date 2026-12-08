@@ -81,7 +81,8 @@
   //   ボールの縁とベースの縁がほぼ接している（約2px以内＝画面では約4px以内）ときも、見た目では「かすっている」ので、ストライクにする。ボール球は、そこからさらに離れた（約2.6px以上）位置に作る
   BB.PATH_TOL = 2.0;
   BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= BB.PATH_TOL; };
-  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力' };
+  BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力', pitch: '投球' };   // pitch＝世界大会・宇宙大会の相手投手の天才（球速170km/hか、制球101以上）
+  BB.KMH_MAX = 170;   // 球速の上限（これ以上の球は投げられない）
 
   // ---------- 投手の生成 ----------
   // 球速：高校生の分布（中心120km/h台、強豪校の主力135〜139、全国上位145〜、150以上は極めて稀）
@@ -329,7 +330,7 @@
     var k = info ? info.k : 50; if (info && F > 0) k = Math.max(10, k - Math.min(50, F * 1.0));
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     if (F > 0) kmh -= Math.min(15, F * 0.2);   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
-    kmh = Math.round(clamp(kmh, 70, 160));
+    kmh = Math.round(clamp(kmh, 70, BB.KMH_MAX));
     var btestCourse = false;
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     //   コース（ゾーン内の位置）は、「打者が打つ場所」（ボールが打者の手の高さまで来たところ）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる

@@ -30,13 +30,22 @@ function toWorldFinal(natMargin, worldMargin) {
   BB.retireSeniors(S); as(/世界一（宇宙大会 .+敗退）/.test(S.history[S.history.length - 1].result), '履歴：' + S.history[S.history.length - 1].result); }
 { const { S, last } = toWorldFinal(6, 4); as(S.phase === 'over' && !S.season.space && last.over && S.season.worldResult === 'champion', '世界大会の決勝が4点差以下なら、宇宙大会には進まない'); }
 as(BB.oppStrF(69, 'space') > BB.oppStrF(66, 'world'), '宇宙大会の相手は、世界大会の相手よりもう少し打たれやすい補正が大きい');
-// 世界大会・宇宙大会の相手：天才（101以上も低確率で）
-function scan(gen, defs, n) { let batters = 0, gen_ = 0, over = 0, any101 = 0; for (let i = 0; i < n; i++) for (const d of defs) { const R = gen({ name: d.name, str: d.str }); R.players.forEach(p => { if (p.pos === '投' || R.relievers.includes(p.id)) return; batters++; if (p.genius) gen_++; if (BB.STAT_KEYS.some(k => p[k] > 100)) over++; }); } return { batters, gen_, over }; }
-const w = scan(BB.genWorldRoster, BB.WORLD_TEAMS, 40), sp = scan(BB.genSpaceRoster, BB.SPACE_TEAMS, 40);
-console.log('  世界：天才 ' + (100 * w.gen_ / w.batters).toFixed(1) + '% / 101以上 ' + (100 * w.over / w.batters).toFixed(1) + '%　宇宙：天才 ' + (100 * sp.gen_ / sp.batters).toFixed(1) + '% / 101以上 ' + (100 * sp.over / sp.batters).toFixed(1) + '%');
-as(w.gen_ > 0 && sp.gen_ > 0 && w.over > 0 && sp.over > 0, '世界大会・宇宙大会の相手に、天才も101以上の選手も出る');
-as(w.over / w.batters < 0.1 && sp.over / sp.batters < 0.15 && sp.gen_ > w.gen_, '101以上は低確率（世界<10%、宇宙<15%）で、宇宙のほうが天才が多い');
-const gk = scan(BB.genTeam.bind(null, 'X', 'Y'), [{ name: 'X', str: 60 }], 0); // genTeam は引数が異なるため、全国大会の相手には天才が出ないことは別に確認
+// 世界大会・宇宙大会の相手：天才（野手は天才の能力が必ず101以上、投手は球速170km/hか制球101以上）
+function scan(gen, defs, n) { let batters = 0, gB = 0, gBok = 0, pit = 0, gP = 0, gPok = 0, v170 = 0, c101 = 0, maxV = 0; for (let i = 0; i < n; i++) for (const d of defs) { const R = gen({ name: d.name, str: d.str });
+  R.players.forEach(p => { if (p.pos === '投' || R.relievers.includes(p.id)) { pit++; const pt = BB.pitOf(p); maxV = Math.max(maxV, pt.v); if (p.genius === 'pitch') { gP++; if (pt.v >= 170) v170++; if (pt.c >= 101) c101++; if (pt.v >= 170 || pt.c >= 101) gPok++; } return; }
+    batters++; if (p.genius) { gB++; if (BB.geniusKinds(p).every(k => p[k] > 100)) gBok++; } }); } return { batters, gB, gBok, pit, gP, gPok, v170, c101, maxV }; }
+const w = scan(BB.genWorldRoster, BB.WORLD_TEAMS, 60), sp = scan(BB.genSpaceRoster, BB.SPACE_TEAMS, 60);
+const pc = (a, b) => (100 * a / b).toFixed(1) + '%';
+console.log('  世界：野手の天才 ' + pc(w.gB, w.batters) + '、投手の天才 ' + pc(w.gP, w.pit) + '（170km/h ' + w.v170 + '人、制球101以上 ' + w.c101 + '人）、最速 ' + w.maxV + '　宇宙：野手の天才 ' + pc(sp.gB, sp.batters) + '、投手の天才 ' + pc(sp.gP, sp.pit) + '（170km/h ' + sp.v170 + '人、制球101以上 ' + sp.c101 + '人）、最速 ' + sp.maxV);
+as(w.gB > 0 && sp.gB > 0 && w.gP > 0 && sp.gP > 0, '世界大会・宇宙大会の相手に、野手の天才も投手の天才も出る');
+as(w.gBok === w.gB && sp.gBok === sp.gB && w.gPok === w.gP && sp.gPok === sp.gP, '天才は、野手は能力101以上、投手は球速170km/hか制球101以上');
+as(w.v170 > 0 && w.c101 > 0 && sp.v170 > 0 && sp.c101 > 0, '投手の天才は、球速型も制球型も出る');
+as(w.gP / w.pit < 0.12 && sp.gP / sp.pit < 0.2 && sp.gB > w.gB, '低確率（投手：世界<12%、宇宙<20%）で、宇宙のほうが天才が多い');
+as(Math.max(w.maxV, sp.maxV) <= BB.KMH_MAX && BB.KMH_MAX === 170, '球速の上限は170km/h');
+{ const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
+  BB.enterTournament(S); BB.startMatch(S, 'pref'); const m = S.match; m.usHome = false; m.half = 'top'; const pit = BB.pitOf(BB.playerById(m, 'them', m.them.pitcher)); pit.v = 190; let mx = 0, mn = 999;
+  for (let i = 0; i < 400; i++) { const q = BB.genPitch(m); mx = Math.max(mx, q.kmh); mn = Math.min(mn, q.kmh); }
+  as(mx <= 170, '球速が上限を超える投手でも、実際に投げる球は170km/hまで（最高 ' + mx + '）'); pit.v = 170; mx = 0; m.oppPC = {}; for (let i = 0; i < 200; i++) mx = Math.max(mx, BB.genPitch(m).kmh); as(mx === 170, '球速170の投手は170km/hを投げる'); }
 { let n = 0; for (let i = 0; i < 40; i++) { const R = BB.genTeam('N', '東京', 62); R.players.forEach(p => { if (p.genius) n++; }); } as(n === 0, '全国大会までの相手には、これまでどおり天才は出ない（' + n + '人）'); }
 // 死球も四球と同じ成長（試合後）：実際の試合の打席結果（四球・死球）を作り、1打席あたりのミート成長を比べる
 { const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }

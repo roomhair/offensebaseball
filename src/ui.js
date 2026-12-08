@@ -94,7 +94,16 @@
     return 'title';   // タイトルの曲を、ホームなどでもそのまま流し続ける
   }
   function matchBgm() { var k = S && S.match && S.match.kind; return k === 'nat' ? 'nat' : k === 'world' ? 'wld' : k === 'space' ? 'spc' : 'game'; }   // 全国大会・世界大会の試合中は、それぞれ専用の曲
-  function syncBgm() { var b = bgmSceneOf(); if (b) BB.Audio.playBgm(b); }
+  // 曲の先読み：いま流れている画面と、次に移りうる画面の曲を、先にダウンロードしておく（初めて鳴らすときの待ちをなくす）
+  function planBgm() {
+    try {
+      var Z = S && S.season, stage = !Z ? ['game'] : Z.space ? ['spc'] : Z.world ? ['wld', 'spc'] : Z.nat ? ['nat', 'wld'] : ['game', 'nat'];
+      var scr = UI.screen, next = !S ? null : scr === 'match' ? 'title' : (scr === 'preview' || scr === 'order') ? matchBgm() : 'pre';
+      var list = [BB.Audio.scene || 'title', next].concat(['pre', 'final', 'title'], stage, ['home']).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+      BB.Audio.plan(list, next);
+    } catch (e) { }
+  }
+  function syncBgm() { var b = bgmSceneOf(); if (b) BB.Audio.playBgm(b); planBgm(); }
   UI.syncBgm = syncBgm;
   // どこを触っても（ボタン以外でも）、最初に触れたときにその画面の曲を流し始める
   document.addEventListener('pointerdown', function () { BB.Audio.init(); if (BB.Audio.ctx && !BB.Audio.track) { if (UI.screen === 'match') BB.Audio.playBgm(matchBgm()); else syncBgm(); } }, true);
@@ -840,6 +849,7 @@
     setupView();
     updateMatchUI();
     BB.Audio.playBgm(matchBgm());
+    planBgm();
     if (m.finished) { matchEnded(); return; }
     if (BB.battingSide(m) === 'them') runDefense(); else pitchLoop();
   };

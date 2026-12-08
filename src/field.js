@@ -611,7 +611,7 @@
   //   流し終えた要素は捨てて、まだ一度も流していない新しい要素を、すぐ裏で用意しておく（切り替えた瞬間に、最初から流れる）
   AU.fileEls = {};
   function makeFileEl(scene) {
-    var c = AU.ctx, el = new Audio(BB.BGM_FILE[scene]); el.loop = true; el.preload = 'auto';
+    var c = AU.ctx, el = new Audio((AU.blobUrls && AU.blobUrls[scene]) || BB.BGM_FILE[scene]); el.loop = true; el.preload = 'auto';   // 先に読み込んであれば、その手元のデータから（ネットワークを待たない）
     var src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = 0.5;
     src.connect(g); g.connect(AU.bgmGain);
     el._nodes = [src, g];
@@ -635,13 +635,41 @@
   // 曲のつなぎ目を無音なしにするため、<audio>のloopではなく、WebAudioのバッファをloopで流す（曲の頭と最後の無音は切り落とす）。
   //   デコードしたあとの音は大きい（1曲 約60MB）ので、使ったものを最大2曲だけ覚えておく
   AU.bufCache = {}; AU.bufOrder = [];
+  // 曲のデータの先読み：次に流れそうな曲を、流す前にダウンロードして手元（メモリー）に持っておく。一度読めば、あとは待たずに流せる
+  AU.bytes = {}; AU.blobUrls = {};
+  function bytesOf(scene) {
+    if (AU.bytes[scene]) return AU.bytes[scene];
+    var uri = BB.BGM_FILE[scene];
+    var pr = fetch(uri).then(function (r) { if (!r.ok) throw new Error('bgm ' + r.status); return r.arrayBuffer(); }).then(function (ab) {
+      try { AU.blobUrls[scene] = URL.createObjectURL(new Blob([ab], { type: 'audio/mpeg' })); } catch (e) { }
+      return ab;
+    });
+    AU.bytes[scene] = pr; pr.catch(function () { delete AU.bytes[scene]; });
+    return pr;
+  }
+  // list＝先読みする曲（先頭ほど優先、1つずつ順に読む）。next＝次に流れる可能性が最も高い曲（すぐ流せるよう、デコードや要素の用意まで済ませておく）
+  AU.plan = function (list, next) {
+    if (!BB.BGM_FILE) return;
+    var chain = AU._planChain || Promise.resolve();
+    (list || []).forEach(function (sc) {
+      if (!BB.BGM_FILE[sc] || BB.BGM_FILE[sc].indexOf('data:') === 0) return;
+      chain = chain.then(function () { return bytesOf(sc).catch(function () { }); });
+    });
+    AU._planChain = chain;
+    if (next && BB.BGM_FILE[next] && BB.BGM_FILE[next].indexOf('data:') !== 0) {
+      bytesOf(next).then(function () {
+        if (!AU.ctx || next === AU.scene) return;
+        if (IOS) fileEl(next); else decodeScene(next).catch(function () { });
+      }).catch(function () { });
+    }
+  };
   function decodeScene(scene) {
     var c = AU.ctx; if (!c) return Promise.reject();
     if (AU.bufCtx !== c) { AU.bufCache = {}; AU.bufOrder = []; AU.bufCtx = c; }
     var hit = AU.bufCache[scene]; if (hit) return hit;
     var uri = BB.BGM_FILE[scene], getAb;   // 曲は別ファイル（相対パス）。埋め込み（data:）のときも読める
     if (uri.indexOf('data:') === 0) { var bin = atob(uri.slice(uri.indexOf(',') + 1)), ab0 = new ArrayBuffer(bin.length), u8 = new Uint8Array(ab0); for (var i0 = 0; i0 < bin.length; i0++) u8[i0] = bin.charCodeAt(i0); getAb = Promise.resolve(ab0); }
-    else getAb = fetch(uri).then(function (r) { if (!r.ok) throw new Error('bgm ' + r.status); return r.arrayBuffer(); });
+    else getAb = bytesOf(scene).then(function (ab) { return ab.slice(0); });   // 先読み済みのデータを写して使う（デコードで元のデータが消えるため）
     var pr = getAb.then(function (ab) { return new Promise(function (ok, ng) { c.decodeAudioData(ab, ok, ng); }); }).then(function (buf) {
       // 頭と最後の「無音・フェードの小さい音」を切り落とす：50ミリ秒ごとの音の大きさ（RMS）が、曲の平均の約1/6（−16dB）より小さい部分
       var sr = buf.sampleRate, n = buf.length, w = Math.max(1, Math.round(sr * 0.05)), nw = Math.floor(n / w), rms = [], ch, d, i, j, sum, tot = 0;

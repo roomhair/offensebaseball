@@ -283,7 +283,8 @@
       var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       AU.ctx = new C();
       AU.bgmGain = AU.ctx.createGain(); AU.seGain = AU.ctx.createGain();
-      AU.bgmGain.connect(AU.ctx.destination); AU.seGain.connect(AU.ctx.destination);
+      var lim = AU.ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.12; lim.connect(AU.ctx.destination);   // 音量を上げた分、割れないようにリミッターを通す
+      AU.bgmGain.connect(lim); AU.seGain.connect(lim);
       AU.apply();
       setTimeout(function () { try { AU.preloadFiles(); } catch (e) { } }, 0);   // 曲のファイルを先に読み込んでおく（画面を切り替えた瞬間に流れるように）
     } catch (e) { AU.ctx = null; }
@@ -291,7 +292,7 @@
   AU.apply = function () {
     if (!AU.ctx) return;
     AU.bgmGain.gain.value = (AU.settings.bgm / 100) * 1.6;
-    AU.seGain.gain.value = (AU.settings.se / 100) * 0.5;
+    AU.seGain.gain.value = (AU.settings.se / 100) * 5;   // BGMと同じ10倍（0.5→5）
   };
   function tone(freq, dur, type, vol, when, dest, slideTo) {
     var c = AU.ctx; if (!c) return;

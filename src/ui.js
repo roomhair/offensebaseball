@@ -93,10 +93,11 @@
     if (sc === 'records' || (sc === 'tourneyStats' && UI.param && UI.param.fromRec)) return 'home';   // 記録の画面だけは別の曲
     return 'title';   // タイトルの曲を、ホームなどでもそのまま流し続ける
   }
+  function matchBgm() { return S && S.match && S.match.kind === 'nat' ? 'nat' : 'game'; }   // 全国大会の試合中は専用の曲
   function syncBgm() { var b = bgmSceneOf(); if (b) BB.Audio.playBgm(b); }
   UI.syncBgm = syncBgm;
   // どこを触っても（ボタン以外でも）、最初に触れたときにその画面の曲を流し始める
-  document.addEventListener('pointerdown', function () { BB.Audio.init(); if (BB.Audio.ctx && !BB.Audio.track) { if (UI.screen === 'match') BB.Audio.playBgm('game'); else syncBgm(); } }, true);
+  document.addEventListener('pointerdown', function () { BB.Audio.init(); if (BB.Audio.ctx && !BB.Audio.track) { if (UI.screen === 'match') BB.Audio.playBgm(matchBgm()); else syncBgm(); } }, true);
 
   function topbar() {
     // 学校のホーム画面では「打つだけ高校野球」と書き、押すとタイトル（打つだけ高校野球のホーム）へ。ほかの画面では学校名・年度を書き、押すと学校のホームへ（試合中は確認、打撃テストは終了）
@@ -837,7 +838,7 @@
     UI.mc = { busy: false, skip: false, state: 'idle', input: null, tArrive: 0, token: {} };
     setupView();
     updateMatchUI();
-    BB.Audio.playBgm('game');
+    BB.Audio.playBgm(matchBgm());
     if (m.finished) { matchEnded(); return; }
     if (BB.battingSide(m) === 'them') runDefense(); else pitchLoop();
   };
@@ -1933,7 +1934,7 @@
     if (!el) return;
     var act = el.getAttribute('data-act');
     if (act === 'modal-bg') { if (e.target === el) closeModal(); return; }
-    BB.Audio.init(); if (BB.Audio.ctx && !BB.Audio.track) { if (UI.screen === 'match') BB.Audio.playBgm('game'); else syncBgm(); }   // 最初に触れたときに、その画面の曲を流し始める
+    BB.Audio.init(); if (BB.Audio.ctx && !BB.Audio.track) { if (UI.screen === 'match') BB.Audio.playBgm(matchBgm()); else syncBgm(); }   // 最初に触れたときに、その画面の曲を流し始める
     if (act !== 'm-swing' && act !== 'm-bunt' && act !== 'm-steal') BB.Audio.se('click');
     var d = el.dataset;
     switch (act) {

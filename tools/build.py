@@ -11,3 +11,11 @@ out = root / 'dist' / 'index.html'
 out.parent.mkdir(exist_ok=True)
 out.write_text(html, encoding='utf-8')
 print('built', out, len(html) // 1024, 'KB')
+
+# テスト版：世界大会／宇宙大会からスタートできる（同じゲームに、タイトルの「○○から始める」ボタンを足したもの）
+for kind in ('world', 'space'):
+    t = html.replace('<!--SCRIPTS-->', '', 1) if False else html.replace('<script>\n' + (src / 'store.js').read_text(encoding='utf-8'), "<script>window.BB_TEST_START='" + kind + "';</script>\n<script>\n" + (src / 'store.js').read_text(encoding='utf-8'), 1)
+    t = t.replace('<title>打つだけ高校野球</title>', '<title>' + {'world': '世界大会テスト版', 'space': '宇宙大会テスト版'}[kind] + '</title>', 1)
+    o = root / 'dist' / ('test_' + kind + '.html')
+    o.write_text(t, encoding='utf-8')
+    print('built', o, len(t) // 1024, 'KB')

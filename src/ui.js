@@ -533,6 +533,11 @@
         if (syncing) note = '<p class="sync-note">クラウドのセーブを確認しています…</p>';
         else if (stt.tried && stt.ready && stt.pulled) note = '<p class="sync-note ok">クラウドのセーブと同期しています（ほかの端末で遊んだ続きも、ここに反映されます）</p>';
         else if (stt.tried) note = '<div class="sync-note warn"><p>クラウドのセーブを確認できませんでした' + (stt.lastErr ? '（' + esc(stt.lastErr) + '）' : '') + '。この端末に残っているセーブを表示しています。ほかの端末で遊んだ続きは、まだ反映されていません。</p><button class="btn small" data-act="store-retry">もう一度確認する</button></div>';
+        if (window.BB_TEST_START) {   // テスト版：世界大会／宇宙大会から始める
+          var tk = window.BB_TEST_START === 'space' ? '宇宙大会' : '世界大会';
+          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + tk + 'からスタートできるテスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東京）で、' + (tk === '世界大会' ? '全国大会を5点差以上で優勝した直後の世界大会' : '世界大会を5点差以上で優勝した直後の宇宙大会') + 'から始めます。保存データは通常版とは別です。</p><button class="btn primary" data-act="test-start" style="width:100%">' + tk + 'から始める</button></div>' +
+            '<div class="title-actions">' + cont + '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
+        }
         return '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' + cont +
           '<button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
       })() +
@@ -1961,6 +1966,11 @@
       case 'go-records': go('records'); break;
       case 'rec-tab': UI.recTab = d.v; render(); break;
       case 'tk-pick': UI.tkSel = d.id; render(); break;
+      case 'test-start': {
+        var tkind = window.BB_TEST_START === 'space' ? 'space' : 'world';
+        S = BB.testStart(tkind); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init();
+        go(tkind === 'space' ? 'spaceAdvance' : 'worldAdvance'); break;
+      }
       case 'bt-start': {   // 打撃テスト：保存データとは別の、一時的な状態で行う
         var TS = BB.newGame('テスト高校', '神奈川'); UI.btest = { prevS: S };
         S = TS; var tp0 = S.players.filter(function (q) { return q.pos !== '投'; })[0];

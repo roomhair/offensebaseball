@@ -243,6 +243,9 @@
   BB.WORLD_MARGIN = 5;   // 全国大会の決勝で、この点差以上をつけて勝つと世界大会へ
   //   強さは全国大会の決勝の相手（57〜63）より少し上（64〜66）。中南米の国（latin）は、さらに球速・パワーを上乗せし、そのぶん制球を少し下げる。
   BB.WORLD_LATIN = { vel: 5, power: 9, ctl: 7 };
+  BB.WORLD_BAT_SHIFT = -2;   // 世界大会の相手の野手は、全能力を僅かに（−2）弱くする
+  // 野手の全能力をまとめてずらす（1〜99）
+  function shiftBat(p, d) { BB.STAT_KEYS.forEach(function (k) { p[k] = clamp(p[k] + d, 1, 99); }); }
   //   現実のWBCで強い国。全国大会の強豪（強さ57〜63、世代No.1の学校でも最大70前後）よりさらに一段強い（強さ64〜70。全国大会の強豪は57〜63、世代No.1の学校でも最大70前後で、試合の失点は全国決勝の相手より約3〜5割多い）
   BB.WORLD_TEAMS = [
     { name: 'アメリカ', str: 66, latin: true, sur: 'スミス ジョンソン ウィリアムズ ブラウン ジョーンズ ミラー デイビス ウィルソン アンダーソン テイラー トーマス ムーア マーティン ジャクソン ホワイト ハリス クラーク ルイス ウォーカー ホール'.split(' '), giv: 'ジェイク タイラー ライアン カイル ブランドン ザック コナー ローガン イーサン ダレン トレバー ネイト ケビン ジャスティン マット'.split(' ') },
@@ -273,6 +276,8 @@
     var L = BB.WORLD_LATIN;
     R.players.forEach(function (p) {
       p.name = worldName(def, used); p.school = t.name;
+      var isPit = p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0;
+      if (!isPit) { shiftBat(p, BB.WORLD_BAT_SHIFT); p.traj = Math.round(clamp((p.power - 45) / 18 + 1.6 + BB.gauss() * 0.3, 1, 4)); }
       if (!def.latin) return;
       var pt = BB.pitOf(p);
       if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) { pt.v = Math.min(158, pt.v + L.vel); pt.c = Math.max(15, pt.c - L.ctl); }   // 球速を上げ、制球を少し下げる
@@ -301,7 +306,7 @@
   // ---------- 宇宙大会（世界大会の決勝で5点差以上をつけて優勝すると出場。太陽系の惑星対抗、地球代表として8チームのトーナメント） ----------
   BB.SPACE_MARGIN = 5;
   //   世界大会の強豪（強さ64〜66、中南米は球速・パワーを上乗せ）より、もう少しだけ強い（強さ68〜70）。全惑星が球速・パワーを上乗せし、制球を少し下げる
-  BB.SPACE_BOOST = { vel: 6, power: 10, ctl: 5 };
+  BB.SPACE_BOOST = { vel: 6, power: 8, ctl: 5 };   // power は野手のパワーの上乗せ（野手は、強さ65の世界大会の相手の野手と同じ水準にそろえる）
   BB.SPACE_TEAMS = [
     { name: '水星', str: 68, giv: 'ヒュリオ ケルミス ソルバ ジェド アルケス ミレク ヴァルド ネブラ'.split(' '), sur: 'メルクーリ ヘルモス ティル ゾラ ピロス カドゥ ラクス'.split(' ') },
     { name: '金星', str: 68, giv: 'ヴェルナ アフロス ルシフ ミラリア セリオ ヌーラ ファロス'.split(' '), sur: 'ヴェヌシア イシュタル ラクシュ ウルド モルフェ ピエラ'.split(' ') },
@@ -326,11 +331,32 @@
     R.players.forEach(function (p) {
       p.name = worldName(def, used); p.school = t.name;
       var pt = BB.pitOf(p);
-      if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) { pt.v = Math.min(160, pt.v + B.vel); pt.c = Math.max(15, pt.c - B.ctl); }
+      if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) { pt.v = Math.min(160, pt.v + B.vel); pt.c = Math.max(15, pt.c - B.ctl); return; }   // 投手は強さ68〜70のまま、球速を上乗せ
+      shiftBat(p, 65 - t.str);   // 野手は、強さ68〜70で作ったものを、強さ65（世界大会の相手の野手と同じ水準）に戻す
       p.power = Math.min(99, p.power + B.power); p.traj = Math.round(clamp((p.power - 45) / 18 + 1.6 + BB.gauss() * 0.3, 1, 4));
     });
     rollOppGenius(R, 'space');
     return R;
+  };
+
+  // ---------- テスト版：世界大会／宇宙大会からスタート ----------
+  //   部員を強くして（全能力70以上、弾道3以上、ミートかパワーが天才の選手を2人）、地方大会・全国大会（・世界大会）を勝ち抜いた状態の新しいデータを作る
+  BB.testStart = function (kind) {
+    var S = BB.newGame('青葉高校', '東京');
+    S.players.forEach(function (p) { BB.STAT_KEYS.forEach(function (k) { p[k] = Math.max(p[k], 70 + ri(0, 8)); }); p.traj = Math.max(p.traj, 3); });
+    var hit = S.players.filter(function (p) { return p.pos !== '投'; });
+    if (hit[0]) BB.makeGenius(hit[0], 'meet'); if (hit[1]) BB.makeGenius(hit[1], 'power');
+    BB.updateScout(S);
+    while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
+    BB.enterTournament(S);
+    var guard = 0;
+    while (S.phase !== kind && ['pref', 'nat', 'world'].indexOf(S.phase) >= 0 && guard++ < 20) {
+      var ph = S.phase; BB.startMatch(S, ph); var m = S.match; BB.simWhole(m, 'smart');
+      var T = S.season[ph], fin = T.round === BB.lastRound(T);
+      m.R.us = fin && ph !== 'pref' ? 9 : 6; m.R.them = 1; m.winner = 'us'; BB.finishMatch(S);
+    }
+    S.testMode = kind;
+    return S;
   };
 
   // ---------- 試合の開始 ----------

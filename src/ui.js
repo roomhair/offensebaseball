@@ -648,7 +648,7 @@
     } else if (ph === 'preseason') {
       html = tokkunPickHtml();
     } else if (ph === 'summer') {
-      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">地方大会（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">予選の組み合わせを見る</button>';
+      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">地方大会（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">地方大会の組み合わせを見る</button>';
     } else if (ph === 'pref' || ph === 'nat' || ph === 'world') {
       var T = S.season[ph], op = BB.currentOpponent(T);
       html = '<div class="big">' + (ph === 'pref' ? BB.prefExam(S.pref) : ph === 'world' ? '世界大会' : '全国大会') + ' ' + BB.roundName(T, T.round) + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
@@ -1515,7 +1515,7 @@
     var next;
     next = '<button class="btn primary" data-act="go-growth">PUSH（成長結果へ）</button>';
     if (false) next = '';
-    else if (false && res.advance === 'nat') next = '<button class="btn primary" data-act="go-bracket" data-stage="pref">県予選の結果を見る</button><button class="btn" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>';
+    else if (false && res.advance === 'nat') next = '<button class="btn primary" data-act="go-bracket" data-stage="pref">地方大会の結果を見る</button><button class="btn" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>';
     else if (false && res.over) next = S.season.result === 'champion' ? '<button class="btn primary" data-act="go-champion">PUSH</button>' : '<button class="btn primary" data-act="go-tourney-end">PUSH（大会結果へ）</button>';
 
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:12px">' +

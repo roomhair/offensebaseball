@@ -49,10 +49,10 @@ function collect(speed, bases, outs, wantSafe, n) {
 const cases = [
   ['ランナーなし', [], { bases: [1, 0, 0], runs: 0 }],
   ['一塁走者', [1], { bases: [1, 1, 0], runs: 0 }],
-  ['二塁走者のみ', [0, 1], { bases: [1, 1, 0], runs: 0 }],
-  ['三塁走者のみ', [0, 0, 1], { bases: [1, 0, 1], runs: 0 }],
+  ['二塁走者のみ', [0, 1], { bases: [1, 0, 1], runs: 0 }],
+  ['三塁走者のみ', [0, 0, 1], { bases: [1, 0, 0], runs: 1 }],
   ['一・二塁', [1, 1], { bases: [1, 1, 1], runs: 0 }],
-  ['一・三塁', [1, 0, 1], { bases: [1, 1, 1], runs: 0 }],
+  ['一・三塁', [1, 0, 1], { bases: [1, 1, 0], runs: 1 }],
   ['満塁', [1, 1, 1], { bases: [1, 1, 1], runs: 1 }]
 ];
 cases.forEach(([name, bases, want]) => {

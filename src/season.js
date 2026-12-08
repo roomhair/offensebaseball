@@ -1254,11 +1254,17 @@
       BB.normalizeTeam(S.match.them);
     }
     if (S.season) for (var key in S.season) { var T0 = S.season[key]; if (T0 && T0.teams) T0.teams.forEach(function (t) { if (t.roster) BB.normalizeTeam(t.roster); }); }
-    function fix(p) { if (p) BB.ensureBody(p); if (p && p.spray == null) p.spray = Math.round(BB.clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
+    // 古いセーブに残った「○○県予選」「大阪府予選」などの呼び名を「地方大会」にそろえる
+    var oldPref = /(?:北海道|東京都|大阪府|京都府|[^\s　0-9]{2,3}県)予選/g, fixTxt = function (t) { return typeof t === 'string' ? t.replace(oldPref, '地方大会') : t; };
+    if (S.season && S.season.games) S.season.games.forEach(function (g) { if (g) g.label = fixTxt(g.label); });
+    (S.history || []).forEach(function (h) { if (h) h.result = fixTxt(h.result); });
+    if (S.pending) S.pending.result = fixTxt(S.pending.result);
+    if (S.match) S.match.label = fixTxt(S.match.label);
+    function fix(p) { if (p) BB.ensureBody(p); if (p && p.spray == null) p.spray = Math.round(BB.clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
     (S.players || []).forEach(fix);
     if (S.match) {
       var by = BB.byId(S);
-      S.match.us.players.forEach(function (p) { var o = by[p.id]; if (o) { if (!p.pot) p.pot = o.pot; if (!p.pit) p.pit = o.pit; if (!p.ht) { p.ht = o.ht; p.wt = o.wt; } } fix(p); });
+      S.match.us.players.forEach(function (p) { var o = by[p.id]; if (o) { if (!p.pit) p.pit = o.pit; if (!p.ht) { p.ht = o.ht; p.wt = o.wt; } } fix(p); });
       S.match.them.players.forEach(fix);
       if (!S.match.dbox) S.match.dbox = {};
     }

@@ -5022,11 +5022,17 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
       BB.normalizeTeam(S.match.them);
     }
     if (S.season) for (var key in S.season) { var T0 = S.season[key]; if (T0 && T0.teams) T0.teams.forEach(function (t) { if (t.roster) BB.normalizeTeam(t.roster); }); }
-    function fix(p) { if (p) BB.ensureBody(p); if (p && p.spray == null) p.spray = Math.round(BB.clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; if (p && !p.pot) p.pot = BB.potLetter(p.potential || 0); if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
+    // 古いセーブに残った「○○県予選」「大阪府予選」などの呼び名を「地方大会」にそろえる
+    var oldPref = /(?:北海道|東京都|大阪府|京都府|[^\s　0-9]{2,3}県)予選/g, fixTxt = function (t) { return typeof t === 'string' ? t.replace(oldPref, '地方大会') : t; };
+    if (S.season && S.season.games) S.season.games.forEach(function (g) { if (g) g.label = fixTxt(g.label); });
+    (S.history || []).forEach(function (h) { if (h) h.result = fixTxt(h.result); });
+    if (S.pending) S.pending.result = fixTxt(S.pending.result);
+    if (S.match) S.match.label = fixTxt(S.match.label);
+    function fix(p) { if (p) BB.ensureBody(p); if (p && p.spray == null) p.spray = Math.round(BB.clamp(BB.gauss() * 0.5, -1, 1) * 100) / 100; if (p) BB.pitOf(p); if (p && !p.ht) BB.genBody(p); }
     (S.players || []).forEach(fix);
     if (S.match) {
       var by = BB.byId(S);
-      S.match.us.players.forEach(function (p) { var o = by[p.id]; if (o) { if (!p.pot) p.pot = o.pot; if (!p.pit) p.pit = o.pit; if (!p.ht) { p.ht = o.ht; p.wt = o.wt; } } fix(p); });
+      S.match.us.players.forEach(function (p) { var o = by[p.id]; if (o) { if (!p.pit) p.pit = o.pit; if (!p.ht) { p.ht = o.ht; p.wt = o.wt; } } fix(p); });
       S.match.them.players.forEach(fix);
       if (!S.match.dbox) S.match.dbox = {};
     }
@@ -7833,7 +7839,7 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
     } else if (ph === 'preseason') {
       html = tokkunPickHtml();
     } else if (ph === 'summer') {
-      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">地方大会（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">予選の組み合わせを見る</button>';
+      html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">地方大会（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">地方大会の組み合わせを見る</button>';
     } else if (ph === 'pref' || ph === 'nat' || ph === 'world') {
       var T = S.season[ph], op = BB.currentOpponent(T);
       html = '<div class="big">' + (ph === 'pref' ? BB.prefExam(S.pref) : ph === 'world' ? '世界大会' : '全国大会') + ' ' + BB.roundName(T, T.round) + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
@@ -8700,7 +8706,7 @@ table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), tab
     var next;
     next = '<button class="btn primary" data-act="go-growth">PUSH（成長結果へ）</button>';
     if (false) next = '';
-    else if (false && res.advance === 'nat') next = '<button class="btn primary" data-act="go-bracket" data-stage="pref">県予選の結果を見る</button><button class="btn" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>';
+    else if (false && res.advance === 'nat') next = '<button class="btn primary" data-act="go-bracket" data-stage="pref">地方大会の結果を見る</button><button class="btn" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>';
     else if (false && res.over) next = S.season.result === 'champion' ? '<button class="btn primary" data-act="go-champion">PUSH</button>' : '<button class="btn primary" data-act="go-tourney-end">PUSH（大会結果へ）</button>';
 
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:12px">' +

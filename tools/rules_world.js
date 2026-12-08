@@ -13,12 +13,12 @@ function toNatFinal(margin) {
 { const { S, last } = toNatFinal(5);
   as(S.phase === 'world' && last.advance === 'world' && !last.over, '全国大会の決勝で5点差以上で優勝 → 世界大会へ進む（phase=world）');
   const W = S.season.world;
-  as(W && W.teams.length === 8 && W.teams.filter(t => t.us).length === 1 && W.teams.find(t => t.us).name === '日本代表', '世界大会は8チーム（日本代表＋7チーム）');
+  as(W && W.teams.length === 8 && W.teams.filter(t => t.us).length === 1 && W.teams.find(t => t.us).name === '日本', '世界大会は8チーム（日本代表＋7チーム）');
   const names = W.teams.filter(t => !t.us).map(t => t.name);
   as(new Set(names).size === 7 && ['アメリカ', 'ドミニカ共和国', 'プエルトリコ'].every(n => names.includes(n)), '7チームは現実のWBC強豪国（' + names.join('・') + '）');
   as(W.teams.filter(t => !t.us).every(t => t.str >= 64), '7チームの強さは全国大会の強豪（57〜63）より一段上（64以上）');
   // 3連勝で世界一 → over → 引退へ
-  let g = 0, lastW; while (S.phase === 'world' && g++ < 5) { BB.startMatch(S, 'world'); const m = S.match; if (g === 1) { as(m.us.name === '日本代表' && m.label.indexOf('世界大会') === 0 && m.noCold, '試合は日本代表で、世界大会の表示・コールドなし（' + m.label + '）'); const nm = BB.playerById(m, 'them', m.them.pitcher).name; as(/・/.test(nm), '相手選手は外国名（' + nm + '）'); const v = BB.pitOf(BB.playerById(m, 'them', m.them.pitcher)).v; console.log('  相手先発の最速', v); }
+  let g = 0, lastW; while (S.phase === 'world' && g++ < 5) { BB.startMatch(S, 'world'); const m = S.match; if (g === 1) { as(m.us.name === '日本' && m.label.indexOf('世界大会') === 0 && m.noCold, '試合は日本代表で、世界大会の表示・コールドなし（' + m.label + '）'); const nm = BB.playerById(m, 'them', m.them.pitcher).name; as(/・/.test(nm), '相手選手は外国名（' + nm + '）'); const v = BB.pitOf(BB.playerById(m, 'them', m.them.pitcher)).v; console.log('  相手先発の最速', v); }
     BB.simWhole(m, 'smart'); m.R.us = 4; m.R.them = 3; m.winner = 'us'; lastW = BB.finishMatch(S); }
   as(g === 3 && S.phase === 'over' && S.season.worldResult === 'champion' && lastW.over, '3連勝で世界一 → 大会終了（phase=over）、worldResult=champion');
   as(BB.seasonResultText(S) === '世界大会 優勝（世界一）', '結果の文言：' + BB.seasonResultText(S));

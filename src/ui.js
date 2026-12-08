@@ -628,7 +628,7 @@
           BB.STAT_KEYS.map(function (k) { return '<td class="ngs">' + rk(p[k]) + '</td>'; }).join('') + '</tr>';
       }).join('');
       return '<div class="panel ng-card' + (pick === i ? ' sel' : '') + '" data-act="' + act + '" data-v="' + i + '" style="cursor:pointer;padding:8px 6px;border:2px solid ' + (pick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
-        '<div class="row" style="justify-content:space-between;padding:0 4px"><h3>部員 ' + 'ABC'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (pick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
+        '<div class="row" style="justify-content:space-between;padding:0 4px"><h3>部員 ' + 'ABCDE'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (pick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
         '<table class="t ngt"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:26%"><col style="width:6%">' + BB.STAT_KEYS.map(function () { return '<col style="width:9%">'; }).join('') + '</colgroup>' +
         '<tr><th>年</th><th>位</th><th class="l">選手</th><th>弾</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + ab[k] + '</th>'; }).join('') + '</tr>' + rows + '</table>' +
         spNote(r.players) + '<div class="muted" style="font-size:10px;padding:2px 4px 0">弾=弾道　ミ=ミート　パ=パワー　走=走力　肩=肩力　守=守備力　捕=捕球</div></div>';
@@ -639,7 +639,7 @@
     var i = UI.ngPick || 0, r = UI.ngRosters[i];
     var list = r.players.map(function (p) { return '<span class="sc-p"><span class="muted">' + p.grade + '年 ' + p.pos + '</span> ' + esc(p.name) + '</span>'; }).join('');
     return { title: '始めますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
-      '<dl class="kv"><dt>高校名</dt><dd><b>' + esc(UI.ngSchool) + '</b></dd><dt>都道府県</dt><dd><b>' + esc(UI.ngPref) + '</b></dd><dt>部員</dt><dd><b>部員 ' + 'ABC'[i] + '</b></dd></dl>' +
+      '<dl class="kv"><dt>高校名</dt><dd><b>' + esc(UI.ngSchool) + '</b></dd><dt>都道府県</dt><dd><b>' + esc(UI.ngPref) + '</b></dd><dt>部員</dt><dd><b>部員 ' + 'ABCDE'[i] + '</b></dd></dl>' +
       '<div class="sc-list">' + list + '</div>' +
       '<div class="row"><button class="btn primary" data-act="start-yes">はい</button><button class="btn" data-act="modal-back">いいえ</button></div></div>' };
   }
@@ -1860,11 +1860,11 @@
   };
 
   // ---------- 新年度 ----------
-  // 新入部員の選択（ゲーム開始時と同じ：部員A〜Cの3セットから1つ選ぶ）
+  // 新入部員の選択（ゲーム開始時と同じ：部員A〜Eの5セットから1つ選ぶ）
   function freshConfirmModal() {
     var i = UI.frPick || 0, set = (S.freshSets || [])[i] || [];
     var list = set.map(function (p) { return '<span class="sc-p"><span class="muted">' + p.grade + '年 ' + p.pos + '</span> ' + esc(p.name) + '</span>'; }).join('');
-    return { title: '迎えますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><dl class="kv"><dt>新入部員</dt><dd><b>部員 ' + 'ABC'[i] + '（' + set.length + '人）</b></dd></dl><div class="sc-list">' + list + '</div>' +
+    return { title: '迎えますか？', body: '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><dl class="kv"><dt>新入部員</dt><dd><b>部員 ' + 'ABCDE'[i] + '（' + set.length + '人）</b></dd></dl><div class="sc-list">' + list + '</div>' +
       '<div class="row"><button class="btn primary" data-act="fr-yes">はい</button><button class="btn" data-act="modal-back">いいえ</button></div></div>' };
   }
   // 冬の成長（夏が終わって、新入生を迎える前に、部員が冬の間にどれだけ伸びたかを一覧にする）
@@ -1888,7 +1888,7 @@
     if (UI.frPick == null && UI.frPick !== 0) UI.frPick = null;
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + S.year + '年度 新入部員を選ぶ</h2>' +
       '<div class="muted" style="font-size:12px">スカウトレベル <b>' + (S.scoutLevel || 'D') + '</b>' + ((S.freshSets || []).some(function (st) { return st.some(function (q) { return q.special; }); }) ? '　— スカウトが推す有望な新入生が、今年は来ているようだ。' : '') + '</div>' +
-      '<p class="muted" style="margin:0;font-size:13px">部員A〜Cの3セットから、迎える新入部員を1セット選んでください。選んだセットだけが入部します。</p>' +
+      '<p class="muted" style="margin:0;font-size:13px">部員A〜Eの5セットから、迎える新入部員を1セット選んでください。選んだセットだけが入部します。</p>' +
       '<div style="display:flex;flex-direction:column;gap:10px">' + ngCards(sets, UI.frPick, 'fr-pick') + '</div>' +
       '<div class="row"><button class="btn primary" data-act="fr-start" id="fr-start"' + (UI.frPick == null ? ' disabled' : '') + '>このメンバーを迎える</button></div>' +
       '</div>';

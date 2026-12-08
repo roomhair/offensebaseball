@@ -886,7 +886,7 @@
       BB.logGrowth(p, S.year, '冬の間の成長（' + (p.grade - 1) + '年生→' + p.grade + '年生）', g, h0, w0);
       growth.push({ id: p.id, name: p.name, g: g });
     });
-    // 新入生：部員A〜Cの3セットをつくり、その中から1セットを選ぶ（ゲーム開始時と同じ）。ポジションの不足を補う
+    // 新入生：部員A〜Eの5セットをつくり、その中から1セットを選ぶ（ゲーム開始時と同じ）。ポジションの不足を補う
     // 引退した人数だけ1年生が入る（部員は常に10人）。不足している守備位置から埋める
     // 守備位置が空いたところを、順番はランダムに先に埋め、余った枠は、被る位置もランダムに選ぶ（同じ位置が3人になることはない）。
     //   毎年、どの位置が被るかが変わる（去年はセカンドが2人でも、今年はサードが2人、のように）
@@ -906,7 +906,7 @@
     }
     BB.updateScout(S);
     var starP = BB.FRESH.star * (BB.SCOUT.starMul[S.scoutLevel] || 1);
-    S.freshSets = [0, 1, 2].map(function () {
+    S.freshSets = [0, 1, 2, 3, 4].map(function () {
       return picks.map(function (pos) {
         var star = chance(starP);
         var p = BB.genPlayer({ grade: 1, pos: pos, base: BB.FRESH.base + (star ? BB.FRESH.bonus : 0), spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, rareTall: true, fewBoth: true, year: S.year, school: S.school, used: S.usedNames });
@@ -914,9 +914,9 @@
         return p;
       });
     });
-    // 特殊な新入生（スカウトレベルC以上）：3つのセットのどれかに、通常の1人と入れ替わる形で加わる（役割と能力は無関係）
+    // 特殊な新入生（スカウトレベルC以上）：5つのセットのどれかに、通常の1人と入れ替わる形で加わる（役割と能力は無関係）
     BB.rollSpecials(S).forEach(function (t) {
-      var si = Math.floor(Math.random() * 3), set = S.freshSets[si], cand = [];
+      var si = Math.floor(Math.random() * S.freshSets.length), set = S.freshSets[si], cand = [];
       set.forEach(function (q, i) { if (!q.special) cand.push(i); });
       if (!cand.length) return;
       set[cand[Math.floor(Math.random() * cand.length)]] = BB.genSpecial(S, t);

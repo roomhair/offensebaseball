@@ -1076,10 +1076,23 @@
       short: DIR1['三'] + '安', kind: 'bunt', hitType: '1B', fielder: '三', ball: ball, newBases: nb, scored: sc, outsAdd: 0, batterTo: 1, safeBunt: true, safeAll: hasRunner, safety: safety
     };
   }
-  function doBunt(m, forcedZone) {
+  // バントの構えを取ったのが、球が本塁に届く何ms前か（lead）で、セーフティバント（オールセーフ）の成功しやすさが変わる。
+  //   遅いほど守備が準備できていないので成功しやすく（80msで1.35倍）、早い構えほど守備が対応して成功しにくい（約1000ms前で0.15倍）。
+  //   ただし届く直前（50ms未満）に構えると間に合わず、空振りしやすい
+  BB.BUNT_LATE = { minMs: 80, maxMs: 1000, fMax: 1.35, fMin: 0.15, whiffMs: 50 };
+  BB.buntReady = function (lead) {   // 0＝ぎりぎり遅い構え … 1＝早くから構えている
+    var K = BB.BUNT_LATE; return clamp((lead - K.minMs) / (K.maxMs - K.minMs), 0, 1);
+  };
+  BB.buntFactor = function (lead) { var K = BB.BUNT_LATE; return lead == null ? 1 : K.fMax - (K.fMax - K.fMin) * BB.buntReady(lead); };
+  function doBunt(m, forcedZone, lead) {
     var b = BB.currentBatter(m), d = defense(m), pq = d.pitcherQ;
-    // バントを決めたとき、走力に応じた確率で、まず一塁セーフになるかどうかを抽選する
-    if (chance(BB.safeBuntProb(b.speed))) return applyPA(m, safeBuntResult(m, b, d));
+    if (lead != null && lead < BB.BUNT_LATE.whiffMs && !chance(0.25 + 0.75 * clamp(lead / BB.BUNT_LATE.whiffMs, 0, 1))) {   // 構えが遅すぎると間に合わず空振りしやすい
+      m.strikes++;
+      if (m.strikes >= 3) return applyPA(m, { text: 'バント空振り、三振', short: '三振', kind: 'k', newBases: m.bases.slice(), scored: [], outsAdd: 1, batterTo: 0, stat: { SO: 1 } });
+      return { type: 'pitch', pitch: 'swing', text: 'バント空振り（構えが間に合わず）' };
+    }
+    // バントを決めたとき、走力に応じた確率（構えの早さで増減）で、まず一塁セーフになるかどうかを抽選する
+    if (chance(clamp(BB.safeBuntProb(b.speed) * BB.buntFactor(lead), 0.01, 0.95))) return applyPA(m, safeBuntResult(m, b, d));
     var inZone = forcedZone != null ? forcedZone : chance(0.58);
     if (forcedZone == null && !inZone && chance(0.6)) {
       m.balls++;
@@ -1420,7 +1433,7 @@
     var r;
     if (input.act === 'bunt') {
       if (steal) m.hitRun = true;
-      var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy)) < 1.25);
+      var ev = doBunt(m, pitch.inZone || Math.max(Math.abs(pitch.zx), Math.abs(pitch.zy)) < 1.25, input.lead);
       m.hitRun = false;
       if (steal && ev.type === 'pitch' && ev.pitch !== 'foul') { // 空振り・見送り → 盗塁判定
         var se = doStealAfter(m, ev, pitch); return se;

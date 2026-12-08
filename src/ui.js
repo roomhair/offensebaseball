@@ -1219,6 +1219,7 @@
       if (mc.grace) confirmSwing();   // 猶予が残っていても、確定させてから結果を出す（二重に判定しない）
       mc.state = 'resolving'; updateButtons();
       var input = mc.input || { act: 'take' };
+      if (input.act === 'bunt') { if (!resumed && input.t != null && mc.tArrive) input.lead = mc.tArrive - input.t; delete input.t; }   // バントの構えを取ってから球が届くまで（ms）：遅いほどセーフティバントが成功しやすい。再読み込み後は測れないので補正なし
       var batterId = BB.currentBatter(m).id;
       m.pendingPitch = null; m.pendingInput = null;
       var evs = BB.userPitch(m, pitch, input);
@@ -1364,7 +1365,7 @@
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
       if (m.tokkun) return;
-      if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight' || mc.state === 'wait') { mc.input = { act: 'bunt' }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); keepInput(m, mc); }
+      if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight' || mc.state === 'wait') { mc.input = { act: 'bunt', t: now }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); keepInput(m, mc); }
       return;
     }
     if (act === 'swing') {

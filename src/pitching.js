@@ -331,7 +331,7 @@
     var k = info ? info.k : 50; if (info && F > 0) k = Math.max(10, k - Math.min(50, F * 1.0));
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     if (F > 0) kmh -= Math.min(15, F * 0.2);   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
-    kmh = Math.round(clamp(kmh, 70, BB.isG(pitcher, 'velo') ? BB.KMH_GENIUS_MAX : BB.KMH_MAX));
+    kmh = Math.round(clamp(kmh, 70, (BB.isG(pitcher, 'velo') || m.btest) ? BB.KMH_GENIUS_MAX : BB.KMH_MAX));   // 打撃テストだけは170km/hまで（自分用。最終的に消す予定）
     var btestCourse = false;
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     //   コース（ゾーン内の位置）は、「打者が打つ場所」（ボールが打者の手の高さまで来たところ）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる

@@ -1971,14 +1971,14 @@
         S = BB.testStart(tkind); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init();
         go(tkind === 'space' ? 'spaceAdvance' : 'worldAdvance'); break;
       }
-      case 'bt-start': {   // 打撃テスト：保存データとは別の、一時的な状態で行う
+      case 'bt-start': {   // ※打撃テストは自分用。最終的には消す予定（関連：bt-*、btest、打撃テストのボタン）   // 打撃テスト：保存データとは別の、一時的な状態で行う
         var TS = BB.newGame('テスト高校', '神奈川'); UI.btest = { prevS: S };
         S = TS; var tp0 = S.players.filter(function (q) { return q.pos !== '投'; })[0];
         tp0.meet = 60; tp0.power = 60; tp0.speed = 50; tp0.traj = 2; tp0.bats = '右'; tp0.spray = 0; tp0.throws = 'R'; tp0.genius = null;
         BB.startMatch(S, 'practice', tp0.id); S.match.btest = { course: 'mid', n: 0, h: 0, hr: 0 }; S.match.started = true;
         BB.Audio.init(); go('match'); break;
       }
-      case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(BB.KMH_MAX, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(BB.KMH_GENIUS_MAX, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-stat': if (S && S.match && S.match.btest) { var tb2 = BB.currentBatter(S.match); tb2[d.k] = Math.max(10, Math.min(200, Math.round((tb2[d.k] + (+d.d)) / 10) * 10)); updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-traj': if (S && S.match && S.match.btest) { BB.currentBatter(S.match).traj = +d.v; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-level': if (S && S.match && S.match.btest) { S.match.btest.level = +d.v || null; updateMatchUI(); BB.Audio.se('click'); } break;

@@ -537,7 +537,7 @@
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, infield: !!res.infield, error: !!res.error, bb: res.bb || null
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, safety: !!res.safety, infield: !!res.infield, error: !!res.error, bb: res.bb || null
     };
     if (cycleHit) ev.cycle = true;
     if (m.outs < 3) m.bases = res.newBases;

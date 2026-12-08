@@ -86,8 +86,9 @@ console.log(ok ? 'ALL OK' : 'FAILED'); process.exitCode = ok ? 0 : 1;
   for (let t = 0; t < 1500; t++) for (const [bases, outs] of [[[], 0], [[1, 1, 0], 2], [[0, 0, 1], 2]]) {
     const { m } = setup(60, bases, outs); const e = BB.userPitch(m, P, { act: 'bunt' })[0]; S.match = null;
     if (!e || e.kind !== 'bunt') continue;
-    if (e.safeBunt) { if (/セーフティバント成功/.test(e.text) && !/オールセーフ/.test(e.text)) s2++; else bad++; }
-    else if (e.outsAdd === 1) { if (/セーフティバント失敗/.test(e.text)) f2++; else bad++; }
+    // 画面の表示（ヒット・アウトの場所）は ev.safety で決まるので、試合の出来事にもこの印が付いていること
+    if (e.safeBunt) { if (/セーフティバント成功/.test(e.text) && !/オールセーフ/.test(e.text) && e.safety === true) s2++; else bad++; }
+    else if (e.outsAdd === 1) { if (/セーフティバント失敗/.test(e.text) && e.safety === true) f2++; else bad++; }
   }
   as(s2 > 0 && f2 > 0 && bad === 0, `走者なし・2アウトのバント：成功${s2}件・失敗${f2}件の表示（食い違い${bad}件）`); }
 console.log(ok ? 'ALL OK' : 'FAILED');

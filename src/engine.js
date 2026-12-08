@@ -1279,8 +1279,11 @@
   BB.OPP_STR_F_NAT = { base: 50, f0: 0.863, slope: 0.008, lo: 0.75, hi: 1.3 };
   // 世界大会は相手が各国の強豪（強さ68〜75）。全国大会の決勝の相手（強さ60前後で補正0.94前後）より一段強く、打たれやすい
   BB.OPP_STR_F_WORLD = { base: 50, f0: 0.95, slope: 0.004, lo: 0.75, hi: 1.4 };
+  // 宇宙大会は世界大会より、もう少しだけ強い（相手の強さ68〜70で補正1.04前後）
+  BB.OPP_STR_F_SPACE = { base: 50, f0: 0.97, slope: 0.004, lo: 0.75, hi: 1.45 };
   BB.oppStrF = function (str, kind) {
     if (str == null) return 1;
+    if (kind === 'space') { var Sp = BB.OPP_STR_F_SPACE; return clamp(Sp.f0 + Sp.slope * (str - Sp.base), Sp.lo, Sp.hi); }
     if (kind === 'world') { var W = BB.OPP_STR_F_WORLD; return clamp(W.f0 + W.slope * (str - W.base), W.lo, W.hi); }
     if (kind === 'nat') { var N = BB.OPP_STR_F_NAT; return clamp(N.f0 + N.slope * (str - N.base), N.lo, N.hi); }
     var K = BB.OPP_STR_F; return clamp(1 + K.slope * (str - K.base), K.lo, K.hi);

@@ -56,7 +56,7 @@
     if (!S) return '';
     // 試合中は、その試合が何の試合か（県予選 2回戦、全国大会 準決勝 など）を書く
     if (UI.screen === 'match' && S.match && S.match.label) return S.year + '年度　' + ({ pref: '7月 ', nat: '8月 ', world: '8月 ' }[S.match.kind] || '') + S.match.label;
-    var m = { freshmen: S.winterSeen ? '新入部員を選ぶ' : '冬の成長', preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の' + BB.prefExam(S.pref), nat: '8月 全国大会', world: '8月 世界大会', over: '8月 大会終了', retire: '9月 引退・ドラフト' };
+    var m = { freshmen: S.winterSeen ? '新入部員を選ぶ' : '冬の成長', preseason: '春季（4〜6月）', summer: '7月 夏の大会直前', pref: '7月 夏の' + BB.prefExam(S.pref), nat: '8月 全国大会', world: '8月 世界大会', space: '8月 宇宙大会', over: '8月 大会終了', retire: '9月 引退・ドラフト' };
     return S.year + '年度　' + (m[S.phase] || '');
   }
 
@@ -316,18 +316,18 @@
   }
   // 大会ごとの出場・優勝の回数（県予選・全国大会・世界大会）。年度の結果の文字から数える
   function tourneyFlags(txt) {
-    var t = txt || '', world = /世界/.test(t), worldWin = /世界一|世界大会 優勝/.test(t), natWin = /全国優勝|全国大会 優勝/.test(t) || world, nat = /全国|世界/.test(t);
-    return { pref: 1, prefWin: nat ? 1 : 0, nat: nat ? 1 : 0, natWin: natWin ? 1 : 0, world: world ? 1 : 0, worldWin: worldWin ? 1 : 0 };
+    var t = txt || '', space = /宇宙/.test(t), spaceWin = /宇宙一|宇宙大会 優勝/.test(t), world = /世界/.test(t) || space, worldWin = /世界一|世界大会 優勝/.test(t) || space, natWin = /全国優勝|全国大会 優勝/.test(t) || world, nat = /全国|世界|宇宙/.test(t);
+    return { pref: 1, prefWin: nat ? 1 : 0, nat: nat ? 1 : 0, natWin: natWin ? 1 : 0, world: world ? 1 : 0, worldWin: worldWin ? 1 : 0, space: space ? 1 : 0, spaceWin: spaceWin ? 1 : 0 };
   }
   function teamModal() {
     var by = BB.byId(S), order = {}; S.lineup.forEach(function (e, i) { order[e.pid] = { n: i + 1, pos: e.pos }; });
     var seasons = S.history.map(function (h) { return { year: h.year, text: h.result, games: h.games, now: false }; }).concat([{ year: S.year, text: BB.seasonResultText(S), games: S.season.games, now: true }]);
-    var tot = { pref: [0, 0], nat: [0, 0], world: [0, 0] }, nTourney = 0;
+    var tot = { pref: [0, 0], nat: [0, 0], world: [0, 0], space: [0, 0] }, nTourney = 0;
     seasons.forEach(function (x) {
       if (!x.games.some(function (g) { return g.kind === 'pref'; })) return;
       var f = tourneyFlags(x.text); x.f = f;
-      tot.pref[0] += f.pref; tot.pref[1] += f.prefWin; tot.nat[0] += f.nat; tot.nat[1] += f.natWin; tot.world[0] += f.world; tot.world[1] += f.worldWin;
-      nTourney += f.pref + f.nat + f.world;
+      tot.pref[0] += f.pref; tot.pref[1] += f.prefWin; tot.nat[0] += f.nat; tot.nat[1] += f.natWin; tot.world[0] += f.world; tot.world[1] += f.worldWin; tot.space[0] += f.space; tot.space[1] += f.spaceWin;
+      nTourney += f.pref + f.nat + f.world + f.space;
     });
     var row = function (name, v) { return '<div style="font-size:14px"><b>' + name + '</b>　出場 ' + v[0] + '回　優勝 ' + v[1] + '回</div>'; };
     var hist = seasons.slice().reverse().filter(function (x) { return x.games.length; }).map(function (x) {
@@ -351,7 +351,7 @@
           BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + (det ? '<td>' + (p.ht ? Math.round(p.ht) + 'cm' : '―') + '</td><td>' + (p.wt ? Math.round(p.wt) + 'kg' : '―') + '</td><td class="gold">' + f3(st.avg) + '</td><td>' + p.stats.HR + '</td><td>' + p.stats.RBI + '</td>' : '') + '</tr>';
       }).join('') + '</table></div>';
     return { title: 'チーム情報', body: '<div class="muted" style="font-size:14px">' + esc(S.school) + '　部員' + S.players.length + '人</div>' +
-      '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('地方大会', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + '</div>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('地方大会', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + row('宇宙大会', tot.space) + '</div>' +
       '<details class="panel"><summary style="cursor:pointer;font-weight:700">大会の成績（' + nTourney + '大会）</summary>' + (hist || '<div class="muted">まだ試合はありません。</div>') + '</details>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">並び替え</span>' + sb('order', '打順') + sb('grade', '学年') + sb('ability', '能力') + sb('pos', '守備位置') + '</div>' +
       table + '<p class="muted" style="font-size:12px;margin:0">選手名を押すと詳細を表示します。</p>' };
@@ -552,16 +552,16 @@
   // ---------- 優勝 ----------
   // kind: 'pref'＝地方大会（県予選）優勝／'nat'＝全国大会優勝／'world'＝世界大会優勝。1タップで、その試合の結果へ進む
   SCREENS.champion = function (p) {
-    var wd = p && p.kind === 'world', nat = p && (p.kind === 'nat' || wd);
+    var sd = p && p.kind === 'space', wd = p && p.kind === 'world' || sd, nat = p && (p.kind === 'nat' || wd);
     return topbar() + '<div class="champ ' + (nat ? 'champ-nat' : 'champ-pref') + '" data-act="champ-next"><canvas id="champ-cv" aria-label="優勝を喜ぶ選手たち"></canvas>' +
-      '<div class="champ-over"><div class="champ-sub">' + S.year + '年度　' + esc(wd ? '日本' : S.school) + '</div>' +
-      '<h2 class="champ-title">' + (wd ? '世界大会優勝' : nat ? '全国大会優勝' : '地方大会優勝') + '</h2>' +
-      '<div class="champ-sub2">' + (wd ? '世界一の夏になった！' : nat ? '日本一の夏になった！' : '全国大会への切符をつかんだ！') + '</div>' +
+      '<div class="champ-over"><div class="champ-sub">' + S.year + '年度　' + esc(sd ? '地球' : wd ? '日本' : S.school) + '</div>' +
+      '<h2 class="champ-title">' + (sd ? '宇宙大会優勝' : wd ? '世界大会優勝' : nat ? '全国大会優勝' : '地方大会優勝') + '</h2>' +
+      '<div class="champ-sub2">' + (sd ? '宇宙一の夏になった！' : wd ? '世界一の夏になった！' : nat ? '日本一の夏になった！' : '全国大会への切符をつかんだ！') + '</div>' +
       '<div class="push" style="margin-top:14px">▼ タップで試合結果へ</div></div></div>';
   };
   AFTER.champion = function (p) {
     var cv = document.getElementById('champ-cv'); if (!cv) return;
-    var nat = p && p.kind === 'nat';
+    var nat = p && (p.kind === 'nat' || p.kind === 'space'), sp = p && p.kind === 'space';
     var W = 480, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = W * dpr; cv.height = H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -571,7 +571,7 @@
     (function loop(t) {
       if (UI.screen !== 'champion') return;
       var k = (t - t0) / 1000;
-      var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, nat ? '#2a1a6b' : '#173e7a'); g.addColorStop(0.55, nat ? '#d9641f' : '#2f8fd0'); g.addColorStop(1, nat ? '#ffb43a' : '#4fc23b');
+      var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, sp ? '#05041a' : nat ? '#2a1a6b' : '#173e7a'); g.addColorStop(0.55, sp ? '#3a1d8a' : nat ? '#d9641f' : '#2f8fd0'); g.addColorStop(1, sp ? '#7a3cc8' : nat ? '#ffb43a' : '#4fc23b');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       // 放射状の光
       ctx.save(); ctx.translate(W / 2, H * 0.45); ctx.rotate(k * 0.25); ctx.fillStyle = 'rgba(255,255,255,.10)';
@@ -649,9 +649,9 @@
       html = tokkunPickHtml();
     } else if (ph === 'summer') {
       html = '<div class="big">夏の大会へ</div><div class="muted" style="font-size:13px">地方大会（4試合）を全勝すれば全国大会へ。1試合でも負けたらその時点で敗退です。</div><button class="btn primary" data-act="enter-tournament">地方大会の組み合わせを見る</button>';
-    } else if (ph === 'pref' || ph === 'nat' || ph === 'world') {
+    } else if (ph === 'pref' || ph === 'nat' || ph === 'world' || ph === 'space') {
       var T = S.season[ph], op = BB.currentOpponent(T);
-      html = '<div class="big">' + (ph === 'pref' ? BB.prefExam(S.pref) : ph === 'world' ? '世界大会' : '全国大会') + ' ' + BB.roundName(T, T.round) + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
+      html = '<div class="big">' + (ph === 'pref' ? BB.prefExam(S.pref) : ph === 'space' ? '宇宙大会' : ph === 'world' ? '世界大会' : '全国大会') + ' ' + BB.roundName(T, T.round) + '</div><div>次の相手：<b>' + esc(op.name) + '</b>' + (ph === 'nat' ? '（' + esc(op.pref) + '）' : '') + '</div><button class="btn primary" data-act="go-bracket" data-stage="' + ph + '">トーナメント表へ</button>';
     } else if (ph === 'over') {
       html = '<div class="big">' + (S.season.result === 'champion' ? '全国制覇！' : '夏が終わりました') + '</div><div class="muted">' + esc(BB.seasonResultText(S)) + '</div><button class="btn primary" data-act="go-tourney-end">大会結果へ</button>';
     } else if (ph === 'retire') {
@@ -1490,7 +1490,7 @@
       '<div class="scout">' + rep.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' +
       '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>先発投手　' + pn(rep.pitcher) + '</h3>' + pitchCard(rep.pit).replace('<dl class="kv">', '<dl class="kv"><dt>投打</dt><dd><b>' + (rep.pitcher && rep.pitcher.throws === 'L' ? '左' : '右') + '投' + (rep.pitcher && rep.pitcher.bats === '両' ? '両' : ((rep.pitcher && rep.pitcher.bats) || '右')) + '打</b></dd>') + '</div>' +
       '<div class="panel" style="flex:2 1 360px;min-width:0"><h3>スタメン</h3><div class="tbl-wrap"><table class="t"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th></tr>' + lu + '</table></div></div></div>' +
-      '<div class="row"><button class="btn primary" data-act="start-match">試合開始</button><button class="btn" data-act="go-order">オーダー変更</button>' + (m.kind === 'pref' || m.kind === 'nat' || m.kind === 'world' ? '<button class="btn" data-act="go-bracket" data-stage="' + m.kind + '">トーナメント表</button>' : '') + '</div></div>';
+      '<div class="row"><button class="btn primary" data-act="start-match">試合開始</button><button class="btn" data-act="go-order">オーダー変更</button>' + (m.kind === 'pref' || m.kind === 'nat' || m.kind === 'world' || m.kind === 'space' ? '<button class="btn" data-act="go-bracket" data-stage="' + m.kind + '">トーナメント表</button>' : '') + '</div></div>';
   };
 
   // ---------- 試合結果 ----------
@@ -1547,12 +1547,12 @@
   function nextAfterMatch() {
     if (!S) return 'title';
     if (S.phase === 'summer' || S.phase === 'preseason') return 'home';
-    if (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world') return 'bracket:' + S.phase;
+    if (S.phase === 'pref' || S.phase === 'nat' || S.phase === 'world' || S.phase === 'space') return 'bracket:' + S.phase;
     if (S.phase === 'over') return 'tourneyEnd';
     return 'home';
   }
   // 試合前の画面（相手の紹介。まだ「試合開始」を押していない試合）でセーブされたデータは、続きから開いたときも、その画面に戻す（勝手に試合が始まらないように）
-  function goNext() { var n = nextAfterMatch(); if (n === 'bracket:world' && S.season && S.season.world && !S.season.worldIntro) { go('worldAdvance'); return; } if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
+  function goNext() { var n = nextAfterMatch(); if (n === 'bracket:world' && S.season && S.season.world && !S.season.worldIntro) { go('worldAdvance'); return; } if (n === 'bracket:space' && S.season && S.season.space && !S.season.spaceIntro) { go('spaceAdvance'); return; } if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
   // 全国優勝で世界大会に進むときの案内画面（「世界大会へ」を押すと、世界大会の組み合わせへ）
   SCREENS.worldAdvance = function () {
     var globe = '<svg class="wa-globe" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="wag" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#7fd0ff"/><stop offset=".55" stop-color="#2a7fd4"/><stop offset="1" stop-color="#103a8a"/></radialGradient></defs>' +
@@ -1570,6 +1570,25 @@
         '<div class="wa-chips"><span>日本代表</span><span>8チームのトーナメント</span><span>世界一をめざせ</span></div>' +
       '</div>' +
       '<button class="wa-btn" data-act="go-world">世界大会へ<span>▶</span></button>' +
+    '</div>';
+  };
+  // 世界大会の決勝で5点差以上をつけて優勝したときの、宇宙大会への案内画面（「宇宙大会へ」を押すと、宇宙大会の組み合わせへ）
+  SCREENS.spaceAdvance = function () {
+    var planet = '<svg class="wa-globe" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="wsp" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#d9b8ff"/><stop offset=".55" stop-color="#6a3fc4"/><stop offset="1" stop-color="#1c0f55"/></radialGradient></defs>' +
+      '<circle cx="60" cy="60" r="40" fill="url(#wsp)" stroke="#ffd34d" stroke-width="3"/>' +
+      '<ellipse cx="60" cy="62" rx="56" ry="13" fill="none" stroke="#ffd34d" stroke-width="3" transform="rotate(-18 60 62)"/>' +
+      '<g fill="#fff3b8"><circle cx="14" cy="22" r="2"/><circle cx="104" cy="16" r="1.6"/><circle cx="100" cy="98" r="2"/><circle cx="18" cy="96" r="1.5"/></g></svg>';
+    return topbar() + '<div class="wa wa-space">' +
+      '<div class="wa-rays"></div>' +
+      '<div class="wa-in">' +
+        '<div class="wa-eyebrow"><i></i><span>' + S.year + '年度　世界大会 優勝</span><i></i></div>' +
+        planet +
+        '<div class="wa-world">SPACE</div>' +
+        '<h2 class="wa-title">宇宙大会出場決定！</h2>' +
+        '<p class="wa-text"><b>' + esc(S.school) + '</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、太陽系の惑星の強豪に挑みます。</p>' +
+        '<div class="wa-chips"><span>地球代表</span><span>8チームのトーナメント</span><span>宇宙一をめざせ</span></div>' +
+      '</div>' +
+      '<button class="wa-btn" data-act="go-space">宇宙大会へ<span>▶</span></button>' +
     '</div>';
   };
   SCREENS.growth = function () {
@@ -1653,16 +1672,17 @@
         '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
-      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
+      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
         (S.phase === 'nat' && stage === 'pref' ? '<button class="btn primary" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>' : '') +
         (S.phase === 'world' && stage !== 'world' ? '<button class="btn primary" data-act="go-bracket" data-stage="world">世界大会の組み合わせへ</button>' : '') +
+        (S.phase === 'space' && stage !== 'space' ? '<button class="btn primary" data-act="go-bracket" data-stage="space">宇宙大会の組み合わせへ</button>' : '') +
         (S.phase === 'over' ? '<button class="btn primary" data-act="go-tourney-end">大会結果へ</button>' : '') +
         (S.season.games.some(function (g) { return g.kind === stage; }) ? '<button class="btn" data-act="go-tourney-stats" data-stage="' + stage + '">大会成績</button>' : '') +
         '<button class="btn" data-act="go-home">ホーム</button></div>';
     }
-    var tabs = '<div class="tabs"><button data-act="go-bracket" data-stage="pref" class="' + (stage === 'pref' ? 'on' : '') + '">' + BB.prefExam(S.pref) + '</button>' + (S.season.nat ? '<button data-act="go-bracket" data-stage="nat" class="' + (stage === 'nat' ? 'on' : '') + '">全国大会</button>' : '') + (S.season.world ? '<button data-act="go-bracket" data-stage="world" class="' + (stage === 'world' ? 'on' : '') + '">世界大会</button>' : '') + '</div>';
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? BB.prefFull(S.pref) + ' 地方大会' : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
-      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'world' ? '日本' : S.school) + '。' + (stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
+    var tabs = '<div class="tabs"><button data-act="go-bracket" data-stage="pref" class="' + (stage === 'pref' ? 'on' : '') + '">' + BB.prefExam(S.pref) + '</button>' + (S.season.nat ? '<button data-act="go-bracket" data-stage="nat" class="' + (stage === 'nat' ? 'on' : '') + '">全国大会</button>' : '') + (S.season.world ? '<button data-act="go-bracket" data-stage="world" class="' + (stage === 'world' ? 'on' : '') + '">世界大会</button>' : '') + (S.season.space ? '<button data-act="go-bracket" data-stage="space" class="' + (stage === 'space' ? 'on' : '') + '">宇宙大会</button>' : '') + '</div>';
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? BB.prefFull(S.pref) + ' 地方大会' : stage === 'space' ? '宇宙大会' : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
+      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '。' + (stage === 'space' ? '3連勝で宇宙一。' : stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
   };
 
   // ---------- 大会成績の、OPS・wRC+・WAR（推定値） ----------
@@ -1699,7 +1719,7 @@
     // 過去の年度（記録の「成績」から）：その年の試合で集計する
     var yr = p && p.year != null && p.year !== S.year ? p.year : null, hist = yr != null ? S.history.filter(function (h) { return h.year === yr; })[0] : null;
     var allGames = hist ? (hist.games || []) : S.season.games;
-    var stages = ['pref', 'nat', 'world'].filter(function (k) { return allGames.some(function (g) { return g.kind === k; }); });
+    var stages = ['pref', 'nat', 'world', 'space'].filter(function (k) { return allGames.some(function (g) { return g.kind === k; }); });
     var stage = (p && p.stage) || stages[0] || 'pref';
     var games = allGames.filter(function (g) { return g.kind === stage; });
     var by = BB.byId(S), acc = {}, order = [];
@@ -1715,7 +1735,7 @@
     var rows = Object.keys(acc).map(function (k) { return acc[k]; });
     rows.forEach(function (a) { a.cur = last.some(function (b) { return b.pid === a.pid; }); });
     rows.sort(function (x, y) { return (x.cur === y.cur ? 0 : x.cur ? -1 : 1) || (x.cur ? x.no - y.no : y.PA - x.PA); });   // 最後の試合の先発の打順の順に、そのあとにそれ以外の選手
-    var title = (yr != null ? yr + '年度　' : '') + (stage === 'pref' ? (yr != null ? '地方大会' : BB.prefExam(S.pref)) : stage === 'world' ? '世界大会' : '全国大会') + '　大会成績';
+    var title = (yr != null ? yr + '年度　' : '') + (stage === 'pref' ? (yr != null ? '地方大会' : BB.prefExam(S.pref)) : stage === 'space' ? '宇宙大会' : stage === 'world' ? '世界大会' : '全国大会') + '　大会成績';
     var stageTabs = p && p.fromRec && stages.length > 1 ? '<div class="tabs">' + stages.map(function (k) { return '<button data-act="rec-stats" data-year="' + (yr != null ? yr : S.year) + '" data-stage="' + k + '" class="' + (k === stage ? 'on' : '') + '">' + { pref: '地方大会', nat: '全国大会', world: '世界大会' }[k] + '</button>'; }).join('') + '</div>' : '';
     var body = rows.map(function (a) {
       var c = BB.calc(a), pl = by[a.pid], ew = estWar(a, pl, a.posG || {});
@@ -1730,16 +1750,16 @@
 
   // ---------- 大会終了 ----------
   SCREENS.tourneyEnd = function () {
-    var champ = S.season.result === 'champion', worldChamp = S.season.worldResult === 'champion';
+    var champ = S.season.result === 'champion', worldChamp = S.season.worldResult === 'champion', spaceChamp = S.season.spaceResult === 'champion';
     var games = S.season.games.filter(function (g) { return g.kind !== 'practice'; }).map(function (g) {
       return '<tr><td class="l lb">' + esc(g.label) + '</td><td class="l"><span class="nb">' + esc(g.opp) + '</span>' + (g.kind === 'nat' ? '<span class="muted nb">（' + esc(g.oppPref) + '）</span>' : '') + '</td><td class="' + (g.result === '勝' ? 'gold' : 'redt') + '">' + g.result + '</td><td class="num">' + g.us + ' - ' + g.them + '</td></tr>';
     }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:12px;text-align:left">' +
-      '<h2 style="font-size:30px" class="' + (champ ? 'gold' : '') + '"><span>' + phr(worldChamp ? '世界一！ おめでとう！' : champ ? '全国制覇！ おめでとう！' : '夏の終わり') + '</span></h2>' +
-      '<div class="pixel" style="font-size:18px">' + S.year + '年度　' + esc(worldChamp ? '世界大会 優勝（世界一）' : champ && !S.season.world ? '全国大会 優勝' : BB.seasonResultText(S)) + '</div>' +
+      '<h2 style="font-size:30px" class="' + (champ ? 'gold' : '') + '"><span>' + phr(spaceChamp ? '宇宙一！ おめでとう！' : worldChamp ? '世界一！ おめでとう！' : champ ? '全国制覇！ おめでとう！' : '夏の終わり') + '</span></h2>' +
+      '<div class="pixel" style="font-size:18px">' + S.year + '年度　' + esc(spaceChamp ? '宇宙大会 優勝（宇宙一）' : worldChamp && !S.season.space ? '世界大会 優勝（世界一）' : champ && !S.season.world ? '全国大会 優勝' : BB.seasonResultText(S)) + '</div>' +
       '<div class="tbl-wrap"><table class="t fit"><tr><th class="l">試合</th><th class="l">相手</th><th>勝敗</th><th>スコア</th></tr>' + games + '</table></div>' +
       '<p class="muted" style="margin:0">大会が終わり、3年生はこれで引退です。</p>' +
-      '<div class="row"><button class="btn primary" data-act="do-retire">3年生の引退式へ</button><button class="btn" data-act="go-bracket" data-stage="' + (S.season.world ? 'world' : S.season.nat ? 'nat' : 'pref') + '">トーナメント表</button></div></div>';
+      '<div class="row"><button class="btn primary" data-act="do-retire">3年生の引退式へ</button><button class="btn" data-act="go-bracket" data-stage="' + (S.season.space ? 'space' : S.season.world ? 'world' : S.season.nat ? 'nat' : 'pref') + '">トーナメント表</button></div></div>';
   };
   AFTER.tourneyEnd = function () { };
 
@@ -1827,7 +1847,7 @@
     var tab = UI.recTab || 'history';
     var body = '';
     if (tab === 'history') {
-      var hasOff = function (gs) { return (gs || []).some(function (g) { return g.kind === 'pref' || g.kind === 'nat' || g.kind === 'world'; }); };
+      var hasOff = function (gs) { return (gs || []).some(function (g) { return g.kind === 'pref' || g.kind === 'nat' || g.kind === 'world' || g.kind === 'space'; }); };
       var statBtn = function (y, gs) { return hasOff(gs) ? '<button class="btn small rec-stat-btn" data-act="rec-stats" data-year="' + y + '">成績</button>' : ''; };
       var cur = '<div class="season-block"><h4>' + S.year + '年度（進行中）' + statBtn(S.year, S.season.games) + '</h4><div>' + esc(BB.seasonResultText(S)) + '</div>' + gamesList(S.season.games) + '</div>';
       body = cur + S.history.slice().reverse().map(function (h) {
@@ -1981,6 +2001,7 @@
       case 'go-awaken': go('awaken'); break;
       case 'go-awaken-status': go('awakenStatus', { i: +d.i || 0 }); break;
       case 'go-next': goNext(); break;
+      case 'go-space': if (S.season) { S.season.spaceIntro = 1; save(); } go('bracket', { stage: 'space' }); break;
       case 'go-world': if (S.season) { S.season.worldIntro = 1; save(); } go('bracket', { stage: 'world' }); break;
       case 'enter-tournament': BB.enterTournament(S); save(); go('bracket', { stage: 'pref' }); break;
       case 'go-bracket': go('bracket', { stage: d.stage }); break;
@@ -1988,7 +2009,7 @@
           var TT = S.season[d.stage], isFinal = TT && TT.round === BB.lastRound(TT);
           BB.startMatch(S, d.stage); save();
           var scr0 = UI.screen;
-          if (isFinal) finalIntro({ pref: BB.prefExam(S.pref), nat: '全国大会', world: '世界大会' }[d.stage] || '', function () { if (UI.screen === scr0) go('preview'); }); else go('preview');
+          if (isFinal) finalIntro({ pref: BB.prefExam(S.pref), nat: '全国大会', world: '世界大会', space: '宇宙大会' }[d.stage] || '', function () { if (UI.screen === scr0) go('preview'); }); else go('preview');
         } else if (S.phase === d.stage && S.match) go(S.match.started ? 'match' : 'preview');   // すでに試合の準備をしてある（試合前の画面から、トーナメント表を見に来た）：その画面へ戻る
         break;
       case 'm-swing': case 'm-bunt': case 'm-steal': break; // pointerdownで処理
@@ -2022,6 +2043,8 @@
           // 地方大会（県予選）か全国大会で優勝したときは、まず優勝の演出画面。1タップで試合結果へ
           if (res.rec && res.rec.kind === 'pref' && res.advance === 'nat') go('champion', { kind: 'pref', res: res });
           else if (res.rec && res.rec.kind === 'nat' && res.advance === 'world') go('champion', { kind: 'nat', res: res });
+          else if (res.rec && res.rec.kind === 'world' && res.advance === 'space') go('champion', { kind: 'world', res: res });
+          else if (res.rec && res.rec.kind === 'space' && res.over && S.season.spaceResult === 'champion') go('champion', { kind: 'space', res: res });
           else if (res.rec && res.rec.kind === 'world' && res.over && S.season.worldResult === 'champion') go('champion', { kind: 'world', res: res });
           else if (res.over && S.season.result === 'champion' && !S.season.world && res.rec && res.rec.kind === 'nat') go('champion', { kind: 'nat', res: res });
           else go('result', { res: res });

@@ -124,7 +124,7 @@
   BB.setupOpponent = function (T) {
     if (!T || !T.alive) return;
     var mt = BB.usMatchup(T); if (!mt) return;
-    if (T.stage === 'world') return;   // 世界大会の相手は各国代表のまま（高校に差し替えない）
+    if (T.stage === 'world' || T.stage === 'space') return;   // 世界大会の相手は各国代表のまま（高校に差し替えない）
     var oi = mt.a === T.usIdx ? mt.b : mt.a, last = BB.lastRound(T), r = Math.min(T.round, 3);
     var P = BB.OPP_STRONG_P[T.stage] || BB.OPP_STRONG_P.pref, p = P[r];
     if (T.round === last && !T.metStrong) p = 1;
@@ -278,6 +278,58 @@
       if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) { pt.v = Math.min(158, pt.v + L.vel); pt.c = Math.max(15, pt.c - L.ctl); }   // 球速を上げ、制球を少し下げる
       p.power = Math.min(99, p.power + L.power); p.traj = Math.round(clamp((p.power - 45) / 18 + 1.6 + BB.gauss() * 0.3, 1, 4));
     });
+    rollOppGenius(R, 'world');
+    return R;
+  };
+
+  // 世界大会・宇宙大会の相手には、天才（ミート・パワー・走力のどれか）が低確率で出る。天才のうち一部は、能力が101以上（天才の能力は上限なし）
+  //   rate＝野手1人・1能力あたりの天才になる確率、hi＝天才になった能力が101以上になる確率、span＝101から上にどこまで伸びるか
+  BB.OPP_GENIUS = { world: { rate: 0.025, hi: 0.3, span: 14 }, space: { rate: 0.04, hi: 0.45, span: 26 } };
+  function rollOppGenius(R, kind) {
+    var G = BB.OPP_GENIUS[kind]; if (!G) return;
+    R.players.forEach(function (p) {
+      if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) return;
+      BB.GENIUS_KINDS.forEach(function (k) {
+        if (!chance(G.rate)) return;
+        BB.makeGenius(p, k);
+        if (chance(G.hi)) p[k] = 101 + ri(0, G.span);
+        if (k === 'power') p.traj = p.power > 100 ? 4 : Math.max(p.traj, 3);
+      });
+    });
+  }
+
+  // ---------- 宇宙大会（世界大会の決勝で5点差以上をつけて優勝すると出場。太陽系の惑星対抗、地球代表として8チームのトーナメント） ----------
+  BB.SPACE_MARGIN = 5;
+  //   世界大会の強豪（強さ64〜66、中南米は球速・パワーを上乗せ）より、もう少しだけ強い（強さ68〜70）。全惑星が球速・パワーを上乗せし、制球を少し下げる
+  BB.SPACE_BOOST = { vel: 6, power: 10, ctl: 5 };
+  BB.SPACE_TEAMS = [
+    { name: '水星', str: 68, giv: 'ヒュリオ ケルミス ソルバ ジェド アルケス ミレク ヴァルド ネブラ'.split(' '), sur: 'メルクーリ ヘルモス ティル ゾラ ピロス カドゥ ラクス'.split(' ') },
+    { name: '金星', str: 68, giv: 'ヴェルナ アフロス ルシフ ミラリア セリオ ヌーラ ファロス'.split(' '), sur: 'ヴェヌシア イシュタル ラクシュ ウルド モルフェ ピエラ'.split(' ') },
+    { name: '火星', str: 69, giv: 'マルス アレス ザグ ディモス フォボ ガドル ヴァルク'.split(' '), sur: 'オリンポ マリネリ タルシス ヘラス ガレ キドニア アルバ'.split(' ') },
+    { name: '木星', str: 70, giv: 'ゼウル ガニメ カリス イオン エウロ アマルテ ヨヴィ ドルゴ'.split(' '), sur: 'ジュピタ ガニメデ タイタン ボルドー グレート ラディオ'.split(' ') },
+    { name: '土星', str: 70, giv: 'サトゥル タイタ エンケ ミマス レアン ヒペリ ヤヌス'.split(' '), sur: 'リングス カッシニ ヴェルダ オルブ ハイペ スカイラ'.split(' ') },
+    { name: '天王星', str: 69, giv: 'ウラヌ ミランダ オベロ ティタニ アリエル ウンブ プクス'.split(' '), sur: 'アーゼロ クロリス ヴェイル ソルン イーセ キャリバ'.split(' ') },
+    { name: '海王星', str: 70, giv: 'ネプト トリト ネレイ ラリッサ プロテ ガラテ ディープ'.split(' '), sur: 'アビスル オーシャ ポセイ トーンズ ブルーム ヴォルタ'.split(' ') }
+  ];
+  BB.spaceTeamOf = function (name) { return BB.SPACE_TEAMS.filter(function (t) { return t.name === name; })[0]; };
+  BB.makeSpaceBracket = function (S) {
+    var teams = BB.SPACE_TEAMS.map(function (d) { return { name: d.name, pref: '', str: d.str, world: true, strong: true }; });
+    BB.shuffle(teams);
+    var pos = ri(0, 7), slots = [], i, k = 0;
+    for (i = 0; i < 8; i++) slots.push(i === pos ? { name: '地球', pref: '', str: 0, us: true } : teams[k++]);
+    var r0 = []; for (i = 0; i < 8; i += 2) r0.push({ a: i, b: i + 1, w: null, sa: null, sb: null });
+    return { stage: 'space', teams: slots, rounds: [r0], round: 0, alive: true, champion: false, usIdx: pos };
+  };
+  BB.genSpaceRoster = function (t) {
+    var def = BB.spaceTeamOf(t.name) || BB.SPACE_TEAMS[0], used = {};
+    var R = BB.genTeam(t.name, t.name, t.str), B = BB.SPACE_BOOST;
+    R.players.forEach(function (p) {
+      p.name = worldName(def, used); p.school = t.name;
+      var pt = BB.pitOf(p);
+      if (p.pos === '投' || (R.relievers || []).indexOf(p.id) >= 0) { pt.v = Math.min(160, pt.v + B.vel); pt.c = Math.max(15, pt.c - B.ctl); }
+      p.power = Math.min(99, p.power + B.power); p.traj = Math.round(clamp((p.power - 45) / 18 + 1.6 + BB.gauss() * 0.3, 1, 4));
+    });
+    rollOppGenius(R, 'space');
     return R;
   };
 
@@ -299,14 +351,14 @@
     } else {
       var T = S.season[kind];
       var t = BB.currentOpponent(T);
-      if (!t.roster) BB.withSeed('roster|' + S.school + '|' + S.year + '|' + kind + '|' + t.name + '|' + (t.pref || ''), function () { t.roster = kind === 'world' ? BB.genWorldRoster(t) : BB.genTeam(t.name, t.pref, t.str); if (kind !== 'world') BB.attachAce(S, t); });   // 乱数は固定（保存前にロードし直しても同じチーム）
+      if (!t.roster) BB.withSeed('roster|' + S.school + '|' + S.year + '|' + kind + '|' + t.name + '|' + (t.pref || ''), function () { t.roster = kind === 'space' ? BB.genSpaceRoster(t) : kind === 'world' ? BB.genWorldRoster(t) : BB.genTeam(t.name, t.pref, t.str); if (kind !== 'world' && kind !== 'space') BB.attachAce(S, t); });   // 乱数は固定（保存前にロードし直しても同じチーム）
       opp = t.roster;
       round = T.round;
-      label = (kind === 'pref' ? BB.prefExam(S.pref) + ' ' : kind === 'world' ? '世界大会 ' : '全国大会 ') + BB.roundName(T, T.round);
+      label = (kind === 'pref' ? BB.prefExam(S.pref) + ' ' : kind === 'space' ? '宇宙大会 ' : kind === 'world' ? '世界大会 ' : '全国大会 ') + BB.roundName(T, T.round);
     }
     var m = BB.createMatch({
-      kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || kind === 'world' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
-      us: (function () { var u = BB.ourSide(S); if (kind === 'world') u.name = '日本'; return u; })(), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
+      kind: kind, label: label, round: round, year: S.year, usHome: kind === 'practice' ? false : undefined, noCold: kind === 'nat' || kind === 'world' || kind === 'space' || (kind === 'pref' && round === BB.lastRound(S.season.pref)),
+      us: (function () { var u = BB.ourSide(S); if (kind === 'world') u.name = '日本'; if (kind === 'space') u.name = '地球'; return u; })(), them: { name: opp.name, pref: opp.pref, players: opp.players, lineup: opp.lineup, pitcher: BB.normalizeTeam(opp).pitcher, relievers: (opp.relievers || []).slice(), str: opp.str }
     });
     if (kind === 'practice') {
       m.tokkun = true; m.usHome = false; m.half = 'top';
@@ -370,11 +422,18 @@
           S.season.world = BB.makeWorldBracket(S);
           S.phase = 'world';
           out.advance = 'world';
+        } else if (T.champion && m.kind === 'world' && m.R.us - m.R.them >= BB.SPACE_MARGIN) {
+          // 世界大会の決勝で5点差以上をつけて優勝：そのまま宇宙大会へ（地球代表）
+          S.season.result = 'champion'; S.season.worldResult = 'champion';
+          S.season.space = BB.makeSpaceBracket(S);
+          S.phase = 'space';
+          out.advance = 'space';
         } else {
           BB.completeBracket(T);
           S.phase = 'over';
           BB.releaseSpecials(S);
-          if (m.kind === 'world') { S.season.worldResult = T.champion ? 'champion' : 'lost'; S.season.result = 'champion'; }
+          if (m.kind === 'space') { S.season.spaceResult = T.champion ? 'champion' : 'lost'; S.season.result = 'champion'; }
+          else if (m.kind === 'world') { S.season.worldResult = T.champion ? 'champion' : 'lost'; S.season.result = 'champion'; }
           else S.season.result = m.kind === 'nat' && T.champion ? 'champion' : 'lost';
           out.over = true;
         }
@@ -392,6 +451,11 @@
 
   BB.seasonResultText = function (S, season) {
     season = season || S.season;
+    if (season.space) {
+      var SP = season.space;
+      if (SP.champion) return '宇宙大会 優勝（宇宙一）';
+      return '世界大会 優勝／宇宙大会 ' + BB.roundName(SP, SP.finishedRound != null ? SP.finishedRound : SP.round) + '敗退';
+    }
     if (season.world) {
       var W = season.world;
       if (W.champion) return '世界大会 優勝（世界一）';
@@ -641,7 +705,7 @@
     });
     // 3) 年度記録
     S.history.push({
-      year: S.year, score: BB.seasonScore(S.season), result: S.season.worldResult === 'champion' ? '世界一' : (S.season.result === 'champion' ? (S.season.world ? '全国優勝（世界大会 ' + BB.roundName(S.season.world, S.season.world.finishedRound != null ? S.season.world.finishedRound : S.season.world.round) + '敗退）' : '全国優勝') : BB.seasonResultText(S)),
+      year: S.year, score: BB.seasonScore(S.season), result: S.season.spaceResult === 'champion' ? '宇宙一' : S.season.space ? '世界一（宇宙大会 ' + BB.roundName(S.season.space, S.season.space.finishedRound != null ? S.season.space.finishedRound : S.season.space.round) + '敗退）' : S.season.worldResult === 'champion' ? '世界一' : (S.season.result === 'champion' ? (S.season.world ? '全国優勝（世界大会 ' + BB.roundName(S.season.world, S.season.world.finishedRound != null ? S.season.world.finishedRound : S.season.world.round) + '敗退）' : '全国優勝') : BB.seasonResultText(S)),
       games: S.season.games.slice(), practice: S.season.practice,
       retirees: retireeData.map(function (r) { return { id: r.id, name: r.name, pos: r.pos, rank: r.rank, team: r.team || null }; })
     });
@@ -688,6 +752,7 @@
   BB.seasonScore = function (season) {
     if (!season) return 0;
     var T;
+    if (season.space && season.space.champion) return 26;   // 宇宙一
     if (season.world && season.world.champion) return 22;   // 世界一
     if (season.nat) { T = season.nat; if (T.champion) return 18; var r = T.finishedRound != null ? T.finishedRound : T.round; return SC_NAT[Math.max(0, Math.min(3, r))]; }
     if (season.pref) { T = season.pref; var q = T.finishedRound != null ? T.finishedRound : T.round; return SC_PREF[Math.max(0, Math.min(3, q))]; }

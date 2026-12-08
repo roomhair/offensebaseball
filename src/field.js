@@ -546,22 +546,23 @@
   var IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   AU.isIOS = IOS;
   // ---- iPhone：曲のつなぎ目を、要素を重ねて（クロスフェード）無音なしにつなぐ ----
-  var XF = 0.1;   // 重ねる秒数
+  var XF = 0.1;   // 重ねる秒数（曲ごとに BB.BGM_LOOP の3つ目で変えられる）
+  function xfOf(lp) { return lp[2] || XF; }
   AU.fileNext = {};
   function prepNext(scene, lp) {   // まだ一度も流していない次の要素を作り、くり返し区間の頭（の少し手前）に合わせておく
     var c = AU.ctx; if (!c || AU.fileCtx !== c) return;
     var old = AU.fileNext[scene]; if (old) { try { old.pause(); old._nodes.forEach(function (n) { n.disconnect(); }); old.removeAttribute('src'); old.load(); } catch (e) { } }
     var nx = makeFileEl(scene); nx._nodes[1].gain.value = 0; nx._ready = false; AU.fileNext[scene] = nx;
-    var p0 = Math.max(0, lp[0] - XF);
+    var p0 = Math.max(0, lp[0] - xfOf(lp));
     function setPos() { try { nx.currentTime = p0; } catch (e) { } nx._ready = true; }
     if (nx.readyState >= 1) setPos(); else nx.addEventListener('loadedmetadata', setPos, { once: true });
   }
   function crossfade(scene, cur, nx, lp) {
-    var c = AU.ctx, t = c.currentTime, gc = cur._nodes[1].gain, gn = nx._nodes[1].gain;
+    var xf = xfOf(lp), c = AU.ctx, t = c.currentTime, gc = cur._nodes[1].gain, gn = nx._nodes[1].gain;
     cur._xf = true; AU.fileNext[scene] = null;
     try {
-      gc.cancelScheduledValues(t); gc.setValueAtTime(0.5, t); gc.linearRampToValueAtTime(0, t + XF);
-      gn.cancelScheduledValues(t); gn.setValueAtTime(0, t); gn.linearRampToValueAtTime(0.5, t + XF);
+      gc.cancelScheduledValues(t); gc.setValueAtTime(0.5, t); gc.linearRampToValueAtTime(0, t + xf);
+      gn.cancelScheduledValues(t); gn.setValueAtTime(0, t); gn.linearRampToValueAtTime(0.5, t + xf);
     } catch (e) { }
     nx._used = true; AU.fileEls[scene] = nx;
     var pr; try { pr = nx.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
@@ -573,14 +574,14 @@
       if (AU.ctx === c && AU.fileEls[scene] === nx) {
         nx._loopTimer = setInterval(function () {
           if (AU.fileEls[scene] !== nx) { clearInterval(nx._loopTimer); nx._loopTimer = null; return; }
-          if (nx.paused || nx._xf || nx.currentTime < lp[1] - XF) return;
+          if (nx.paused || nx._xf || nx.currentTime < lp[1] - xfOf(lp)) return;
           var n2 = AU.fileNext && AU.fileNext[scene];
           if (n2 && n2._ready && AU.ctx && AU.fileCtx === AU.ctx) crossfade(scene, nx, n2, lp);
           else if (nx.currentTime >= lp[1] - 0.04) { try { nx.currentTime = lp[0]; } catch (e) { } }
         }, 10);
         setTimeout(function () { if (AU.ctx === c && AU.fileEls[scene] === nx) prepNext(scene, lp); }, 500);
       } else { try { nx.pause(); } catch (e) { } }
-    }, XF * 1000 + 80);
+    }, xf * 1000 + 80);
   }
   function playFile(scene) {
     if (IOS) {
@@ -593,7 +594,7 @@
         prepNext(scene, lp);
         el._loopTimer = setInterval(function () {
           if (AU.fileEls[scene] !== el) { clearInterval(el._loopTimer); el._loopTimer = null; return; }
-          if (el.paused || el._xf || el.currentTime < lp[1] - XF) return;
+          if (el.paused || el._xf || el.currentTime < lp[1] - xfOf(lp)) return;
           var nx = AU.fileNext && AU.fileNext[scene];
           if (nx && nx._ready && AU.ctx && AU.fileCtx === AU.ctx) crossfade(scene, el, nx, lp);
           else if (el.currentTime >= lp[1] - 0.04) { try { el.currentTime = lp[0]; } catch (e) { } }

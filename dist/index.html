@@ -9090,7 +9090,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       return '<tr><td class="l lb">' + esc(g.label) + '</td><td class="l"><span class="nb">' + esc(g.opp) + '</span>' + (g.kind === 'nat' ? '<span class="muted nb">（' + esc(g.oppPref) + '）</span>' : '') + '</td><td class="' + (g.result === '勝' ? 'gold' : 'redt') + '">' + g.result + '</td><td class="num">' + g.us + ' - ' + g.them + '</td></tr>';
     }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:12px;text-align:left">' +
-      '<h2 style="font-size:30px" class="' + (champ ? 'gold' : '') + '"><span>' + phr(spaceChamp ? '宇宙一！ おめでとう！' : worldChamp ? '世界一！ おめでとう！' : champ ? '全国制覇！ おめでとう！' : '夏の終わり') + '</span></h2>' +
+      '<h2 style="font-size:30px" class="' + (champ ? 'gold' : '') + '"><span>' + phr(spaceChamp ? '宇宙一！ おめでとう！' : S.season.space ? '世界一！ 宇宙で惜敗' : worldChamp ? '世界一！ おめでとう！' : S.season.world ? '全国制覇！ 世界で惜敗' : champ ? '全国制覇！ おめでとう！' : '夏の終わり') + '</span></h2>' +
       '<div class="pixel" style="font-size:18px">' + S.year + '年度　' + esc(spaceChamp ? '宇宙大会 優勝（宇宙一）' : worldChamp && !S.season.space ? '世界大会 優勝（世界一）' : champ && !S.season.world ? '全国大会 優勝' : BB.seasonResultText(S)) + '</div>' +
       '<div class="tbl-wrap"><table class="t fit"><tr><th class="l">試合</th><th class="l">相手</th><th>勝敗</th><th>スコア</th></tr>' + games + '</table></div>' +
       '<p class="muted" style="margin:0">大会が終わり、3年生はこれで引退です。</p>' +

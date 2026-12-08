@@ -3120,7 +3120,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   BB.PATH_TOL = 2.0;
   BB.pitchPathHit = function (pt) { return BB.pitchPathDist(pt) <= BB.PATH_TOL; };
   BB.GENIUS_LABEL = { meet: 'ミート', power: 'パワー', speed: '走力', velo: '球速', ctrl: '制球', stam: 'スタミナ' };   // 球速・制球・スタミナ＝世界大会・宇宙大会の相手投手の天才（球速170km/h、制球101以上、スタミナ101以上のどれか）
-  BB.KMH_MAX = 170;   // 球速の上限（これ以上の球は投げられない）
+  BB.KMH_MAX = 165;          // 球速の上限（これ以上の球は投げられない）
+  BB.KMH_GENIUS_MAX = 170;   // 球速の天才だけは、これを超えて166〜170km/hを投げる
 
   // ---------- 投手の生成 ----------
   // 球速：高校生の分布（中心120km/h台、強豪校の主力135〜139、全国上位145〜、150以上は極めて稀）
@@ -3368,7 +3369,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var k = info ? info.k : 50; if (info && F > 0) k = Math.max(10, k - Math.min(50, F * 1.0));
     var kmh = spN ? BB.SPECIAL_PITCHES[spN].kmh(pit.v) : t === 'ストレート' ? pit.v - (chance(0.75) ? BB.ri(0, 4) : 0) : (t === 'チェンジアップ' ? Math.round(BB.changeKmh(pit.v, BB.breakLevel(k)) + BB.gauss() * 1.5) : Math.round(pit.v * info.r + BB.gauss() * 1.5));
     if (F > 0) kmh -= Math.min(15, F * 0.2);   // 疲れ：疲れ始めの球数を超えると、1球ごとに球速が落ちる
-    kmh = Math.round(clamp(kmh, 70, BB.KMH_MAX));
+    kmh = Math.round(clamp(kmh, 70, BB.isG(pitcher, 'velo') ? BB.KMH_GENIUS_MAX : BB.KMH_MAX));
     var btestCourse = false;
     var mv = spN ? BB.SPECIAL_PITCHES[spN].mv(hand, (pit.spLv || {})[spN] || 5) : movement(t, k, hand);
     //   コース（ゾーン内の位置）は、「打者が打つ場所」（ボールが打者の手の高さまで来たところ）でのボールの位置で決める。変化球は、本塁に着く位置がそこからずれる
@@ -4094,7 +4095,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   // 世界大会・宇宙大会の相手には、天才（ミート・パワー・走力のどれか）が低確率で出る。天才のうち一部は、能力が101以上（天才の能力は上限なし）
   //   rate＝野手1人・1能力あたりの天才になる確率、hi＝天才になった能力が101以上になる確率、span＝101から上にどこまで伸びるか
   BB.OPP_GENIUS = { world: { rate: 0.025, span: 14, pit: 0.08 }, space: { rate: 0.04, span: 26, pit: 0.14 } };
-  //   野手：天才の能力は、必ず101以上（上限超え）。投手：天才は、球速170km/h（球速の上限）・制球101以上・スタミナ101以上のどれか（先発は pit の確率、控えはその半分）
+  //   野手：天才の能力は、必ず101以上（上限超え）。投手：天才は、球速166〜170km/h（球速の天才だけが上限165を超える）・制球101以上・スタミナ101以上のどれか（先発は pit の確率、控えはその半分）
   function rollOppGenius(R, kind) {
     var G = BB.OPP_GENIUS[kind]; if (!G) return;
     R.players.forEach(function (p) {
@@ -4102,7 +4103,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       if (p.pos === '投' || rel) {
         if (!chance(rel ? G.pit / 2 : G.pit)) return;
         var pt = BB.pitOf(p), gk = BB.pick(['velo', 'ctrl', 'stam']); p.genius = gk;   // 球速・制球・スタミナのどれか（3分の1ずつ）
-        if (gk === 'velo') pt.v = BB.KMH_MAX; else if (gk === 'ctrl') pt.c = 101 + ri(0, G.span); else pt.sta = 101 + ri(0, G.span);
+        if (gk === 'velo') pt.v = ri(BB.KMH_MAX + 1, BB.KMH_GENIUS_MAX); else if (gk === 'ctrl') pt.c = 101 + ri(0, G.span); else pt.sta = 101 + ri(0, G.span);
         return;
       }
       BB.GENIUS_KINDS.forEach(function (k) {
@@ -9303,7 +9304,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
         BB.startMatch(S, 'practice', tp0.id); S.match.btest = { course: 'mid', n: 0, h: 0, hr: 0 }; S.match.started = true;
         BB.Audio.init(); go('match'); break;
       }
-      case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(170, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(BB.KMH_MAX, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-stat': if (S && S.match && S.match.btest) { var tb2 = BB.currentBatter(S.match); tb2[d.k] = Math.max(10, Math.min(200, Math.round((tb2[d.k] + (+d.d)) / 10) * 10)); updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-traj': if (S && S.match && S.match.btest) { BB.currentBatter(S.match).traj = +d.v; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-level': if (S && S.match && S.match.btest) { S.match.btest.level = +d.v || null; updateMatchUI(); BB.Audio.se('click'); } break;

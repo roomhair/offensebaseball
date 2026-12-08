@@ -1978,7 +1978,7 @@
         BB.startMatch(S, 'practice', tp0.id); S.match.btest = { course: 'mid', n: 0, h: 0, hr: 0 }; S.match.started = true;
         BB.Audio.init(); go('match'); break;
       }
-      case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(170, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
+      case 'bt-speed': if (S && S.match && S.match.btest) { var mb = S.match; mb.btest.kmh = Math.max(80, Math.min(BB.KMH_MAX, btKmh(mb) + (+d.v))); updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-stat': if (S && S.match && S.match.btest) { var tb2 = BB.currentBatter(S.match); tb2[d.k] = Math.max(10, Math.min(200, Math.round((tb2[d.k] + (+d.d)) / 10) * 10)); updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-traj': if (S && S.match && S.match.btest) { BB.currentBatter(S.match).traj = +d.v; updateMatchUI(); BB.Audio.se('click'); } break;
       case 'bt-level': if (S && S.match && S.match.btest) { S.match.btest.level = +d.v || null; updateMatchUI(); BB.Audio.se('click'); } break;

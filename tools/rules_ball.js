@@ -26,7 +26,7 @@ const kindShare = (a) => ['ground', 'line', 'fly', 'pop'].map(k => k.slice(0, 1)
 // 1) 同じ球種・同じコースでも、タイミングで打球が変わる
 console.log('\n[1] 同じ球（ストレート130km/h・真ん中）で、タイミングだけ変える（早い＝マイナス）');
 const rows1 = [];
-for (const t of [-110, -70, -35, 0, 35, 70, 110]) {
+for (const t of [-100, -70, -35, 0, 35, 70, 100]) {
   const a = collect(500, {}, {}, () => t + BB.gauss() * 8);
   rows1.push({ t, dir: mean(a, e => e.bb.dir), v: mean(a, e => e.bb.v), D: mean(a, e => e.bb.D), q: mean(a, e => e.bb.q), ks: kindShare(a), n: a.length });
   console.log(`  ${String(t).padStart(5)}ms  方向${mean(a, e => e.bb.dir).toFixed(1).padStart(6)}°  速度${mean(a, e => e.bb.v).toFixed(0)}km/h  飛距離${mean(a, e => e.bb.D).toFixed(0)}  質${mean(a, e => e.bb.q).toFixed(2)}  ${kindShare(a)}`);
@@ -88,7 +88,7 @@ const subs = {}; mix.forEach(e => { subs[e.bb.sub] = (subs[e.bb.sub] || 0) + 1; 
 });
 // 能力との連動：パワーが低くても鋭いライナー、パワーが高くても打ち損じれば弱いゴロ
 const lowP = collect(2500, { power: 20 }, { zx: 0, zy: 0 }, () => BB.gauss() * 20), hiP = collect(2500, { power: 90 }, { zx: 0, zy: 0 }, () => BB.gauss() * 20);
-const hiBad = collect(1500, { power: 90 }, { zx: 0, zy: 0 }, () => (Math.random() < 0.5 ? -110 : 110) + BB.gauss() * 10);
+const hiBad = collect(1500, { power: 90 }, { zx: 0, zy: 0 }, () => (Math.random() < 0.5 ? -95 : 95) + BB.gauss() * 10);
 const lowHardLine = lowP.filter(e => e.bb.kind === 'line' && e.bb.v >= 125).length, hiWeakGround = hiBad.filter(e => e.bb.kind === 'ground' && e.bb.v < 95).length;
 console.log(`  パワー20: 平均速度${mean(lowP, e => e.bb.v).toFixed(0)} 強い(125以上)ライナー${lowHardLine}本 / パワー90: 平均速度${mean(hiP, e => e.bb.v).toFixed(0)} / パワー90でタイミングを外すと: 弱い(95未満)ゴロ${hiWeakGround}本`);
 as(mean(hiP, e => e.bb.v) > mean(lowP, e => e.bb.v) + 8, 'パワーが高いほど打球が速い');

@@ -1062,9 +1062,82 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     return BB.pick(BB.SURNAMES) + ' ' + BB.pick(BB.GIVEN);
   };
 
-  BB.schoolName = function (used) {
+  // ---------- 学校名：地方大会は地域性に沿ったありそうな名前、全国大会の強豪は実際の強豪校に似た名前（実在の校名は避ける） ----------
+  //   REGION[県] = [強豪校風の名前（実在の強豪校に似せた架空の名前。接尾辞つき）, 地域の地名・自然のことば（接尾辞をつけて校名にする）]
+  var REGION_SRC = {
+    '北海道': ['北洋苫学園', '石狩野 十勝野 大雪 天塩 宗谷 摩周 羊蹄 留萌野'],
+    '青森': ['八戸光誠学院', '津軽野 岩木 十和田野 下北野 八甲田 浅虫 恐山 陸奥野'],
+    '岩手': ['花巻北斗学園', '早池峰 北上野 三陸 平泉野 岩手野 釜石野 久慈野 奥羽野'],
+    '宮城': ['仙北育心学園', '蔵王 松島野 牡鹿 七ヶ宿 栗駒 気仙沼野 広瀬野 青麻'],
+    '秋田': ['秋田明鳳学園', '男鹿野 鳥海 八郎潟 田沢湖野 十和田湖 白神 雄物川 仙北野'],
+    '山形': ['羽前学院', '月山 最上野 置賜 庄内野 出羽野 酒田野 朝日野 米沢野'],
+    '福島': ['聖光陵学院', '会津野 磐梯 阿武隈 猪苗代野 浜通 安達太良 信夫野 二本松野'],
+    '茨城': ['常陽学苑', '筑波野 涸沼 水戸野 鹿島野 日立野 那珂野 北浦 袋田'],
+    '栃木': ['下野桜学院', '那須野 日光野 男体 鬼怒川 足尾 渡良瀬 宇都野 烏山野'],
+    '群馬': ['上毛育光学園', '赤城野 榛名 妙義 利根川 尾瀬 浅間野 吾妻 碓氷'],
+    '埼玉': ['武蔵浦学園', '秩父野 荒川野 入間野 彩の 武甲 長瀞 比企野 狭山野'],
+    '千葉': ['総州学園', '房総 九十九里 銚子野 印旛 手賀 外房 内房 佐倉野'],
+    '東京': ['多摩帝光学院', '武蔵台 隅田 多摩野 玉川 奥多摩 石神井野 野川 青梅野'],
+    '神奈川': ['相州桐翔学園', '湘南野 三浦野 丹沢 箱根野 江ノ島野 鎌倉野 足柄 酒匂'],
+    '新潟': ['越後新星学園', '佐渡野 越後野 信濃川 弥彦 魚沼 阿賀野 柏崎野 妙高野'],
+    '富山': ['立山学苑', '立山野 氷見野 黒部野 神通 剱岳 砺波野 射水野 称名'],
+    '石川': ['加賀翔陵学園', '白山野 能登野 九谷 兼六野 手取 輪島野 珠洲野 犀川'],
+    '福井': ['越前北辰学園', '九頭竜 越前野 三国野 若狭野 永平 大野野 勝山野 足羽'],
+    '山梨': ['甲斐山嶺学園', '甲斐野 富士川 八ヶ岳 昇仙 笛吹野 御坂 勝沼野 韮崎野'],
+    '長野': ['信濃松陽学園', '信濃野 諏訪野 木曽野 上高地 蓼科 千曲 伊那野 乗鞍'],
+    '岐阜': ['美濃東海学苑', '美濃野 飛騨野 長良野 揖斐 郡上野 白川野 恵那野 木曽川'],
+    '静岡': ['駿遠学園', '浜名野 伊豆野 天竜 大井川 遠州 駿河野 富士野 御前崎'],
+    '愛知': ['尾張東愛学園', '知多野 三河野 豊川野 矢作 尾張野 渥美 設楽野 伊良湖'],
+    '三重': ['伊勢明聖学園', '志摩野 熊野灘 鈴鹿野 伊賀野 松阪野 度会 宮川 尾鷲野'],
+    '滋賀': ['近江湖陵学院', '琵琶湖 比良野 湖東 湖北野 伊吹野 甲賀野 蒲生野 瀬田野'],
+    '京都': ['洛北京翔学園', '丹波野 嵐山野 宇治野 鴨川 桂川 丹後野 舞鶴野 比叡野'],
+    '大阪': ['浪速桐嶺高校', '河内野 摂津野 泉州野 淀川 難波野 住吉野 生駒野 千里野'],
+    '兵庫': ['播磨報誠学園', '淡路野 六甲野 播磨野 但馬野 丹波篠 明石野 姫路野 武庫川'],
+    '奈良': ['大和智光学園', '吉野野 飛鳥野 葛城野 若草 山辺野 室生 斑鳩野 橿原野'],
+    '和歌山': ['紀州智誠学園', '熊野野 紀ノ川 白浜野 那智野 高野野 有田野 串本野 日高野'],
+    '鳥取': ['因幡米子学園', '大山野 因幡野 弓ヶ浜 三徳 日野川 倉吉野 湖山 皆生'],
+    '島根': ['出雲石見学園', '出雲野 石見野 宍道湖 隠岐野 大社野 仁摩 浜田野 松江野'],
+    '岡山': ['吉備創陵学園', '吉備野 備前野 児島野 瀬戸内野 津山野 倉敷野 後楽 高梁野'],
+    '広島': ['安芸翔陵学園', '瀬戸内 宮島野 尾道野 呉野 福山野 備後野 三次野 竹原野'],
+    '山口': ['長門明倫学園', '萩野 周防野 関門野 錦帯野 宇部野 長門野 秋吉 下関野'],
+    '徳島': ['阿波鳴門学苑', '吉野川野 鳴門野 剣山 祖谷 阿南野 美馬野 眉山 海部野'],
+    '香川': ['讃岐高松学苑', '讃岐野 小豆野 屋島野 琴平野 丸亀野 観音寺野 満濃 五色台'],
+    '愛媛': ['伊予済陵学園', '道後野 今治野 石鎚 しまなみ 宇和野 西条野 松山野 大洲野'],
+    '高知': ['土佐高陵学園', '四万十 室戸野 桂浜 足摺 安芸野 仁淀川 土佐野 須崎野'],
+    '福岡': ['筑紫東翔学園', '筑後野 博多野 玄界 遠賀野 糸島野 英彦山 北九野 宗像野'],
+    '佐賀': ['肥前龍翔学園', '有明野 唐津野 嬉野野 伊万里野 鳥栖野 吉野ヶ里 呼子 多久野'],
+    '長崎': ['肥州海陽学園', '雲仙野 五島野 平戸野 島原野 対馬野 佐世保野 西海野 壱岐野'],
+    '熊本': ['肥後秀翔学園', '阿蘇野 天草野 球磨野 八代野 菊池野 人吉野 玉名野 水俣野'],
+    '大分': ['豊後柳翔学園', '別府野 由布野 国東野 耶馬渓 日田野 九重野 臼杵野 佐伯野'],
+    '宮崎': ['日向南翔学園', '霧島野 高千穂 青島野 都城野 串間野 日南野 綾野 椎葉'],
+    '鹿児島': ['薩摩鶴翔学園', '桜島野 屋久野 種子島野 指宿野 川内野 開聞 阿久根野 奄美野'],
+    '沖縄': ['琉球尚翔学園', '首里野 久米野 慶良間 宮古野 石垣野 名護野 辺野古 与那']
+  };
+  BB.REGION = {}; Object.keys(REGION_SRC).forEach(function (k) { BB.REGION[k] = { strong: REGION_SRC[k][0], words: REGION_SRC[k][1].split(' ') }; });
+  // 実在する高校（主に有名な強豪校）の名前の「語幹」。生成した名前がこれと同じ・これで始まるときは、使わない（実在の校名を出さないための確認）
+  BB.REAL_SCHOOLS = ('北海 駒大苫小牧 札幌第一 北照 旭川実業 東海大札幌 白樺学園 クラーク記念国際 函館大有斗 青森山田 八戸学院光星 光星学院 弘前学院聖愛 弘前実業 ' +
+    '花巻東 盛岡大附属 盛岡大学附属 一関学院 専大北上 大船渡 仙台育英 東北 東北学院 聖和学園 利府 金足農業 秋田商業 明桜 角館 日大山形 山形中央 酒田南 鶴岡東 ' +
+    '聖光学院 光南 学法福島 常総学院 霞ヶ浦 土浦日大 水戸商業 作新学院 石橋 白鷗大足利 佐野日大 前橋育英 健大高崎 桐生第一 東農大二 浦和学院 花咲徳栄 春日部共栄 聖望学園 ' +
+    '習志野 木更津総合 専大松戸 千葉黎明 市立船橋 帝京 早稲田実業 日大三 二松学舎大附属 関東一 国学院久我山 東海大菅生 横浜 東海大相模 桐蔭学園 慶應義塾 桐光学園 横浜隼人 ' +
+    '日本文理 新潟明訓 高岡商業 富山商業 星稜 金沢 遊学館 福井商業 敦賀気比 山梨学院 日本航空 松商学園 佐久長聖 大垣日大 岐阜第一 県岐阜商業 ' +
+    '常葉大菊川 静岡 聖隷クリストファー 中京大中京 愛工大名電 東邦 享栄 三重 津田学園 近江 龍谷大平安 京都国際 立命館宇治 大阪桐蔭 履正社 PL学園 報徳学園 明石商業 ' +
+    '智弁学園 天理 智弁和歌山 鳥取城北 石見智翠館 関西 岡山学芸館 広陵 広島商業 下関国際 鳴門 高松商業 済美 松山商業 明徳義塾 高知 福岡大大濠 佐賀北 長崎日大 九州学院 ' +
+    '明豊 宮崎商業 鹿児島実業 興南 沖縄尚学 日大鶴ヶ丘 都立 開星 柳ヶ浦 神村学園 樟南 大分商業 福大大濠 九州国際大付 東筑 西日本短大付 筑陽学園 九産大九州').split(' ');
+  var REAL_SET = {}; BB.REAL_SCHOOLS.forEach(function (x) { REAL_SET[x] = 1; });
+  BB.isRealSchool = function (name) {
+    var stem = String(name).replace(/(高等学校|高校)$/, '');
+    if (REAL_SET[stem] || REAL_SET[name]) return true;
+    for (var i = 0; i < BB.REAL_SCHOOLS.length; i++) { var r = BB.REAL_SCHOOLS[i]; if (r.length >= 3 && stem.indexOf(r) === 0) return true; }
+    return false;
+  };
+  // 学校名をつくる。opt：{ pref：その学校の県, strong：強豪か }
+  //   強豪（全国大会の強豪も含む）は、その県の「実際の強豪校に似た名前」。そのほかは、その県の地名・自然のことば＋接尾辞。ほかの県の名前は混ぜない
+  BB.schoolName = function (used, opt) {
+    opt = opt || {}; var R = opt.pref && BB.REGION[opt.pref];
+    if (R && opt.strong && !(used && used[R.strong]) && !BB.isRealSchool(R.strong)) { if (used) used[R.strong] = 1; return R.strong; }
     for (var k = 0; k < 80; k++) {
-      var n = BB.pick(BB.PLACE) + BB.pick(BB.SCHOOL_SUFFIX);
+      var n = (R ? BB.pick(R.words) : BB.pick(BB.PLACE)) + BB.pick(BB.SCHOOL_SUFFIX);
+      if (BB.isRealSchool(n)) continue;
       if (!used || !used[n]) { if (used) used[n] = 1; return n; }
     }
     return BB.pick(BB.PLACE) + '高校';
@@ -2353,7 +2426,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   // ミートが高いほどタイミングの許容幅が広い（芯：ミート30で±48ms、50で±63ms、80で±86ms、100で±101ms。当たる範囲はその2.5倍）
   // ---------- 打撃のバランス（能力による差の付き方）。低い能力でもある程度打てるよう、傾きを緩やかにしてある ----------
   BB.BAL = {
-    winBase: 25, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（難易度調整で32.143→28.5→27→25。ミート50で75ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
+    winBase: 20, winMeet: 6 / 7, okMul: 2.35, foulExt: 1.4, foulExtEarly: 1.1, // 芯の幅(ms)＝winBase＋ミート×winMeet（難易度調整で32.143→28.5→27→25→20。ミート50で約63ms、ミート30と100の差が60ms。以前 49＋ミート×0.52）／当たる範囲は芯の幅×okMul（以前 2.5）
     contactMeet: 0.0021,              // 当たる確率へのミートの効き（以前 0.003）
     hrBase: 0.058, hrPow: 0.004, hrMin: 0.01, // 本塁打（以前 0.035＋(パワー−50)×0.0058、下限0.003）
     gBase: 0.255, gMeet: 0.0008, gSpeed: 0.0022,    // ゴロのヒット（以前 ミート0.001・走力0.003）
@@ -2361,7 +2434,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     fBase: 0.32, fPow: 0.001,                     // フライのヒット（以前 0.002）
     pqF: 0.6,                         // 投手の質の効き（強い投手でも低い打者が打てるように。以前 1）
     dblPow: 0.003, distPow: 0.004,    // 二塁打・飛距離へのパワーの効き（飛距離は以前 0.003→0.004、ヒットにも適用）
-    offWeak: 1.5, offQ: 5,             // offQ：芯から外れたときの打球の質（速さ・角度）の落ち方の倍率／offWeak：芯から外れた当たりが打ち損じ（弱い打球）になる割合の倍率。
+    offWeak: 1.9, offQ: 7,             // offQ：芯から外れたときの打球の質（速さ・角度）の落ち方の倍率／offWeak：芯から外れた当たりが打ち損じ（弱い打球）になる割合の倍率。
     // ※打ちやすさの調整は、当たった後の確率（ヒット・本塁打の確率）ではなく、芯の幅（winBase）と、この芯から外れたときの質の落ち方（offWeak）で行う
   };
   // 相手校の打球は以前の式のまま（相手の強さを変えないため）
@@ -3969,7 +4042,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       var used = {}; T.teams.forEach(function (t) { used[t.name] = 1; });
       var nat = T.stage === 'nat', str;
       if (want) str = nat ? ri(57, 63) : ri(52, 58); else str = nat ? clamp(Math.round(50 + BB.gauss() * 5), 40, 56) : clamp(Math.round(38 + BB.gauss() * 7), 24, 51);
-      T.teams[oi] = { name: BB.schoolName(used), pref: cur.pref, str: str, strong: want ? true : undefined };
+      T.teams[oi] = { name: BB.schoolName(used, { pref: cur.pref, strong: want }), pref: cur.pref, str: str, strong: want ? true : undefined };
     }
     if (T.teams[oi].strong) T.metStrong = true;
   };
@@ -3989,7 +4062,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
         var others = BB.PREFS.filter(function (x) { return x !== S.pref; });
         pref = BB.pick(others);
       }
-      teams.push({ name: BB.schoolName(used), pref: pref, str: str });
+      teams.push({ name: BB.schoolName(used, { pref: pref, strong: stage === 'pref' ? i < 3 : i < 4 }), pref: pref, str: str });
     }
     BB.shuffle(teams);
     var pos = ri(0, BB.BRACKET_SIZE - 1);
@@ -5280,7 +5353,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var cands = [];
     for (var i = 0; i < 40; i++) {
       var str = clamp(Math.round(57 + BB.gauss() * 5), 46, 70);
-      var school = BB.schoolName(used), pref = chance(0.12) ? S.pref : pick(BB.PREFS);
+      var pref = chance(0.12) ? S.pref : pick(BB.PREFS), school = BB.schoolName(used, { pref: pref, strong: true });
       var p = BB.genPlayer({ grade: chance(0.25) ? 2 : 3, pos: '投', base: str + 6, spread: 8, year: S.year, school: school, used: {} });
       p.throws = chance(0.32) ? 'L' : 'R';
       if (p.throws === 'L' && p.bats === '右') p.bats = '左';
@@ -5311,7 +5384,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var aces = S.season.aces || {}, usedRound = {};
     ['R', 'L'].forEach(function (h) {
       var a = aces[h]; if (!a || a.ours) return;
-      if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
+      if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); a.school = BB.schoolName({}, { pref: a.pref, strong: true }); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
       var isFree = function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; };
       var gr = BB.oppGroups(T.teams.length, T.usIdx);
       var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; }); };

@@ -133,7 +133,7 @@
       var used = {}; T.teams.forEach(function (t) { used[t.name] = 1; });
       var nat = T.stage === 'nat', str;
       if (want) str = nat ? ri(57, 63) : ri(52, 58); else str = nat ? clamp(Math.round(50 + BB.gauss() * 5), 40, 56) : clamp(Math.round(38 + BB.gauss() * 7), 24, 51);
-      T.teams[oi] = { name: BB.schoolName(used), pref: cur.pref, str: str, strong: want ? true : undefined };
+      T.teams[oi] = { name: BB.schoolName(used, { pref: cur.pref, strong: want }), pref: cur.pref, str: str, strong: want ? true : undefined };
     }
     if (T.teams[oi].strong) T.metStrong = true;
   };
@@ -153,7 +153,7 @@
         var others = BB.PREFS.filter(function (x) { return x !== S.pref; });
         pref = BB.pick(others);
       }
-      teams.push({ name: BB.schoolName(used), pref: pref, str: str });
+      teams.push({ name: BB.schoolName(used, { pref: pref, strong: stage === 'pref' ? i < 3 : i < 4 }), pref: pref, str: str });
     }
     BB.shuffle(teams);
     var pos = ri(0, BB.BRACKET_SIZE - 1);

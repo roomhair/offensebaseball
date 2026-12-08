@@ -9,7 +9,7 @@
     var cands = [];
     for (var i = 0; i < 40; i++) {
       var str = clamp(Math.round(57 + BB.gauss() * 5), 46, 70);
-      var school = BB.schoolName(used), pref = chance(0.12) ? S.pref : pick(BB.PREFS);
+      var pref = chance(0.12) ? S.pref : pick(BB.PREFS), school = BB.schoolName(used, { pref: pref, strong: true });
       var p = BB.genPlayer({ grade: chance(0.25) ? 2 : 3, pos: '投', base: str + 6, spread: 8, year: S.year, school: school, used: {} });
       p.throws = chance(0.32) ? 'L' : 'R';
       if (p.throws === 'L' && p.bats === '右') p.bats = '左';
@@ -40,7 +40,7 @@
     var aces = S.season.aces || {}, usedRound = {};
     ['R', 'L'].forEach(function (h) {
       var a = aces[h]; if (!a || a.ours) return;
-      if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
+      if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); a.school = BB.schoolName({}, { pref: a.pref, strong: true }); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
       var isFree = function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; };
       var gr = BB.oppGroups(T.teams.length, T.usIdx);
       var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; }); };

@@ -510,6 +510,7 @@
   function retireFileEl(scene) {   // 流した要素を捨てて、新しい要素を用意する
     var el = AU.fileEls[scene]; if (!el) return;
     try { el.pause(); } catch (e) { }
+    if (el._loopTimer) { clearInterval(el._loopTimer); el._loopTimer = null; }
     try { el._nodes.forEach(function (n) { n.disconnect(); }); } catch (e) { }
     try { el.removeAttribute('src'); el.load(); } catch (e) { }
     delete AU.fileEls[scene];
@@ -545,7 +546,16 @@
   var IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   AU.isIOS = IOS;
   function playFile(scene) {
-    if (IOS) { var el = fileEl(scene); el._used = true; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } return; }
+    if (IOS) {
+      var el = fileEl(scene); el._used = true; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+      // <audio>のloopは、曲の最後の無音と、頭の無音・フェードの分だけ間が空くので、最後の手前で、くり返し区間の頭へ自分で戻す（失敗しても、元のloopでつながる）
+      var lp = BB.BGM_LOOP && BB.BGM_LOOP[scene];
+      if (lp && !el._loopTimer) el._loopTimer = setInterval(function () {
+        if (AU.fileEls[scene] !== el) { clearInterval(el._loopTimer); el._loopTimer = null; return; }
+        if (!el.paused && el.currentTime >= lp[1] - 0.04) { try { el.currentTime = lp[0]; } catch (e) { } }
+      }, 20);
+      return;
+    }
     var c = AU.ctx, tok = AU.fileTok = (AU.fileTok || 0) + 1;
     decodeScene(scene).then(function (r) {
       if (AU.fileTok !== tok || AU.ctx !== c || AU.track !== 'file:' + scene) return;   // 待っている間に、別の曲に替わった

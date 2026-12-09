@@ -5988,7 +5988,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     if (dur) { if (name !== 'hr' && now < (AU._long || 0)) return; AU._long = now + dur; }
     var t = AU.ctx.currentTime + 0.005;
     switch (name) {
-      case 'click': pt(t, 2300, 0.03, { f2: 1500, v: 0.07, a: 0.001 }); nz(t, 0.01, { type: 'highpass', f: 4500, v: 0.05, a: 0.0008 }); break;
+      case 'click': AU._last.click = 0; AU.seV1('click'); break;   // ボタンの音は ver.1.0 のもの
       case 'ball': mitt(t, 0.8, true); break;
       case 'strike': mitt(t, 1); break;
       case 'foul': nz(t, 0.025, { f: 2800, q: 1, v: 0.35, a: 0.001 }); pt(t, 1450 * (1 + Math.random() * 0.06), 0.12, { v: 0.1, a: 0.001 }); pt(t, 210, 0.05, { f2: 120, v: 0.18, a: 0.001 }); break;
@@ -6003,7 +6003,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       case 'score': AU._long = 0; AU.seV1('score'); break;   // 得点の音は ver.1.0 のもの（ピコピコ3音）
       case 'win': siren(t, 4.2, 0.12, 840); crowd(t + 0.3, 3.4, 0.38); break;
       case 'lose': siren(t, 4.2, 0.1, 780); nz(t + 0.5, 3, { f: 550, f2: 300, q: 0.6, v: 0.13, a: 0.8, wet: 0.5 }); break;
-      case 'up': [['C5', 0], ['E5', 0.075], ['G5', 0.15], ['C6', 0.23]].forEach(function (n) { bell(t + n[1], BELL[n[0]], 0.11); }); break;
+      case 'up': AU._last.up = 0; AU.seV1('up'); break;   // 成長・結果の音は ver.1.0 のもの
       case 'draft': {
         for (var i = 0; i < 16; i++) nz(t + i * 0.035, 0.05, { f: 1900, q: 0.7, v: 0.08 + i * 0.012, a: 0.002 });
         nz(t + 0.58, 1.4, { type: 'highpass', f: 5500, v: 0.28, a: 0.003, wet: 0.5 });

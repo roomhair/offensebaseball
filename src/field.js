@@ -412,7 +412,7 @@
   }
   function bat(t, k, wet, sp) {   // 金属バットの打球音（高校野球の中継音声を測った特徴：①すぐ消える広い帯域のアタック ②約1.0kHz・2.0kHz・2.75kHz・3.3kHzが鳴り、2kHzが約0.4秒のこる ③低い「ボッ」というこもり）。kは打球の強さ（打球速度に比例）
     //   sp（−1〜＋1）：打球が速い（芯で捉えた）ほど＋＝少し高く軽く（高い倍音が強く、低いこもりは少なく）、詰まった遅い打球ほど−＝低く重く（低いこもりが大きく長く、高い音は弱く）
-    k = k || 1; sp = sp || 0; var r = 1 + (Math.random() - 0.5) * 0.06, f0 = 2200 * r * (1 + 0.11 * sp), lo = 1 - 0.5 * sp, hi = 1 + 0.5 * sp;
+    k = k || 1; sp = sp || 0; var r = 1 + (Math.random() - 0.5) * 0.06, f0 = 2340 * r * (1 + 0.11 * sp), lo = 1 - 0.5 * sp, hi = 1 + 0.5 * sp;
     nz(t, 0.009, { type: 'highpass', f: 1500 * (1 + 0.3 * sp), v: 0.85 * k, a: 0.0005 });
     nz(t, 0.012, { f: 3200, q: 0.5, v: 0.5 * k * Math.max(0.4, hi), a: 0.0006 });
     nz(t, 0.012, { f: 6500, q: 0.5, v: 0.35 * k * Math.max(0.3, hi), a: 0.0005 });
@@ -431,7 +431,7 @@
   var BELL = { C5: 523.3, E5: 659.3, G5: 784, C6: 1046.5, G4: 392, E4: 329.6, C4: 261.6 };
   function bell(t, f, v) { pt(t, f, 0.9, { v: v, a: 0.002, wet: 0.3 }); pt(t, f * 2.76, 0.45, { v: v * 0.35, a: 0.002 }); pt(t, f * 5.4, 0.2, { v: v * 0.12, a: 0.002 }); }
   function hitK(opt) { var v = opt && opt.v; return v ? Math.max(0.12, Math.min(1.15, v / 150)) : 0.75; }   // 打球音の大きさ＝打球速度（km/h）に比例（150km/hで1、75km/hで半分）
-  function hitSp(opt) { var v = opt && opt.v; return v ? 0.2 + 0.6 * Math.max(-1, Math.min(1, (v - 90) / 50)) : 0.2; }   // 打球速度で音色を変える：速いほど高く軽く、遅い（詰まった）ほど低く重く。差は小さめ（−0.4〜＋0.8）で、全体を少し軽い側に寄せている
+  function hitSp(opt) { var v = opt && opt.v; return v ? 0.4 + 0.6 * Math.max(-1, Math.min(1, (v - 90) / 50)) : 0.4; }   // 打球速度で音色を変える：速いほど高く軽く、遅い（詰まった）ほど低く重く。差は小さめ（−0.2〜＋1.0）で、全体を少し軽い側に寄せている
   AU.seV2 = function (name, opt) {
     if (!AU.ctx || AU.settings.se <= 0) return;
     var now = performance.now(); AU._last = AU._last || {};
@@ -453,7 +453,7 @@
         nz(t + 0.35, 1.5, { type: 'highpass', f: 6000, v: 0.12, a: 0.01, wet: 0.5 });
         [['C5', 0.3, 0.16], ['E5', 0.43, 0.16], ['G5', 0.56, 0.16], ['C6', 0.69, 0.9]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[2], 0.16, 0.35); });
         break;
-      case 'score': crowd(t, 0.7, 0.3, { claps: 5 }); [['G4', 0], ['C5', 0.1], ['E5', 0.2]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[0] === 'E5' ? 0.35 : 0.1, 0.14, 0.3); }); break;
+      case 'score': AU._long = 0; AU.seV1('score'); break;   // 得点の音は ver.1.0 のもの（ピコピコ3音）
       case 'win': siren(t, 4.2, 0.12, 840); crowd(t + 0.3, 3.4, 0.38); break;
       case 'lose': siren(t, 4.2, 0.1, 780); nz(t + 0.5, 3, { f: 550, f2: 300, q: 0.6, v: 0.13, a: 0.8, wet: 0.5 }); break;
       case 'up': [['C5', 0], ['E5', 0.075], ['G5', 0.15], ['C6', 0.23]].forEach(function (n) { bell(t + n[1], BELL[n[0]], 0.11); }); break;

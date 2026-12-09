@@ -5954,12 +5954,14 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     g.connect(AU.seGain); var w = c.createGain(); w.gain.value = 0.35; g.connect(w); w.connect(seWet());
     os.start(t); os2.start(t); lfo.start(t); os.stop(t + dur + 0.05); os2.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
   }
-  function bat(t, k, wet) {   // 金属バットの打球音：芯に当たる鋭いアタック＋筒が鳴る高い余韻＋ボールのこもった衝撃。ふつう毎回わずかに違う
-    k = k || 1; var r = 1 + (Math.random() - 0.5) * 0.08, f0 = 2200 * r;   // 金属バットのピーク（Russellの測定：約2200Hzが最大、次が約2800Hz。単層アルミのフープ振動は約1.7〜2kHz）
-    nz(t, 0.014, { type: 'highpass', f: 3500, v: 0.85 * k, a: 0.0008 });
-    nz(t, 0.035, { f: 1100, q: 0.8, v: 0.4 * k, a: 0.001 });
-    pt(t, 230, 0.06, { f2: 100, v: 0.28 * k, a: 0.001 });
-    [[1, 0.3, 0.4], [1.27, 0.22, 0.3], [0.85, 0.16, 0.3], [2.0, 0.07, 0.16], [0.55, 0.1, 0.14]]   // 2200Hz・2800Hz（×1.27）・フープ振動1900Hz付近（×0.85）が中心.forEach(function (p) { pt(t, f0 * p[0], p[2], { v: p[1] * k, a: 0.0015, wet: wet == null ? 0.25 : wet }); });
+  function bat(t, k, wet) {   // 金属バットの打球音（高校野球の中継音声を測った特徴：①すぐ消える広い帯域のアタック ②約1.0kHz・2.0kHz・2.75kHz・3.3kHzが鳴り、2kHzが約0.4秒のこる ③低い「ボッ」というこもり）。kは打球の強さ（打球速度に比例）
+    k = k || 1; var r = 1 + (Math.random() - 0.5) * 0.06, f0 = 2040 * r;
+    nz(t, 0.009, { type: 'highpass', f: 1500, v: 0.85 * k, a: 0.0005 });
+    nz(t, 0.012, { f: 3200, q: 0.5, v: 0.5 * k, a: 0.0006 });
+    nz(t, 0.012, { f: 6500, q: 0.5, v: 0.35 * k, a: 0.0005 });
+    nz(t, 0.05, { f: 650, q: 0.7, v: 0.6 * k, a: 0.001 });
+    pt(t, 420, 0.07, { f2: 170, v: 0.45 * k, a: 0.001 });
+    [[0.5, 0.2, 0.3], [1, 0.3, 0.45], [1.35, 0.22, 0.34], [1.62, 0.16, 0.28], [0.69, 0.12, 0.2]].forEach(function (p) { pt(t, f0 * p[0], p[2], { v: p[1] * k, a: 0.0012, wet: wet == null ? 0.22 : wet }); });
   }
   function mitt(t, k, soft) {   // ミットに収まる「パシッ」：革の衝撃＋低いこもり
     k = k || 1; var q = soft ? 0.55 : 1;
@@ -5969,7 +5971,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   }
   var BELL = { C5: 523.3, E5: 659.3, G5: 784, C6: 1046.5, G4: 392, E4: 329.6, C4: 261.6 };
   function bell(t, f, v) { pt(t, f, 0.9, { v: v, a: 0.002, wet: 0.3 }); pt(t, f * 2.76, 0.45, { v: v * 0.35, a: 0.002 }); pt(t, f * 5.4, 0.2, { v: v * 0.12, a: 0.002 }); }
-  AU.seV2 = function (name) {
+  function hitK(opt) { var v = opt && opt.v; return v ? Math.max(0.12, Math.min(1.15, v / 150)) : 0.75; }   // 打球音の大きさ＝打球速度（km/h）に比例（150km/hで1、75km/hで半分）
+  AU.seV2 = function (name, opt) {
     if (!AU.ctx || AU.settings.se <= 0) return;
     var now = performance.now(); AU._last = AU._last || {};
     var gap = { click: 50, ball: 80, strike: 80, foul: 80, hit: 90, out: 150, up: 120 }[name];
@@ -5982,11 +5985,11 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       case 'ball': mitt(t, 0.8, true); break;
       case 'strike': mitt(t, 1); break;
       case 'foul': nz(t, 0.025, { f: 2800, q: 1, v: 0.35, a: 0.001 }); pt(t, 1450 * (1 + Math.random() * 0.06), 0.12, { v: 0.1, a: 0.001 }); pt(t, 210, 0.05, { f2: 120, v: 0.18, a: 0.001 }); break;
-      case 'hit': bat(t, 1); break;
+      case 'hit': bat(t, hitK(opt)); break;
       case 'out': mitt(t, 0.8); nz(t + 0.12, 0.9, { f: 800, f2: 320, q: 0.7, v: 0.2, a: 0.18, wet: 0.4 }); break;
       case 'cheer': crowd(t, 1.5, 0.4); break;
       case 'hr':
-        bat(t, 1.1, 0.4); crowd(t + 0.18, 2.5, 0.5);
+        bat(t, Math.max(1, hitK(opt)) * 1.05, 0.4); crowd(t + 0.18, 2.5, 0.5);
         nz(t + 0.35, 1.5, { type: 'highpass', f: 6000, v: 0.12, a: 0.01, wet: 0.5 });
         [['C5', 0.3, 0.16], ['E5', 0.43, 0.16], ['G5', 0.56, 0.16], ['C6', 0.69, 0.9]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[2], 0.16, 0.35); });
         break;
@@ -6004,7 +6007,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     }
   };
   // 効果音の入口：設定の seVer（1＝ver.1.0、2＝ver.2.0）で切り替える。通常は2.0
-  AU.se = function (name) { if (AU.settings.seVer === 1) AU.seV1(name); else AU.seV2(name); };
+  AU.se = function (name, opt) { if (AU.settings.seVer === 1) AU.seV1(name); else AU.seV2(name, opt); };
   // ---------- BGM：オリジナル曲10曲（ホーム・大会用5／試合用5） ----------
   //  1曲は、A・Bの2つの部分（各8小節）をくり返す。メロディ（lead）と、和音の進行（コード）から、
   //  ベース・伴奏・ドラムを自動で組み立てる。1小節は4拍＝8つの「8分音符」。
@@ -8959,13 +8962,13 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     }
     if (ev.type === 'play') {
       var pre;
-      if (ev.ball) { BB.Audio.se(ev.kind === 'bunt' ? 'foul' : 'hit'); pre = v.hitBall(ev.ball, ev.fielder, mul, resultLabel(ev)); }
+      if (ev.ball) { BB.Audio.se(ev.kind === 'bunt' ? 'foul' : 'hit', { v: ev.ball.v }); pre = v.hitBall(ev.ball, ev.fielder, mul, resultLabel(ev)); }
       else { if (ev.kind === 'k') BB.Audio.se('strike'); if (ev.kind === 'walk') BB.Audio.se('ball'); pre = v.flash(resultLabel(ev), 900 * mul); }
       return pre.then(function () {
         v.ball = null;
         var tkm = S.match && S.match.tokkun;
         if (tkm) { if ((ev.outsAdd != null ? ev.outsAdd : 0) > 0) BB.Audio.se('out'); }
-        else if (ev.hr) BB.Audio.se('hr');
+        else if (ev.hr) BB.Audio.se('hr', { v: ev.ball && ev.ball.v });
         else if (ev.runs) BB.Audio.se(ev.side === 'us' ? 'score' : 'out');
         else if (ev.hitType && ev.side === 'us') BB.Audio.se('cheer');
         else if ((ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore) > 0) BB.Audio.se('out');

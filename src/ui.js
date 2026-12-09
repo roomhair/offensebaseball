@@ -1309,13 +1309,13 @@
     }
     if (ev.type === 'play') {
       var pre;
-      if (ev.ball) { BB.Audio.se(ev.kind === 'bunt' ? 'foul' : 'hit'); pre = v.hitBall(ev.ball, ev.fielder, mul, resultLabel(ev)); }
+      if (ev.ball) { BB.Audio.se(ev.kind === 'bunt' ? 'foul' : 'hit', { v: ev.ball.v }); pre = v.hitBall(ev.ball, ev.fielder, mul, resultLabel(ev)); }
       else { if (ev.kind === 'k') BB.Audio.se('strike'); if (ev.kind === 'walk') BB.Audio.se('ball'); pre = v.flash(resultLabel(ev), 900 * mul); }
       return pre.then(function () {
         v.ball = null;
         var tkm = S.match && S.match.tokkun;
         if (tkm) { if ((ev.outsAdd != null ? ev.outsAdd : 0) > 0) BB.Audio.se('out'); }
-        else if (ev.hr) BB.Audio.se('hr');
+        else if (ev.hr) BB.Audio.se('hr', { v: ev.ball && ev.ball.v });
         else if (ev.runs) BB.Audio.se(ev.side === 'us' ? 'score' : 'out');
         else if (ev.hitType && ev.side === 'us') BB.Audio.se('cheer');
         else if ((ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore) > 0) BB.Audio.se('out');

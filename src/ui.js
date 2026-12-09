@@ -1301,7 +1301,7 @@
       return ev.runs && ev.score && S.match && !S.match.tokkun ? wpw.then(function () { return scorePop(ev.score, mul); }) : wpw;
     }
     if (ev.type === 'steal') {
-      BB.Audio.se(ev.success ? 'up' : 'out');
+      if (ev.success) BB.Audio.seV1('up'); else BB.Audio.se('out');   // 盗塁成功の音は ver.1.0 のもの
       if (ev.success && ev.side === 'us' && UI.mc) { UI.mc.stealN = (UI.mc.stealN || 0) + 1; UI.mc.waitReason = 'steal'; }   // 盗塁成功：塁上の状況が変わったので、このあと待機画面（タップで再開）を出す
       updateMatchUI();
       v.flash(ev.success ? '盗塁成功' : '盗塁失敗', 900 * mul);

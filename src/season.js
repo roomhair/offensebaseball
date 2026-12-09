@@ -591,13 +591,16 @@
             if (k === 'traj') continue;   // 弾道は下でまとめて判定（特訓1回で+1まで）
             up = BB.tokkunGrow(p, k, rule.gain[k]);
             ups[k] = (ups[k] || 0) + up;
+            if (rule.key === '1B' && k === 'meet' && chance(0.3)) ups.power = (ups.power || 0) + BB.tokkunGrow(p, 'power', 1);   // 特訓の単打：ときどきパワーも上がる
           }
           add(rule.label, n, ups);
         });
         var u1 = {}, u2 = {};
         outs.forEach(function (o) {
           u1.meet = (u1.meet || 0) + BB.tokkunGrow(p, 'meet', 1);
-          var pts = BB.tokkunPowerPts(o.d); if (pts) u2.power = (u2.power || 0) + BB.tokkunGrow(p, 'power', pts);
+          var pts = BB.tokkunPowerPts(o.d);
+          if (!pts && o.d >= 105 && chance(0.3)) pts = 1;   // 特訓だけ：飛距離の短い外野フライでも、ときどきパワーが身につく
+          if (pts) u2.power = (u2.power || 0) + BB.tokkunGrow(p, 'power', pts);
         });
         add('凡退（バットに当たった）', outs.length, u1); add('凡退の飛距離', outs.length, u2);
         // 弾道：打球の質（本塁打・二塁打・三塁打・大きな外野フライ）ごとに低確率で判定。特訓1回で最高でも+1（パワーが高いほど出やすい）

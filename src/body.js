@@ -191,7 +191,7 @@
   BB.tokkunGrow = function (p, k, base) {
     var cap = Math.floor(BB.capOf(p, k)), before = p[k];
     if (before >= cap) return 0;
-    var g = BB.tokkunRoll(BB.tokkunMu(p, k, base));
+    var g = BB.tokkunRoll(BB.tokkunMu(p, k, base * (k === 'meet' ? 0.85 : k === 'power' ? 1.15 : 1)));   // 特訓：ミートは少し上がりにくく、パワーは少し上がりやすく
     if (!g) return 0;
     p[k] = Math.min(cap, before + g);
     return p[k] - before;

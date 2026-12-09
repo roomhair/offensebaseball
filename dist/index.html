@@ -1273,7 +1273,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     p.ht = Math.round((p.ht + dh) * 10) / 10; var h1 = p.ht / 100;
     var w1 = nb * h1 * h1;
     // 2・3年生に上がるときは、冬の間に増量する（身長−体重の確率表。いまより軽くはならない：減っても2kgまで）
-    if (g + 1 >= 2) w1 = Math.max(BB.targetWeight(p.ht, Math.min(3, g + 1), p.power, w1), p.wt - 2);
+    //   増量は目標との差の6割（平均+3kgほど、多くても+5kg）。もともと軽い選手は、いくらかマシになるだけで軽いまま
+    if (g + 1 >= 2) { var gain = BB.targetWeight(p.ht, Math.min(3, g + 1), p.power, w1) - p.wt; if (gain > 0) { gain *= 0.62; if (gain > 4) gain = 4 + (gain - 4) * 0.25; gain = Math.min(5, gain); } else gain = Math.max(gain, -2); w1 = p.wt + gain; }
     p.wt = Math.round(w1 * 10) / 10;
   };
   BB.potLetter = function (v) { return v >= 1.3 ? 'S' : v >= 0.5 ? 'A' : v >= -0.3 ? 'B' : v >= -1.0 ? 'C' : 'D'; };
@@ -3654,8 +3655,8 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var z = zW(p), z0 = p.zW0 == null ? z : p.zW0, resp = legacy && p.wtResp != null ? p.wtResp : 0.8;
     var soft = function (d) { return d < 0 ? d * 0.3 : d; };
     var dB = soft(gBat(z) - gBat(z0)), v = 0;
-    if (k === 'power') v = clampAbs(resp * 14.0 * dB, 18);
-    else if (k === 'arm') v = clampAbs(resp * 5.0 * dB, 9);
+    if (k === 'power') v = clampAbs(resp * 10.5 * dB, 14);
+    else if (k === 'arm') v = clampAbs(resp * 4.0 * dB, 7);
     else if (k === 'speed') v = clampAbs(-1.5 * (penSpeed(z) - penSpeed(z0)), 6);
     else if (k === 'field') v = clampAbs(-0.6 * (penField(z) - penField(z0)), 3);
     if (v > 0 && k === 'power') v *= roomFactor(p, k);

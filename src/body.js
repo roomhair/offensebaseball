@@ -32,8 +32,8 @@
     var z = zW(p), z0 = p.zW0 == null ? z : p.zW0, resp = legacy && p.wtResp != null ? p.wtResp : 0.8;
     var soft = function (d) { return d < 0 ? d * 0.3 : d; };
     var dB = soft(gBat(z) - gBat(z0)), v = 0;
-    if (k === 'power') v = clampAbs(resp * 14.0 * dB, 18);
-    else if (k === 'arm') v = clampAbs(resp * 5.0 * dB, 9);
+    if (k === 'power') v = clampAbs(resp * 10.5 * dB, 14);
+    else if (k === 'arm') v = clampAbs(resp * 4.0 * dB, 7);
     else if (k === 'speed') v = clampAbs(-1.5 * (penSpeed(z) - penSpeed(z0)), 6);
     else if (k === 'field') v = clampAbs(-0.6 * (penField(z) - penField(z0)), 3);
     if (v > 0 && k === 'power') v *= roomFactor(p, k);

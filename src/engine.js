@@ -105,7 +105,8 @@
     p.ht = Math.round((p.ht + dh) * 10) / 10; var h1 = p.ht / 100;
     var w1 = nb * h1 * h1;
     // 2・3年生に上がるときは、冬の間に増量する（身長−体重の確率表。いまより軽くはならない：減っても2kgまで）
-    if (g + 1 >= 2) w1 = Math.max(BB.targetWeight(p.ht, Math.min(3, g + 1), p.power, w1), p.wt - 2);
+    //   増量は目標との差の6割（平均+3kgほど、多くても+5kg）。もともと軽い選手は、いくらかマシになるだけで軽いまま
+    if (g + 1 >= 2) { var gain = BB.targetWeight(p.ht, Math.min(3, g + 1), p.power, w1) - p.wt; if (gain > 0) { gain *= 0.62; if (gain > 4) gain = 4 + (gain - 4) * 0.25; gain = Math.min(5, gain); } else gain = Math.max(gain, -2); w1 = p.wt + gain; }
     p.wt = Math.round(w1 * 10) / 10;
   };
   BB.potLetter = function (v) { return v >= 1.3 ? 'S' : v >= 0.5 ? 'A' : v >= -0.3 ? 'B' : v >= -1.0 ? 'C' : 'D'; };

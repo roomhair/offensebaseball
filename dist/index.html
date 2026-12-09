@@ -65,6 +65,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .greent, .up { color: var(--green); font-weight: 700; }
 .down { color: #c0392b; font-weight: 700; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row1 { flex-wrap: nowrap; gap: 6px; }
+.row1 .btn { padding: 8px 12px; white-space: nowrap; flex: 0 1 auto; min-width: 0; font-size: 15px; }
 
 /* ---------- ボタン ---------- */
 .btn { min-height: 44px; padding: 8px 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; border: 1.5px solid var(--green); border-radius: 99px;
@@ -9374,7 +9376,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       var op = BB.currentOpponent(T);
       var stars = Math.max(1, Math.min(5, Math.round((op.str - 25) / 9)));
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + BB.roundName(T, T.round) + '</span><span>vs <b>' + esc(op.name) + '</b>' + (stage === 'nat' ? '（' + esc(op.pref) + '代表）' : '') + '</span><span class="gold">' + '★★★★★'.slice(0, stars) + '<span class="muted">' + '★★★★★'.slice(stars) + '</span></span></div>' +
-        '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
+        '<div class="row row1"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +

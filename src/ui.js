@@ -1714,7 +1714,7 @@
       var op = BB.currentOpponent(T);
       var stars = Math.max(1, Math.min(5, Math.round((op.str - 25) / 9)));
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + BB.roundName(T, T.round) + '</span><span>vs <b>' + esc(op.name) + '</b>' + (stage === 'nat' ? '（' + esc(op.pref) + '代表）' : '') + '</span><span class="gold">' + '★★★★★'.slice(0, stars) + '<span class="muted">' + '★★★★★'.slice(stars) + '</span></span></div>' +
-        '<div class="row"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
+        '<div class="row row1"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
       status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +

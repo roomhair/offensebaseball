@@ -4,7 +4,7 @@
   var clamp = BB.clamp, chance = BB.chance, rnd = BB.rnd;
 
   // ---------- 調整用パラメータ ----------
-  BB.GENIUS_RATE = 0.032;       // 新入生1人あたりの「どれかの能力が天才」になる出現率（1セット3〜4人 → 約10セットに1人が天才を含む）
+  BB.GENIUS_RATE = 0.032;       // rollGenius（1人ずつの抽選）の出現率。※新入生・創設時の部員は、season.js の FRESH_GENIUS_P・START_GENIUS_P で別に決める
   BB.GENIUS_KINDS = ['meet', 'power', 'speed'];
   BB.GENIUS_RATE_EACH = 1 - Math.pow(1 - BB.GENIUS_RATE, 1 / 3);   // 能力ごとの天才の確率（3能力を独立に抽選して、どれかが天才になる確率が従来の GENIUS_RATE になる値）
   BB.GENIUS_MULT = 2.0;         // 天才の該当能力の成長倍率

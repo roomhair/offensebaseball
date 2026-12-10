@@ -5034,10 +5034,10 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     if (G > 0) {
       var paPerG = Gfix != null && Gfix >= 100 ? 4.0 + clamp((r - 70) / 14, 0, 1) * 0.35 : 2.4 + clamp((r - 70) / 14, 0, 1) * 1.8;
       var PA = Math.round(G * paPerG);
-      var k = clamp(0.23 - (a.meet - 72) * 0.004 + (a.power - 70) * 0.0015, 0.08, 0.36);
+      var k = clamp(0.23 - (a.meet - 72) * 0.004 + (a.power - 70) * 0.0015, 0.08, 0.26);
       var bb = clamp(0.07 + (a.meet - 72) * 0.0012 + (a.power - 72) * 0.001, 0.03, 0.15);
       var hbp = 0.009;
-      var babip = clamp(0.272 + (a.meet - 72) * 0.0022 + (a.speed - 70) * 0.0012, 0.22, 0.37);
+      var babip = clamp(0.272 + (a.meet - 72) * 0.0022 + (a.speed - 70) * 0.0012, 0.27, 0.37);   // 下限を上げる：打率が.200を大きく下回る選手が出ないように
       var hrRate = clamp(0.017 + (a.power - 72) * 0.0019 + (a.traj - 2) * 0.007, 0.002, 0.075);
       for (var i = 0; i < PA; i++) {
         s.PA++;

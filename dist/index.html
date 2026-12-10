@@ -8430,7 +8430,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
             '<div class="title-actions">' + cont + '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
         }
         return '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' + cont +
-          '<button class="btn small" data-act="open-saveload-title">スロットからロード</button><button class="btn small" data-act="bt-start">打撃テスト</button></div>' + note;
+          '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;   // 打撃テストは、テスト専用画面からだけ
       })() +
       (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
       '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の地方大会と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
@@ -9988,7 +9988,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         S = BB.testStart(tkind); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init();
         go(tkind === 'space' ? 'spaceAdvance' : 'worldAdvance'); break;
       }
-      case 'bt-start': {   // ※打撃テストは自分用。最終的には消す予定（関連：bt-*、btest、打撃テストのボタン）   // 打撃テスト：保存データとは別の、一時的な状態で行う
+      case 'bt-start': { if (!window.BB_TEST_START) break;   // ※打撃テストは自分用。最終的には消す予定（関連：bt-*、btest、打撃テストのボタン）   // 打撃テスト：保存データとは別の、一時的な状態で行う
         var TS = BB.newGame('テスト高校', '神奈川'); UI.btest = { prevS: S };
         S = TS; var tp0 = S.players.filter(function (q) { return q.pos !== '投'; })[0];
         tp0.meet = 60; tp0.power = 60; tp0.speed = 50; tp0.traj = 2; tp0.bats = '右'; tp0.spray = 0; tp0.throws = 'R'; tp0.genius = null;

@@ -7723,9 +7723,12 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     return S.year + '年度　' + (m[S.phase] || '');
   }
 
+  var RESUME_SCREENS = { result: 1, champion: 1, growth: 1, awaken: 1, awakenStatus: 1, tourneyEnd: 1, seasonEnd: 1, worldAdvance: 1, spaceAdvance: 1 };
   function go(screen, param) {
     if (S && S.phase === 'freshmen' && screen !== 'title' && screen !== 'newgame') screen = S.winterSeen ? 'newyear' : 'winter'; // 冬の成長を見て、新入部員を選ぶまで、ほかの画面へは進めない
     UI.screen = screen; UI.param = param || null;
+    // 勝利画面・成長画面などで閉じても、次に開いたときにその画面から再開できるよう、セーブに残す（それ以外の画面へ進んだら消す）
+    if (S) { var rs = RESUME_SCREENS[screen] ? { screen: screen, param: param || null } : null; if (rs || S.resume) { try { S.resume = rs ? JSON.parse(JSON.stringify(rs)) : null; save(); } catch (e) { S.resume = null; } } }
     if (UI.fv) { UI.fv.destroy(); UI.fv = null; }
     render();
     syncBgm();
@@ -9667,7 +9670,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       case 'continue': if (BB.Store.syncing()) { toast('データを確認中です。少しお待ちください'); break; }
         // 読み込めない・開けないときは、何も起きないままにせず、理由を出して、自動バックアップ（スロットからロード）へ案内する。保存データは消さない
         S = BB.loadAuto();
-        if (S) { try { go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); } catch (e) { var why = (e && e.message) || String(e); S = null; UI.screen = 'title'; UI.param = null; try { render(); } catch (e2) { } toast('セーブは消えていません。開くときにエラーが出ました（' + why + '）。「スロットからロード」で、1つ前の自動バックアップを選べます', 9000); } }
+        if (S) { try { var rz = S.resume && RESUME_SCREENS[S.resume.screen] && SCREENS[S.resume.screen] ? S.resume : null; if (rz) go(rz.screen, rz.param); else go(S.match ? (S.match.started ? 'match' : 'preview') : 'home'); } catch (e) { var why = (e && e.message) || String(e); S = null; UI.screen = 'title'; UI.param = null; try { render(); } catch (e2) { } toast('セーブは消えていません。開くときにエラーが出ました（' + why + '）。「スロットからロード」で、1つ前の自動バックアップを選べます', 9000); } }
         else { toast('セーブは消えていません。読み込めませんでした' + (BB.lastLoadError ? '（' + BB.lastLoadError + '）' : '') + '。「スロットからロード」で、1つ前の自動バックアップを選べます', 9000); }
         break;
       case 'set-school':

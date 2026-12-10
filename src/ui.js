@@ -509,7 +509,13 @@
     var hist = L.hist.slice().reverse();
     var titleCount = 0; L.hist.forEach(function (h) { titleCount += h.titles.length; });
     var champs = L.hist.filter(function (h) { return h.champion; }).length, pens = L.hist.filter(function (h) { return h.pennant; }).length;
-    var head = '<dl class="kv"><dt>チーム名</dt><dd>' + esc(L.us) + '</dd><dt>所属リーグ</dt><dd>' + BB.PRO_LEAGUES[0] + '（6チーム）</dd>' +
+    var rename = '<details class="panel" style="padding:10px 12px"><summary style="font-weight:800;cursor:pointer">✎ チーム名・リーグ名を設定する</summary>' +
+      '<label class="set-row"><span class="set-lb">チーム名</span><input type="text" id="pro-us" maxlength="12" value="' + esc(L.us) + '"></label>' +
+      '<label class="set-row"><span class="set-lb">自チームのリーグ</span><input type="text" id="pro-lg0" maxlength="12" value="' + esc(BB.PRO_LEAGUES[0]) + '"></label>' +
+      '<label class="set-row"><span class="set-lb">もう一方のリーグ</span><input type="text" id="pro-lg1" maxlength="12" value="' + esc(BB.PRO_LEAGUES[1]) + '"></label>' +
+      '<div class="row"><button class="btn small primary" data-act="pro-rename">変更する</button><span id="pro-rename-msg" class="muted" style="font-size:12.5px">' + esc(UI.proRenameMsg || '') + '</span></div></details>';
+    UI.proRenameMsg = '';
+    var head = rename + '<dl class="kv"><dt>チーム名</dt><dd>' + esc(L.us) + '</dd><dt>所属リーグ</dt><dd>' + BB.PRO_LEAGUES[0] + '（6チーム）</dd>' +
       '<dt>選手</dt><dd>現役 ' + act.length + '人' + (ik.length ? '／育成 ' + ik.length + '人' : '') + (ret.length ? '／引退 ' + ret.length + '人' : '') + '</dd>' +
       (hist.length ? '<dt>通算</dt><dd>' + hist.length + '年　優勝 ' + pens + '回　日本一 ' + champs + '回　タイトル ' + titleCount + '個</dd>' : '') + '</dl>';
     var note = hist.length ? '' : '<div class="panel muted" style="font-size:14px">卒業生が' + BB.PRO_MIN + '人以上プロ入りして（いま現役' + act.length + '人）チームが作れるようになると、143試合のシーズンが始まります。' + BB.PRO_MIN + '人そろうまでは、プロでの成績は表示されません。</div>';
@@ -517,7 +523,7 @@
       hist.map(function (h) { var wp = h.w / (h.w + h.l); return '<tr data-act="proteam-year" data-y="' + h.year + '" style="cursor:pointer"' + (h.champion ? ' class="prt-tot"' : '') + '><td><b class="gold tapyr">' + h.year + '</b></td><td>' + h.w + '</td><td>' + h.l + '</td><td>' + f3(wp) + '</td><td class="l">' + (h.pennant ? '<span class="gold">優勝</span> ' : '<span style="color:var(--ink-3)">' + h.rank + '位</span> ') + esc(h.champion ? '日本一' : h.post.replace('クライマックスシリーズ・ファースト', 'CS1st').replace('クライマックスシリーズ・ファイナル', 'CSファイナル').replace('ステージ', '')) + '</td><td>' + (h.titles.length || '') + '</td><td><span class="tapgo">▶</span></td></tr>'; }).join('') + '</table></div>' : '';
     var row = function (p) {
       var age = proAge(p);
-      return '<tr><td class="l">' + pn(p) + '</td><td>' + p.pos + '</td><td>' + age + '</td><td class="l">' + esc(p.draftLabel.replace('ドラフト', '')) + '</td><td class="l">' + proTotalLine(p) + '</td></tr>';
+      return '<tr><td class="l">' + pn(p) + (p.promotedYear ? ' <span class="muted" style="font-size:11px">支配下' + p.promotedYear + '</span>' : '') + '</td><td>' + p.pos + '</td><td>' + age + '</td><td class="l">' + esc(p.draftLabel.replace('ドラフト', '')) + '</td><td class="l">' + proTotalLine(p) + '</td></tr>';
     };
     var sect = function (ttl, list) { return list.length ? '<div class="prh"><b>' + ttl + '（' + list.length + '人）</b></div><div class="tbl-wrap"><table class="t"><tr><th class="l">選手名</th><th>守</th><th>年齢</th><th class="l">指名</th><th class="l">プロ通算</th></tr>' + list.sort(sorter).map(row).join('') + '</table></div>' : ''; };
     var body = head + note + tbl + sect('現役選手', act) + sect('育成選手', ik) + sect('引退した選手', ret) +
@@ -2090,7 +2096,8 @@
       case 'confirm-home-yes': closeAllModals(); go('home'); toast('試合は中断しました。ホームの「試合を再開する」で続きから'); break;
       case 'cloud-save-now': if (S) { save(); BB.Store.flush().then(function () { if (UI.modalStack.length) renderModal(); }); } break;
       case 'open-settings': UI.schoolMsg = false; openModal(settingsModal); break;
-      case 'open-proteam': openModal(proTeamModal); break;
+      case 'pro-rename': { var rm = BB.renameProLeague(S, document.getElementById('pro-us').value, document.getElementById('pro-lg0').value, document.getElementById('pro-lg1').value); UI.proRenameMsg = rm || '変更しました'; if (!rm) save(); renderModal(); var pd = $modal.querySelector('details'); if (pd) { pd.open = true; var pm = document.getElementById('pro-rename-msg'); if (pm) pm.textContent = UI.proRenameMsg; } break; }
+            case 'open-proteam': openModal(proTeamModal); break;
       case 'proteam-year': UI.proYear = +d.y; openModal(proYearModal); break;
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-sever': UI.settings.seVer = +d.v; saveSettings(); renderModal(); BB.Audio.se('hit'); break;

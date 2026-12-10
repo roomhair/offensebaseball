@@ -1078,7 +1078,7 @@
     var G = 0;
     var promoted = false;
     if (pro.status === '育成') {
-      if (r >= 71 && chance(0.7)) { pro.status = '現役'; pro.ikusei = false; promoted = true; }
+      if (r >= 64 && chance(0.6)) { pro.status = '現役'; pro.ikusei = false; promoted = true; pro.promotedYear = year; }
     }
     if (Gfix != null) G = Gfix;
     else if (pro.status === '現役') {
@@ -1139,11 +1139,32 @@
   var TEAM_G = 143;
   var AI_TEAMS = [['北海フロンティアーズ', 0], ['仙台フォレスターズ', 0], ['埼玉ウォリアーズ', 0], ['千葉オーシャンズ', 0], ['東京ブレイズ', 0],
     ['横浜シーガルズ', 1], ['名古屋アイアンズ', 1], ['大阪キャッスルズ', 1], ['神戸ハーバーズ', 1], ['広島スカーレッツ', 1], ['四国サンライズ', 1]];
-  BB.PRO_LEAGUES = ['東リーグ', '西リーグ'];
+  BB.PRO_LEAGUES_DEFAULT = ['東リーグ', '西リーグ'];
+  BB.PRO_LEAGUES = BB.PRO_LEAGUES_DEFAULT.slice();   // セーブごとに、ensureProLeague で L.lgNames（設定した名前）に合わせる
+  // チーム名・リーグ名の設定（自チームは lg 0 の東リーグ側。リーグはもう一方の名前も設定できる）。過去の成績に出てくる名前も書き換える
+  BB.renameProLeague = function (S, usName, lg0, lg1) {
+    var L = BB.ensureProLeague(S), clean = function (v) { return String(v == null ? '' : v).replace(/[<>&"]/g, '').trim().slice(0, 12); };
+    usName = clean(usName); lg0 = clean(lg0); lg1 = clean(lg1);
+    if (!usName || !lg0 || !lg1) return '名前を入力してください';
+    if (lg0 === lg1) return '2つのリーグは、別の名前にしてください';
+    if (L.teams.some(function (t) { return !t.us && t.name === usName; })) return 'ほかの球団と同じ名前は使えません';
+    var old = L.us;
+    if (usName !== old) {
+      var walk = function (o) {
+        if (!o || typeof o !== 'object') return;
+        Object.keys(o).forEach(function (k) { var v = o[k]; if (v === old) o[k] = usName; else if (v && typeof v === 'object') walk(v); });
+      };
+      walk(L.hist); walk(S.pros); walk(S.history); walk(S.pending); walk(L.teams);
+      L.us = usName;
+    }
+    L.lgNames = [lg0, lg1]; BB.PRO_LEAGUES = L.lgNames.slice();
+    return '';
+  };
   BB.PRO_MIN = 9;
   BB.proTeamName = function (school) { var n = String(school || '').replace(/(高等学校|高校|学園|学院)$/, ''); return (n || 'OB') + 'ユナイテッド'; };
   BB.ensureProLeague = function (S) {
     var L = S.proLeague;
+    BB.PRO_LEAGUES = (L && L.lgNames ? L.lgNames : BB.PRO_LEAGUES_DEFAULT).slice();
     if (!L) {
       L = S.proLeague = { us: BB.proTeamName(S.school), teams: [], hist: [] };
       AI_TEAMS.forEach(function (t) { L.teams.push({ name: t[0], lg: t[1], rating: 64 + BB.gauss() * 3.5 }); });
@@ -1303,7 +1324,10 @@
       if (pro.status === '引退' || pro.draftYear >= year) return;
       for (var y = (pro.devYear || pro.draftYear) + 1; y <= year; y++) {
         developPro(pro, y - pro.birthYear); pro.devYear = y;
-        if (pro.status === '育成' && proBat(pro.ability) >= 71 && chance(0.7)) { pro.status = '現役'; pro.ikusei = false; pro.promotedYear = y; }
+        if (pro.status === '育成') {   // 育成選手の支配下登録：力をつけたら登録。登録された年から試合に出る
+          var rr = proBat(pro.ability), yrs = y - pro.draftYear;
+          if ((rr >= 64 && chance(0.6)) || (yrs >= 2 && rr >= 58 && chance(0.35))) { pro.status = '現役'; pro.ikusei = false; pro.promotedYear = y; }
+        }
       }
     });
     var act = S.pros.filter(function (p) { return p.status === '現役' && p.draftYear < year; });
@@ -1318,6 +1342,7 @@
     lu.starters.forEach(function (s) { cur[s.p.id] = { p: s.p, st: true, ord: s.ord, pos: s.pos }; });
     lu.bench.forEach(function (p, i) { cur[p.id] = { p: p, st: false, bi: i, ord: 0, pos: p.pos }; });
     Object.keys(cur).forEach(function (id) { cur[id].G = proBatG(cur[id].p, cur[id].st, cur[id].bi || 0); });
+    Object.keys(cur).forEach(function (id) { var c = cur[id]; if (c.p.promotedYear === year && c.G < 10 && c.p.pos !== '投') c.G = ri(10, 45); });   // 支配下登録された年は、控えでも少し試合に出る
     // ケガで休んだ先発の代わりに多く出た控えは、先発（出場が多い9人）として扱う
     var byG = Object.keys(cur).map(function (id) { return cur[id]; }).sort(function (a, b) { return b.G - a.G; }), top9 = byG.slice(0, 9);
     var outs = lu.starters.map(function (x) { return cur[x.p.id]; }).filter(function (c) { return top9.indexOf(c) < 0; }).sort(function (a, b) { return b.G - a.G; });

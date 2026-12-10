@@ -43,7 +43,7 @@
       if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); a.school = BB.schoolName({}, { pref: a.pref, strong: true }); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
       var isFree = function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; };
       var gr = BB.oppGroups(T.teams.length, T.usIdx);
-      var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; }); };
+      var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, BB.strongW(stage).length - 1)] * free : 0; }); };
       var w = weights(true); if (!w.some(function (x) { return x > 0; })) w = weights(false);
       var tot = w.reduce(function (x, y) { return x + y; }, 0), idx = -1;
       if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(isFree); if (fr.length) { idx = fr[BB.ri(0, fr.length - 1)]; usedRound[r] = 1; } }

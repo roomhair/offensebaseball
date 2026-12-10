@@ -427,7 +427,7 @@
         '</div>' +
         (S ? '<div class="panel set-panel"><h3>学校</h3>' +
           '<label class="set-row"><span class="set-lb">学校名</span><input type="text" id="set-school" maxlength="12" value="' + esc(S.school) + '"></label>' +
-          '<label class="set-row"><span class="set-lb">都道府県</span><select id="set-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+          '<label class="set-row"><span class="set-lb">都道府県</span><select id="set-pref">' + (BB.PREFS.indexOf(S.prefNext || S.pref) >= 0 ? BB.PREFS : [S.prefNext || S.pref].concat(BB.PREFS)).map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
           '<div class="row"><button class="btn small primary" data-act="set-school">変更する</button><span id="set-school-msg" class="muted" style="font-size:12px">' + (S.prefNext ? '来年度から ' + esc(S.prefNext) + ' に変わります（今年の夏は ' + esc(S.pref) + '）' : (UI.schoolMsg ? '変更しました' : '')) + '</span></div>' +
           '<p class="muted" style="font-size:12px;margin:0">都道府県は、大会中や大会後に変えると、その夏はそのままで、次の年度（次の特訓）から変わります。</p></div>' : '') +
         (S ? '<div class="panel set-panel"><h3>タイトル・データの保存</h3><div class="row"><button class="btn small" data-act="go-title">タイトルへ</button></div>' + cloudStatusHtml() + '<p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p></div>' : '') +
@@ -597,7 +597,7 @@
           var KS = [['pref', '地方大会'], ['nat', '全国大会'], ['world', '世界大会'], ['space', '宇宙大会']];
           var grp = function (title, note, btns) { return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + title + '</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">' + note + '</p>' + btns + '</div>'; };
           var bt = function (mode, k, label, primary) { return '<button class="btn' + (primary ? ' primary' : '') + '" data-act="test-start" data-mode="' + mode + '" data-k="' + k + '" style="width:100%;margin-bottom:8px">' + label + '</button>'; };
-          return '<div class="panel"><h2>テスト専用画面</h2><p class="muted" style="margin:0;font-size:13px;line-height:1.7">行いたいテストを選んでください。どれも、部員を強くした新しいチーム（青葉高校・東京）で始まります。保存データは通常版とは別です。</p></div>' +
+          return '<div class="panel"><h2>テスト専用画面</h2><p class="muted" style="margin:0;font-size:13px;line-height:1.7">行いたいテストを選んでください。どれも、部員を強くした新しいチーム（青葉高校・東東京）で始まります。保存データは通常版とは別です。</p></div>' +
             grp('大会の途中から始める', '前の大会を5点差以上で優勝した直後から始めます。', bt('start', 'world', '世界大会から始める', true) + bt('start', 'space', '宇宙大会から始める', true)) +
             grp('優勝の演出テスト', '優勝を決めた試合が終わった直後から始めます（「試合結果へ」を押すと優勝の演出画面になります）。', KS.map(function (a) { return bt('champ', a[0], a[1] + '：優勝を決めた試合の終了後から', true); }).join('')) +
             grp('敗戦の演出テスト', '決勝まで勝ち進み、決勝で負けた試合が終わった直後から始めます。', KS.map(function (a) { return bt('lose', a[0], a[1] + '：決勝で敗戦した試合の終了後から', false); }).join('')) +
@@ -607,7 +607,7 @@
         }
         if (window.BB_TEST_START) {   // テスト版：世界大会／宇宙大会から始める
           var tk = window.BB_TEST_START === 'space' ? '宇宙大会' : '世界大会';
-          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + tk + 'からスタートできるテスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東京）で、' + (tk === '世界大会' ? '全国大会を5点差以上で優勝した直後の世界大会' : '世界大会を5点差以上で優勝した直後の宇宙大会') + 'から始めます。保存データは通常版とは別です。</p><button class="btn primary" data-act="test-start" style="width:100%">' + tk + 'から始める</button></div>' +
+          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + tk + 'からスタートできるテスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東東京）で、' + (tk === '世界大会' ? '全国大会を5点差以上で優勝した直後の世界大会' : '世界大会を5点差以上で優勝した直後の宇宙大会') + 'から始めます。保存データは通常版とは別です。</p><button class="btn primary" data-act="test-start" style="width:100%">' + tk + 'から始める</button></div>' +
             '<div class="title-actions">' + cont + '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
         }
         return '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' + cont +
@@ -1859,7 +1859,7 @@
     }
     var tabs = '<div class="tabs"><button data-act="go-bracket" data-stage="pref" class="' + (stage === 'pref' ? 'on' : '') + '">' + BB.prefExam(S.pref) + '</button>' + (S.season.nat ? '<button data-act="go-bracket" data-stage="nat" class="' + (stage === 'nat' ? 'on' : '') + '">全国大会</button>' : '') + (S.season.world ? '<button data-act="go-bracket" data-stage="world" class="' + (stage === 'world' ? 'on' : '') + '">世界大会</button>' : '') + (S.season.space ? '<button data-act="go-bracket" data-stage="space" class="' + (stage === 'space' ? 'on' : '') + '">宇宙大会</button>' : '') + '</div>';
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? BB.prefFull(S.pref) + ' 地方大会' : stage === 'space' ? '宇宙大会' : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
-      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '。' + (stage === 'space' ? '3連勝で宇宙一。' : stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
+      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '。' + (stage === 'space' ? '3連勝で宇宙一。' : stage === 'world' ? '3連勝で世界一。' : (LR + 1) + '連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
   };
 
   // ---------- 大会成績の、OPS・wRC+・WAR（推定値） ----------

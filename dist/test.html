@@ -1002,13 +1002,14 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     '宗一郎 健太郎 龍之介 慎之介 晴人 悠人 遥斗 克也 貴之 誠也 哲平 竜馬 力 晶 優希 一真 太一 陽介 大貴 ' +
     '弘樹 涼太 敦也 周平 彰 光太郎 聖也 敬太 友哉 大雅 憲吾 幸太 隆之介 直人 秀人 真之 拓郎 啓介 拓斗').split(' ');
 
-  BB.PREFS = ['北海道', '青森', '岩手', '宮城', '秋田', '山形', '福島', '茨城', '栃木', '群馬', '埼玉', '千葉', '東京',
+  BB.PREFS = ['北北海道', '南北海道', '青森', '岩手', '宮城', '秋田', '山形', '福島', '茨城', '栃木', '群馬', '埼玉', '千葉', '東東京', '西東京',
     '神奈川', '新潟', '富山', '石川', '福井', '山梨', '長野', '岐阜', '静岡', '愛知', '三重', '滋賀', '京都', '大阪',
     '兵庫', '奈良', '和歌山', '鳥取', '島根', '岡山', '広島', '山口', '徳島', '香川', '愛媛', '高知', '福岡', '佐賀',
     '長崎', '熊本', '大分', '宮崎', '鹿児島', '沖縄'];
 
   // 都道府県の正式な名前（北海道／東京都／大阪府・京都府／○○県）と、地方大会の呼び名（どの地方でも「地方大会」）
-  BB.prefFull = function (pref) { return pref === '北海道' ? '北海道' : pref === '東京' ? '東京都' : (pref === '大阪' || pref === '京都') ? pref + '府' : pref + '県'; };
+  // 北北海道・南北海道・東東京・西東京は、高校野球の地方大会の区分（そのままの名前で呼ぶ）。北海道・東京は、分ける前のセーブのため
+  BB.prefFull = function (pref) { return (pref === '北海道' || /^(北北海道|南北海道|東東京|西東京)$/.test(pref)) ? pref : pref === '東京' ? '東京都' : (pref === '大阪' || pref === '京都') ? pref + '府' : pref + '県'; };
   BB.prefExam = function () { return '地方大会'; };
 
   // 対戦校名のパーツ（架空の地名）
@@ -1087,6 +1088,8 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   //   REGION[県] = [強豪校風の名前（実在の強豪校に似せた架空の名前。接尾辞つき）, 地域の地名・自然のことば（接尾辞をつけて校名にする）]
   var REGION_SRC = {
     '北海道': ['北洋苫学園', '石狩野 十勝野 大雪 宗谷 摩周 羊蹄 留萌野'],
+    '北北海道': ['旭嶺学園', '旭川野 十勝野 大雪 宗谷 摩周 名寄野 留萌野 網走野'],
+    '南北海道': ['北洋苫学園', '石狩野 羊蹄 函館野 苫小牧野 室蘭野 小樽野 支笏'],
     '青森': ['八戸光誠学院', '津軽野 十和田野 下北野 八甲田 浅虫 恐山 陸奥野'],
     '岩手': ['花巻北斗学園', '早池峰 北上野 三陸 平泉野 岩手野 釜石野 久慈野 奥羽野'],
     '宮城': ['仙北育心学園', '松島野 牡鹿 七ヶ宿 栗駒 気仙沼野 広瀬野 青麻'],
@@ -1099,6 +1102,8 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     '埼玉': ['武蔵浦学園', '秩父野 荒川野 入間野 彩の 武甲 長瀞 比企野 狭山野'],
     '千葉': ['総州学園', '房総 銚子野 手賀 外房 内房 佐倉野'],
     '東京': ['多摩帝光学院', '隅田 多摩野 奥多摩 石神井野 野川 青梅野'],
+    '東東京': ['帝都隅田学院', '隅田 葛飾野 江戸川野 荒川野 深川 両国野 亀戸野'],
+    '西東京': ['多摩帝光学院', '多摩野 奥多摩 石神井野 野川 青梅野 武蔵野 高尾野'],
     '神奈川': ['相州桐翔学園', '湘南野 三浦野 丹沢 箱根野 江ノ島野 鎌倉野 酒匂'],
     '新潟': ['越後新星学園', '佐渡野 越後野 信濃川 弥彦 魚沼 柏崎野 妙高野'],
     '富山': ['立山学苑', '立山野 氷見野 黒部野 神通 剱岳 射水野 称名'],
@@ -3951,8 +3956,10 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   BB.ROSTER = 10;
   BB.SAVE_KEY = 'yakyubu_story_auto_v1';
   BB.SLOT_KEY = 'yakyubu_story_slot_v1_';
-  // トーナメントは16校（4試合で優勝）。以前の32校の大会（保存データ）にも対応するため、決勝からの数で名前を決める
-  BB.BRACKET_SIZE = 16;
+  // 地方大会は16校（4勝で優勝）、全国大会は32校（5勝で優勝）。以前の大会（保存データ）にも対応するため、決勝からの数で名前を決める
+  BB.BRACKET_SIZE = 16;        // 地方大会：16校（4勝で優勝）
+  BB.BRACKET_SIZE_NAT = 32;    // 全国大会：32校（5勝で優勝）
+  BB.bracketSize = function (stage) { return stage === 'nat' ? BB.BRACKET_SIZE_NAT : BB.BRACKET_SIZE; };
   BB.ROUND_NAMES = ['1回戦', '準々決勝', '準決勝', '決勝'];
   BB.lastRound = function (T) { return Math.round(Math.log(T.teams.length) / Math.LN2) - 1; };
   BB.roundName = function (T, r) { var d = BB.lastRound(T) - r; return d <= 2 ? ['決勝', '準決勝', '準々決勝'][d] : (r + 1) + '回戦'; };
@@ -4067,15 +4074,15 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   };
   // 強豪が各ラウンド（1回戦から順）の枠に入る重みの目安（枠の数も掛かる）。1回戦はごく僅か
   BB.ROUND_STRONG_W = [0.02, 0.25, 0.5, 0.9];
-  BB.ROUND_STRONG_W_NAT = [0.01, 0.1, 0.1, 0.45]; // 全国は全国から強豪が集まっている前提なので、傾きを緩く（後半に偏りすぎない）
+  BB.ROUND_STRONG_W_NAT = [0.01, 0.06, 0.1, 0.1, 0.45]; // 1回戦・2回戦・準々決勝・準決勝・決勝 // 全国は全国から強豪が集まっている前提なので、傾きを緩く（後半に偏りすぎない）
   // 相手が強豪である確率（1回戦・2回戦・3回戦・決勝）。県予選は後ほど、全国は最初から高め。決勝は、1〜3回戦で強豪と当たっていなければ100%
-  BB.OPP_STRONG_P = { pref: [0.05, 0.15, 0.40, 0.80], nat: [0.30, 0.40, 0.50, 0.99] };
+  BB.OPP_STRONG_P = { pref: [0.05, 0.15, 0.40, 0.80], nat: [0.25, 0.30, 0.40, 0.50, 0.99] };   // 全国は5回戦ぶん（1回戦・2回戦・準々決勝・準決勝・決勝）
   BB.setupOpponent = function (T) {
     if (!T || !T.alive) return;
     var mt = BB.usMatchup(T); if (!mt) return;
     if (T.stage === 'world' || T.stage === 'space') return;   // 世界大会の相手は各国代表のまま（高校に差し替えない）
-    var oi = mt.a === T.usIdx ? mt.b : mt.a, last = BB.lastRound(T), r = Math.min(T.round, 3);
-    var P = BB.OPP_STRONG_P[T.stage] || BB.OPP_STRONG_P.pref, p = P[r];
+    var oi = mt.a === T.usIdx ? mt.b : mt.a, last = BB.lastRound(T);
+    var P = BB.OPP_STRONG_P[T.stage] || BB.OPP_STRONG_P.pref, p = P[Math.min(T.round, P.length - 1)];
     if (T.round === last && !T.metStrong) p = 1;
     var cur = T.teams[oi], want = chance(p) || !!cur.aceKey;   // 世代No.1の学校は、必ずこのラウンドで当たる
     if (!!cur.strong !== want && !cur.aceKey) {
@@ -4089,8 +4096,8 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   BB.strongW = function (stage) { return stage === 'nat' ? BB.ROUND_STRONG_W_NAT : BB.ROUND_STRONG_W; };
   BB.makeBracket = function (S, stage) {
     var used = {}; used[S.school] = 1;
-    var teams = [];
-    for (var i = 0; i < BB.BRACKET_SIZE - 1; i++) {
+    var teams = [], N = BB.bracketSize(stage), nStrong = stage === 'pref' ? 3 : 6;   // 強豪：地方大会3校・全国大会6校
+    for (var i = 0; i < N - 1; i++) {
       var str, pref;
       if (stage === 'pref') {
         str = clamp(Math.round(38 + BB.gauss() * 7), 24, 56);
@@ -4098,22 +4105,22 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         pref = S.pref;
       } else {
         str = clamp(Math.round(50 + BB.gauss() * 6), 40, 62);
-        if (i < 4) str = ri(57, 63);
+        if (i < nStrong) str = ri(57, 63);
         var others = BB.PREFS.filter(function (x) { return x !== S.pref; });
         pref = BB.pick(others);
       }
-      teams.push({ name: BB.schoolName(used, { pref: pref, strong: stage === 'pref' ? i < 3 : i < 4 }), pref: pref, str: str });
+      teams.push({ name: BB.schoolName(used, { pref: pref, strong: i < nStrong }), pref: pref, str: str });
     }
     BB.shuffle(teams);
-    var pos = ri(0, BB.BRACKET_SIZE - 1);
+    var pos = ri(0, N - 1);
     // 強豪は、1回戦ではごく僅かな確率、2回戦・3回戦と進むほど当たりやすくなるように配置する（1〜決勝のどこかで必ず強豪が組み込まれる）
     var thr = stage === 'pref' ? 52 : 57, strong = teams.filter(function (t) { return t.str >= thr; }).map(function (t) { t.strong = true; return t; }), rest = teams.filter(function (t) { return t.str < thr; });
-    var slots = [], groups = BB.oppGroups(BB.BRACKET_SIZE, pos);
-    for (var q = 0; q < BB.BRACKET_SIZE; q++) slots.push(null);
+    var slots = [], groups = BB.oppGroups(N, pos);
+    for (var q = 0; q < N; q++) slots.push(null);
     slots[pos] = { name: S.school, pref: S.pref, str: 0, us: true };
     BB.shuffle(strong);
     strong.forEach(function (t) {
-      var w = groups.map(function (g, r) { var free = g.filter(function (i) { return !slots[i]; }).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; });
+      var w = groups.map(function (g, r) { var free = g.filter(function (i) { return !slots[i]; }).length; return free ? BB.strongW(stage)[Math.min(r, BB.strongW(stage).length - 1)] * free : 0; });
       var tot = w.reduce(function (x, y) { return x + y; }, 0), u = Math.random() * tot, r = 0;
       while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; }
       if (!w[r]) r = w.findIndex(function (x) { return x > 0; });
@@ -4126,7 +4133,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     var cur = teams.map(function (t, i) { return i; });
     // ラウンド0の組み合わせ
     var r0 = [];
-    for (var k = 0; k < BB.BRACKET_SIZE; k += 2) r0.push({ a: k, b: k + 1, w: null, sa: null, sb: null });
+    for (var k = 0; k < N; k += 2) r0.push({ a: k, b: k + 1, w: null, sa: null, sb: null });
     rounds.push(r0);
     var T = { stage: stage, teams: teams, rounds: rounds, round: 0, alive: true, champion: false, usIdx: pos };
     BB.placeAces(S, T, stage);
@@ -4298,7 +4305,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   // ---------- テスト版：世界大会／宇宙大会からスタート ----------
   //   部員を強くして（全能力70以上、弾道3以上、ミートかパワーが天才の選手を2人）、地方大会・全国大会（・世界大会）を勝ち抜いた状態の新しいデータを作る
   BB.testStart = function (kind) {
-    var S = BB.newGame('青葉高校', '東京');
+    var S = BB.newGame('青葉高校', '東東京');
     S.players.forEach(function (p) { BB.STAT_KEYS.forEach(function (k) { p[k] = Math.max(p[k], 70 + ri(0, 8)); }); p.traj = Math.max(p.traj, 3); });
     var hit = S.players.filter(function (p) { return p.pos !== '投'; });
     if (hit[0]) BB.makeGenius(hit[0], 'meet'); if (hit[1]) BB.makeGenius(hit[1], 'power');
@@ -4317,7 +4324,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
 
   // プロ入りテスト：kind = 'p9'（プロ入り9人）／'p15'（15人）／'p40'（9人の後、40年プレイを続けてプロ入りと引退を繰り返す）
   BB.testPro = function (kind) {
-    var S = BB.newGame('青葉高校', '東京');
+    var S = BB.newGame('青葉高校', '東東京');
     S.players.forEach(function (p) { BB.STAT_KEYS.forEach(function (k) { p[k] = Math.max(p[k], 70 + ri(0, 8)); }); p.traj = Math.max(p.traj, 3); });
     BB.updateScout(S);
     var target = kind === 'p15' ? 15 : 9, years = 0;
@@ -4338,7 +4345,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
 
   // 優勝テスト：kind（pref/nat/world/space）で、優勝を決める最後の試合が終わった直後（結果はまだ記録していない）の状態を作る
   BB.testChamp = function (kind, lose) {
-    var S = BB.newGame('青葉高校', '東京');
+    var S = BB.newGame('青葉高校', '東東京');
     S.players.forEach(function (p) { BB.STAT_KEYS.forEach(function (k) { p[k] = Math.max(p[k], 70 + ri(0, 8)); }); p.traj = Math.max(p.traj, 3); });
     var hit = S.players.filter(function (p) { return p.pos !== '投'; });
     if (hit[0]) BB.makeGenius(hit[0], 'meet'); if (hit[1]) BB.makeGenius(hit[1], 'power');
@@ -4785,13 +4792,13 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   };
   BB.SPECIAL_TYPES = BB.SCOUT.types;
   // 1年の夏の結果から強豪度への加点（県予選の敗退ラウンド／全国大会の敗退ラウンド／優勝）
-  var SC_PREF = [-1, 0.5, 2.5, 5], SC_NAT = [8, 10, 12, 14];
+  var SC_PREF = [-1, 0.5, 2.5, 5], SC_NAT = [8, 9, 10, 12, 14];   // 全国：1回戦・2回戦・準々決勝・準決勝・決勝で敗退
   BB.seasonScore = function (season) {
     if (!season) return 0;
     var T;
     if (season.space && season.space.champion) return 26;   // 宇宙一
     if (season.world && season.world.champion) return 22;   // 世界一
-    if (season.nat) { T = season.nat; if (T.champion) return 18; var r = T.finishedRound != null ? T.finishedRound : T.round; return SC_NAT[Math.max(0, Math.min(3, r))]; }
+    if (season.nat) { T = season.nat; if (T.champion) return 18; var r = T.finishedRound != null ? T.finishedRound : T.round; return SC_NAT[Math.max(0, Math.min(SC_NAT.length - 1, r + (BB.lastRound(T) < 4 ? 1 : 0)))]; }   // 以前の16校のセーブは、1回戦＝2回戦の扱い
     if (season.pref) { T = season.pref; var q = T.finishedRound != null ? T.finishedRound : T.round; return SC_PREF[Math.max(0, Math.min(3, q))]; }
     return 0;
   };
@@ -5555,7 +5562,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); a.school = BB.schoolName({}, { pref: a.pref, strong: true }); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
       var isFree = function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; };
       var gr = BB.oppGroups(T.teams.length, T.usIdx);
-      var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, 3)] * free : 0; }); };
+      var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, BB.strongW(stage).length - 1)] * free : 0; }); };
       var w = weights(true); if (!w.some(function (x) { return x > 0; })) w = weights(false);
       var tot = w.reduce(function (x, y) { return x + y; }, 0), idx = -1;
       if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(isFree); if (fr.length) { idx = fr[BB.ri(0, fr.length - 1)]; usedRound[r] = 1; } }
@@ -8255,7 +8262,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         '</div>' +
         (S ? '<div class="panel set-panel"><h3>学校</h3>' +
           '<label class="set-row"><span class="set-lb">学校名</span><input type="text" id="set-school" maxlength="12" value="' + esc(S.school) + '"></label>' +
-          '<label class="set-row"><span class="set-lb">都道府県</span><select id="set-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+          '<label class="set-row"><span class="set-lb">都道府県</span><select id="set-pref">' + (BB.PREFS.indexOf(S.prefNext || S.pref) >= 0 ? BB.PREFS : [S.prefNext || S.pref].concat(BB.PREFS)).map(function (p) { return '<option' + (p === (S.prefNext || S.pref) ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
           '<div class="row"><button class="btn small primary" data-act="set-school">変更する</button><span id="set-school-msg" class="muted" style="font-size:12px">' + (S.prefNext ? '来年度から ' + esc(S.prefNext) + ' に変わります（今年の夏は ' + esc(S.pref) + '）' : (UI.schoolMsg ? '変更しました' : '')) + '</span></div>' +
           '<p class="muted" style="font-size:12px;margin:0">都道府県は、大会中や大会後に変えると、その夏はそのままで、次の年度（次の特訓）から変わります。</p></div>' : '') +
         (S ? '<div class="panel set-panel"><h3>タイトル・データの保存</h3><div class="row"><button class="btn small" data-act="go-title">タイトルへ</button></div>' + cloudStatusHtml() + '<p class="muted" style="font-size:12px;margin:0">進行状況は自動でこのブラウザに保存されます（再読み込みしても続きから遊べます）。</p></div>' : '') +
@@ -8425,7 +8432,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
           var KS = [['pref', '地方大会'], ['nat', '全国大会'], ['world', '世界大会'], ['space', '宇宙大会']];
           var grp = function (title, note, btns) { return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + title + '</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">' + note + '</p>' + btns + '</div>'; };
           var bt = function (mode, k, label, primary) { return '<button class="btn' + (primary ? ' primary' : '') + '" data-act="test-start" data-mode="' + mode + '" data-k="' + k + '" style="width:100%;margin-bottom:8px">' + label + '</button>'; };
-          return '<div class="panel"><h2>テスト専用画面</h2><p class="muted" style="margin:0;font-size:13px;line-height:1.7">行いたいテストを選んでください。どれも、部員を強くした新しいチーム（青葉高校・東京）で始まります。保存データは通常版とは別です。</p></div>' +
+          return '<div class="panel"><h2>テスト専用画面</h2><p class="muted" style="margin:0;font-size:13px;line-height:1.7">行いたいテストを選んでください。どれも、部員を強くした新しいチーム（青葉高校・東東京）で始まります。保存データは通常版とは別です。</p></div>' +
             grp('大会の途中から始める', '前の大会を5点差以上で優勝した直後から始めます。', bt('start', 'world', '世界大会から始める', true) + bt('start', 'space', '宇宙大会から始める', true)) +
             grp('優勝の演出テスト', '優勝を決めた試合が終わった直後から始めます（「試合結果へ」を押すと優勝の演出画面になります）。', KS.map(function (a) { return bt('champ', a[0], a[1] + '：優勝を決めた試合の終了後から', true); }).join('')) +
             grp('敗戦の演出テスト', '決勝まで勝ち進み、決勝で負けた試合が終わった直後から始めます。', KS.map(function (a) { return bt('lose', a[0], a[1] + '：決勝で敗戦した試合の終了後から', false); }).join('')) +
@@ -8435,7 +8442,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         }
         if (window.BB_TEST_START) {   // テスト版：世界大会／宇宙大会から始める
           var tk = window.BB_TEST_START === 'space' ? '宇宙大会' : '世界大会';
-          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + tk + 'からスタートできるテスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東京）で、' + (tk === '世界大会' ? '全国大会を5点差以上で優勝した直後の世界大会' : '世界大会を5点差以上で優勝した直後の宇宙大会') + 'から始めます。保存データは通常版とは別です。</p><button class="btn primary" data-act="test-start" style="width:100%">' + tk + 'から始める</button></div>' +
+          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + tk + 'からスタートできるテスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東東京）で、' + (tk === '世界大会' ? '全国大会を5点差以上で優勝した直後の世界大会' : '世界大会を5点差以上で優勝した直後の宇宙大会') + 'から始めます。保存データは通常版とは別です。</p><button class="btn primary" data-act="test-start" style="width:100%">' + tk + 'から始める</button></div>' +
             '<div class="title-actions">' + cont + '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
         }
         return '<div class="title-actions"><button class="btn primary" data-act="new"' + (syncing ? ' disabled' : '') + '>はじめる</button>' + cont +
@@ -9687,7 +9694,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     }
     var tabs = '<div class="tabs"><button data-act="go-bracket" data-stage="pref" class="' + (stage === 'pref' ? 'on' : '') + '">' + BB.prefExam(S.pref) + '</button>' + (S.season.nat ? '<button data-act="go-bracket" data-stage="nat" class="' + (stage === 'nat' ? 'on' : '') + '">全国大会</button>' : '') + (S.season.world ? '<button data-act="go-bracket" data-stage="world" class="' + (stage === 'world' ? 'on' : '') + '">世界大会</button>' : '') + (S.season.space ? '<button data-act="go-bracket" data-stage="space" class="' + (stage === 'space' ? 'on' : '') + '">宇宙大会</button>' : '') + '</div>';
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? BB.prefFull(S.pref) + ' 地方大会' : stage === 'space' ? '宇宙大会' : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
-      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '。' + (stage === 'space' ? '3連勝で宇宙一。' : stage === 'world' ? '3連勝で世界一。' : '5連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
+      '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '。' + (stage === 'space' ? '3連勝で宇宙一。' : stage === 'world' ? '3連勝で世界一。' : (LR + 1) + '連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
   };
 
   // ---------- 大会成績の、OPS・wRC+・WAR（推定値） ----------

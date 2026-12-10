@@ -9519,7 +9519,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       '<div class="pixel" style="font-size:18px">' + S.year + '年度　' + esc(sub) + '</div>' +
       '<div class="tbl-wrap"><table class="t fit"><tr><th class="l">試合</th><th class="l">相手</th><th>勝敗</th><th>スコア</th></tr>' + games + '</table></div>' +
       (lost ? '' : '<p class="muted" style="margin:0">大会が終わり、3年生はこれで引退です。</p>') +
-      '<div class="row">' + (lost ? '<button class="btn primary" data-act="go-season-end">次へ</button><button class="btn" data-act="go-tourney-stats" data-stage="' + stage + '">大会成績</button>' : '<button class="btn primary" data-act="do-retire">3年生の引退式へ</button>') +
+      '<div class="row">' + (lost ? '<button class="btn primary" data-act="go-season-end">次へ</button><button class="btn" data-act="go-tourney-stats" data-stage="' + stage + '">大会成績</button>' : '<button class="btn primary" data-act="do-retire">ドラフトへ</button>') +
       '<button class="btn" data-act="go-bracket" data-stage="' + stage + '">トーナメント表</button></div></div>';
   };
   // 世界（宇宙）大会で敗退したあとの締めくくり：その年の最終結果（全国制覇／世界制覇）。このあとが引退式
@@ -9529,7 +9529,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       '<div class="pixel" style="font-size:18px">' + esc(S.school) + 'の' + S.year + '年</div>' +
       '<h2 class="gold" style="font-size:44px;margin:0"><span>' + phr(big) + '</span></h2>' +
       '<p class="muted" style="margin:0">大会が終わり、3年生はこれで引退です。</p>' +
-      '<div class="row"><button class="btn primary" data-act="do-retire">3年生の引退式へ</button></div></div>';
+      '<div class="row"><button class="btn primary" data-act="do-retire">ドラフトへ</button></div></div>';
   };
   AFTER.tourneyEnd = function () { };
 

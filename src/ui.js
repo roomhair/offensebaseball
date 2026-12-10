@@ -88,6 +88,7 @@
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
+    if (sc === 'result' && UI.param && UI.param.res && UI.param.res.rec && UI.param.res.rec.result === '勝' && UI.param.res.rec.kind !== 'practice') return 'vic';   // 勝利画面の曲
     var m = S.match;
     if (m && !m.started && !m.btest && (sc === 'preview' || sc === 'order') && m.kind !== 'practice') {
       var T = S.season && S.season[m.kind];   // 地方大会・全国大会・世界大会のどれでも、決勝の試合前は決勝の曲
@@ -101,8 +102,8 @@
   function planBgm() {
     try {
       var Z = S && S.season, stage = !Z ? ['game'] : Z.space ? ['spc'] : Z.world ? ['wld', 'spc'] : Z.nat ? ['nat', 'wld'] : ['game', 'nat'];
-      var scr = UI.screen, next = !S ? null : scr === 'match' ? 'title' : (scr === 'preview' || scr === 'order') ? matchBgm() : 'pre';
-      var list = [BB.Audio.scene || 'title', next].concat(['pre', 'final', 'title'], stage, ['home']).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+      var scr = UI.screen, next = !S ? null : scr === 'match' ? 'vic' : (scr === 'preview' || scr === 'order') ? matchBgm() : 'pre';
+      var list = [BB.Audio.scene || 'title', next].concat(['pre', 'final', 'title'], stage, ['home', 'vic']).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
       BB.Audio.plan(list, next);
     } catch (e) { }
   }

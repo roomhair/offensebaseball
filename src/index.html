@@ -782,6 +782,12 @@ table.t.stk th:nth-child(2), table.t.stk td:nth-child(2) { position: sticky; lef
 table.t.stk th:nth-child(1), table.t.stk th:nth-child(2) { z-index: 3; background: #eef3f9; }
 table.t.stk tr.prt-tot td:nth-child(1), table.t.stk tr.prt-tot td:nth-child(2) { background: var(--card); }
 table.t.stk td[colspan] { position: sticky; left: 0; }
+/* 押せる行の表現（年度別成績） */
+table.t.tap tr[data-act] td { background: var(--card); transition: background .12s; }
+table.t.tap tr[data-act]:hover td, table.t.tap tr[data-act]:active td { background: #fdecec; }
+table.t.tap .tapyr { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #fff7e0; border: 1.5px solid #e2c36a; box-shadow: 0 2px 0 #e2c36a; }
+table.t.tap .tapgo { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--uni-red); color: #fff; font-size: 10px; padding-left: 1px; box-shadow: 0 2px 0 rgba(0,0,0,.22); }
+table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo { transform: translateY(2px); box-shadow: none; }
 </style>
 <div id="app"></div>
 <div id="modal-root"></div>

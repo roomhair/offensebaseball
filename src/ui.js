@@ -88,6 +88,7 @@
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
+    if (sc === 'champion') return 'vic';   // 優勝画面は、ファンファーレをやめて勝利の曲
     if (sc === 'result' && UI.param && UI.param.res && UI.param.res.rec && UI.param.res.rec.result === '勝' && UI.param.res.rec.kind !== 'practice') return 'vic';   // 勝利画面の曲
     var m = S.match;
     if (m && !m.started && !m.btest && (sc === 'preview' || sc === 'order') && m.kind !== 'practice') {
@@ -613,7 +614,6 @@
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var t0 = performance.now(), cols = nat ? ['#ffd34d', '#ff8a3d', '#fff', '#e2604c', '#6fb4e6'] : ['#f2c14e', '#6fb4e6', '#fff', '#8fe08a'];
     var confetti = []; for (var i = 0; i < (nat ? 140 : 90); i++) confetti.push([Math.random() * W, Math.random() * H, cols[i % cols.length], 0.6 + Math.random() * 1.4, Math.random() * 6]);
-    BB.Audio.se('hr'); setTimeout(function () { if (UI.screen === 'champion') BB.Audio.se('draft'); }, 500);
     (function loop(t) {
       if (UI.screen !== 'champion') return;
       var k = (t - t0) / 1000;

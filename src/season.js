@@ -19,6 +19,7 @@
   //   守備・肩力・捕球も試合後にランダムで成長するようになったので、初期値を高くして調整するのはやめた
   BB.STAT_OFF_START = { meet: 1.9, power: 1.2, speed: 5.2, arm: -1.5, field: -1.6, catch: -1.9 };
   BB.STAT_OFF_FRESH = { meet: 1.7, power: -0.1, speed: 4.4, arm: -0.8, field: -0.8, catch: -1.3 };
+  BB.START_GENIUS_P = 1 / 30;   // チーム創設時、1つの群（チームA・B・Cのそれぞれ）に天才が1人以上いる確率（3群を同時に見られるので、1回の表示で約1/10）
   BB.genStartRoster = function (school) {
     // 守備位置は学年に固定せず、ランダムに割り振る。野手10人＝8つの守備位置が1人ずつ＋被りの2人。被る守備位置もランダム（2つ。同じ位置が3人になることはない）
     var base8 = ['捕', '一', '二', '三', '遊', '左', '中', '右'], dup = base8.slice();
@@ -36,6 +37,9 @@
         players.push(BB.genPlayer({ grade: g, pos: pos, base: bases[g] + (chance(0.08) ? 12 : 0), statOff: BB.STAT_OFF_START, rareTall: true, fewBoth: true, year: BB.START_YEAR, school: school, used: used }));
       });
     });
+    // 天才：1つの群（10人）に天才が1人以上いる確率が START_GENIUS_P（1/30）になるように、10人×3能力を同じ確率で独立に抽選する
+    var ge = 1 - Math.pow(1 - BB.START_GENIUS_P, 1 / (players.length * BB.GENIUS_KINDS.length));
+    players.forEach(function (p) { BB.GENIUS_KINDS.forEach(function (k) { if (chance(ge)) BB.makeGenius(p, k); }); });
     return { players: players, usedNames: used };
   };
 

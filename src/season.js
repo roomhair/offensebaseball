@@ -366,6 +366,27 @@
     return S;
   };
 
+  // プロ入りテスト：kind = 'p9'（プロ入り9人）／'p15'（15人）／'p40'（9人の後、40年プレイを続けてプロ入りと引退を繰り返す）
+  BB.testPro = function (kind) {
+    var S = BB.newGame('青葉高校', '東京');
+    S.players.forEach(function (p) { BB.STAT_KEYS.forEach(function (k) { p[k] = Math.max(p[k], 70 + ri(0, 8)); }); p.traj = Math.max(p.traj, 3); });
+    BB.updateScout(S);
+    var target = kind === 'p15' ? 15 : 9, years = 0;
+    var oneYear = function (quota) {
+      while (S.phase === 'preseason') { S.season.tokkunLeft = 0; S.phase = 'summer'; }   // 特訓は省く
+      BB.enterTournament(S);
+      BB.startMatch(S, 'pref'); var m = S.match; BB.simWhole(m, 'smart'); m.R.us = 0; m.R.them = 3; m.winner = 'them'; BB.finishMatch(S);   // 初戦敗退で年度を終える
+      S.phase = 'over'; S.testQuota = quota;
+      BB.retireSeniors(S); S.testQuota = 0;
+      BB.beginNewYear(S); BB.chooseFreshmen(S, 0); years++;
+    };
+    var guard = 0;
+    while (S.pros.length < target && guard++ < 30) oneYear(Math.min(5, target - S.pros.length));
+    if (kind === 'p40') { for (var i = 0; i < 40; i++) oneYear(ri(1, 3)); }
+    S.testMode = kind;
+    return S;
+  };
+
   // 優勝テスト：kind（pref/nat/world/space）で、優勝を決める最後の試合が終わった直後（結果はまだ記録していない）の状態を作る
   BB.testChamp = function (kind, lose) {
     var S = BB.newGame('青葉高校', '東京');
@@ -743,6 +764,11 @@
     });
     // 同一球団の重複は避けて割り当て
     var teamsUsed = {};
+    if (S.testQuota) {   // テスト版：その年にプロ入りする人数が quota に満たなければ、評価の高い3年生から順に育成〜下位指名にする
+      var have = list.filter(function (x) { return x.rank; }).length;
+      list.filter(function (x) { return !x.rank; }).sort(function (a, b) { return b.ev.total - a.ev.total; }).slice(0, Math.max(0, S.testQuota - have)).forEach(function (x) { x.rank = ri(4, 7); });
+      list.filter(function (x) { return x.rank; }).sort(function (a, b) { return b.ev.total - a.ev.total; }).slice(S.testQuota).forEach(function (x) { x.rank = 0; });   // 多すぎれば評価の低い方から外す
+    }
     list.sort(function (a, b) { return (a.rank || 99) - (b.rank || 99) || b.ev.total - a.ev.total; });
     var retireeData = list.map(function (x) {
       var p = x.p;

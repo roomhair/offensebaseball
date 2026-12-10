@@ -590,6 +590,7 @@
             grp('大会の途中から始める', '前の大会を5点差以上で優勝した直後から始めます。', bt('start', 'world', '世界大会から始める', true) + bt('start', 'space', '宇宙大会から始める', true)) +
             grp('優勝の演出テスト', '優勝を決めた試合が終わった直後から始めます（「試合結果へ」を押すと優勝の演出画面になります）。', KS.map(function (a) { return bt('champ', a[0], a[1] + '：優勝を決めた試合の終了後から', true); }).join('')) +
             grp('敗戦の演出テスト', '決勝まで勝ち進み、決勝で負けた試合が終わった直後から始めます。', KS.map(function (a) { return bt('lose', a[0], a[1] + '：決勝で敗戦した試合の終了後から', false); }).join('')) +
+            grp('プロ入りのデータから始める', '時間をかけず、プロ入りした卒業生がいる状態から始めます（始まるまで数秒かかることがあります）。', bt('pro', 'p9', 'プロ入り9人の高校から', true) + bt('pro', 'p15', 'プロ入り15人の高校から', true) + bt('pro', 'p40', '9人プロ入り後、40年プレイした高校から（プロ入りと引退がたくさん）', true)) +
             grp('打撃テスト', '球速・球種・能力を変えながら、打撃だけを試します。', '<button class="btn" data-act="bt-start" style="width:100%">打撃テストを始める</button>') +
             '<div class="title-actions">' + cont + '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
         }
@@ -2154,6 +2155,7 @@
       case 'tk-pick': UI.tkSel = d.id; render(); break;
       case 'test-start': {
         var tmode = d.mode || (window.BB_TEST_START === 'space' ? 'start' : 'start'), tkind = d.k || (window.BB_TEST_START === 'space' ? 'space' : 'world');
+        if (tmode === 'pro') { S = BB.testPro(tkind); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init(); go('home'); break; }
         if (tmode === 'champ' || tmode === 'lose') { S = BB.testChamp(tkind, tmode === 'lose'); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init(); go('match'); break; }
         S = BB.testStart(tkind); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init();
         go(tkind === 'space' ? 'spaceAdvance' : 'worldAdvance'); break;

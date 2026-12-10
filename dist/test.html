@@ -7770,6 +7770,10 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
+    if (sc === 'bracket') {   // トーナメント表は、試合開始前の画面と同じ曲（決勝の試合前は決勝の曲）
+      var bst = (UI.param && UI.param.stage) || S.phase, BT = S.season && S.season[bst];
+      if (BT && BT.rounds) return BT.round === BB.lastRound(BT) && !BT.over ? 'final' : 'pre';
+    }
     if ((sc === 'growth' || sc === 'awaken' || sc === 'awakenStatus') && S.season && S.season.lastGrowth && S.season.lastGrowth.official && S.season.lastGrowth.win) return 'vic';   // 勝った試合の直後の成長画面も、勝利の曲のまま
     if (sc === 'result' && UI.param && UI.param.res && UI.param.res.rec && UI.param.res.rec.result === '勝' && UI.param.res.rec.kind !== 'practice') return 'vic';   // 勝利画面の曲
     var m = S.match;

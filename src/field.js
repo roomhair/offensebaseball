@@ -657,18 +657,22 @@
   // list＝先読みする曲（先頭ほど優先、1つずつ順に読む）。next＝次に流れる可能性が最も高い曲（すぐ流せるよう、デコードや要素の用意まで済ませておく）
   AU.plan = function (list, next) {
     if (!BB.BGM_FILE) return;
+    var nexts = (next && !Array.isArray(next)) ? [next] : (next || []);   // 次に流れる可能性のある曲（複数可）。デコードや要素の用意まで済ませる
+    var ok = function (sc) { return sc && BB.BGM_FILE[sc] && BB.BGM_FILE[sc].indexOf('data:') !== 0; };
     var chain = AU._planChain || Promise.resolve();
     (list || []).forEach(function (sc) {
-      if (!BB.BGM_FILE[sc] || BB.BGM_FILE[sc].indexOf('data:') === 0) return;
+      if (!ok(sc)) return;
       chain = chain.then(function () { return bytesOf(sc).catch(function () { }); });
     });
     AU._planChain = chain;
-    if (next && BB.BGM_FILE[next] && BB.BGM_FILE[next].indexOf('data:') !== 0) {
-      bytesOf(next).then(function () {
-        if (!AU.ctx || next === AU.scene) return;
-        if (IOS) fileEl(next); else decodeScene(next).catch(function () { });
+    AU.protect = nexts.concat([AU.scene]);   // デコード済みの曲を捨てるとき、これらは残す
+    nexts.forEach(function (nx) {
+      if (!ok(nx)) return;
+      bytesOf(nx).then(function () {
+        if (!AU.ctx || nx === AU.scene) return;
+        if (IOS) fileEl(nx); else decodeScene(nx).catch(function () { });
       }).catch(function () { });
-    }
+    });
   };
   function decodeScene(scene) {
     var c = AU.ctx; if (!c) return Promise.reject();
@@ -688,7 +692,8 @@
       return { buf: buf, ls: first / sr, le: (last + 1) / sr };
     });
     AU.bufCache[scene] = pr; AU.bufOrder.push(scene);
-    while (AU.bufOrder.length > 2) { var old = AU.bufOrder.shift(); if (old !== AU.scene) delete AU.bufCache[old]; else AU.bufOrder.push(old); if (AU.bufOrder.length > 3) break; }
+    var guardN = 0;   // 覚えておくのは最大3曲（いま流れている曲・次に流れそうな曲は捨てない）
+    while (AU.bufOrder.length > 3 && guardN++ < 6) { var old = AU.bufOrder.shift(); if (old !== AU.scene && (AU.protect || []).indexOf(old) < 0) delete AU.bufCache[old]; else AU.bufOrder.push(old); }
     pr.catch(function () { delete AU.bufCache[scene]; });
     return pr;
   }

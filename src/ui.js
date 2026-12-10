@@ -110,8 +110,9 @@
   function planBgm() {
     try {
       var Z = S && S.season, stage = !Z ? ['game'] : Z.space ? ['spc'] : Z.world ? ['wld', 'spc'] : Z.nat ? ['nat', 'wld'] : ['game', 'nat'];
-      var scr = UI.screen, next = !S ? null : scr === 'match' ? 'vic' : (scr === 'preview' || scr === 'order') ? matchBgm() : 'pre';
-      var list = [BB.Audio.scene || 'title', next].concat(['pre', 'final', 'title'], stage, ['home', 'vic', 'lose', 'end']).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+      var scr = UI.screen, next = !S ? null : scr === 'match' ? ['vic', 'lose'] : (scr === 'preview' || scr === 'order') ? [matchBgm()] : scr === 'champion' ? ['vic'] :
+        (scr === 'result' || scr === 'growth' || scr === 'awaken' || scr === 'awakenStatus') ? ['pre', 'end'] : scr === 'bracket' ? ['final'] : (scr === 'tourneyEnd' || scr === 'seasonEnd' || scr === 'retire') ? ['title'] : ['pre'];   // 次に移りうる画面の曲（すぐ流せるよう、デコードまで済ませる）
+      var list = [BB.Audio.scene || 'title'].concat(next || [], ['pre', 'final', 'title'], stage, ['home', 'vic', 'lose', 'end']).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
       BB.Audio.plan(list, next);
     } catch (e) { }
   }

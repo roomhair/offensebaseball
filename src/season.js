@@ -1208,6 +1208,20 @@
     v = clamp(v, -20, 20) * Math.min(1, G / 143);
     return Math.round(v * 10) / 10;
   };
+  // プロのWAR（推定）＝（打撃の得点 ＋ 守備の得点 ＋ ポジション補正 ＋ 控え選手との差）÷ 1勝あたりの得点
+  //   打撃：wRC+ から、平均的な打者より何点多く生んだか（(wRC+/100 − 1) × リーグ得点/打席 × 打席）
+  //   守備：UZR（捕手・指名打者はなし）　ポジション補正：守る位置の難しさ（143試合あたり、捕手+11〜指名打者−20）を試合数に応じて
+  //   控え選手との差：600打席あたり20点　1勝＝10点
+  var POS_ADJ = { '捕': 11, '遊': 6.6, '二': 2.2, '三': 2.2, '中': 2.2, '左': -6.6, '右': -6.6, '一': -11, '指': -19.8 };
+  BB.proWar = function (s, pro) {
+    if (!s || !s.PA || !s.G) return 0;
+    var L = BB.WOBA_LG, w = BB.wRCplus(s); if (w == null) return 0;
+    var bat = (w / 100 - 1) * L.rpa * s.PA;
+    var fld = s.uzr || 0;
+    var pos = s.pos || (pro && pro.pos), adj = (POS_ADJ[pos] || 0) * Math.min(1, s.G / 143) * (s.ord ? 1 : 0.6);
+    var repl = 20 * s.PA / 600;
+    return (bat + fld + adj + repl) / 10;
+  };
   BB.proSeasonsOf = function (pro) { return (pro.seasons || []).filter(function (x) { return x.lg; }); };   // 旧方式（チームなし）で作った成績は表示しない
   function pitScoreOf(p) {
     var a = p.ability, b = p.hsAbility || a, base = p.pitScore != null ? p.pitScore : (b.arm || 50) * 0.9;
@@ -1342,7 +1356,8 @@
     return out;
   }
   function f3s(v) { var s = v.toFixed(3); return s.replace(/^0/, ''); }
-  function batWarOf(s, pro) {
+  function batWarOf(s, pro) { return BB.proWar(s, pro); }
+  function batWarOfOld(s, pro) {
     // 簡易のWAR（打撃＋出場）。MVPの選考用
     var c = BB.calc(s); return (c.ops - 0.68) * s.PA / 45 + s.G * 0.012;
   }

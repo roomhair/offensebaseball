@@ -48,6 +48,8 @@ fs.mkdirSync(out, { recursive: true });
     ['@capacitor-community/admob', path.join(nm, '@capacitor-community', 'admob', 'LICENSE')],
     ['webview-native-ui/engine', path.join(appDir, 'native', 'licenses', 'webview-native-ui-engine-LICENSE.txt')],
     ['Archivo (font)', path.join(appDir, 'native', 'licenses', 'Archivo-OFL.txt')],
+    ['Dela Gothic One (font)', path.join(appDir, 'native', 'licenses', 'DelaGothicOne-OFL.txt')],
+    ['Zen Kaku Gothic New (font)', path.join(appDir, 'native', 'licenses', 'ZenKakuGothicNew-OFL.txt')],
   ];
   const text = parts.map(([name, f]) => { must(fs.existsSync(f), 'ライセンス文が見つかりません: ' + f); return '■ ' + name + '\n\n' + fs.readFileSync(f, 'utf8').trim(); }).join('\n\n\n')
     + '\n\n\n■ Google Mobile Ads SDK / User Messaging Platform\n\nGoogle の利用規約に基づいて使用しています。https://developers.google.com/terms';
@@ -56,6 +58,7 @@ fs.mkdirSync(out, { recursive: true });
 }
 copy(path.join(appDir, 'native', 'fonts', 'archivo-var.woff2'), path.join(out, 'fonts', 'archivo-var.woff2'));
 copy(path.join(appDir, 'native', 'licenses', 'Archivo-OFL.txt'), path.join(out, 'fonts', 'Archivo-OFL.txt'));
+for (const f of ['delagothic.woff2', 'zen700.woff2', 'zen900.woff2']) copy(path.join(appDir, 'native', 'fonts', f), path.join(out, 'fonts', f));   // 見出しの日本語フォント（ゲームで使う文字だけに絞ったもの）
 copy(path.join(appDir, 'native', 'bridge.js'), path.join(out, 'native', 'bridge.js'));
 copy(path.join(appDir, 'native', 'ads-config.js'), path.join(out, 'native', 'ads-config.js'));
 copy(path.join(appDir, 'native', 'app.css'), path.join(out, 'native', 'app.css'));
@@ -100,7 +103,7 @@ head = head.replace(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.c
 {
   const re = /<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>\n?/;
   must(re.test(head), 'Google Fonts の読み込みが見つかりません');
-  head = head.replace(re, '<style>@font-face { font-family: "Archivo"; src: url("fonts/archivo-var.woff2") format("woff2"); font-weight: 380 900; font-stretch: 62% 100%; font-style: normal; font-display: swap; }</style>\n<link rel="stylesheet" href="native/app.css">\n');
+  head = head.replace(re, '<style>@font-face { font-family: "Archivo"; src: url("fonts/archivo-var.woff2") format("woff2"); font-weight: 380 900; font-stretch: 62% 100%; font-style: normal; font-display: swap; }\n@font-face { font-family: "Dela Gothic One"; src: url("fonts/delagothic.woff2") format("woff2"); font-weight: 400; font-display: swap; }\n@font-face { font-family: "Zen Kaku Gothic New"; src: url("fonts/zen700.woff2") format("woff2"); font-weight: 700; font-display: swap; }\n@font-face { font-family: "Zen Kaku Gothic New"; src: url("fonts/zen900.woff2") format("woff2"); font-weight: 900; font-display: swap; }</style>\n<link rel="stylesheet" href="native/app.css">\n');
 }
 // アプリ内の文言：ブラウザ前提の言い回しを、アプリ用に直す
 const wording = [

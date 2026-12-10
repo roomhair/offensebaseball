@@ -9,6 +9,7 @@ html.is-app body {
   -webkit-touch-callout: none;
   -webkit-user-select: none; user-select: none;
   touch-action: manipulation;
+  padding-top: env(safe-area-inset-top, 0px);   /* 上のバー（position: sticky; top: Safe Area）が、最初から Safe Area の下に収まるように（無いと、バーが内容の上に59pxかぶさって、上が切れる） */
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ad-h, 0px));
 }
 html.is-app input, html.is-app textarea { -webkit-user-select: text; user-select: text; }

@@ -781,7 +781,7 @@ table.t.stk th:nth-child(1), table.t.stk td:nth-child(1):not([colspan]) { positi
 table.t.stk th:nth-child(2), table.t.stk td:nth-child(2) { position: sticky; left: 58px; z-index: 2; background: var(--card); box-shadow: 2px 0 3px -1px rgba(0,0,0,.18); }
 table.t.stk th:nth-child(1), table.t.stk th:nth-child(2) { z-index: 3; background: #eef3f9; }
 table.t.stk tr.prt-tot td:nth-child(1), table.t.stk tr.prt-tot td:nth-child(2) { background: var(--card); }
-table.t.stk td[colspan] { position: sticky; left: 0; }
+table.t.stk .stk-lbl { position: sticky; left: 8px; display: inline-block; white-space: normal; width: 290px; max-width: calc(100vw - 90px); text-align: left; }
 /* 押せる行の表現（年度別成績） */
 table.t.tap tr[data-act] td { background: var(--card); transition: background .12s; }
 table.t.tap tr[data-act]:hover td, table.t.tap tr[data-act]:active td { background: #fdecec; }

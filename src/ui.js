@@ -549,7 +549,7 @@
     var stN = bt.filter(function (r) { return r.s.ord; }), bnN = bt.filter(function (r) { return !r.s.ord; });
     var tt = BB.emptyStats(); bt.forEach(function (r) { BB.addStats(tt, r.s); });
     var bat = bt.length ? '<div class="prh"><b>打撃成績</b><span class="muted">スタメン（出場が多かった9人）を打順に、その下に控え・代打の選手</span></div><div class="tbl-wrap"><table class="t prt stk">' + bhead +
-      stN.map(brow).join('') + (bnN.length ? '<tr><td colspan="' + (STAT_COLS.length + 10) + '" class="l muted" style="font-size:12.5px;background:var(--line)">控え・代打など（たまにスタメン出場、代打、守備固めの選手）</td></tr>' + bnN.map(brow).join('') : '') +
+      stN.map(brow).join('') + (bnN.length ? '<tr><td colspan="' + (STAT_COLS.length + 10) + '" class="l muted" style="font-size:12.5px;background:var(--line)"><span class="stk-lbl">控え・代打など（たまにスタメン出場、代打、守備固めの選手）</span></td></tr>' + bnN.map(brow).join('') : '') +
       '<tr class="prt-tot"><td>チーム</td><td class="l">打撃合計</td><td></td>' + cnt(tt) + rate(tt) + '<td></td><td></td></tr></table></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">「出場」は、打順＋守備位置（例：7遊＝7番・遊撃、指＝指名打者）。控えは「控」＋本職の守備位置。WARは推定値。表は横にスクロールできます。</p>' : '';
     var pt = rowsOf(true).sort(function (a, b) { return (b.s.pit.GS - a.s.pit.GS) || (b.s.pit.SV - a.s.pit.SV) || (b.s.pit.outs - a.s.pit.outs); });
     var pcols = function (q) { var c = BB.pitCalc(q); return '<td>' + q.G + '</td><td>' + q.GS + '</td><td>' + q.W + '</td><td>' + q.L + '</td><td>' + q.SV + '</td><td>' + BB.ipTxt(q.outs) + '</td><td>' + q.H + '</td><td>' + q.HR + '</td><td>' + q.BB + '</td><td>' + q.SO + '</td><td>' + q.ER + '</td><td class="gold">' + c.era.toFixed(2) + '</td><td>' + c.whip.toFixed(2) + '</td>'; };

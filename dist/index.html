@@ -776,6 +776,12 @@ html[data-stage="space"] body {
 }
 html[data-stage="space"] body::before { background: #05041a; }
 html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78cff, 0 7px 0 #5a3cc8, 0 10px 18px rgba(0,0,0,.5); }
+/* 年度ごとの成績表：横にスクロールしても「出場」「選手名」の列を左端に固定する */
+table.t.stk th:nth-child(1), table.t.stk td:nth-child(1):not([colspan]) { position: sticky; left: 0; z-index: 2; min-width: 58px; max-width: 58px; width: 58px; box-sizing: border-box; background: var(--card); }
+table.t.stk th:nth-child(2), table.t.stk td:nth-child(2) { position: sticky; left: 58px; z-index: 2; background: var(--card); box-shadow: 2px 0 3px -1px rgba(0,0,0,.18); }
+table.t.stk th:nth-child(1), table.t.stk th:nth-child(2) { z-index: 3; background: #eef3f9; }
+table.t.stk tr.prt-tot td:nth-child(1), table.t.stk tr.prt-tot td:nth-child(2) { background: var(--card); }
+table.t.stk td[colspan] { position: sticky; left: 0; }
 </style>
 <div id="app"></div>
 <div id="modal-root"></div>
@@ -8285,13 +8291,13 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var bhead = '<tr><th>出場</th><th class="l">選手名</th><th>年齢</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>WAR</th><th>タイトル</th></tr>';
     var stN = bt.filter(function (r) { return r.s.ord; }), bnN = bt.filter(function (r) { return !r.s.ord; });
     var tt = BB.emptyStats(); bt.forEach(function (r) { BB.addStats(tt, r.s); });
-    var bat = bt.length ? '<div class="prh"><b>打撃成績</b><span class="muted">スタメン（出場が多かった9人）を打順に、その下に控え・代打の選手</span></div><div class="tbl-wrap"><table class="t prt">' + bhead +
+    var bat = bt.length ? '<div class="prh"><b>打撃成績</b><span class="muted">スタメン（出場が多かった9人）を打順に、その下に控え・代打の選手</span></div><div class="tbl-wrap"><table class="t prt stk">' + bhead +
       stN.map(brow).join('') + (bnN.length ? '<tr><td colspan="' + (STAT_COLS.length + 10) + '" class="l muted" style="font-size:12.5px;background:var(--line)">控え・代打など（たまにスタメン出場、代打、守備固めの選手）</td></tr>' + bnN.map(brow).join('') : '') +
       '<tr class="prt-tot"><td>チーム</td><td class="l">打撃合計</td><td></td>' + cnt(tt) + rate(tt) + '<td></td><td></td></tr></table></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">「出場」は、打順＋守備位置（例：7遊＝7番・遊撃、指＝指名打者）。控えは「控」＋本職の守備位置。WARは推定値。表は横にスクロールできます。</p>' : '';
     var pt = rowsOf(true).sort(function (a, b) { return (b.s.pit.GS - a.s.pit.GS) || (b.s.pit.SV - a.s.pit.SV) || (b.s.pit.outs - a.s.pit.outs); });
     var pcols = function (q) { var c = BB.pitCalc(q); return '<td>' + q.G + '</td><td>' + q.GS + '</td><td>' + q.W + '</td><td>' + q.L + '</td><td>' + q.SV + '</td><td>' + BB.ipTxt(q.outs) + '</td><td>' + q.H + '</td><td>' + q.HR + '</td><td>' + q.BB + '</td><td>' + q.SO + '</td><td>' + q.ER + '</td><td class="gold">' + c.era.toFixed(2) + '</td><td>' + c.whip.toFixed(2) + '</td>'; };
     var pq = { G: 0, GS: 0, W: 0, L: 0, SV: 0, outs: 0, H: 0, ER: 0, BB: 0, SO: 0, HR: 0 }; pt.forEach(function (r) { Object.keys(pq).forEach(function (k) { pq[k] += r.s.pit[k] || 0; }); });
-    var pit = pt.length ? '<div class="prh"><b>投手成績</b><span class="muted">先発→救援の順</span></div><div class="tbl-wrap"><table class="t prt"><tr><th>出場</th><th class="l">選手名</th><th>年齢</th><th>登板</th><th>先発</th><th>勝</th><th>敗</th><th>S</th><th>投球回</th><th>被安打</th><th>被本塁打</th><th>与四球</th><th>奪三振</th><th>自責点</th><th>防御率</th><th>WHIP</th><th>WAR</th><th>タイトル</th></tr>' +
+    var pit = pt.length ? '<div class="prh"><b>投手成績</b><span class="muted">先発→救援の順</span></div><div class="tbl-wrap"><table class="t prt stk"><tr><th>出場</th><th class="l">選手名</th><th>年齢</th><th>登板</th><th>先発</th><th>勝</th><th>敗</th><th>S</th><th>投球回</th><th>被安打</th><th>被本塁打</th><th>与四球</th><th>奪三振</th><th>自責点</th><th>防御率</th><th>WHIP</th><th>WAR</th><th>タイトル</th></tr>' +
       pt.map(function (r) { return '<tr><td>' + esc(r.s.pr) + '</td><td class="l">' + pn(r.p) + '</td><td>' + r.s.age + '</td>' + pcols(r.s.pit) + '<td>' + f1(BB.pitWar(r.s.pit)) + '</td><td class="l">' + (r.s.titles ? esc(r.s.titles.join('・')) : '') + '</td></tr>'; }).join('') +
       '<tr class="prt-tot"><td>チーム</td><td class="l">投手合計</td><td></td>' + pcols(pq) + '<td></td><td></td></tr></table></div>' : '';
     var tl = h.titles.length ? '<div class="prh"><b>個人タイトル（' + BB.PRO_LEAGUES[h.lg] + '）</b></div><ul class="prhl">' + h.titles.map(function (t) { return '<li><b>' + esc(t.title) + '</b>　' + pn({ id: t.pid, name: t.name }) + (t.v ? '　' + esc(t.v) : '') + '</li>'; }).join('') + '</ul>' : '<div class="muted" style="margin-top:8px">この年は、タイトルを取った選手はいませんでした。</div>';

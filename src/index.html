@@ -776,6 +776,12 @@ html[data-stage="space"] body {
 }
 html[data-stage="space"] body::before { background: #05041a; }
 html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78cff, 0 7px 0 #5a3cc8, 0 10px 18px rgba(0,0,0,.5); }
+/* 年度ごとの成績表：横にスクロールしても「出場」「選手名」の列を左端に固定する */
+table.t.stk th:nth-child(1), table.t.stk td:nth-child(1):not([colspan]) { position: sticky; left: 0; z-index: 2; min-width: 58px; max-width: 58px; width: 58px; box-sizing: border-box; background: var(--card); }
+table.t.stk th:nth-child(2), table.t.stk td:nth-child(2) { position: sticky; left: 58px; z-index: 2; background: var(--card); box-shadow: 2px 0 3px -1px rgba(0,0,0,.18); }
+table.t.stk th:nth-child(1), table.t.stk th:nth-child(2) { z-index: 3; background: #eef3f9; }
+table.t.stk tr.prt-tot td:nth-child(1), table.t.stk tr.prt-tot td:nth-child(2) { background: var(--card); }
+table.t.stk td[colspan] { position: sticky; left: 0; }
 </style>
 <div id="app"></div>
 <div id="modal-root"></div>

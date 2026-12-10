@@ -6377,7 +6377,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   var hiddenAt = 0, wdLast = null, silenced = false;
   // 画面が見えなくなるとき（スマホを閉じる・アプリを離れる）：OSに音声を途中で止められると「プー」という音が鳴ることがある。
   //   そうなる前に、出力をつなぎ目から切り離し（すぐ無音）、曲と効果音をすべて止めて、音声そのものを閉じる。戻ってきたら作り直して曲を流し直す
-  var silenceTimer = null;
+  var silenceTimer = null, silencedAt = 0;
   function teardownAudio(c) {
     try { if (AU.master) { AU.master.disconnect(); } } catch (e) { }
     try { if (AU.bgmGain) AU.bgmGain.disconnect(); } catch (e) { }
@@ -6433,10 +6433,11 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     document.addEventListener('freeze', function () { silenceAudio(); });
     window.addEventListener('pageshow', function () { wakeAudio(); });
     window.addEventListener('pageshow', function (e) { recoverAudio(!!(e && e.persisted)); });
-    window.addEventListener('focus', function () { recoverAudio(false); });
-    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } var fe = AU.track && AU.track.slice(0, 5) === 'file:' ? (AU.fileEls || {})[AU.track.slice(5)] : null; if (fe && fe.paused) { try { fe.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
+    window.addEventListener('focus', function () { if (!document.hidden && wakeAudio()) return; recoverAudio(false); });   // アプリ版は、中断から戻ったとき focus だけが来る（visibilitychange は来ない）ので、ここでも音を戻す
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (silenced && !document.hidden) wakeAudio(); if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } var fe = AU.track && AU.track.slice(0, 5) === 'file:' ? (AU.fileEls || {})[AU.track.slice(5)] : null; if (fe && fe.paused) { try { fe.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
     // 見張り：画面が見えていて曲が流れているのに、音声の時計が進んでいなければ、音声を作り直す
     setInterval(function () {
+      if (silenced && !document.hidden && Date.now() - silencedAt > 1500) { wakeAudio(); wdLast = null; return; }   // 止めたまま、戻る合図（visibilitychange・focus）が来なかったときの保険
       if (document.hidden || !AU.ctx) { wdLast = null; return; }
       if (AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } wdLast = null; return; }
       var now = performance.now(), ct = AU.ctx.currentTime;
@@ -7756,6 +7757,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
   }
   function loadSettings() {
     try { var t = localStorage.getItem(SETTINGS_KEY); if (t) Object.assign(UI.settings, JSON.parse(t)); } catch (e) { }
+    UI.settings.seVer = 2;   // 効果音は ver.2.0 だけ（選べない）
     if (UI.settings.qv !== 1) { UI.settings.quality = 2; UI.settings.qv = 1; } // 画質の既定を元（高）に戻す
     BB.Audio.settings = UI.settings;
   }
@@ -8124,7 +8126,6 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
       title: '設定', body: '<div class="panel set-panel"><h3>音</h3>' +
         '<label class="set-slider"><span class="set-lb">BGM音量</span><input type="range" id="set-bgm" min="0" max="100" value="' + st.bgm + '"><span id="set-bgm-v" class="num">' + st.bgm + '</span></label>' +
         '<label class="set-slider"><span class="set-lb">効果音</span><input type="range" id="set-se" min="0" max="100" value="' + st.se + '"><span id="set-se-v" class="num">' + st.se + '</span></label>' +
-        '<div class="set-row"><span class="set-lb">効果音の種類</span><div class="seg">' + [[1, 'ver.1.0'], [2, 'ver.2.0']].map(function (o) { return '<button class="btn small' + ((st.seVer || 2) === o[0] ? ' primary' : '') + '" data-act="set-sever" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +

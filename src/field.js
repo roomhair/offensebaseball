@@ -802,7 +802,7 @@
   var hiddenAt = 0, wdLast = null, silenced = false;
   // 画面が見えなくなるとき（スマホを閉じる・アプリを離れる）：OSに音声を途中で止められると「プー」という音が鳴ることがある。
   //   そうなる前に、出力をつなぎ目から切り離し（すぐ無音）、曲と効果音をすべて止めて、音声そのものを閉じる。戻ってきたら作り直して曲を流し直す
-  var silenceTimer = null;
+  var silenceTimer = null, silencedAt = 0;
   function teardownAudio(c) {
     try { if (AU.master) { AU.master.disconnect(); } } catch (e) { }
     try { if (AU.bgmGain) AU.bgmGain.disconnect(); } catch (e) { }
@@ -858,10 +858,11 @@
     document.addEventListener('freeze', function () { silenceAudio(); });
     window.addEventListener('pageshow', function () { wakeAudio(); });
     window.addEventListener('pageshow', function (e) { recoverAudio(!!(e && e.persisted)); });
-    window.addEventListener('focus', function () { recoverAudio(false); });
-    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } var fe = AU.track && AU.track.slice(0, 5) === 'file:' ? (AU.fileEls || {})[AU.track.slice(5)] : null; if (fe && fe.paused) { try { fe.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
+    window.addEventListener('focus', function () { if (!document.hidden && wakeAudio()) return; recoverAudio(false); });   // アプリ版は、中断から戻ったとき focus だけが来る（visibilitychange は来ない）ので、ここでも音を戻す
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (silenced && !document.hidden) wakeAudio(); if (AU.ctx && AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } var fe = AU.track && AU.track.slice(0, 5) === 'file:' ? (AU.fileEls || {})[AU.track.slice(5)] : null; if (fe && fe.paused) { try { fe.play().catch(function () { }); } catch (e) { } } }, true); });   // 触れたときにも再開を試す（スマホは、触れたときでないと再開できないことがある）
     // 見張り：画面が見えていて曲が流れているのに、音声の時計が進んでいなければ、音声を作り直す
     setInterval(function () {
+      if (silenced && !document.hidden && Date.now() - silencedAt > 1500) { wakeAudio(); wdLast = null; return; }   // 止めたまま、戻る合図（visibilitychange・focus）が来なかったときの保険
       if (document.hidden || !AU.ctx) { wdLast = null; return; }
       if (AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } wdLast = null; return; }
       var now = performance.now(), ct = AU.ctx.currentTime;

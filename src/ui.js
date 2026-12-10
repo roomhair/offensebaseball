@@ -172,10 +172,11 @@
   }
 
   // ---------- モーダル（スタック式） ----------
-  function openModal(fn) { UI.modalStack.push(fn); renderModal(); }
+  UI.modalScrolls = [];   // 重ねて開く前の、下の画面のスクロール位置（戻るとき元の位置に戻す）
+  function openModal(fn) { var bg0 = $modal.querySelector('.modal-bg'); UI.modalScrolls.push(bg0 ? bg0.scrollTop : 0); UI.modalStack.push(fn); renderModal(); }
   function bgmRestore() { if (UI.bgmRestore) { var sc = UI.bgmRestore; UI.bgmRestore = null; BB.Audio.track = null; BB.Audio.playBgm(sc); } }   // 設定で別の場面の曲を試聴していたら、元の曲に戻す
-  function closeModal() { UI.modalStack.pop(); renderModal(); if (!UI.modalStack.length) bgmRestore(); }
-  function closeAllModals() { UI.modalStack = []; renderModal(); bgmRestore(); }
+  function closeModal() { UI.modalStack.pop(); var sy = UI.modalScrolls.pop() || 0; renderModal(); var bg1 = $modal.querySelector('.modal-bg'); if (bg1 && sy) bg1.scrollTop = sy; if (!UI.modalStack.length) bgmRestore(); }
+  function closeAllModals() { UI.modalStack = []; UI.modalScrolls = []; renderModal(); bgmRestore(); }
   function renderModal() {
     if (!UI.modalStack.length) { $modal.innerHTML = ''; return; }
     var fn = UI.modalStack[UI.modalStack.length - 1];
@@ -512,8 +513,8 @@
       '<dt>選手</dt><dd>現役 ' + act.length + '人' + (ik.length ? '／育成 ' + ik.length + '人' : '') + (ret.length ? '／引退 ' + ret.length + '人' : '') + '</dd>' +
       (hist.length ? '<dt>通算</dt><dd>' + hist.length + '年　優勝 ' + pens + '回　日本一 ' + champs + '回　タイトル ' + titleCount + '個</dd>' : '') + '</dl>';
     var note = hist.length ? '' : '<div class="panel muted" style="font-size:14px">卒業生が' + BB.PRO_MIN + '人以上プロ入りして（いま現役' + act.length + '人）チームが作れるようになると、143試合のシーズンが始まります。' + BB.PRO_MIN + '人そろうまでは、プロでの成績は表示されません。</div>';
-    var tbl = hist.length ? '<div class="prh"><b>年度別成績</b><span class="muted">年度を押すと、その年のページを開きます</span></div><div class="tbl-wrap"><table class="t"><tr><th>年</th><th>順位</th><th>勝</th><th>敗</th><th>勝率</th><th class="l">結果</th><th>タイトル</th><th></th></tr>' +
-      hist.map(function (h) { var wp = h.w / (h.w + h.l); return '<tr data-act="proteam-year" data-y="' + h.year + '" style="cursor:pointer"' + (h.champion ? ' class="prt-tot"' : '') + '><td><b class="gold">' + h.year + '</b></td><td>' + h.rank + '位</td><td>' + h.w + '</td><td>' + h.l + '</td><td>' + f3(wp) + '</td><td class="l">' + (h.pennant ? '<span class="gold">優勝</span> ' : '') + esc(h.champion ? '日本一' : h.post.replace('クライマックスシリーズ・ファースト', 'CS1st').replace('クライマックスシリーズ・ファイナル', 'CSファイナル').replace('ステージ', '')) + '</td><td>' + (h.titles.length || '') + '</td><td>▶</td></tr>'; }).join('') + '</table></div>' : '';
+    var tbl = hist.length ? '<div class="prh"><b>年度別成績</b></div><div class="panel" style="padding:10px 12px;font-size:14px;font-weight:700;color:var(--navy);border:2px solid var(--uni-red)">👆 年度の行を押すと、その年の全選手の成績ページが開きます（右端の「▶」が目印）</div><div class="tbl-wrap"><table class="t"><tr><th>年</th><th>順位</th><th>勝</th><th>敗</th><th>勝率</th><th class="l">結果</th><th>タイトル</th><th>詳細</th></tr>' +
+      hist.map(function (h) { var wp = h.w / (h.w + h.l); return '<tr data-act="proteam-year" data-y="' + h.year + '" style="cursor:pointer"' + (h.champion ? ' class="prt-tot"' : '') + '><td><b class="gold">' + h.year + '</b></td><td>' + h.rank + '位</td><td>' + h.w + '</td><td>' + h.l + '</td><td>' + f3(wp) + '</td><td class="l">' + (h.pennant ? '<span class="gold">優勝</span> ' : '') + esc(h.champion ? '日本一' : h.post.replace('クライマックスシリーズ・ファースト', 'CS1st').replace('クライマックスシリーズ・ファイナル', 'CSファイナル').replace('ステージ', '')) + '</td><td>' + (h.titles.length || '') + '</td><td><b style="color:var(--uni-red)">▶</b></td></tr>'; }).join('') + '</table></div>' : '';
     var row = function (p) {
       var age = proAge(p);
       return '<tr><td class="l">' + pn(p) + '</td><td>' + p.pos + '</td><td>' + age + '</td><td class="l">' + esc(p.draftLabel.replace('ドラフト', '')) + '</td><td class="l">' + proTotalLine(p) + '</td></tr>';

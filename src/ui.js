@@ -88,6 +88,8 @@
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
+    var m0 = S.match;
+    if (sc === 'home' && m0 && m0.started && !m0.finished && !m0.btest && m0.kind !== 'practice') return 'pre';   // 試合の途中でホームに戻ったときは、試合前・トーナメント表の曲（決勝の途中でも同じ）
     if (sc === 'tourneyEnd' || sc === 'seasonEnd' || sc === 'retire') return 'end';   // 夏の終わり・引退（ドラフト）の曲
     if (sc === 'bracket') {   // トーナメント表は、普通の試合開始前の曲
       var bst = (UI.param && UI.param.stage) || S.phase, BT = S.season && S.season[bst];

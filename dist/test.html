@@ -6024,7 +6024,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
         break;
       case 'score': AU._long = 0; AU.seV1('score'); break;   // 得点の音は ver.1.0 のもの（ピコピコ3音）
       case 'win': crowd(t + 0.3, 3.4, 0.38);   // サイレン（ウーッ）は消した break;
-      case 'lose': siren(t, 4.2, 0.1, 780); nz(t + 0.5, 3, { f: 550, f2: 300, q: 0.6, v: 0.13, a: 0.8, wet: 0.5 }); break;
+      case 'lose': nz(t + 0.5, 3, { f: 550, f2: 300, q: 0.6, v: 0.13, a: 0.8, wet: 0.5 }); break;
       case 'up': AU._last.up = 0; AU.seV1('up'); break;   // 成長・結果の音は ver.1.0 のもの
       case 'draft': {
         for (var i = 0; i < 16; i++) nz(t + i * 0.035, 0.05, { f: 1900, q: 0.7, v: 0.08 + i * 0.012, a: 0.002 });

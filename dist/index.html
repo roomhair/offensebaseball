@@ -785,7 +785,7 @@ table.t.stk .stk-lbl { position: sticky; left: 8px; display: inline-block; white
 /* 押せる行の表現（年度別成績） */
 table.t.tap tr[data-act] td { background: var(--card); transition: background .12s; }
 table.t.tap tr[data-act]:hover td, table.t.tap tr[data-act]:active td { background: #fdecec; }
-table.t.tap .tapyr { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #fff7e0; border: 1.5px solid #e2c36a; box-shadow: 0 2px 0 #e2c36a; }
+table.t.tap .tapyr { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #fff7e0; border: 1.5px solid #e2c36a; box-shadow: 0 2px 0 #e2c36a; }
 table.t.tap .tapgo { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--uni-red); color: #fff; font-size: 10px; padding-left: 1px; box-shadow: 0 2px 0 rgba(0,0,0,.22); }
 table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo { transform: translateY(2px); box-shadow: none; }
 </style>
@@ -8262,8 +8262,8 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       '<dt>選手</dt><dd>現役 ' + act.length + '人' + (ik.length ? '／育成 ' + ik.length + '人' : '') + (ret.length ? '／引退 ' + ret.length + '人' : '') + '</dd>' +
       (hist.length ? '<dt>通算</dt><dd>' + hist.length + '年　優勝 ' + pens + '回　日本一 ' + champs + '回　タイトル ' + titleCount + '個</dd>' : '') + '</dl>';
     var note = hist.length ? '' : '<div class="panel muted" style="font-size:14px">卒業生が' + BB.PRO_MIN + '人以上プロ入りして（いま現役' + act.length + '人）チームが作れるようになると、143試合のシーズンが始まります。' + BB.PRO_MIN + '人そろうまでは、プロでの成績は表示されません。</div>';
-    var tbl = hist.length ? '<div class="prh"><b>年度別成績</b></div><div class="tbl-wrap"><table class="t tap"><tr><th>年</th><th>順位</th><th>勝</th><th>敗</th><th>勝率</th><th class="l">結果</th><th>タイトル</th><th></th></tr>' +
-      hist.map(function (h) { var wp = h.w / (h.w + h.l); return '<tr data-act="proteam-year" data-y="' + h.year + '" style="cursor:pointer"' + (h.champion ? ' class="prt-tot"' : '') + '><td><b class="gold tapyr">' + h.year + '</b></td><td>' + h.rank + '位</td><td>' + h.w + '</td><td>' + h.l + '</td><td>' + f3(wp) + '</td><td class="l">' + (h.pennant ? '<span class="gold">優勝</span> ' : '<span style="color:var(--ink-3)">' + h.rank + '位</span> ') + esc(h.champion ? '日本一' : h.post.replace('クライマックスシリーズ・ファースト', 'CS1st').replace('クライマックスシリーズ・ファイナル', 'CSファイナル').replace('ステージ', '')) + '</td><td>' + (h.titles.length || '') + '</td><td><span class="tapgo">▶</span></td></tr>'; }).join('') + '</table></div>' : '';
+    var tbl = hist.length ? '<div class="prh"><b>年度別成績</b></div><div class="tbl-wrap"><table class="t tap"><tr><th>年</th><th>勝</th><th>敗</th><th>勝率</th><th class="l">結果</th><th>タイトル</th><th></th></tr>' +
+      hist.map(function (h) { var wp = h.w / (h.w + h.l); return '<tr data-act="proteam-year" data-y="' + h.year + '" style="cursor:pointer"' + (h.champion ? ' class="prt-tot"' : '') + '><td><b class="gold tapyr">' + h.year + '</b></td><td>' + h.w + '</td><td>' + h.l + '</td><td>' + f3(wp) + '</td><td class="l">' + (h.pennant ? '<span class="gold">優勝</span> ' : '<span style="color:var(--ink-3)">' + h.rank + '位</span> ') + esc(h.champion ? '日本一' : h.post.replace('クライマックスシリーズ・ファースト', 'CS1st').replace('クライマックスシリーズ・ファイナル', 'CSファイナル').replace('ステージ', '')) + '</td><td>' + (h.titles.length || '') + '</td><td><span class="tapgo">▶</span></td></tr>'; }).join('') + '</table></div>' : '';
     var row = function (p) {
       var age = proAge(p);
       return '<tr><td class="l">' + pn(p) + '</td><td>' + p.pos + '</td><td>' + age + '</td><td class="l">' + esc(p.draftLabel.replace('ドラフト', '')) + '</td><td class="l">' + proTotalLine(p) + '</td></tr>';

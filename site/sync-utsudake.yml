@@ -1,0 +1,46 @@
+# 本番（roomhair/baseball-statsquiz）の .github/workflows/ に置く「Sync utsudake」の下書き。
+# 既存の「Sync highschool」と同じやり方で、このリポジトリから utsudake/ を毎朝取り込む。
+# ※ まだ公開しないので、本番には置いていません。公開するときに、Sync highschool の書き方
+#   （リポジトリの読み取りに使うトークン名など）に合わせて直してから置いてください。
+name: Sync utsudake
+
+on:
+  schedule:
+    - cron: '5 21 * * *'        # 毎朝6:05（日本時間）。Sync highschool の少しあと
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 打つだけ高校野球のリポジトリを取得
+        uses: actions/checkout@v4
+        with:
+          repository: roomhair/offensebaseball
+          ref: claude/great-brahmagupta-wi4g87
+          path: _src
+          # 非公開のリポジトリなら、Sync highschool と同じトークンを指定する
+          # token: ${{ secrets.（Sync highschool で使っている名前） }}
+
+      - name: utsudake/ を作り直す（ページ・アイコン・OGP画像・BGM）
+        run: |
+          python3 _src/tools/build_site.py
+          rm -rf utsudake
+          cp -r _src/site/utsudake utsudake
+          rm -rf _src
+
+      - name: AdSense の確認（審査コード・URL・noindex）
+        run: bash tools/check-adsense.sh utsudake
+
+      - name: 変わっていればコミット
+        run: |
+          git add utsudake
+          if git diff --cached --quiet; then echo '変更なし'; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898733+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'utsudake: 打つだけ高校野球を同期'
+          git push

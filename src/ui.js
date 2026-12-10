@@ -162,6 +162,7 @@
     $app.classList.toggle('ng-enter', UI.lastRendered !== UI.screen);   // 画面が切り替わったときだけ、入ってくる動きを付ける
     $app.innerHTML = fn(UI.param);
     UI.lastRendered = UI.screen;
+    document.documentElement.setAttribute('data-screen', UI.screen);   // 画面の種類（ブラウザ版のサイトでは、広告を出してよい画面かどうかに使う）
     // 世界大会に入ってからは世界大会風、宇宙大会に入ってからは宇宙大会風の背景（その年度の夏が終わるまで）
     var stg = S && S.season && S.phase !== 'title' ? (S.season.space ? 'space' : S.season.world ? 'world' : '') : '';
     if (UI.screen === 'title' || UI.screen === 'newgame') stg = '';
@@ -623,10 +624,7 @@
     cv.width = BB.VIEW_W * dpr; cv.height = BB.VIEW_H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     BB.drawStadium(ctx, BB.BAT_CAM.pos, BB.BAT_CAM.tgt, BB.BAT_CAM.F);
-    // 打者の絵の読み込みが終わるまでは描かない（代わりの簡易な絵が一瞬出て、あとから差し替わるのを防ぐ）。読み込めたら描き直す
-    var IM = BB.BATTER_IMG || {}, ok = function (im) { return im && im.complete && im.naturalWidth; };
-    if (ok(IM.stance)) { BB.drawBatterAt(ctx, BB.BAT_CAM, 'stance'); return; }
-    [IM.stance].forEach(function (im) { if (im && !ok(im)) im.addEventListener('load', function () { if (UI.screen === 'title' && document.getElementById('title-cv') === cv) AFTER.title(); }, { once: true }); });
+    // タイトル画面は球場だけ（打者は描かない）
   };
 
   // ---------- 優勝 ----------

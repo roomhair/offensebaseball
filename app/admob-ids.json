@@ -1,0 +1,6 @@
+{
+  "_note": "AdMob の ID（秘密ではない）。いまは Google が配っているテスト用の ID。このゲーム用の AdMob アプリを作ったら、ここを本物の ID に書き換える（または GitHub の Secrets ADMOB_APP_ID / ADMOB_BANNER_ID / ADMOB_INTERSTITIAL_ID に入れる）。テスト用の ID のままでは、本番ビルド（production）は止まる。",
+  "appId": "ca-app-pub-3940256099942544~1458002511",
+  "banner": "ca-app-pub-3940256099942544/2934735716",
+  "interstitial": "ca-app-pub-3940256099942544/4411468910"
+}

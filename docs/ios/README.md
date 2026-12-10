@@ -6,6 +6,7 @@
 | ファイル | 内容 |
 |---|---|
 | `00-investigation.md` | 調査結果（構造・iOS の問題・審査のリスク・費用・決めたこと） |
+| `MY-TASKS.md` | **まずこれ。TestFlight までの、あなたのTodo（最新）** |
 | `USER-TASKS.md` | **あなたが行う作業**（GitHub・AdMob・App Store Connect）。どこを押すか、細かく書いてある |
 | `APP-STORE-LISTING.md` | App Store Connect に入れる文章・審査メモ・年齢制限・プライバシーの回答案 |
 | `PRIVACY-POLICY-DRAFT.md` | プライバシーポリシー（roomhaird.com/privacy.html）に足す案（**未反映。あなたの確認が先**） |

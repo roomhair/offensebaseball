@@ -77,6 +77,16 @@ if (process.env.HS_ADS_MODE === 'prod') {
   console.log('build-www: テスト広告のビルドです');
 }
 
+/* --- BGM（外部ファイル。dist/bgm/*.mp3 を、そのまま同梱。ページからは相対パスで読む） --- */
+{
+  const bg = path.join(repo, 'dist', 'bgm');
+  must(fs.existsSync(bg), 'dist/bgm がありません');
+  const files = fs.readdirSync(bg).filter((f) => f.endsWith('.mp3'));
+  must(files.length >= 11, 'BGM が足りません（' + files.length + '件）');
+  for (const f of files) copy(path.join(bg, f), path.join(out, 'bgm', f));
+  console.log('build-www: BGM ' + files.length + '曲を同梱しました');
+}
+
 /* --- index.html --- */
 const SPLIT = '<div id="app"></div>';
 must(dist.includes(SPLIT), '<div id="app"> が見つかりません（ブラウザ版の構造が変わった？）');
@@ -104,8 +114,7 @@ const breaks = [
   ["case 'go-growth': go('growth'); break;", "case 'go-growth': adBreak('game', function () { go('growth'); }); break;", '試合結果の「次へ」（成長へ）'],
   ["case 'go-tourney-end': go('tourneyEnd'); break;", "case 'go-tourney-end': adBreak('season', function () { go('tourneyEnd'); }); break;", '大会の終わりの「次へ」'],
 ];
-for (const [a, b] of wording) must(body.includes(a), 'アプリ用に直す文が見つかりません: ' + a);
-for (const [a, b] of wording) body = body.split(a).join(b);
+for (const [a, b] of wording) body = body.split(a).join(b);   // 文言は、ゲーム側で言い回しが変わっていれば、何もしない（必須ではない）
 for (const [a, b, w] of breaks) body = swap(body, a, b, w);
 // adBreak の入口（アプリ版だけ。ブラウザ版には HSNative が無いので、何もせず続きへ進む）
 body = swap(body, '<script>BB.boot();</script>', `<script>

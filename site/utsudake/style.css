@@ -1,5 +1,4 @@
-/* レイアウト：球場の色（スタンドの緑・内野の土のオレンジ・白線・スコアボードのランプ）を土台に、
-   白いカードを並べた明るい画面。試合のグラウンドはセルルックのイラスト */
+
 :root {
   --bg: #eef3ef; --bg-2: #e3ebe5; --card: #ffffff; --card-2: #f5f8f6;
   --ink: #14231d; --ink-2: #3f5249; --ink-3: #66776f; --line: #d5dfd8; --line-2: #e6ede8;
@@ -30,7 +29,7 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-head); text-wrap: balance; }
 .pixel { font-family: var(--font-head); font-weight: 700; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 50; background: var(--green-d); }
 
-/* ---------- ヘッダー：スタンドの緑に白線 ---------- */
+
 .topbar { display: flex; align-items: center; gap: 12px; margin: 0 calc(50% - 50vw); padding: 10px max(16px, calc((100vw - 1100px) / 2 + 16px), env(safe-area-inset-left, 0px));
   background: var(--green-d); color: #fff; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 40; box-shadow: inset 0 -3px 0 #fff, 0 3px 0 var(--clay); }
 .topbar .tb-l { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
@@ -47,7 +46,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .btn-info { height: 34px; padding: 0 16px; border: 1.5px solid rgba(255,255,255,.55); background: transparent; color: #fff; border-radius: 99px; font-family: var(--font-num); font-weight: 800; letter-spacing: .14em; font-size: 13px; }
 .btn-info:hover { background: rgba(255,255,255,.12); }
 
-/* ---------- カード ---------- */
+
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; min-width: 0; }
 .panel > h2, .panel h2 { font-size: 20px; font-weight: 900; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; letter-spacing: .01em; }
 .panel > h2::after, .panel h2::after { content: ""; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 12px); }
@@ -63,7 +62,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .row1 { flex-wrap: nowrap; gap: 6px; }
 .row1 .btn { padding: 8px 12px; white-space: nowrap; flex: 0 1 auto; min-width: 0; font-size: 15px; }
 
-/* ---------- ボタン ---------- */
+
 .btn { min-height: 44px; padding: 8px 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; border: 1.5px solid var(--green); border-radius: 99px;
   background: var(--card); color: var(--green); font-family: var(--font-head); font-weight: 700; font-size: 15px; line-height: 1.3; transition: background .15s, transform .08s; }
 .btn:hover:not(:disabled) { background: var(--green-l); }
@@ -75,18 +74,18 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .btn.red { border-color: var(--red); color: var(--red); background: var(--card); }
 .btn.small { min-height: 32px; padding: 3px 14px; font-size: 13px; }
 
-/* ---------- 選手名 ---------- */
+
 .pn { color: var(--ink); font: inherit; font-weight: 700; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; border-bottom: 1.5px dotted var(--ink-3); line-height: 1.3; }
 .pn:hover { color: var(--clay-d); border-bottom-color: var(--clay); }
 .sp-mark { font-size: 9px; color: #c9a227; margin-left: 1px; vertical-align: super; line-height: 0; font-weight: 700; }
 .sp-note { font-size: 10px; color: var(--ink-3, #6b7a70); padding: 2px 4px 0; line-height: 1.4; }
 .nmb { display: block; font-size: 10.5px; color: var(--ink-3); line-height: 1.3; margin-top: 2px; font-family: var(--font-num); }
-/* 覚醒済みの選手の名前の右の◆（強奪高校野球と同じ：金色・小さく。天才の★があるときは、星が左・◆が右） */
+
 .gdia { color: #8f5d00; font-size: 9px; margin-left: 3px; vertical-align: 2px; font-style: normal; line-height: 1; }
-/* 天才の★（強奪高校野球と同じ：9px・金のオレンジ #f0a500・名前の右に3px。覚醒の◆があるときは、星が左・◆が右） */
+
 .gstar { display: inline-block; margin-left: 3px; font-style: normal; font-size: 9px; line-height: 1; vertical-align: 1px; color: #f0a500; }
 
-/* ---------- 表 ---------- */
+
 .tbl-wrap { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 table.t { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; color: var(--ink); }
 table.t th, table.t td { padding: 7px 7px; border-bottom: 1px solid var(--line-2); white-space: nowrap; text-align: center; }
@@ -105,7 +104,7 @@ table.t tr.sel td { background: var(--lamp-l) !important; }
 table.t tr.click { cursor: pointer; }
 table.t tr.click:hover td { background: var(--green-l); }
 
-/* ---------- 能力の評価（色付きのタイル＋数値） ---------- */
+
 .rk { display: inline-block; min-width: 1.15em; text-align: center; font-weight: 900; font-size: 15px; font-family: var(--font-num); background: none; padding: 0; margin: 0 3px 0 0; vertical-align: middle; line-height: 1; }
 .rk-S { background: linear-gradient(180deg, #ffe680 0%, #f7bd00 48%, #d18a00 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #e0a400; filter: drop-shadow(0 0 .5px rgba(190,125,0,.8)); }
 .rk-SS { background: linear-gradient(90deg, #ff3b3b, #ff9d00, #f2d600, #2fc24a, #1ea7ff, #7a4dff, #e23bd1); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; min-width: 1.6em; }
@@ -122,7 +121,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .luball { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: var(--green-l); color: var(--green-d); margin-right: 3px; white-space: nowrap; }
 .luball b { font-family: var(--font-num); }
 
-/* ---------- 能力（詳細） ---------- */
+
 .abg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
 .ab .abt { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
 .ab .abl { color: var(--ink-3); font-weight: 700; flex: 1; }
@@ -146,7 +145,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .stat .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--green), #2fa86a); border-radius: 99px; }
 .stat .bar.over i { background: linear-gradient(90deg, #ff4d4d, #ffa31a, #35c25a, #2aa7ff, #8a5cff); }
 
-/* ---------- モーダル ---------- */
+
 .modal-bg { position: fixed; inset: 0; background: rgba(12,30,22,.55); display: flex; align-items: flex-start; justify-content: center; z-index: 80; overflow-y: auto;
   padding: max(20px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 24px max(12px, env(safe-area-inset-left, 0px)); }
 .modal { background: var(--card); border-radius: 18px; box-shadow: var(--shadow-lg); width: 100%; max-width: 780px; padding: 20px; display: flex; flex-direction: column; gap: 14px; border-top: 6px solid var(--green); }
@@ -154,7 +153,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .modal .mhead h2 { flex: 1; font-size: 24px; font-weight: 900; }
 .modal .panel { box-shadow: none; background: var(--card-2); border-color: var(--line-2); }
 
-/* ---------- タイトル ---------- */
+
 .title-screen { display: flex; flex-direction: column; gap: 16px; max-width: 760px; width: 100%; margin: 20px auto 0; }
 .hero { position: relative; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); background: #4eaef0; aspect-ratio: 12 / 11; max-height: 70vh; }
 .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -179,7 +178,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .sync-note.warn { background: #fff4e5; border: 1px solid #f0b46a; color: #7a4a0c; border-radius: 10px; padding: 8px 10px; }
 
 
-/* ---------- ホーム ---------- */
+
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 16px; }
 .next-card { display: flex; flex-direction: column; gap: 10px; background: linear-gradient(160deg, var(--green-d), var(--green)); color: #fff; border: 0; }
 .next-card .muted { color: #cfe7da; }
@@ -198,7 +197,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .tabs button { min-height: 30px; padding: 2px 14px; border: 0; border-radius: 99px; background: transparent; color: var(--ink-2); font-weight: 700; font-size: 13px; }
 .tabs button.on { background: var(--card); color: var(--green-d); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 
-/* ---------- スコアボード ---------- */
+
 .sb { background: #10291e; color: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px 10px; overflow-x: auto; border: 3px solid #1e4a37; }
 .sb .muted { color: #9fc5b0 !important; }
 .sb table { border-collapse: collapse; font-family: var(--font-num); width: 100%; color: #fff; }
@@ -208,12 +207,14 @@ table.t tr.click:hover td { background: var(--green-l); }
 .sb td.cur { color: var(--lamp); text-shadow: 0 0 8px rgba(255,207,51,.6); }
 .sb td.tot { color: var(--lamp); border-left: 2px solid #2b5c45; font-size: 19px; }
 
-/* ---------- 試合（グラウンドはセルルック） ---------- */
+
 .match-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
 .fieldbox { position: relative; background: #4eaef0; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .fieldbox canvas { width: 100%; display: block; }
 .fieldbox { container-type: inline-size; }
-/* 試合の画面：素早く2回タップしても拡大されない・長押しで文字が選ばれない（ブラウザ版のスマホ） */
+
+@media (hover: none) and (pointer: coarse) { .kbd-hint { display: none; } }
+
 #fieldbox, #actions, #banner-slot { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .apt-row { margin-top: 8px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .apt-row .apt { display: inline-flex; gap: 2px; align-items: baseline; }
@@ -235,7 +236,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .bat-strip .num { font-style: normal; font-family: var(--font-num); color: #fff; }
 .bat-strip .bs-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 2px; text-align: right; min-width: 0; }
 .bat-strip .bs-pitch { font-size: .9em; color: #ffe08a; min-height: 1.3em; }
-.bat-strip .bs-side { min-height: 1.6em; } /* 球速の表示の有無で、上の枠の高さが変わらないように（画面がブレない） */
+.bat-strip .bs-side { min-height: 1.6em; } 
 .bat-strip { min-height: 4.6em; }
 .bat-strip .bs-next { justify-content: flex-end; font-size: .78em; }
 .bat-strip .muted { color: #b8a98e !important; }
@@ -265,7 +266,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .fieldbox.lefty .hud-br { right: auto; left: 1.6cqw; }
 .bt-dev { position: absolute; left: 1.6cqw; bottom: 1.6cqw; z-index: 3; background: rgba(47,38,30,.78); color: #fff; border-radius: 1.2cqw; padding: .3cqw 1.4cqw; font-size: clamp(9px, 2.2cqw, 12px); font-weight: 700; pointer-events: none; }
 .fieldbox.lefty .bt-dev { left: auto; right: 1.6cqw; }
-.hud-cat { position: absolute; right: 1.6cqw; bottom: 19.5cqw; z-index: 3; background: rgba(47,38,30,.85); color: #e0d6c4; border-radius: 1.2cqw; padding: .4cqw 1.4cqw; font-size: 2.2cqw; line-height: 1.3; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 0; width: 30cqw; box-sizing: border-box; }   /* 幅は得点板（.hud-br）と同じ */
+.hud-cat { position: absolute; right: 1.6cqw; bottom: 19.5cqw; z-index: 3; background: rgba(47,38,30,.85); color: #e0d6c4; border-radius: 1.2cqw; padding: .4cqw 1.4cqw; font-size: 2.2cqw; line-height: 1.3; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 0; width: 30cqw; box-sizing: border-box; }   
 .hud-cat:empty { display: none; }
 .hud-cat .hc-l { margin-right: 1.2cqw; flex: 0 1 auto; }
 .hud-cat .rk { margin-left: .2cqw; margin-right: 1cqw; font-size: 1.1em; line-height: 1; }
@@ -281,13 +282,13 @@ table.t tr.click:hover td { background: var(--green-l); }
 .bat-strip .pit-st { font-size: .95em; line-height: 1.5; } .bat-strip .pit-st .wt-lb { color: #ffe08a; font-weight: 700; } .bat-strip .pit-st b { color: #fff; } .bat-strip .pit-st .wt-k { display: inline-block; margin-right: 8px; } .bat-strip .pit-st .num { font-style: normal; font-family: var(--font-num); }
 .bat-strip .ps-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .bat-strip .ps-gauge { display: inline-flex; align-items: center; gap: 5px; font-size: .85em; color: #e0d6c4; white-space: nowrap; } .bat-strip .ps-lb { font-size: .78em; margin-right: 4px; color: #d9c9a8; white-space: nowrap; } .bat-strip .ps-bar { display: inline-flex; justify-content: flex-end; width: 7em; height: .8em; border-radius: .4em; background: rgba(255,255,255,.18); overflow: hidden; } .bat-strip .ps-bar i { display: block; height: 100%; }
 .brk-btns { flex-wrap: nowrap !important; gap: 6px; } .brk-btns .btn { flex: 1 1 auto; padding: 8px 6px; font-size: 13px; min-height: 0; white-space: nowrap; }
-/* 大会成績：打順・守・選手名を左に固定して、試合数以降だけ横にスクロール */
+
 .t.tstats th:nth-child(1), .t.tstats td:nth-child(1) { position: sticky; left: 0; z-index: 2; min-width: 28px; max-width: 28px; padding-left: 2px !important; padding-right: 2px !important; text-align: center; background: #fff; }
 .t.tstats th:nth-child(2), .t.tstats td:nth-child(2) { position: sticky; left: 28px; z-index: 2; min-width: 24px; max-width: 24px; padding-left: 2px !important; padding-right: 2px !important; text-align: center; background: #fff; }
 .t.tstats th:nth-child(3), .t.tstats td:nth-child(3) { position: sticky; left: 52px; z-index: 2; min-width: 78px; padding-left: 3px !important; padding-right: 5px !important; background: #fff; box-shadow: 4px 0 4px -3px rgba(0,0,0,.18); }
 .t.tstats th:nth-child(-n+3) { background: var(--card-2, #f5f8f6); z-index: 3; }
 .t.tstats td, .t.tstats th { padding-left: 5px; padding-right: 5px; font-size: 12.5px; white-space: nowrap; } .t.tstats td.l { font-size: 12.5px; }
-/* 打撃テストの操作パネル：ラベルを左にそろえた1枚のカード */
+
 .btq { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; margin: 6px 0 2px; box-shadow: var(--shadow); }
 .btq-r { display: flex; align-items: flex-start; gap: 8px; }
 .btq-l { flex: 0 0 3.2em; font-size: 12px; color: var(--ink-3); font-weight: 700; padding-top: 4px; }
@@ -384,7 +385,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .log div.score { color: var(--clay-d); font-weight: 700; }
 .mini-next { font-size: 13px; }
 
-/* ---------- トーナメント ---------- */
+
 .bracket { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 10px; min-width: 840px; }
 .bcol { display: flex; flex-direction: column; gap: 4px; }
 .bcol .bin { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 4px; }
@@ -397,7 +398,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .bm div.us { background: var(--lamp-l); }
 .bm span.s { font-family: var(--font-num); font-weight: 700; }
 
-/* ---------- 成長・覚醒 ---------- */
+
 .growth-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .growth-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; background: var(--card); }
 .growth-card.reveal { border-color: #9fd6b4; background: linear-gradient(180deg, #fff, var(--green-l)); animation: rise .45s ease-out; }
@@ -417,14 +418,14 @@ table.t tr.click:hover td { background: var(--green-l); }
 .awaken-btn { animation: blink 1s steps(2) infinite; }
 .push { background: none; border: 0; color: #fff; font-family: var(--font-num); font-weight: 800; font-size: 20px; letter-spacing: .3em; animation: blink 1s steps(2) infinite; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
 @keyframes blink { 50% { opacity: .35; } }
-/* ---- セーブ・ロードのスロット（縦並び） ---- */
+
 .slot-list { display: flex; flex-direction: column; gap: 10px; }
 .slot-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
 .slot-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .slot-info { text-align: right; font-size: 14px; }
 .slot-btns { gap: 8px; }
 .slot-btns .btn { min-width: 110px; }
-/* ---- 世界大会への案内画面 ---- */
+
 .wa { position: relative; overflow: hidden; border-radius: 20px; min-height: min(78vh, 640px); display: flex; flex-direction: column; background: radial-gradient(120% 70% at 50% 28%, #2b4fb8 0%, #1a2a78 45%, #0c1546 100%); box-shadow: var(--shadow-lg); color: #fff; }
 .wa-rays { position: absolute; left: 50%; top: 31%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(rgba(255,211,77,.13) 0 7deg, transparent 7deg 22deg); animation: waSpin 60s linear infinite; -webkit-mask-image: radial-gradient(closest-side, #000 0, transparent 60%); mask-image: radial-gradient(closest-side, #000 0, transparent 60%); }
 .wa::after { content: ""; position: absolute; inset: 0; background: radial-gradient(2px 2px at 12% 18%, #fff8, transparent), radial-gradient(2px 2px at 84% 12%, #fff9, transparent), radial-gradient(1.5px 1.5px at 70% 40%, #fff8, transparent), radial-gradient(1.5px 1.5px at 20% 52%, #fff7, transparent), radial-gradient(2px 2px at 92% 62%, #fff8, transparent), radial-gradient(1.5px 1.5px at 8% 80%, #fff6, transparent); pointer-events: none; }
@@ -443,7 +444,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .wa-btn span { font-size: 15px; animation: waNudge 1s ease-in-out infinite; } .wa-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #a8420f, 0 5px 12px rgba(0,0,0,.35); }
 @keyframes waSpin { to { transform: rotate(360deg); } } @keyframes waFloat { 50% { transform: translateY(-6px); } } @keyframes waNudge { 50% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) { .wa-rays, .wa-globe, .wa-btn span { animation: none; } }
-/* ---- 優勝の演出 ---- */
+
 .champ { position: relative; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); cursor: pointer; background: #173e7a; container-type: inline-size; width: 100%; max-width: 640px; margin: 0 auto; }
 .champ canvas { display: block; width: 100%; height: auto; aspect-ratio: 480 / 440; }
 .champ-over { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1cqw; text-align: center; padding: 4.5cqw 3cqw 0; pointer-events: none; }
@@ -467,7 +468,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 @keyframes fiOut { to { opacity: 0; } }
 @keyframes fiBand { from { transform: scaleY(0); } to { transform: none; } }
 @keyframes champIn { from { transform: scale(2.4) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
-/* ---- ドラフト会議 ---- */
+
 .dr-panel { gap: 12px; }
 .dr-head { text-align: center; padding: 16px 8px 14px; border-radius: 16px; color: #fff; background: radial-gradient(120% 140% at 50% 0%, #3b2a8a 0%, #151a45 62%, #0b0e2a 100%); box-shadow: inset 0 0 0 2px rgba(255,211,77,.35); }
 .dr-en { font-family: var(--font-num); font-weight: 900; letter-spacing: .55em; color: #ffd34d; font-size: 14px; text-shadow: 0 0 12px #ff8a3d; }
@@ -518,7 +519,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .splash h2 { font-size: clamp(26px, 6vw, 44px); color: #fff; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.25); }
 .splash canvas { width: min(100%, 480px); border-radius: 12px; }
 
-/* ---------- プロ成績（縦並び） ---------- */
+
 .season-block { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 10px 12px; }
 .season-block h4 { margin: 0 0 6px; color: var(--green-d); font-size: 15px; }
 .season-block dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 2px 14px; margin: 0; font-size: 13px; }
@@ -527,7 +528,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .total-block { background: linear-gradient(180deg, #fff, var(--lamp-l)); border: 2px solid #f2c94c; }
 .total-block h4 { color: var(--gold); }
 
-/* ---------- その他 ---------- */
+
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13.5px; margin: 0; }
 .kv dt { color: var(--ink-3); } .kv dd { margin: 0; }
 .badge { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 10px; border-radius: 99px; }
@@ -541,7 +542,7 @@ textarea, input[type=text], select { background: #fff; color: var(--ink); border
 textarea { width: 100%; min-height: 90px; font-size: 11px; }
 input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 
-/* PC：試合画面は、画面の高さに収まる大きさにする（球場・「打つ」ボタンが画面外にはみ出さない） */
+
 @media (min-width: 900px) {
   .mg-main { width: min(100%, max(420px, calc((100vh - 330px) * 1.0909))); justify-self: center; }
   .actions > .btn { min-height: 92px; font-size: 24px; }
@@ -567,7 +568,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 .prhl { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
 .t.prt .prt-tot td { font-weight: 800; border-top: 2px dotted var(--line); }
 
-/* 設定画面 */
+
 .set-panel{display:flex;flex-direction:column;gap:14px}
 .set-panel h3{margin:0}
 .set-slider{display:grid;grid-template-columns:5.5em 1fr 2.4em;align-items:center;gap:10px}
@@ -585,11 +586,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
 .season-block h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .season-block h4 .rec-stat-btn { margin-left: auto; min-height: 30px; padding: 4px 14px; font-size: 13px; }
 
-/* =====================================================================
-   真夏の甲子園テーマ：昼の試合。青空と入道雲、芝の緑と黒土、
-   ユニフォームの紺・白・赤のライン、深緑のスコアボード、炎天のオレンジ。
-   太字と勢いのある斜体で熱さを出す。上の基本スタイルを上書きする。
-   ===================================================================== */
+
 :root {
   --bg: #eaf4fb; --bg-2: #e4edf4; --card: #ffffff; --card-2: #f4f8fb;
   --ink: #10213d; --ink-2: #3a4a63; --ink-3: #66748a; --line: #d3deea; --line-2: #e5edf4;
@@ -605,7 +602,7 @@ input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
   --shadow-lg: 0 22px 50px rgba(13,42,92,.25);
   color-scheme: light;
 }
-/* 空：上は夏の青空、下に行くほど白く。入道雲をいくつか浮かべる */
+
 body {
   background:
     radial-gradient(38vmax 15vmax at 12% 9%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%),
@@ -617,7 +614,7 @@ body {
 }
 body::before { background: var(--navy); }
 
-/* ---- ヘッダー：紺地に、ユニフォームのような白・赤のライン ---- */
+
 .topbar { background: var(--navy); box-shadow: 0 3px 0 #fff, 0 7px 0 var(--uni-red), 0 10px 18px rgba(13,42,92,.25); }
 .topbar .school { font-style: italic; letter-spacing: .04em; }
 .topbar .school::before { width: 16px; height: 16px; border-radius: 50%; transform: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fff' stroke='%23c9ced6' stroke-width='1'/%3E%3Cpath d='M6.2 3.6c2.6 2.4 3.6 5.2 3.2 8.4-.4 3.1-1.8 5.6-4 7.6M17.8 3.6c-2.6 2.4-3.6 5.2-3.2 8.4.4 3.1 1.8 5.6 4 7.6' fill='none' stroke='%23d7261e' stroke-width='1.4' stroke-dasharray='1.6 1.4'/%3E%3C/svg%3E") center/100% no-repeat; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
@@ -626,7 +623,7 @@ body::before { background: var(--navy); }
 #app { gap: 18px; }
 #app > .topbar { margin-bottom: 6px; }
 
-/* ---- カード：白い板に、紺の細い縁 ---- */
+
 .panel { border: 1px solid #cfdbe8; box-shadow: 0 2px 0 rgba(13,42,92,.06), 0 10px 26px rgba(13,42,92,.1); }
 .panel > h2, .panel h2 { font-style: italic; font-size: 22px; color: var(--navy); }
 .panel > h2::before, .panel h2::before { content: ""; width: 22px; height: 22px; flex: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fff' stroke='%23c9ced6' stroke-width='1'/%3E%3Cpath d='M6.2 3.6c2.6 2.4 3.6 5.2 3.2 8.4-.4 3.1-1.8 5.6-4 7.6M17.8 3.6c-2.6 2.4-3.6 5.2-3.2 8.4.4 3.1 1.8 5.6 4 7.6' fill='none' stroke='%23d7261e' stroke-width='1.4' stroke-dasharray='1.6 1.4'/%3E%3C/svg%3E") center/100% no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); transform: rotate(-20deg); }
@@ -634,7 +631,7 @@ body::before { background: var(--navy); }
 .panel h3 { color: var(--navy-2); letter-spacing: .06em; }
 .panel h3::before { background: var(--uni-red); }
 
-/* ---- ボタン：炎天のオレンジ（主役）、紺の縁取り（脇役） ---- */
+
 .btn { border: 2px solid var(--navy); color: var(--navy); border-radius: 12px; font-weight: 900; letter-spacing: .03em; }
 .btn:hover:not(:disabled) { background: #eaf1fb; }
 .btn.primary { background: var(--sun); border: 0; color: #fff; font-style: italic; text-shadow: 0 1px 0 rgba(120,30,0,.45);
@@ -652,13 +649,13 @@ table.t th { background: #eef3f9; color: var(--navy-2); }
 table.t tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--clay); }
 textarea:focus, input[type=text]:focus, select:focus { border-color: var(--navy-2); outline: none; box-shadow: 0 0 0 3px rgba(29,70,144,.2); }
 
-/* ---- モーダル：上に紺・赤のライン ---- */
+
 .modal { border-top: 0; position: relative; }
 .modal::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; border-radius: 18px 18px 0 0;
   background: linear-gradient(var(--navy) 0 5px, #fff 5px 6px, var(--uni-red) 6px); }
 .modal .mhead h2 { font-style: italic; color: var(--navy); }
 
-/* ---- タイトル：夏空の球場。照りつける日差し ---- */
+
 .hero { border: 4px solid #fff; box-shadow: 0 0 0 1.5px var(--navy), 0 24px 50px rgba(13,42,92,.35); }
 .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background:
   radial-gradient(55% 40% at 92% 0%, rgba(255,250,215,.75), rgba(255,250,215,0) 70%),
@@ -673,9 +670,9 @@ textarea:focus, input[type=text]:focus, select:focus { border-color: var(--navy-
 .flow li::before { background: #fff; color: var(--uni-red); border: 2px dashed var(--uni-red); font-weight: 900; }
 .title-actions .btn.primary { min-height: 60px; font-size: 21px; letter-spacing: .14em; }
 
-/* ---- ホーム：次にやることは、芝生（刈り込みの縞）のカード ---- */
+
 .next-card { background:
-    /* 野球場の芝：斜めに刈り込んだ、ひし形（チェック）の模様 */
+    
     linear-gradient(180deg, rgba(4,40,20,.0) 30%, rgba(4,40,20,.34) 100%),
     repeating-linear-gradient(45deg, rgba(0,0,0,.075) 0 30px, transparent 30px 60px),
     repeating-linear-gradient(-45deg, rgba(0,0,0,.075) 0 30px, transparent 30px 60px),
@@ -686,13 +683,13 @@ textarea:focus, input[type=text]:focus, select:focus { border-color: var(--navy-
 .next-card .btn.primary { box-shadow: 0 4px 0 #a8300a, 0 8px 20px rgba(0,0,0,.25); }
 .tk-pick { box-shadow: 0 6px 16px rgba(0,0,0,.2); }
 
-/* ---- スコアボード：甲子園のような深緑の板に白い数字 ---- */
+
 .sb { background: linear-gradient(180deg, #1c4a33, #123826); border: 4px solid #0b2a1c; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12), 0 6px 16px rgba(0,0,0,.25); }
 .sb th { color: var(--lamp); }
 .sb td { color: #fff; }
 .sb td.cur, .sb td.tot { color: var(--lamp); text-shadow: none; }
 
-/* ---- 試合 ---- */
+
 .fieldbox { border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--navy), 0 16px 34px rgba(13,42,92,.28); }
 .bat-strip { background: var(--navy); border-left: 5px solid var(--uni-red); }
 .hud-bl, .wt-top, .wt-bot, .hud-tr, .hud-br, .bt-dev, .hud-cat, .hud-bat .hb-nm, .hud-bat .hb-grid { background: rgba(13,42,92,.86); }
@@ -710,7 +707,7 @@ textarea:focus, input[type=text]:focus, select:focus { border-color: var(--navy-
 .steal-flag { font-style: italic; box-shadow: 0 0 0 2px #fff; }
 .score-pop .sp-s { font-family: var(--font-disp); font-weight: 400; }
 
-/* ---- 大会・演出 ---- */
+
 .bcol h4 { color: var(--navy); font-style: italic; }
 .ace-banner { background: linear-gradient(100deg, #9b1414, var(--uni-red)); font-family: var(--font-disp); font-weight: 400; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--navy); }
 .champ-title, .fi-title, .aw-head { font-family: var(--font-disp); font-weight: 400; }
@@ -719,7 +716,7 @@ textarea:focus, input[type=text]:focus, select:focus { border-color: var(--navy-
 .toast { background: var(--navy); box-shadow: 0 0 0 2px #fff, 0 10px 26px rgba(13,42,92,.4); }
 input[type=range] { accent-color: var(--clay); }
 
-/* ---- 画面に入ったときの動き（画面が切り替わったときだけ） ---- */
+
 #app.ng-enter > * { animation: kzIn .38s cubic-bezier(.2,.9,.3,1) both; }
 #app.ng-enter > *:nth-child(2) { animation-delay: .04s; } #app.ng-enter > *:nth-child(3) { animation-delay: .08s; } #app.ng-enter > *:nth-child(4) { animation-delay: .12s; }
 #app.ng-enter > .topbar { animation: none; }
@@ -728,7 +725,7 @@ input[type=range] { accent-color: var(--clay); }
   #app > *, .btn.primary::after, .actions > .btn.primary:not(:disabled), .banner.hr { animation: none !important; }
 }
 
-/* 改行の整え：言葉の途中で折れない・1〜2文字だけが次の行に落ちない */
+
 .nb { display: inline-block; white-space: nowrap; }
 .sp { display: inline-block; width: .5em; }
 .cl { display: inline-block; }
@@ -743,7 +740,7 @@ p, li, dd, .today, .meta, td, .log div { text-wrap: pretty; }
 table.t.fit th, table.t.fit td { white-space: normal; padding: 7px 5px; }
 table.t.fit td.lb, table.t.fit td:nth-child(3), table.t.fit td:nth-child(4), table.t.fit th:nth-child(3), table.t.fit th:nth-child(4) { white-space: nowrap; }
 
-/* ---- 世界大会に入ってから：夜の国際大会風（濃い紺の夜空、スタジアムの照明の光、金の光の筋） ---- */
+
 html[data-stage="world"] body {
   background:
     radial-gradient(30vmax 22vmax at 14% -4%, rgba(255,248,214,.55), rgba(255,248,214,0) 70%),
@@ -756,7 +753,7 @@ html[data-stage="world"] body {
 html[data-stage="world"] body::before { background: #08143a; }
 html[data-stage="world"] .topbar { box-shadow: 0 3px 0 #ffd34d, 0 7px 0 var(--uni-red), 0 10px 18px rgba(0,0,0,.4); }
 
-/* ---- 宇宙大会に入ってから：宇宙風（星空と星雲） ---- */
+
 html[data-stage="space"] body {
   background:
     radial-gradient(2.6px 2.6px at 8% 12%, #fff, transparent 60%), radial-gradient(2px 2px at 22% 38%, #fff, transparent 60%),
@@ -773,20 +770,20 @@ html[data-stage="space"] body {
 }
 html[data-stage="space"] body::before { background: #05041a; }
 html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78cff, 0 7px 0 #5a3cc8, 0 10px 18px rgba(0,0,0,.5); }
-/* 年度ごとの成績表：横にスクロールしても「出場」「選手名」の列を左端に固定する */
+
 table.t.stk th:nth-child(1), table.t.stk td:nth-child(1):not([colspan]) { position: sticky; left: 0; z-index: 2; min-width: 58px; max-width: 58px; width: 58px; box-sizing: border-box; background: var(--card); }
 table.t.stk th:nth-child(2), table.t.stk td:nth-child(2) { position: sticky; left: 58px; z-index: 2; background: var(--card); box-shadow: 2px 0 3px -1px rgba(0,0,0,.18); }
 table.t.stk th:nth-child(1), table.t.stk th:nth-child(2) { z-index: 3; background: #eef3f9; }
 table.t.stk tr.prt-tot td:nth-child(1), table.t.stk tr.prt-tot td:nth-child(2) { background: var(--card); }
 table.t.stk .stk-lbl { position: sticky; left: 8px; display: inline-block; white-space: normal; width: 290px; max-width: calc(100vw - 90px); text-align: left; }
-/* 押せる行の表現（年度別成績） */
+
 table.t.tap tr[data-act] td { background: var(--card); transition: background .12s; }
 table.t.tap tr[data-act]:hover td, table.t.tap tr[data-act]:active td { background: #fdecec; }
 table.t.tap .tapyr { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #fff7e0; border: 1.5px solid #e2c36a; box-shadow: 0 2px 0 #e2c36a; }
 table.t.tap .tapgo { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--uni-red); color: #fff; font-size: 10px; padding-left: 1px; box-shadow: 0 2px 0 rgba(0,0,0,.22); }
 table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo { transform: translateY(2px); box-shadow: none; }
-/* ===== 部屋（roomhaird.com）版：広告とフッター ===== */
-/* 短い画面（試合結果・特訓の結果など）でも、広告がボタンのすぐ下に来ないよう、広告は最低でも1画面ぶん下に置く（誤タップ防止） */
+
+
 #app { min-height: 100vh; min-height: 100svh; box-sizing: border-box; }
 .ad-slot { display: block; max-width: 760px; margin: 28px auto 8px; padding: 0 16px; text-align: center; }
 .ad-slot[hidden] { display: none; }
@@ -798,7 +795,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
 .ad-slot.is-placeholder .ad-body { border: 1px dashed var(--line); color: var(--ink-3); font-size: 12px; display: grid; place-items: center; }
 .ad-disclosure { max-width: 760px; margin: 0 auto 12px; padding: 0 16px; text-align: center; font-size: 11px; line-height: 1.7; color: var(--ink-3); }
 .ad-disclosure[hidden] { display: none; }
-/* 広告は、操作が続く画面（試合・オーダー・特訓など）では出さない。出してよい画面は build_site.py の AD_SCREENS */
+
 .site-ad { display: none !important; }
 html[data-screen="title"] .site-ad:not([hidden]), html[data-screen="home"] .site-ad:not([hidden]), html[data-screen="result"] .site-ad:not([hidden]), html[data-screen="tourneyEnd"] .site-ad:not([hidden]), html[data-screen="seasonEnd"] .site-ad:not([hidden]), html[data-screen="records"] .site-ad:not([hidden]), html[data-screen="bracket"] .site-ad:not([hidden]), html[data-screen="tourneyStats"] .site-ad:not([hidden]) { display: block !important; }
 .site-footer { max-width: 1100px; margin: 8px auto 0; padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--line); }

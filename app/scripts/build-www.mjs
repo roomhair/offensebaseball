@@ -138,6 +138,8 @@ const html = '<!doctype html>\n<html lang="ja" class="is-app">\n<head>\n<meta ch
   + head + '<script src="native/ads-config.js"></script>\n<script src="native/licenses.js"></script>\n<script src="native/bridge.js"></script>\n'
   + '</head>\n<body>\n' + body + '\n</body>\n</html>\n';
 fs.writeFileSync(path.join(out, 'index.html'), html);
+// 公開用なので、JavaScript・CSS のコメント（開発メモ）を取り除く（構文が壊れたら止まる）
+execFileSync('node', [path.join(repo, 'tools', 'strip_comments.cjs'), path.join(out, 'index.html')], { stdio: 'ignore' });
 
 /* --- 最後に、外部の通信・広告が残っていないか確かめる --- */
 const bad = [];

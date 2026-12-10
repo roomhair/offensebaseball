@@ -171,6 +171,8 @@ if out.exists():
 out.mkdir(parents=True, exist_ok=True)
 (out / 'index.html').write_text(html, encoding='utf-8')
 (out / 'style.css').write_text(css, encoding='utf-8')
+# 公開用なので、JavaScript・CSS のコメント（開発メモ）を取り除く（tools/strip_comments.cjs。構文が壊れたら止まる）
+subprocess.run(['node', str(root / 'tools' / 'strip_comments.cjs'), str(out / 'index.html'), str(out / 'style.css')], check=True, stdout=subprocess.DEVNULL)
 for f in ['favicon.ico', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'ogp.png']:
     shutil.copy(assets / f, out / f)
 (out / 'site.webmanifest').write_text(json.dumps({

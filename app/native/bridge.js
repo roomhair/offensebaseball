@@ -74,7 +74,7 @@
     panel.id = 'app-extras';
     panel.style.cssText = 'display:flex;flex-direction:column;gap:8px';
     var title = document.createElement('h3');
-    title.textContent = '広告・ライセンス';
+    title.textContent = '広告・ライセンス・プライバシー';
     panel.appendChild(title);
     if (privacyRequired) {
       var b = document.createElement('button');
@@ -94,6 +94,15 @@
     l.id = 'app-licenses';
     l.textContent = 'ライセンス';
     panel.appendChild(l);
+    // プライバシーポリシー・お問い合わせ（App Store の審査で、アプリの中から見られることが求められる）。アプリ内ブラウザで開く
+    [['プライバシーポリシー', 'https://roomhaird.com/privacy.html'], ['お問い合わせ', 'https://roomhaird.com/contact.html']].forEach(function (x) {
+      var a = document.createElement('a');
+      a.className = 'btn small';
+      a.href = x[1];
+      a.textContent = x[0];
+      a.style.textAlign = 'center';
+      panel.appendChild(a);
+    });
     box.appendChild(panel);
   }
 

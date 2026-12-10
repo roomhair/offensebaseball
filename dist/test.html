@@ -218,6 +218,8 @@ table.t tr.click:hover td { background: var(--green-l); }
 .fieldbox { position: relative; background: #4eaef0; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .fieldbox canvas { width: 100%; display: block; }
 .fieldbox { container-type: inline-size; }
+/* キーボードの操作の案内（Space）は、指で操作する端末（スマホ・タブレット）では出さない */
+@media (hover: none) and (pointer: coarse) { .kbd-hint { display: none; } }
 /* 試合の画面：素早く2回タップしても拡大されない・長押しで文字が選ばれない（ブラウザ版のスマホ） */
 #fieldbox, #actions, #banner-slot { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .apt-row { margin-top: 8px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
@@ -8819,7 +8821,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       '<button class="btn skip-bar" data-act="m-skip" id="skip-btn" hidden>相手の攻撃を最後まで進める</button>' +
       // 操作：大きな「打つ」と、右に小さなバント・盗塁・タイム
       '<div class="actions" id="actions">' +
-      '<button class="btn primary" data-act="m-swing">打つ<small>ボールが来た瞬間に（Space）</small></button>' +
+      '<button class="btn primary" data-act="m-swing">打つ<small>ボールが来た瞬間に<span class="kbd-hint">（Space）</span></small></button>' +
       '<div class="act-side" id="act-side">' +
       '<button class="btn" data-act="m-bunt">バント</button>' +
       '<button class="btn" data-act="m-steal">盗塁<small id="steal-p">走者なし</small></button>' +
@@ -9719,7 +9721,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         '<button class="btn" data-act="go-home">ホーム</button></div>';
     }
     var tabs = '<div class="tabs"><button data-act="go-bracket" data-stage="pref" class="' + (stage === 'pref' ? 'on' : '') + '">' + BB.prefExam(S.pref) + '</button>' + (S.season.nat ? '<button data-act="go-bracket" data-stage="nat" class="' + (stage === 'nat' ? 'on' : '') + '">全国大会</button>' : '') + (S.season.world ? '<button data-act="go-bracket" data-stage="world" class="' + (stage === 'world' ? 'on' : '') + '">世界大会</button>' : '') + (S.season.space ? '<button data-act="go-bracket" data-stage="space" class="' + (stage === 'space' ? 'on' : '') + '">宇宙大会</button>' : '') + '</div>';
-    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>' + (stage === 'pref' ? BB.prefFull(S.pref) + ' 地方大会' : stage === 'space' ? '宇宙大会' : stage === 'world' ? '世界大会' : '全国大会') + '　トーナメント表</h2>' + tabs + '</div>' + status +
+    return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2><span style="word-break:keep-all">' + (stage === 'pref' ? BB.prefFull(S.pref) + ' 地方大会' : stage === 'space' ? '宇宙大会' : stage === 'world' ? '世界大会' : '全国大会') + ' トーナメント表</span></h2>' + tabs + '</div>' + status +
       '<div class="tbl-wrap"><div class="bracket">' + cols + '</div></div><p class="muted" style="font-size:12px;margin:0">黄色の行が' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '。' + (stage === 'space' ? '3連勝で宇宙一。' : stage === 'world' ? '3連勝で世界一。' : (LR + 1) + '連勝で' + (stage === 'pref' ? '全国大会出場' : '全国優勝') + '。') + '</p></div>';
   };
 

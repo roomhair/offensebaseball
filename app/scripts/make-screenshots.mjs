@@ -17,7 +17,7 @@ const out = path.resolve(here, '..', '..', 'docs', 'ios', 'screenshots');
 fs.mkdirSync(out, { recursive: true });
 
 const browser = await playwright.chromium.launch();
-const page = await browser.newPage({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3 });
+const page = await browser.newPage({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });   // iPhone と同じ「指で操作する端末」として撮る（キーボードの案内などが出ないように）
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 await page.goto(pathToFileURL(www).href);

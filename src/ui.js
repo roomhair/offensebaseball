@@ -206,6 +206,10 @@
   }
   function diffTxt(d) { if (!d) return ''; return d > 0 ? '<span class="up">+' + d + '</span>' : '<span class="redt">' + d + '</span>'; }
 
+  // wRC+・UZR の表示（UZRは、捕手・指名打者・記録のない年は「－」）。合計行のUZRは、記録のある年・選手の合計
+  function wrcTd(st) { var v = BB.wRCplus(st); return '<td>' + (v == null || !st.PA ? '－' : v) + '</td>'; }
+  function uzrSum(list) { var t = 0, n = 0; list.forEach(function (x) { if (x != null) { t += x; n++; } }); return n ? t : null; }
+  function uzrTd(v) { return '<td>' + (v == null ? '－' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1)) + '</td>'; }
   var STAT_COLS = [['G', '試合'], ['PA', '打席'], ['AB', '打数'], ['H', '安打'], ['D', '二塁打'], ['T', '三塁打'], ['HR', '本塁打'], ['RBI', '打点'], ['R', '得点'], ['BB', '四球'], ['HBP', '死球'], ['SO', '三振'], ['SH', '犠打'], ['SF', '犠飛'], ['SB', '盗塁'], ['CS', '盗塁死']];
   function statsTable(s, opts) {
     opts = opts || {};
@@ -308,7 +312,7 @@
       var pcols = function (q) { var c = BB.pitCalc(q); return '<td>' + q.G + '</td><td>' + q.GS + '</td><td>' + q.W + '</td><td>' + q.L + '</td><td>' + q.SV + '</td><td>' + BB.ipTxt(q.outs) + '</td><td>' + q.H + '</td><td>' + q.HR + '</td><td>' + q.BB + '</td><td>' + q.SO + '</td><td>' + q.ER + '</td><td class="gold">' + c.era.toFixed(2) + '</td><td>' + c.whip.toFixed(2) + '</td>'; };
       tbl = sea.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th><th>出場</th><th>登板</th><th>先発</th><th>勝</th><th>敗</th><th>S</th><th>投球回</th><th>被安打</th><th>被本塁打</th><th>与四球</th><th>奪三振</th><th>自責点</th><th>防御率</th><th>WHIP</th><th>WAR</th><th>タイトル</th></tr>' +
         sea.map(function (x) { return '<tr><td>' + x.year + '</td><td>' + x.age + '</td><td>' + esc(x.pr) + '</td>' + pcols(x.pit) + '<td>' + f1(BB.pitWar(x.pit)) + '</td><td class="l">' + ttl(x) + '</td></tr>'; }).join('') +
-        '<tr class="prt-tot"><td>通算</td><td></td><td>' + (BB.proMainRole(p) || '－') + '</td>' + pcols(pt) + '<td>' + f1(pw) + '</td><td></td></tr></table></div><p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。WARは推定値です。表は横にスクロールできます。</p>' : '';
+        '<tr class="prt-tot"><td>通算</td><td></td><td>' + (BB.proMainRole(p) || '－') + '</td>' + pcols(pt) + '<td>' + f1(pw) + '</td><td></td></tr></table></div><p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。wRC+（リーグ平均＝100）・UZR（同じ守備位置の平均より守備で防いだ点）・WARは推定値です。表は横にスクロールできます。</p>' : '';
     } else {
       var rows = sea.map(function (x) {
         var pg = {}; pg[x.pos || p.pos] = x.G;
@@ -318,10 +322,10 @@
       var tot = BB.proTotals(p), wsum = rows.reduce(function (a, r) { return a + r.war; }, 0);
       var rate = function (st) { var c = BB.calc(st); return '<td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td class="gold">' + f3(c.ops) + '</td>'; };
       var cnt = function (st) { return STAT_COLS.map(function (x) { return '<td>' + (st[x[0]] || 0) + '</td>'; }).join(''); };   // 高校通算成績と同じ項目
-      tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th><th>出場</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>WAR</th><th>タイトル</th></tr>' +
-        rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.age + '</td><td>' + (BB.proRoleOf(p, r.st) || '－') + '</td>' + cnt(r.st) + rate(r.st) + '<td>' + f1(r.war) + '</td><td class="l">' + ttl(r.st) + '</td></tr>'; }).join('') +
-        '<tr class="prt-tot"><td>通算</td><td></td><td>' + (BB.proMainRole(p) || '－') + '</td>' + cnt(tot) + rate(tot) + '<td>' + f1(wsum) + '</td><td></td></tr></table></div>' +
-        '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。「出場」は、その年に最も多く出た打順と守備位置です（例：7遊＝7番・遊撃、指＝指名打者、控＝控え）。WARは推定値です。表は横にスクロールできます。</p>' : '';
+      tbl = rows.length ? '<div class="tbl-wrap"><table class="t prt"><tr><th>年</th><th>年齢</th><th>出場</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>wRC+</th><th>UZR</th><th>WAR</th><th>タイトル</th></tr>' +
+        rows.map(function (r) { return '<tr><td>' + r.year + '</td><td>' + r.age + '</td><td>' + (BB.proRoleOf(p, r.st) || '－') + '</td>' + cnt(r.st) + rate(r.st) + wrcTd(r.st) + uzrTd(r.st.uzr) + '<td>' + f1(r.war) + '</td><td class="l">' + ttl(r.st) + '</td></tr>'; }).join('') +
+        '<tr class="prt-tot"><td>通算</td><td></td><td>' + (BB.proMainRole(p) || '－') + '</td>' + cnt(tot) + rate(tot) + wrcTd(tot) + uzrTd(uzrSum(rows.map(function (r) { return r.st.uzr; }))) + '<td>' + f1(wsum) + '</td><td></td></tr></table></div>' +
+        '<p class="muted" style="font-size:13px;margin:6px 0 0">毎年、秋の大会が終わると1年ぶん増えます。「出場」は、その年に最も多く出た打順と守備位置です（例：7遊＝7番・遊撃、指＝指名打者、控＝控え）。wRC+（リーグ平均＝100）・UZR（同じ守備位置の平均より守備で防いだ点。捕手・指名打者は「－」）・WARは推定値です。表は横にスクロールできます。</p>' : '';
     }
     if (!tbl) tbl = '<div class="muted">' + (L.hist.length ? 'まだプロでのシーズンを戦っていません。' : 'プロチームの選手が' + BB.PRO_MIN + '人そろうまで、プロでの成績は表示されません。') + '</div>';
     var hist = esc(L.us) + '（' + BB.PRO_LEAGUES[0] + '）';
@@ -550,13 +554,13 @@
     var rate = function (st) { var c = BB.calc(st); return '<td class="gold">' + f3(c.avg) + '</td><td>' + f3(c.obp) + '</td><td>' + f3(c.slg) + '</td><td class="gold">' + f3(c.ops) + '</td>'; };
     var warOf = function (p, st) { var pg = {}; pg[st.pos || p.pos] = st.G; var ew = estWar(Object.assign({ SF: 0 }, st), p.ability, pg); return ew ? ew.war * st.G / 143 : 0; };
     var bt = rowsOf(false).sort(function (a, b) { return (a.s.ord ? 0 : 1) - (b.s.ord ? 0 : 1) || (a.s.ord || 0) - (b.s.ord || 0) || b.s.G - a.s.G; });
-    var brow = function (r) { return '<tr><td>' + BB.proRoleOf(r.p, r.s) + '</td><td class="l">' + pn(r.p) + '</td><td>' + r.s.age + '</td>' + cnt(r.s) + rate(r.s) + '<td>' + f1(warOf(r.p, r.s)) + '</td><td class="l">' + (r.s.titles ? esc(r.s.titles.join('・')) : '') + '</td></tr>'; };
-    var bhead = '<tr><th>出場</th><th class="l">選手名</th><th>年齢</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>WAR</th><th>タイトル</th></tr>';
+    var brow = function (r) { return '<tr><td>' + BB.proRoleOf(r.p, r.s) + '</td><td class="l">' + pn(r.p) + '</td><td>' + r.s.age + '</td>' + cnt(r.s) + rate(r.s) + wrcTd(r.s) + uzrTd(r.s.uzr) + '<td>' + f1(warOf(r.p, r.s)) + '</td><td class="l">' + (r.s.titles ? esc(r.s.titles.join('・')) : '') + '</td></tr>'; };
+    var bhead = '<tr><th>出場</th><th class="l">選手名</th><th>年齢</th>' + STAT_COLS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>wRC+</th><th>UZR</th><th>WAR</th><th>タイトル</th></tr>';
     var stN = bt.filter(function (r) { return r.s.ord; }), bnN = bt.filter(function (r) { return !r.s.ord; });
     var tt = BB.emptyStats(); bt.forEach(function (r) { BB.addStats(tt, r.s); });
     var bat = bt.length ? '<div class="prh"><b>打撃成績</b><span class="muted">スタメン（出場が多かった9人）を打順に、その下に控え・代打の選手</span></div><div class="tbl-wrap"><table class="t prt stk">' + bhead +
-      stN.map(brow).join('') + (bnN.length ? '<tr><td colspan="' + (STAT_COLS.length + 10) + '" class="l muted" style="font-size:12.5px;background:var(--line)"><span class="stk-lbl">控え・代打など（たまにスタメン出場、代打、守備固めの選手）</span></td></tr>' + bnN.map(brow).join('') : '') +
-      '<tr class="prt-tot"><td>チーム</td><td class="l">打撃合計</td><td></td>' + cnt(tt) + rate(tt) + '<td></td><td></td></tr></table></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">「出場」は、打順＋守備位置（例：7遊＝7番・遊撃、指＝指名打者）。控えは「控」＋本職の守備位置。WARは推定値。表は横にスクロールできます。</p>' : '';
+      stN.map(brow).join('') + (bnN.length ? '<tr><td colspan="' + (STAT_COLS.length + 12) + '" class="l muted" style="font-size:12.5px;background:var(--line)"><span class="stk-lbl">控え・代打など（たまにスタメン出場、代打、守備固めの選手）</span></td></tr>' + bnN.map(brow).join('') : '') +
+      '<tr class="prt-tot"><td>チーム</td><td class="l">打撃合計</td><td></td>' + cnt(tt) + rate(tt) + wrcTd(tt) + uzrTd(uzrSum(bt.map(function (r) { return r.s.uzr; }))) + '<td></td><td></td></tr></table></div><p class="muted" style="font-size:12.5px;margin:6px 0 0">「出場」は、打順＋守備位置（例：7遊＝7番・遊撃、指＝指名打者）。控えは「控」＋本職の守備位置。wRC+は打撃での得点を生む力（リーグ平均＝100、120なら平均より20%多い）。UZRは守備で同じ守備位置の平均的な野手より防いだ点（＋が良い。捕手・指名打者は「－」）。wRC+・UZR・WARは推定値。表は横にスクロールできます。</p>' : '';
     var pt = rowsOf(true).sort(function (a, b) { return (b.s.pit.GS - a.s.pit.GS) || (b.s.pit.SV - a.s.pit.SV) || (b.s.pit.outs - a.s.pit.outs); });
     var pcols = function (q) { var c = BB.pitCalc(q); return '<td>' + q.G + '</td><td>' + q.GS + '</td><td>' + q.W + '</td><td>' + q.L + '</td><td>' + q.SV + '</td><td>' + BB.ipTxt(q.outs) + '</td><td>' + q.H + '</td><td>' + q.HR + '</td><td>' + q.BB + '</td><td>' + q.SO + '</td><td>' + q.ER + '</td><td class="gold">' + c.era.toFixed(2) + '</td><td>' + c.whip.toFixed(2) + '</td>'; };
     var pq = { G: 0, GS: 0, W: 0, L: 0, SV: 0, outs: 0, H: 0, ER: 0, BB: 0, SO: 0, HR: 0 }; pt.forEach(function (r) { Object.keys(pq).forEach(function (k) { pq[k] += r.s.pit[k] || 0; }); });

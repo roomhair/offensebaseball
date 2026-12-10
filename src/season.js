@@ -1179,6 +1179,35 @@
     });
     return L;
   };
+  // ---------- セイバー指標（推定） ----------
+  // wOBA（加重出塁率）：各結果に得点価値の重みを付けた出塁率。wRC+：wOBAから作った「打撃での得点創出」をリーグ平均=100として表したもの
+  //   wRC+ = ((wOBA − リーグwOBA) / wOBAスケール + リーグ得点/打席) ÷ (リーグ得点/打席) × 100（球場補正はなし）
+  //   リーグの基準値は、このゲームのプロ成績の作り方で平均的な打者になる値に合わせてある
+  BB.WOBA_W = { BB: 0.69, HBP: 0.72, S: 0.89, D: 1.27, T: 1.62, HR: 2.10 };
+  BB.WOBA_LG = { woba: 0.336, scale: 1.20, rpa: 0.127 };
+  BB.wOBA = function (s) {
+    var W = BB.WOBA_W, den = (s.AB || 0) + (s.BB || 0) + (s.SF || 0) + (s.HBP || 0); if (!den) return null;
+    var sg = (s.H || 0) - (s.D || 0) - (s.T || 0) - (s.HR || 0);
+    return (W.BB * (s.BB || 0) + W.HBP * (s.HBP || 0) + W.S * sg + W.D * (s.D || 0) + W.T * (s.T || 0) + W.HR * (s.HR || 0)) / den;
+  };
+  BB.wRCplus = function (s) {
+    var w = BB.wOBA(s), L = BB.WOBA_LG; if (w == null) return null;
+    return Math.round(((w - L.woba) / L.scale + L.rpa) / L.rpa * 100);
+  };
+  // UZR（守備で、同じ守備位置の平均的な野手より何点多く防いだか）：守備範囲・失策・肩（外野）・併殺（二遊間）の合計。
+  //   ここでは選手の守備力・捕球・肩と守備位置の適性から、143試合あたりの値を推定し、守った試合数の割合を掛ける。捕手と指名打者は対象外（NPBのUZRと同じ）
+  var UZR_W = {   // 守備位置ごとの重み：[守備力(範囲), 捕球(失策), 肩, 難しさ(±の振れ幅)]
+    '一': [0.20, 0.10, 0.02, 0.5], '二': [0.34, 0.12, 0.06, 1.1], '三': [0.28, 0.12, 0.10, 0.9], '遊': [0.36, 0.12, 0.10, 1.2],
+    '左': [0.26, 0.06, 0.10, 0.8], '中': [0.34, 0.06, 0.10, 1.1], '右': [0.26, 0.06, 0.14, 0.8]
+  };
+  BB.estUZR = function (pro, pos, G, year) {
+    var w = UZR_W[pos]; if (!w || !G) return null;
+    var a = pro.ability, apt = BB.aptOf(pro, pos), pen = BB.aptPenalty(apt || 'C');
+    var v = ((a.field - 70) * w[0] + (a.catch - 70) * w[1] + (a.arm - 70) * w[2]) * w[3] * 0.75 - pen * 0.2;
+    v += (hashU(pro.id + ':' + year + ':uzr') - 0.5) * 7;   // その年の当たり外れ
+    v = clamp(v, -20, 20) * Math.min(1, G / 143);
+    return Math.round(v * 10) / 10;
+  };
   BB.proSeasonsOf = function (pro) { return (pro.seasons || []).filter(function (x) { return x.lg; }); };   // 旧方式（チームなし）で作った成績は表示しない
   function pitScoreOf(p) {
     var a = p.ability, b = p.hsAbility || a, base = p.pitScore != null ? p.pitScore : (b.arm || 50) * 0.9;
@@ -1354,6 +1383,7 @@
     Object.keys(cur).forEach(function (id) {
       var c = cur[id], p = c.p, age = year - p.birthYear, G = c.G;
       var rs = proSeasonStats(p, year, age, G), entry = Object.assign({ year: year, n: year - p.draftYear, age: age, team: L.us, lg: 1, ord: c.ord, pos: c.pos, rk: me.rank }, rs.s);
+      entry.uzr = BB.estUZR(p, c.st ? c.pos : p.pos, Math.round(G * (c.st ? 1 : 0.6)), year);   // 控えは、守備に就く試合が少ない
       p.seasons.push(entry); rows.push({ p: p, s: entry, war: batWarOf(entry, p), e: entry });
     });
     lu.pit.forEach(function (p, i) {

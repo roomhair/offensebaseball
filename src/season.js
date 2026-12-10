@@ -366,6 +366,24 @@
     return S;
   };
 
+  // 優勝テスト：kind（pref/nat/world/space）で、優勝を決める最後の試合が終わった直後（結果はまだ記録していない）の状態を作る
+  BB.testChamp = function (kind) {
+    var S = BB.newGame('青葉高校', '東京');
+    S.players.forEach(function (p) { BB.STAT_KEYS.forEach(function (k) { p[k] = Math.max(p[k], 70 + ri(0, 8)); }); p.traj = Math.max(p.traj, 3); });
+    var hit = S.players.filter(function (p) { return p.pos !== '投'; });
+    if (hit[0]) BB.makeGenius(hit[0], 'meet'); if (hit[1]) BB.makeGenius(hit[1], 'power');
+    BB.updateScout(S);
+    while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
+    BB.enterTournament(S);
+    var guard = 0, win = function (ph, big) { BB.startMatch(S, ph); var m = S.match; BB.simWhole(m, 'smart'); m.R.us = big ? 9 : 6; m.R.them = 1; m.winner = 'us'; return m; };
+    while (S.phase !== kind && ['pref', 'nat', 'world'].indexOf(S.phase) >= 0 && guard++ < 40) { var ph0 = S.phase, T0 = S.season[ph0]; win(ph0, T0.round === BB.lastRound(T0) && ph0 !== 'pref'); BB.finishMatch(S); }
+    var T = S.season[kind];
+    while (T.round < BB.lastRound(T) && guard++ < 80) { win(kind, false); BB.finishMatch(S); T = S.season[kind]; }
+    var m = win(kind, kind !== 'pref'); m.started = true;
+    S.testMode = 'champ';
+    return S;
+  };
+
   // ---------- 試合の開始 ----------
   BB.startMatch = function (S, kind, tokkunPid) {
     var opp, label, round = 0;

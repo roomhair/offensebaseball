@@ -88,7 +88,6 @@
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
-    if (sc === 'champion') return 'vic';   // 優勝画面は、ファンファーレをやめて勝利の曲
     if (sc === 'result' && UI.param && UI.param.res && UI.param.res.rec && UI.param.res.rec.result === '勝' && UI.param.res.rec.kind !== 'practice') return 'vic';   // 勝利画面の曲
     var m = S.match;
     if (m && !m.started && !m.btest && (sc === 'preview' || sc === 'order') && m.kind !== 'practice') {
@@ -571,6 +570,11 @@
         if (syncing) note = '<p class="sync-note">クラウドのセーブを確認しています…</p>';
         else if (stt.tried && stt.ready && stt.pulled) note = '<p class="sync-note ok">クラウドのセーブと同期しています（ほかの端末で遊んだ続きも、ここに反映されます）</p>';
         else if (stt.tried) note = '<div class="sync-note warn"><p>クラウドのセーブを確認できませんでした' + (stt.lastErr ? '（' + esc(stt.lastErr) + '）' : '') + '。この端末に残っているセーブを表示しています。ほかの端末で遊んだ続きは、まだ反映されていません。</p><button class="btn small" data-act="store-retry">もう一度確認する</button></div>';
+        if (window.BB_TEST_START === 'champ') {   // テスト版：優勝を決めた試合が終わった直後から
+          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>優勝の演出テスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東京）で、優勝を決めた試合が終わった直後から始めます（「試合結果へ」を押すと優勝の演出画面になります）。保存データは通常版とは別です。</p>' +
+            [['pref', '地方大会'], ['nat', '全国大会'], ['world', '世界大会'], ['space', '宇宙大会']].map(function (a) { return '<button class="btn primary" data-act="test-start" data-k="' + a[0] + '" style="width:100%;margin-bottom:8px">' + a[1] + '：優勝を決めた試合の終了後から</button>'; }).join('') + '</div>' +
+            '<div class="title-actions">' + cont + '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
+        }
         if (window.BB_TEST_START) {   // テスト版：世界大会／宇宙大会から始める
           var tk = window.BB_TEST_START === 'space' ? '宇宙大会' : '世界大会';
           return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>' + tk + 'からスタートできるテスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東京）で、' + (tk === '世界大会' ? '全国大会を5点差以上で優勝した直後の世界大会' : '世界大会を5点差以上で優勝した直後の宇宙大会') + 'から始めます。保存データは通常版とは別です。</p><button class="btn primary" data-act="test-start" style="width:100%">' + tk + 'から始める</button></div>' +
@@ -612,6 +616,7 @@
     var W = 480, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = W * dpr; cv.height = H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    BB.Audio.se('hr'); setTimeout(function () { if (UI.screen === 'champion') BB.Audio.se('draft'); }, 500);
     var t0 = performance.now(), cols = nat ? ['#ffd34d', '#ff8a3d', '#fff', '#e2604c', '#6fb4e6'] : ['#f2c14e', '#6fb4e6', '#fff', '#8fe08a'];
     var confetti = []; for (var i = 0; i < (nat ? 140 : 90); i++) confetti.push([Math.random() * W, Math.random() * H, cols[i % cols.length], 0.6 + Math.random() * 1.4, Math.random() * 6]);
     (function loop(t) {
@@ -2034,6 +2039,7 @@
       case 'rec-tab': UI.recTab = d.v; render(); break;
       case 'tk-pick': UI.tkSel = d.id; render(); break;
       case 'test-start': {
+        if (window.BB_TEST_START === 'champ') { S = BB.testChamp(d.k || 'pref'); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init(); go('match'); break; }
         var tkind = window.BB_TEST_START === 'space' ? 'space' : 'world';
         S = BB.testStart(tkind); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init();
         go(tkind === 'space' ? 'spaceAdvance' : 'worldAdvance'); break;

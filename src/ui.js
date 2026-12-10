@@ -1023,11 +1023,12 @@
     var acts = document.querySelectorAll('#actions .btn'); if (!acts.length) return;
     var st = mc.state;
     acts[0].disabled = !mine || !(st === 'windup' || st === 'flight' || st === 'idle' || st === 'wait') || !!mc.input;
-    acts[1].hidden = !!m.tokkun;
-    var ac = document.getElementById('actions'); if (ac) ac.classList.toggle('tk', !!m.tokkun);
-    var as = document.getElementById('act-side'); if (as) as.hidden = !!m.tokkun;
+    var nb = !!m.tokkun && !m.btest;   // 特訓ではバントしない（打撃テストはできる）
+    acts[1].hidden = nb;
+    var ac = document.getElementById('actions'); if (ac) ac.classList.toggle('tk', !!m.tokkun && !m.btest);
+    var as = document.getElementById('act-side'); if (as) as.hidden = !!m.tokkun && !m.btest;
     var bunting = !!(mc.input && mc.input.act === 'bunt');
-    acts[1].disabled = !!m.tokkun || !mine || !(st === 'idle' || st === 'windup' || st === 'flight' || st === 'wait');   // バント中も押せる（もう一度押すと取り消し）
+    acts[1].disabled = nb || !mine || !(st === 'idle' || st === 'windup' || st === 'flight' || st === 'wait');   // バント中も押せる（もう一度押すと取り消し）
     acts[1].innerHTML = bunting ? 'バント中<small>もう一度で取消</small>' : 'バント';
     acts[1].classList.toggle('primary', bunting);
     var canSteal = mine && BB.canSteal(m) && !m.stealDone && (st === 'idle' || st === 'windup' || st === 'wait');
@@ -1401,7 +1402,7 @@
     }
     if (mc.input) return; // 1球につき1回
     if (act === 'bunt') {
-      if (m.tokkun) return;
+      if (m.tokkun && !m.btest) return;
       if (mc.state === 'idle' || mc.state === 'windup' || mc.state === 'flight' || mc.state === 'wait') { mc.input = { act: 'bunt', t: now }; UI.fv.bunt(true); BB.Audio.se('click'); updateButtons(); keepInput(m, mc); }
       return;
     }

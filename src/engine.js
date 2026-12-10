@@ -1427,7 +1427,7 @@
   // ユーザーの1球：input = {act:'take'|'swing'|'bunt', err}
   BB.userPitch = function (m, pitch, input) {
     if (m.finished || BB.battingSide(m) !== 'us') return [];
-    if (m.tokkun && input && input.act === 'bunt') input = { act: 'take' }; // 特訓ではバントしない
+    if (m.tokkun && !m.btest && input && input.act === 'bunt') input = { act: 'take' }; // 特訓ではバントしない
     var b = BB.currentBatter(m);
     var steal = m.stealCall && BB.canSteal(m) && !m.stealDone;
     m.stealCall = false;

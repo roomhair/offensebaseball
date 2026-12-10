@@ -802,17 +802,34 @@
   var hiddenAt = 0, wdLast = null, silenced = false;
   // 画面が見えなくなるとき（スマホを閉じる・アプリを離れる）：OSに音声を途中で止められると「プー」という音が鳴ることがある。
   //   そうなる前に、出力をつなぎ目から切り離し（すぐ無音）、曲と効果音をすべて止めて、音声そのものを閉じる。戻ってきたら作り直して曲を流し直す
-  function silenceAudio() {
-    var c = AU.ctx; if (!c || silenced) return;
-    silenced = true;
-    try { if (AU.master) { AU.master.gain.cancelScheduledValues(0); AU.master.gain.value = 0; AU.master.disconnect(); } } catch (e) { }
+  var silenceTimer = null;
+  function teardownAudio(c) {
+    try { if (AU.master) { AU.master.disconnect(); } } catch (e) { }
     try { if (AU.bgmGain) AU.bgmGain.disconnect(); } catch (e) { }
     try { var t = AU.scene; AU.stopBgm(); AU.scene = t; } catch (e) { }
     try { Object.keys(AU.fileEls || {}).forEach(function (k) { try { AU.fileEls[k].pause(); } catch (e) { } }); } catch (e) { }
     try { c.onstatechange = null; c.close(); } catch (e) { }
     AU.ctx = null; AU.master = null; AU.bgmGain = null; AU.seGain = null; AU.bgmNodes = []; AU.fileEls = {}; AU.fileNext = {}; AU.fileCtx = null; AU.bufCache = {}; AU.bufOrder = []; AU.bufCtx = null;
   }
-  function wakeAudio() { if (!silenced) return false; silenced = false; try { AU.init(); } catch (e) { } if (AU.ctx && AU.scene) AU.playBgm(AU.scene); return true; }
+  // 音を急に切ると「プツッ」というノイズが出る。そこで、まず約0.05秒かけて音量を0まで下げ（今の聴こえ方はそのまま、ノイズだけ消える）、そのあとで曲と音声を止めて閉じる
+  function silenceAudio() {
+    var c = AU.ctx; if (!c || silenced) return;
+    silenced = true;
+    var t0 = c.currentTime;
+    try { [AU.bgmGain, AU.seGain].forEach(function (g) { if (g) { g.gain.cancelScheduledValues(t0); g.gain.setValueAtTime(g.gain.value, t0); g.gain.linearRampToValueAtTime(0, t0 + 0.05); } }); } catch (e) { }
+    if (c.state !== 'running') { teardownAudio(c); return; }
+    silenceTimer = setTimeout(function () { silenceTimer = null; if (silenced && AU.ctx === c) teardownAudio(c); }, 90);
+  }
+  function wakeAudio() {
+    if (!silenced) return false;
+    silenced = false;
+    if (silenceTimer) {   // 音量を下げている途中で戻ってきた：音声はまだ生きているので、音量を戻すだけ
+      clearTimeout(silenceTimer); silenceTimer = null;
+      try { var c = AU.ctx, t0 = c.currentTime; [AU.bgmGain, AU.seGain].forEach(function (g) { if (g) { g.gain.cancelScheduledValues(t0); g.gain.setValueAtTime(g.gain.value, t0); } }); AU.apply(); } catch (e) { }
+      return true;
+    }
+    try { AU.init(); } catch (e) { } if (AU.ctx && AU.scene) AU.playBgm(AU.scene); return true;
+  }
   function hardResetAudio() {
     var t = AU.scene, old = AU.ctx;
     AU.stopBgm();

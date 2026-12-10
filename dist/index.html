@@ -8299,7 +8299,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var W = 480, H = 400, dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = W * dpr; cv.height = H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    BB.Audio.se('hr'); setTimeout(function () { if (UI.screen === 'champion') BB.Audio.se('draft'); }, 500);
+    BB.Audio.se('cheer');   // 優勝画面は歓声だけ（高い音のファンファーレはなし）
     var t0 = performance.now(), cols = nat ? ['#ffd34d', '#ff8a3d', '#fff', '#e2604c', '#6fb4e6'] : ['#f2c14e', '#6fb4e6', '#fff', '#8fe08a'];
     var confetti = []; for (var i = 0; i < (nat ? 140 : 90); i++) confetti.push([Math.random() * W, Math.random() * H, cols[i % cols.length], 0.6 + Math.random() * 1.4, Math.random() * 6]);
     (function loop(t) {

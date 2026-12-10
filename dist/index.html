@@ -4371,7 +4371,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     out.growth = BB.applyGrowth(S, m, m.kind !== 'practice');
     out.awaken = BB.rollAwakening(S, m);
     if (!m.tokkun && m.kind !== 'practice') BB.rollAptitude(S, m, out.growth);
-    S.season.lastGrowth = { label: m.label, opp: m.them.name, official: m.kind !== 'practice', growth: out.growth, awaken: out.awaken };
+    S.season.lastGrowth = { label: m.label, opp: m.them.name, official: m.kind !== 'practice', win: m.winner === 'us', growth: out.growth, awaken: out.awaken };
     if (out.awaken.length) {
       S.awakenLog = S.awakenLog || [];
       out.awaken.forEach(function (a) { S.awakenLog.push({ year: S.year, label: m.label, pid: a.pid, name: a.name, ups: a.ups }); });
@@ -7769,6 +7769,7 @@ html[data-stage="space"] .topbar { background: #130c47; box-shadow: 0 3px 0 #b78
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
+    if ((sc === 'growth' || sc === 'awaken' || sc === 'awakenStatus') && S.season && S.season.lastGrowth && S.season.lastGrowth.official && S.season.lastGrowth.win) return 'vic';   // 勝った試合の直後の成長画面も、勝利の曲のまま
     if (sc === 'result' && UI.param && UI.param.res && UI.param.res.rec && UI.param.res.rec.result === '勝' && UI.param.res.rec.kind !== 'practice') return 'vic';   // 勝利画面の曲
     var m = S.match;
     if (m && !m.started && !m.btest && (sc === 'preview' || sc === 'order') && m.kind !== 'practice') {

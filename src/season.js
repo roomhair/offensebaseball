@@ -447,7 +447,7 @@
     out.growth = BB.applyGrowth(S, m, m.kind !== 'practice');
     out.awaken = BB.rollAwakening(S, m);
     if (!m.tokkun && m.kind !== 'practice') BB.rollAptitude(S, m, out.growth);
-    S.season.lastGrowth = { label: m.label, opp: m.them.name, official: m.kind !== 'practice', growth: out.growth, awaken: out.awaken };
+    S.season.lastGrowth = { label: m.label, opp: m.them.name, official: m.kind !== 'practice', win: m.winner === 'us', growth: out.growth, awaken: out.awaken };
     if (out.awaken.length) {
       S.awakenLog = S.awakenLog || [];
       out.awaken.forEach(function (a) { S.awakenLog.push({ year: S.year, label: m.label, pid: a.pid, name: a.name, ups: a.ups }); });

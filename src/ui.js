@@ -88,6 +88,7 @@
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
+    if ((sc === 'growth' || sc === 'awaken' || sc === 'awakenStatus') && S.season && S.season.lastGrowth && S.season.lastGrowth.official && S.season.lastGrowth.win) return 'vic';   // 勝った試合の直後の成長画面も、勝利の曲のまま
     if (sc === 'result' && UI.param && UI.param.res && UI.param.res.rec && UI.param.res.rec.result === '勝' && UI.param.res.rec.kind !== 'practice') return 'vic';   // 勝利画面の曲
     var m = S.match;
     if (m && !m.started && !m.btest && (sc === 'preview' || sc === 'order') && m.kind !== 'practice') {

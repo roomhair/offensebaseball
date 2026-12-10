@@ -88,9 +88,10 @@
     var sc = UI.screen;
     if (sc === 'match') return null;
     if (sc === 'title' || sc === 'newgame' || !S) return 'title';
-    if (sc === 'bracket') {   // トーナメント表は、試合開始前の画面と同じ曲（決勝の試合前は決勝の曲）
+    if (sc === 'tourneyEnd' || sc === 'seasonEnd' || sc === 'retire') return 'end';   // 夏の終わり・引退（ドラフト）の曲
+    if (sc === 'bracket') {   // トーナメント表は、普通の試合開始前の曲
       var bst = (UI.param && UI.param.stage) || S.phase, BT = S.season && S.season[bst];
-      if (BT && BT.rounds) return BT.round === BB.lastRound(BT) && !BT.over ? 'final' : 'pre';
+      if (BT && BT.rounds) return 'pre';   // 決勝の試合前の曲は、決勝の試合前の画面だけ（表は普通の試合前の曲）
     }
     if ((sc === 'growth' || sc === 'awaken' || sc === 'awakenStatus') && S.season && S.season.lastGrowth && S.season.lastGrowth.official && S.season.lastGrowth.win) return 'vic';   // 勝った試合の直後の成長画面も、勝利の曲のまま
     if (sc === 'result' && UI.param && UI.param.res && UI.param.res.rec && UI.param.res.rec.result === '勝' && UI.param.res.rec.kind !== 'practice') return 'vic';   // 勝利画面の曲
@@ -108,7 +109,7 @@
     try {
       var Z = S && S.season, stage = !Z ? ['game'] : Z.space ? ['spc'] : Z.world ? ['wld', 'spc'] : Z.nat ? ['nat', 'wld'] : ['game', 'nat'];
       var scr = UI.screen, next = !S ? null : scr === 'match' ? 'vic' : (scr === 'preview' || scr === 'order') ? matchBgm() : 'pre';
-      var list = [BB.Audio.scene || 'title', next].concat(['pre', 'final', 'title'], stage, ['home', 'vic']).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+      var list = [BB.Audio.scene || 'title', next].concat(['pre', 'final', 'title'], stage, ['home', 'vic', 'end']).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
       BB.Audio.plan(list, next);
     } catch (e) { }
   }

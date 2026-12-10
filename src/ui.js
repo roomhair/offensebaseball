@@ -571,8 +571,10 @@
         else if (stt.tried && stt.ready && stt.pulled) note = '<p class="sync-note ok">クラウドのセーブと同期しています（ほかの端末で遊んだ続きも、ここに反映されます）</p>';
         else if (stt.tried) note = '<div class="sync-note warn"><p>クラウドのセーブを確認できませんでした' + (stt.lastErr ? '（' + esc(stt.lastErr) + '）' : '') + '。この端末に残っているセーブを表示しています。ほかの端末で遊んだ続きは、まだ反映されていません。</p><button class="btn small" data-act="store-retry">もう一度確認する</button></div>';
         if (window.BB_TEST_START === 'champ') {   // テスト版：優勝を決めた試合が終わった直後から
-          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>優勝の演出テスト版</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東京）で、優勝を決めた試合が終わった直後から始めます（「試合結果へ」を押すと優勝の演出画面になります）。保存データは通常版とは別です。</p>' +
+          return '<div class="panel" style="border:2px solid var(--uni-red)"><h3>優勝の演出テスト</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">部員を強くした新しいチーム（青葉高校・東京）で、優勝を決めた試合が終わった直後から始めます（「試合結果へ」を押すと優勝の演出画面になります）。保存データは通常版とは別です。</p>' +
             [['pref', '地方大会'], ['nat', '全国大会'], ['world', '世界大会'], ['space', '宇宙大会']].map(function (a) { return '<button class="btn primary" data-act="test-start" data-k="' + a[0] + '" style="width:100%;margin-bottom:8px">' + a[1] + '：優勝を決めた試合の終了後から</button>'; }).join('') + '</div>' +
+            '<div class="panel" style="border:2px solid var(--uni-red)"><h3>敗戦の演出テスト</h3><p class="muted" style="margin:0 0 10px;font-size:13px;line-height:1.7">決勝まで勝ち進み、決勝で負けた試合が終わった直後から始めます。</p>' +
+            [['pref', '地方大会'], ['nat', '全国大会'], ['world', '世界大会'], ['space', '宇宙大会']].map(function (a) { return '<button class="btn" data-act="test-start" data-k="' + a[0] + '" data-l="1" style="width:100%;margin-bottom:8px">' + a[1] + '：決勝で敗戦した試合の終了後から</button>'; }).join('') + '</div>' +
             '<div class="title-actions">' + cont + '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
         }
         if (window.BB_TEST_START) {   // テスト版：世界大会／宇宙大会から始める
@@ -2039,7 +2041,7 @@
       case 'rec-tab': UI.recTab = d.v; render(); break;
       case 'tk-pick': UI.tkSel = d.id; render(); break;
       case 'test-start': {
-        if (window.BB_TEST_START === 'champ') { S = BB.testChamp(d.k || 'pref'); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init(); go('match'); break; }
+        if (window.BB_TEST_START === 'champ') { S = BB.testChamp(d.k || 'pref', d.l === '1'); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init(); go('match'); break; }
         var tkind = window.BB_TEST_START === 'space' ? 'space' : 'world';
         S = BB.testStart(tkind); BB.Store.release(BB.SAVE_KEY); save(); BB.Audio.init();
         go(tkind === 'space' ? 'spaceAdvance' : 'worldAdvance'); break;

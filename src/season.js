@@ -367,7 +367,7 @@
   };
 
   // 優勝テスト：kind（pref/nat/world/space）で、優勝を決める最後の試合が終わった直後（結果はまだ記録していない）の状態を作る
-  BB.testChamp = function (kind) {
+  BB.testChamp = function (kind, lose) {
     var S = BB.newGame('青葉高校', '東京');
     S.players.forEach(function (p) { BB.STAT_KEYS.forEach(function (k) { p[k] = Math.max(p[k], 70 + ri(0, 8)); }); p.traj = Math.max(p.traj, 3); });
     var hit = S.players.filter(function (p) { return p.pos !== '投'; });
@@ -380,6 +380,7 @@
     var T = S.season[kind];
     while (T.round < BB.lastRound(T) && guard++ < 80) { win(kind, false); BB.finishMatch(S); T = S.season[kind]; }
     var m = win(kind, kind !== 'pref'); m.started = true;
+    if (lose) { m.R.us = 1; m.R.them = 3; m.winner = 'them'; }   // 敗戦テスト：決勝で負けた試合の終了直後
     S.testMode = 'champ';
     return S;
   };

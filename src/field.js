@@ -291,8 +291,8 @@
   };
   AU.apply = function () {
     if (!AU.ctx) return;
-    AU.bgmGain.gain.value = (AU.settings.bgm / 100) * 1.6;
-    AU.seGain.gain.value = (AU.settings.se / 100) * 5;   // BGMと同じ10倍（0.5→5）
+    AU.bgmGain.gain.value = (AU.settings.bgm / 100) * 1.44;
+    AU.seGain.gain.value = (AU.settings.se / 100) * 4.5;
   };
   function tone(freq, dur, type, vol, when, dest, slideTo) {
     var c = AU.ctx; if (!c) return;

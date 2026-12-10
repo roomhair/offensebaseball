@@ -447,13 +447,20 @@ table.t tr.click:hover td { background: var(--green-l); }
 @keyframes waSpin { to { transform: rotate(360deg); } } @keyframes waFloat { 50% { transform: translateY(-6px); } } @keyframes waNudge { 50% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) { .wa-rays, .wa-globe, .wa-btn span { animation: none; } }
 /* ---- 優勝の演出 ---- */
-.champ { position: relative; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); cursor: pointer; min-height: 360px; background: #173e7a; }
-.champ canvas { display: block; width: 100%; height: auto; min-height: 360px; object-fit: cover; }
-.champ-over { position: absolute; inset: 0 0 90px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 12px; }
-.champ-sub { color: #fff; font-weight: 800; letter-spacing: .12em; text-shadow: 0 2px 4px rgba(0,0,0,.6); }
-.champ-title { font-family: var(--font-head); font-weight: 900; font-size: clamp(38px, 11vw, 76px); color: #ffd34d; text-shadow: 0 0 22px #ff8a3d, 0 5px 0 #6a2a00; letter-spacing: .08em; animation: champIn .9s cubic-bezier(.2,1.4,.4,1) both, awpulse 1.6s ease-in-out .9s infinite; }
-.champ-pref .champ-title { color: #fff; text-shadow: 0 0 22px #3aa0ff, 0 5px 0 #0b2d66; }
-.champ-sub2 { color: #fff; font-weight: 800; font-size: clamp(15px, 4vw, 22px); text-shadow: 0 2px 4px rgba(0,0,0,.6); animation: rise .8s ease-out .5s both; }
+.champ { position: relative; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); cursor: pointer; background: #173e7a; container-type: inline-size; width: 100%; max-width: 640px; margin: 0 auto; }
+.champ canvas { display: block; width: 100%; height: auto; aspect-ratio: 480 / 440; }
+.champ-over { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1cqw; text-align: center; padding: 4.5cqw 3cqw 0; pointer-events: none; }
+.champ-sub { color: #fff; font-weight: 800; font-size: clamp(11px, 3.4cqw, 17px); letter-spacing: .16em; padding: .35em 1.1em; border-radius: 99px; background: rgba(0,10,40,.42); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.champ-title { margin: 0; font-family: var(--font-head); font-weight: 900; font-size: clamp(34px, 12.4cqw, 82px); line-height: 1.1; color: #ffd34d; letter-spacing: .06em; white-space: nowrap; text-shadow: 0 .06em 0 #6a2a00, 0 0 .5em rgba(255,150,40,.85); animation: champIn .9s cubic-bezier(.2,1.4,.4,1) both; }
+.champ-pref .champ-title { color: #fff; text-shadow: 0 .06em 0 #0b2d66, 0 0 .5em rgba(70,160,255,.9); }
+.champ-world .champ-title { color: #fff6c4; text-shadow: 0 .06em 0 #05484f, 0 0 .5em rgba(80,240,200,.85); }
+.champ-space .champ-title { color: #fff; text-shadow: 0 .06em 0 #2a1470, 0 0 .5em rgba(200,160,255,.95); }
+.champ-sub2 { color: #fff; font-weight: 800; font-size: clamp(13px, 4.4cqw, 24px); letter-spacing: .06em; text-shadow: 0 2px 4px rgba(0,0,0,.65); animation: rise .8s ease-out .5s both; }
+.champ-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 1.2cqw; padding: 6cqw 3cqw 3cqw; background: linear-gradient(0deg, rgba(3,10,30,.92) 30%, rgba(3,10,30,0)); }
+.champ-chip { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: .3em .9em; color: #fff; font-size: clamp(11px, 3.3cqw, 16px); font-weight: 700; padding: .35em 1em; border-radius: 99px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); animation: rise .8s ease-out .9s both; }
+.champ-chip b { color: #ffd34d; letter-spacing: .06em; }
+.champ-chip .cs { font-family: var(--font-num); font-weight: 900; font-size: 1.35em; letter-spacing: .04em; }
+.champ-bar .push { margin: 0; color: #fff; font-weight: 800; font-size: clamp(12px, 3.5cqw, 17px); letter-spacing: .1em; opacity: .9; animation: awpulse 1.6s ease-in-out infinite; }
 .final-intro { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(8, 20, 14, .82); animation: fiBg .25s ease-out both; }
 .final-intro.out { animation: fiOut .35s ease-in both; }
 .fi-band { width: 100%; text-align: center; padding: 22px 12px 26px; background: linear-gradient(90deg, transparent, rgba(180, 40, 20, .85) 18%, rgba(200, 60, 20, .92) 50%, rgba(180, 40, 20, .85) 82%, transparent); box-shadow: 0 0 0 2px rgba(255, 211, 77, .5); animation: fiBand .45s cubic-bezier(.2, 1.2, .4, 1) both; }

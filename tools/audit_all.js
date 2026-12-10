@@ -71,7 +71,7 @@ for (let r = 0; r < RUNS; r++) {
       while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[n++ % S.players.length].id); humanPlay(S.match, S, yw + '/特訓'); BB.finishMatch(S); if (n > 100) { note('特訓が終わらない', ''); break; } }
       BB.enterTournament(S);
       let g = 0;
-      while (['pref', 'nat', 'world'].includes(S.phase)) {
+      while (['pref', 'nat', 'world', 'space'].includes(S.phase)) {
         const kind = S.phase; BB.startMatch(S, kind); const m = S.match;
         checkLineup(m, 'us', yw + '/' + kind); checkLineup(m, 'them', yw + '/' + kind + '(相手)');
         humanPlay(m, S, yw + '/' + kind); checkMatch(m, yw + '/' + kind);

@@ -218,6 +218,8 @@ table.t tr.click:hover td { background: var(--green-l); }
 .fieldbox { position: relative; background: #4eaef0; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .fieldbox canvas { width: 100%; display: block; }
 .fieldbox { container-type: inline-size; }
+/* 試合の画面：素早く2回タップしても拡大されない・長押しで文字が選ばれない（ブラウザ版のスマホ） */
+#fieldbox, #actions, #banner-slot { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .apt-row { margin-top: 8px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .apt-row .apt { display: inline-flex; gap: 2px; align-items: baseline; }
 .glog { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }

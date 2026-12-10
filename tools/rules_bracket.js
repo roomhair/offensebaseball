@@ -3,7 +3,7 @@ globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, s
 for (const f of ['data', 'engine', 'batball', 'pitching', 'body', 'season', 'scout']) require('../src/' + f + '.js');
 const BB = globalThis.BB; let ok = true; const as = (c, m) => { console.log(c ? 'ok  ' : 'NG  ', m); if (!c) ok = false; };
 for (const stage of ['pref', 'nat']) {
-  const thr = stage === 'pref' ? 52 : 57, N = 4000, rounds = BB.BRACKET_SIZE === 16 ? 4 : Math.log2(BB.BRACKET_SIZE), cnt = new Array(rounds).fill(0); let any = 0, never = 0, noEarly = 0, noEarlyFinalStrong = 0, avgStr = new Array(rounds).fill(0);
+  const thr = stage === 'pref' ? 52 : 57, N = 4000, rounds = Math.log2(BB.bracketSize(stage)), cnt = new Array(rounds).fill(0); let any = 0, never = 0, noEarly = 0, noEarlyFinalStrong = 0, avgStr = new Array(rounds).fill(0);
   for (let i = 0; i < N; i++) {
     const S = BB.newGame('A', '神奈川'); while (S.phase === 'preseason') { BB.startMatch(S, 'practice', S.players[0].id); BB.simWhole(S.match, 'smart'); BB.finishMatch(S); }
     BB.enterTournament(S); const T = stage === 'pref' ? S.season.pref : (S.season.nat = BB.makeBracket(S, 'nat'));

@@ -354,6 +354,7 @@
   // データの保存先の状態（ブラウザ／クラウド）。クラウドに保存されていれば、ブラウザのデータが消えても続きから遊べる
   function cloudStatusHtml() {
     var c = BB.Store.status(), t = c.lastPush ? new Date(c.lastPush) : null;
+    if (!c.tried) return '';   // クラウド保存は claude.ai の公開ページだけ。アプリ版・ブラウザ版（部屋）では、この行もボタンも出さない
     var hm = t ? ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) : '';
     var line = c.ready ? (c.lastErr ? '<span class="redt">クラウド保存：失敗（' + esc(c.lastErr) + '）</span>' : (t ? 'クラウド保存：済み（' + hm + '）' : 'クラウド保存：接続済み（まだ保存していません）')) : 'クラウド保存：つながっていません' + (c.lastErr ? '（' + esc(c.lastErr) + '）' : '');
     return '<div class="muted" style="font-size:12.5px;margin-top:6px">' + line + '</div>' + (S ? '<button class="btn small" data-act="cloud-save-now" style="margin-top:6px">いま保存する</button>' : '');

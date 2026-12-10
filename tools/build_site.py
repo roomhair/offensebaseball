@@ -109,6 +109,8 @@ top = f'''<!DOCTYPE html>
 
 ad_css = '''<style>
 /* ===== 部屋（roomhaird.com）版：広告とフッター ===== */
+/* 短い画面（試合結果・特訓の結果など）でも、広告がボタンのすぐ下に来ないよう、広告は最低でも1画面ぶん下に置く（誤タップ防止） */
+#app { min-height: 100vh; min-height: 100svh; box-sizing: border-box; }
 .ad-slot { display: block; max-width: 760px; margin: 28px auto 8px; padding: 0 16px; text-align: center; }
 .ad-slot[hidden] { display: none; }
 .ad-label { display: block; margin-bottom: 6px; font-size: 10px; font-weight: 700; letter-spacing: .16em; color: var(--ink-3); }

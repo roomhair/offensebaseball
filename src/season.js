@@ -148,6 +148,7 @@
   BB.makeBracket = function (S, stage) {
     var used = {}; used[S.school] = 1;
     var teams = [], N = BB.bracketSize(stage), nStrong = stage === 'pref' ? 3 : 6;   // 強豪：地方大会3校・全国大会6校
+    var natPrefs = BB.shuffle(BB.PREFS.filter(function (x) { return !BB.samePrefArea(x, S.pref); }));
     for (var i = 0; i < N - 1; i++) {
       var str, pref;
       if (stage === 'pref') {
@@ -157,8 +158,7 @@
       } else {
         str = clamp(Math.round(50 + BB.gauss() * 6), 40, 62);
         if (i < nStrong) str = ri(57, 63);
-        var others = BB.PREFS.filter(function (x) { return x !== S.pref; });
-        pref = BB.pick(others);
+        pref = natPrefs[i % natPrefs.length];   // 全国大会：各地方の代表なので、同じ都道府県（地方）は重ならない
       }
       teams.push({ name: BB.schoolName(used, { pref: pref, strong: i < nStrong }), pref: pref, str: str });
     }

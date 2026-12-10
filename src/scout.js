@@ -29,6 +29,18 @@
       pit.v = h === 'R' ? (chance(0.1) ? BB.ri(159, 161) : clamp(Math.round(155 + BB.gauss() * 1.3), 152, 158)) : (chance(0.1) ? BB.ri(155, 157) : clamp(Math.round(151.5 + BB.gauss() * 0.9), 149, 154));
       aces[h] = { pid: best.p.id, name: best.p.name, school: best.school, pref: best.pref, str: best.str, ours: !!best.ours, grade: best.p.grade, title: best.p.title, pit: best.p.pit, player: best.ours ? null : best.p };
     });
+    // 他校の世代No.1は、自校と同じ地方大会の区分（地方大会では当たらないため）や、右腕と左腕で同じ都道府県にはしない。
+    //   ここで決めておけば、ホームに出す学校名・都道府県が、全国大会の組み合わせで変わることはない
+    var takenPref = {};
+    ['R', 'L'].forEach(function (h) {
+      var a = aces[h]; if (!a || a.ours) return;
+      if (BB.samePrefArea(a.pref, S.pref) || takenPref[a.pref]) {
+        a.pref = pick(BB.PREFS.filter(function (x) { return !BB.samePrefArea(x, S.pref) && !takenPref[x]; }));
+        a.school = BB.schoolName(used, { pref: a.pref, strong: true });
+        if (a.player) a.player.school = a.school;
+      }
+      takenPref[a.pref] = 1;
+    });
     S.season.aces = aces;
     return aces;
   };
@@ -37,10 +49,11 @@
   //   （勝ち上がれば。ほかの学校に負けないよう、組み合わせの消化（simOther）でも、世代No.1の学校は必ず勝ち上がる）
   BB.placeAces = function (S, T, stage) {
     if (stage !== 'nat') return;
-    var aces = S.season.aces || {}, usedRound = {};
+    var aces = S.season.aces || {}, usedRound = {}, placedPref = null;
     ['R', 'L'].forEach(function (h) {
       var a = aces[h]; if (!a || a.ours) return;
-      if (a.pref === S.pref) { var others = BB.PREFS.filter(function (x) { return x !== S.pref; }); a.pref = BB.pick(others); a.school = BB.schoolName({}, { pref: a.pref, strong: true }); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
+      var taken = placedPref;   // 右腕と左腕が、同じ都道府県の代表にならないように
+      if (BB.samePrefArea(a.pref, S.pref) || a.pref === taken) { var others = BB.PREFS.filter(function (x) { return !BB.samePrefArea(x, S.pref) && x !== taken; }); a.pref = BB.pick(others); a.school = BB.schoolName({}, { pref: a.pref, strong: true }); }   // 自校と同じ県の代表にはならない（全国大会の相手は他県の代表）
       var isFree = function (i) { return !T.teams[i].us && !T.teams[i].aceKey && !T.teams[i].strong; };
       var gr = BB.oppGroups(T.teams.length, T.usIdx);
       var weights = function (excl) { return gr.map(function (g, r) { if (excl && usedRound[r]) return 0; var free = g.filter(isFree).length; return free ? BB.strongW(stage)[Math.min(r, BB.strongW(stage).length - 1)] * free : 0; }); };
@@ -48,7 +61,15 @@
       var tot = w.reduce(function (x, y) { return x + y; }, 0), idx = -1;
       if (tot > 0) { var u = Math.random() * tot, r = 0; while (r < w.length - 1 && u >= w[r]) { u -= w[r]; r++; } var fr = gr[r].filter(isFree); if (fr.length) { idx = fr[BB.ri(0, fr.length - 1)]; usedRound[r] = 1; } }
       if (idx < 0) return;
+      placedPref = a.pref;
+      var old = T.teams[idx];
       T.teams[idx] = { name: a.school, pref: a.pref, str: Math.max(a.str, 58), aceKey: h, strong: true };
+      // 同じ都道府県の代表が2校にならないよう、重なった学校を、入れ替わった枠の都道府県の学校にする
+      T.teams.forEach(function (t, j) {
+        if (j === idx || t.us || t.aceKey || t.pref !== a.pref || !old) return;
+        var used = {}; T.teams.forEach(function (u) { used[u.name] = 1; });
+        t.pref = old.pref; t.name = BB.schoolName(used, { pref: t.pref, strong: !!t.strong });
+      });
     });
   };
   BB.attachAce = function (S, t) {

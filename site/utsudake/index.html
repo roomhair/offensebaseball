@@ -2978,7 +2978,7 @@
         var c = BB.infieldChain(bb, pos, f);
         return clamp(Math.exp(BB.INF_T.kappa * (c.total - BB.INF_T.t0)), 0.2, 5);
     };
-    BB.infNorm = function (speed) { var T = [[40, 1.83], [50, 2.16], [60, 2.47], [70, 2.76], [80, 3.07], [90, 3.56], [100, 4.39], [120, 5.7]]; if (speed <= T[0][0])
+    BB.infNorm = function (speed) { var T = [[40, 1.83], [50, 2.16], [60, 2.47], [70, 2.76], [80, 3.10], [90, 3.69], [100, 4.95], [120, 7.2]]; if (speed <= T[0][0])
         return T[0][1]; for (var i = 1; i < T.length; i++)
         if (speed <= T[i][0])
             return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };

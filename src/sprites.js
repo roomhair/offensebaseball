@@ -292,7 +292,7 @@
   }
 
   BB.drawFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
-    if ((BB.FIG_STYLE === 'pixel' || BB.FIG_STYLE === 'pixel2') && BB.drawPixelFigure) return BB.drawPixelFigure(ctx, kind, team, pose, x, y, scale, flip);   // 設定でドット絵（試作）を選んだとき
+    if (BB.FIG_STYLE && BB.drawPixelFigure) return BB.drawPixelFigure(ctx, kind, team, pose, x, y, scale, flip);   // 設定でドット絵（試作）を選んだとき
     var P = BB.TEAM_PAL[team] || BB.TEAM_PAL.us;
     ctx.save();
     ctx.translate(x, y);

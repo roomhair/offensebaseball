@@ -14,7 +14,8 @@
     pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
     fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
   };
-  var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 } };
+  //   'pixel3'＝ドット弱（打者 約210ドット・40色。今のイラストから、わずかにドット寄り）
+  var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 }, pixel3: { mul: 2.4, colors: 40 } };
   function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors }; }
   var HI = 6;   // 元の絵を描くときの、1ドットあたりのピクセル数（大きく描いてから平均して縮める）
   var cache = {};
@@ -105,5 +106,24 @@
     if (flip) ctx.scale(-1, 1);
     ctx.drawImage(sp.cv, (B.x0 * B.dpu - 1) * px, (B.y0 * B.dpu - 1) * px, sp.cv.width * px, sp.cv.height * px);
     ctx.restore();
+  };
+  // 先に作っておく（試合中に初めて出るコマを作ると、一瞬止まるので）。少しずつ、間をあけて作る
+  var warmT = null;
+  BB.pixelWarm = function () {
+    clearTimeout(warmT);
+    if (!BB.FIG_STYLE || typeof document === 'undefined') return;
+    if (!batterReady()) { warmT = setTimeout(BB.pixelWarm, 500); return; }
+    var st = BB.FIG_STYLE, jobs = [];
+    ['us', 'them'].forEach(function (tm) {
+      ['stance', 'stride', 'swing', 'bunt'].forEach(function (k) { jobs.push(['batter', tm, k]); });
+      ['set', 'lift', 'follow'].forEach(function (k) { jobs.push(['pitcher', tm, k]); });
+      ['ready', 'run1', 'run2'].forEach(function (k) { jobs.push(['fielder', tm, k]); });
+    });
+    (function next() {
+      if (BB.FIG_STYLE !== st || !jobs.length) return;
+      var j = jobs.shift(), p = poseKey(j[0], j[1], j[2]), key = st + '/' + j[0] + '/' + j[1] + '/' + keyStr(p);
+      if (!cache[key]) cache[key] = build(j[0], j[1], p);
+      warmT = setTimeout(next, 30);
+    })();
   };
 })(globalThis.BB = globalThis.BB || {});

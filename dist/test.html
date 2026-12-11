@@ -7201,7 +7201,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   }
 
   BB.drawFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
-    if ((BB.FIG_STYLE === 'pixel' || BB.FIG_STYLE === 'pixel2') && BB.drawPixelFigure) return BB.drawPixelFigure(ctx, kind, team, pose, x, y, scale, flip);   // 設定でドット絵（試作）を選んだとき
+    if (BB.FIG_STYLE && BB.drawPixelFigure) return BB.drawPixelFigure(ctx, kind, team, pose, x, y, scale, flip);   // 設定でドット絵（試作）を選んだとき
     var P = BB.TEAM_PAL[team] || BB.TEAM_PAL.us;
     ctx.save();
     ctx.translate(x, y);
@@ -7232,7 +7232,8 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
     fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
   };
-  var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 } };
+  //   'pixel3'＝ドット弱（打者 約210ドット・40色。今のイラストから、わずかにドット寄り）
+  var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 }, pixel3: { mul: 2.4, colors: 40 } };
   function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors }; }
   var HI = 6;   // 元の絵を描くときの、1ドットあたりのピクセル数（大きく描いてから平均して縮める）
   var cache = {};
@@ -7323,6 +7324,25 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     if (flip) ctx.scale(-1, 1);
     ctx.drawImage(sp.cv, (B.x0 * B.dpu - 1) * px, (B.y0 * B.dpu - 1) * px, sp.cv.width * px, sp.cv.height * px);
     ctx.restore();
+  };
+  // 先に作っておく（試合中に初めて出るコマを作ると、一瞬止まるので）。少しずつ、間をあけて作る
+  var warmT = null;
+  BB.pixelWarm = function () {
+    clearTimeout(warmT);
+    if (!BB.FIG_STYLE || typeof document === 'undefined') return;
+    if (!batterReady()) { warmT = setTimeout(BB.pixelWarm, 500); return; }
+    var st = BB.FIG_STYLE, jobs = [];
+    ['us', 'them'].forEach(function (tm) {
+      ['stance', 'stride', 'swing', 'bunt'].forEach(function (k) { jobs.push(['batter', tm, k]); });
+      ['set', 'lift', 'follow'].forEach(function (k) { jobs.push(['pitcher', tm, k]); });
+      ['ready', 'run1', 'run2'].forEach(function (k) { jobs.push(['fielder', tm, k]); });
+    });
+    (function next() {
+      if (BB.FIG_STYLE !== st || !jobs.length) return;
+      var j = jobs.shift(), p = poseKey(j[0], j[1], j[2]), key = st + '/' + j[0] + '/' + j[1] + '/' + keyStr(p);
+      if (!cache[key]) cache[key] = build(j[0], j[1], p);
+      warmT = setTimeout(next, 30);
+    })();
   };
 })(globalThis.BB = globalThis.BB || {});
 
@@ -8087,7 +8107,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     UI.settings.seVer = 2;   // 効果音は ver.2.0 だけ（選べない）
     if (UI.settings.qv !== 1) { UI.settings.quality = 2; UI.settings.qv = 1; } // 画質の既定を元（高）に戻す
     BB.Audio.settings = UI.settings;
-    BB.FIG_STYLE = UI.settings.fig === 'pixel' || UI.settings.fig === 'pixel2' ? UI.settings.fig : '';   // 選手の絵（'pixel'＝ドット絵・粗め、'pixel2'＝ドット絵・細かめ。試作）
+    BB.FIG_STYLE = ['pixel', 'pixel2', 'pixel3'].indexOf(UI.settings.fig) >= 0 ? UI.settings.fig : '';   // 選手の絵（ドット絵・試作：'pixel3'＝弱、'pixel2'＝中、'pixel'＝強）
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(UI.settings)); } catch (e) { } BB.Audio.apply(); }
   function speedMul() { return [1.5, 1.5, 1, 0.5][UI.settings.speed] || 1; }
@@ -8468,7 +8488,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
-        '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel2', 'ドット細かめ'], ['pixel', 'ドット粗め']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel3', 'ドット弱'], ['pixel2', 'ドット中'], ['pixel', 'ドット強']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '</div>' +
         (S ? '<div class="panel set-panel"><h3>学校</h3>' +
@@ -10152,7 +10172,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-sever': UI.settings.seVer = +d.v; saveSettings(); renderModal(); BB.Audio.se('hit'); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
-      case 'set-fig': UI.settings.fig = d.v || ''; BB.FIG_STYLE = UI.settings.fig; saveSettings(); renderModal(); break;
+      case 'set-fig': UI.settings.fig = d.v || ''; BB.FIG_STYLE = UI.settings.fig; if (BB.pixelWarm) BB.pixelWarm(); saveSettings(); renderModal(); break;
       case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;
@@ -10364,6 +10384,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     setInterval(function () { if (S) save(); }, 30000);
     $app = document.getElementById('app'); $modal = document.getElementById('modal-root');
     loadSettings();
+    if (BB.FIG_STYLE && BB.pixelWarm) setTimeout(BB.pixelWarm, 1500);   // ドット絵を選んでいれば、起動の少しあとに絵を作っておく
     document.addEventListener('click', onClick);
     document.addEventListener('pointerdown', function (e) {
       // 打席に入る前の待機画面：画面のどこかを1回タップすると、打席が始まる（INFO・タイム・バント・盗塁・ホーム・開いている窓は、これまでどおり）

@@ -8735,7 +8735,7 @@
         shape(g, [[-2.6, -19.6], [2.6, -19.6], [2.1, -21.8], [-2.1, -21.8]], P.main, ol);
     }
     BB.drawFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
-        if ((BB.FIG_STYLE === 'pixel' || BB.FIG_STYLE === 'pixel2') && BB.drawPixelFigure)
+        if (BB.FIG_STYLE && BB.drawPixelFigure)
             return BB.drawPixelFigure(ctx, kind, team, pose, x, y, scale, flip);
         var P = BB.TEAM_PAL[team] || BB.TEAM_PAL.us;
         ctx.save();
@@ -8761,7 +8761,7 @@
         pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
         fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
     };
-    var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 } };
+    var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 }, pixel3: { mul: 2.4, colors: 40 } };
     function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors }; }
     var HI = 6;
     var cache = {};
@@ -8915,6 +8915,30 @@
             ctx.scale(-1, 1);
         ctx.drawImage(sp.cv, (B.x0 * B.dpu - 1) * px, (B.y0 * B.dpu - 1) * px, sp.cv.width * px, sp.cv.height * px);
         ctx.restore();
+    };
+    var warmT = null;
+    BB.pixelWarm = function () {
+        clearTimeout(warmT);
+        if (!BB.FIG_STYLE || typeof document === 'undefined')
+            return;
+        if (!batterReady()) {
+            warmT = setTimeout(BB.pixelWarm, 500);
+            return;
+        }
+        var st = BB.FIG_STYLE, jobs = [];
+        ['us', 'them'].forEach(function (tm) {
+            ['stance', 'stride', 'swing', 'bunt'].forEach(function (k) { jobs.push(['batter', tm, k]); });
+            ['set', 'lift', 'follow'].forEach(function (k) { jobs.push(['pitcher', tm, k]); });
+            ['ready', 'run1', 'run2'].forEach(function (k) { jobs.push(['fielder', tm, k]); });
+        });
+        (function next() {
+            if (BB.FIG_STYLE !== st || !jobs.length)
+                return;
+            var j = jobs.shift(), p = poseKey(j[0], j[1], j[2]), key = st + '/' + j[0] + '/' + j[1] + '/' + keyStr(p);
+            if (!cache[key])
+                cache[key] = build(j[0], j[1], p);
+            warmT = setTimeout(next, 30);
+        })();
     };
 })(globalThis.BB = globalThis.BB || {});
 </script>
@@ -9986,7 +10010,7 @@
             UI.settings.qv = 1;
         }
         BB.Audio.settings = UI.settings;
-        BB.FIG_STYLE = UI.settings.fig === 'pixel' || UI.settings.fig === 'pixel2' ? UI.settings.fig : '';
+        BB.FIG_STYLE = ['pixel', 'pixel2', 'pixel3'].indexOf(UI.settings.fig) >= 0 ? UI.settings.fig : '';
     }
     function saveSettings() { try {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(UI.settings));
@@ -10461,7 +10485,7 @@
                 '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
                 '<div class="panel set-panel"><h3>画面</h3>' +
                 '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
-                '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel2', 'ドット細かめ'], ['pixel', 'ドット粗め']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
+                '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel3', 'ドット弱'], ['pixel2', 'ドット中'], ['pixel', 'ドット強']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
                 '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
                 '</div>' +
                 (S ? '<div class="panel set-panel"><h3>学校</h3>' +
@@ -12903,6 +12927,8 @@
             case 'set-fig':
                 UI.settings.fig = d.v || '';
                 BB.FIG_STYLE = UI.settings.fig;
+                if (BB.pixelWarm)
+                    BB.pixelWarm();
                 saveSettings();
                 renderModal();
                 break;
@@ -13575,6 +13601,8 @@
         $app = document.getElementById('app');
         $modal = document.getElementById('modal-root');
         loadSettings();
+        if (BB.FIG_STYLE && BB.pixelWarm)
+            setTimeout(BB.pixelWarm, 1500);
         document.addEventListener('click', onClick);
         document.addEventListener('pointerdown', function (e) {
             if (UI.screen === 'match' && UI.mc && UI.mc.state === 'wait' && !UI.modalStack.length && e.target && e.target.closest && !e.target.closest('[data-act="m-bunt"],[data-act="m-steal"],[data-act="m-time"],[data-act="gear"],#gear-menu,[data-act="go-home"],[data-act="confirm-home"],[data-act="go-title"],[data-act="m-lineup"],.modal,.pn,summary')) {

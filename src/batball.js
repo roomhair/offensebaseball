@@ -256,18 +256,15 @@
   };
   // 打球ごとの上限（ヒットになる確率）で頭打ちになる分を補い、全ゴロの平均が基本確率になるようにそろえる係数（走力ごと。試合の実測でそろえた）
   BB.infNorm = function (speed) { var T = [[40, 1.19], [50, 1.18], [60, 1.14], [70, 0.84], [80, 0.845], [90, 0.83], [100, 0.89], [120, 0.93]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
-  // 走者がいるとき：フォースの塁があれば、守備側は一塁とフォースの塁のうち、いちばんアウトを取りやすい所へ投げる。
-  //   全員セーフ（内野安打）になるのは、その送球にも間に合うとき。フォースの塁へ向かう走者は、その走者の走力と、リードしているぶんの有利（ヒットエンドランならさらに有利）で決まる
+  // 打者が一塁でセーフになる確率（ゴロ全体のうちの割合）：打者の走力・打球の状況（捕るまでの時間・一塁までの距離）・守備
+  BB.infieldHitProb = function (speed, bb, geo, pos, f) { return BB.infieldBase(speed) * infPosF(pos, speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed); };
+  // フォースの塁へ向かう走者がセーフになる確率（同じ尺度）：その走者の走力・リード（エンドランならさらに有利）・捕った地点からその塁までの距離
   BB.BASE_XY = { 2: [0, 127.2], 3: [-63.6, 63.6], 4: [0, 0] };
-  BB.INF_LEAD = 0.6; BB.INF_LEAD_HR = 0.5;   // 走者のリードによる有利（秒）／ヒットエンドランで走っているときの上乗せ（秒）
-  BB.infieldHitProb = function (speed, bb, geo, pos, f, ctx) {
-    var p = BB.infieldBase(speed) * infPosF(pos, speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed);
-    if (ctx && ctx.forced) ctx.forced.forEach(function (r) {
-      var lead = BB.INF_LEAD + (ctx.hitRun ? BB.INF_LEAD_HR : 0);
-      p = Math.min(p, BB.infieldBase(r.speed) * BB.infieldMod(bb, geo, pos, f, BB.BASE_XY[r.to], lead) * BB.infNorm(r.speed));
-    });
-    return p;
-  }; // ヒットになる確率を上限として使う（engine側）
+  BB.INF_LEAD = 0.3; BB.INF_LEAD_HR = 0.6;   // 走者のリードによる有利（秒）／ヒットエンドランで走っているときの上乗せ（秒）
+  BB.FORCE_PREF = 0.02;   // 先の走者を優先する度合い：フォースの塁でアウトにできる見込みが一塁とほぼ同じ（この差まで）なら、先の走者を狙う
+  BB.forceSafeProb = function (speed, bb, geo, pos, f, to, hitRun) {
+    return BB.infieldBase(speed) * BB.infieldMod(bb, geo, pos, f, BB.BASE_XY[to], BB.INF_LEAD + (hitRun ? BB.INF_LEAD_HR : 0)) * BB.infNorm(speed);
+  };
   BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.021, pop: 0.7 };
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
   BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };

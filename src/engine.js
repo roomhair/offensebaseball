@@ -538,7 +538,7 @@
       outsBefore: outsBefore, outsAfter: Math.min(3, m.outs), runs: counted.length,
       scored: counted.map(function (r) { return r.pid; }), outRunners: res.outRunners || [],
       batterTo: res.batterTo, hr: res.hitType === 'HR', inning: m.inning, half: m.half,
-      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, safety: !!res.safety, infield: !!res.infield, error: !!res.error, bb: res.bb || null
+      outsAdd: res.outsAdd || 0, score: { us: m.R.us, them: m.R.them }, bunt: !!res.bunt, safeBunt: !!res.safeBunt, safeAll: !!res.safeAll, safety: !!res.safety, infield: !!res.infield, fc: !!res.fc, error: !!res.error, bb: res.bb || null
     };
     if (cycleHit) ev.cycle = true;
     if (m.outs < 3) m.bases = res.newBases;
@@ -625,7 +625,7 @@
     }
     // エラー判定（アウトになりうる打球）
     var pHit;
-    var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f, infCtx(m)) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
+    var gPlan = null, inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
       pHit = K.gBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.gMeet + (inf ? 0 : (b.speed - 50) * K.gSpeed) - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
@@ -656,7 +656,14 @@
       var pThru = clamp(pHit, 0, 0.95), qI = clamp(pI / Math.max(0.05, 1 - pThru), 0, 0.95);
       if (chance(pThru)) pHit = 1;
       else {
-        if (chance(qI)) { var ih = baseHit(m, b, kind, pos, f, false, pullX, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }
+        // 内野手が捕ったゴロ：フォースの走者がいれば、先の走者（その走者の走力・リード）と一塁（打者の走力）のうち、アウトにしやすい方へ投げる
+        //   フォースの塁が複数あれば、いちばんアウトにしやすい塁を選ぶ
+        var fr = forcedRunners(m), lf = null, sF = 1;
+        fr.forEach(function (x) { var p = clamp(BB.forceSafeProb(x.r.speed, bb, geo, pos, f, x.to, m.hitRun) / Math.max(0.05, 1 - pThru), 0, 0.95); if (p < sF) { sF = p; lf = x; } });
+        var toForce = !!lf && sF <= qI + BB.FORCE_PREF;
+        if (toForce && chance(sF)) { var fc = fcAllSafe(m, b, pos, lf.to); BB.shapeBall(fc, bb, pos, true, d); fc.text = BB.describeText(fc.text, bb, true); return fc; }
+        if (!toForce && chance(qI)) { var ih = baseHit(m, b, kind, pos, f, false, pullX, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }
+        gPlan = fr.length ? (toForce ? { t: 'force', to: lf.to, idx: lf.idx } : { t: 'first' }) : null;   // 先の走者をアウトにした（このあと併殺を狙うかは groundOut で）／一塁へ投げて打者アウト
         pHit = 0;
       }
     }
@@ -678,7 +685,7 @@
     var good = false;
     if (usField) { var db = dboxOf(m, f.id); db.PO++; if (pHit >= 0.3 && chance(0.6)) { db.GP++; good = true; } }
     var res;
-    if (kind === 'ground') res = groundOut(m, b, pos, f, weak, bb);
+    if (kind === 'ground') res = groundOut(m, b, pos, f, weak, bb, gPlan);
     else if (kind === 'line') res = lineOut(m, b, pos, f);
     else if (kind === 'pop') res = popOut(m, b, pos);
     else res = flyOut(m, b, pos, f, bb);
@@ -857,7 +864,7 @@
     if (bs[0]) { var pi = pIn * 0.7; return r < pi ? '前進' : (r < pi + 0.4 * (1 - pi) ? 'ゲッツー' : '中間'); }
     return r < pIn ? '前進' : '中間';
   };
-  function groundOutThird(m, b, pos, f, weak, ball, dpMul) {
+  function groundOutThird(m, b, pos, f, weak, ball, dpMul, plan) {
     if (dpMul == null) dpMul = 1;
     var bs = m.bases, outs = m.outs, r3 = bs[2], r1 = bs[0], shift = BB.infieldShift(m), batR = runnerObj(b), name = DIR[pos];
     var tag = shift === '前進' ? '前進守備' : (shift === 'ゲッツー' ? 'ゲッツー体制' : '中間守備');
@@ -875,8 +882,8 @@
     }
     // 中間守備・ゲッツー体制
     if (r1) {
-      if (chance(0.9)) {   // 併殺を狙う
-        var pDP = clamp(0.45 - (b.speed - 50) * 0.006 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.002 + (pos === '投' ? -0.1 : 0) + (shift === 'ゲッツー' ? 0.1 : 0), 0.08, 0.85) * dpMul;
+      if (plan ? plan.t === 'force' : chance(0.9)) {   // 二塁で一塁走者をアウトにして、併殺を狙う（一塁に間に合うかは打者の走力）
+        var pDP = clamp(BB.DP_RELAY + 0.1 - (b.speed - 50) * 0.007 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.003 + (pos === '投' ? -0.1 : 0) + (shift === 'ゲッツー' ? 0.1 : 0), 0.08, 0.92) * dpMul;
         if (chance(pDP)) {
           var sc = outs === 0 ? [r3] : [];   // 一死から併殺なら3つ目のアウトで、得点なし
           return res(name + 'ゴロ、ダブルプレー!' + (sc.length ? '　その間に三塁走者生還' : ''), DIR1[pos] + '併', [null, null, null], sc, 2, 0, [r1.pid], true);
@@ -888,13 +895,28 @@
     if (chance(clamp(0.88 + (r3.speed - 50) * 0.004 + (pos === '二' || pos === '一' ? 0.04 : 0), 0.5, 0.97))) return res(name + 'ゴロ、その間に三塁走者生還', DIR1[pos] + 'ゴ', [null, null, null], [r3], 1, 0);
     return res(name + 'ゴロ、三塁走者は動けず', DIR1[pos] + 'ゴ', [null, null, r3], [], 1, 0);
   }
-  function groundOut(m, b, pos, f, weak, bb) {
+  function groundOut(m, b, pos, f, weak, bb, plan) {
     var bs = m.bases, outs = m.outs, nb = bs.slice(), scored = [];
     // ボテボテ（球速80未満）や弱い当たりのゴロは、野手が捕るまでに時間がかかるので、ダブルプレーは取れない（弱いゴロは大きく減らす）
     var bv = bb && bb.v != null ? bb.v : null, dpMul = (weak || (bv != null && bv < 80)) ? 0 : (bv != null && bv < 96 ? 0.4 : 1);
     var ball = { to: jitter(SPOT[pos], 26), arc: 0, kind: 'ground' };
-    if (bs[2] && !bs[1] && outs < 2 && !m.hitRun) return groundOutThird(m, b, pos, f, weak, ball, dpMul);   // 三塁に走者：守り方（前進・中間・ゲッツー）で変わる
-    var forced1 = !!bs[0];
+    if (bs[2] && !bs[1] && outs < 2 && !m.hitRun) return groundOutThird(m, b, pos, f, weak, ball, dpMul, plan);   // 三塁に走者：守り方（前進・中間・ゲッツー）で変わる
+    // フォースの塁で先の走者をアウトにした（アウトかセーフかは、その走者の走力・リードで決めた）。続けて一塁へ投げて併殺を狙う（一塁に間に合うかは打者の走力）
+    if (plan && plan.t === 'force') {
+      var oR = bs[plan.idx], bn = { 2: '二塁', 3: '三塁', 4: 'ホーム' }[plan.to];
+      nb = [null, null, null];
+      var nF = 0; while (nF < 3 && bs[nF]) nF++;   // フォースの走者（一塁から続いている走者）は1つずつ進む。それ以外の走者はそのまま
+      for (var k = 0; k < 3; k++) if (bs[k] && k !== plan.idx) { if (k < nF) { if (k + 1 >= 3) scored.push(bs[k]); else nb[k + 1] = bs[k]; } else nb[k] = bs[k]; }
+      var pRelay = (outs < 2 && !m.hitRun) ? clamp(BB.DP_RELAY - (b.speed - 50) * 0.007 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.003 + (pos === '投' ? -0.1 : 0), 0.08, 0.9) * dpMul : 0;
+      if (chance(pRelay)) {
+        if (outs === 1) scored = [];   // 3つ目のアウトなので得点なし
+        return { text: DIR[pos] + 'ゴロ、ダブルプレー!', short: DIR1[pos] + '併', kind: 'ground', fielder: pos, ball: ball, newBases: nb, scored: scored, outsAdd: 2, batterTo: 0, noRbi: true, outRunners: [oR.pid] };
+      }
+      nb[0] = runnerObj(b);
+      if (outs === 2) scored = [];
+      return { text: DIR[pos] + 'ゴロ、' + bn + '封殺。打者走者は一塁セーフ', short: DIR1[pos] + 'ゴ', kind: 'ground', fielder: pos, ball: ball, newBases: nb, scored: scored, outsAdd: 1, batterTo: 1, outRunners: [oR.pid] };
+    }
+    var forced1 = !!bs[0] && !(plan && plan.t === 'first');   // 一塁へ投げて打者アウトなら、走者は進塁（下へ）
     // 併殺
     if (forced1 && outs < 2 && !m.hitRun) {
       var pDP = clamp(0.45 - (b.speed - 50) * 0.006 + (f.field - 50) * 0.004 + (f.arm - 50) * 0.002 + (pos === '投' ? -0.1 : 0), 0.08, 0.8) * dpMul;
@@ -1304,6 +1326,7 @@
     if (kind === 'nat') { var N = BB.OPP_STR_F_NAT; return clamp(N.f0 + N.slope * (str - N.base), N.lo, N.hi); }
     var K = BB.OPP_STR_F; return clamp(1 + K.slope * (str - K.base), K.lo, K.hi);
   };
+  BB.DP_RELAY = 0.53;   // 先の走者をフォースアウトにしたあと、一塁への転送で打者もアウトにできる基本の確率（打者の走力・守備力・肩力で変わる）
   BB.PULL_FAIR_P = 1 / 3;   // 早めのスイングでファウルになる場合に、フェアの良い打球に変わる割合
   BB.timingWindow = function (b) { var w1 = BB.BAL.winBase + BB.effMeet(b.meet) * BB.BAL.winMeet; return { perfect: w1, ok: w1 * BB.BAL.okMul }; };
   // 振った結果（err: 到達時刻とのズレms、マイナス=早い）
@@ -1408,10 +1431,20 @@
   };
   // 打つ時刻でのボールの位置（コース）：変化球は、本塁に着く位置（zx・zy）ではなく、打者が打つ時刻の位置で、内角・外角・高低を決める
   // 内野ゴロのときのフォースの走者（一塁走者→二塁、一・二塁なら二塁走者→三塁、満塁なら三塁走者→本塁）
-  function infCtx(m) {
-    var bs = m.bases || [], forced = [];
-    if (bs[0]) { forced.push({ speed: bs[0].speed, to: 2 }); if (bs[1]) { forced.push({ speed: bs[1].speed, to: 3 }); if (bs[2]) forced.push({ speed: bs[2].speed, to: 4 }); } }
-    return { forced: forced, hitRun: !!m.hitRun };
+  function forcedRunners(m) {
+    var bs = m.bases || [], out = [];
+    for (var i = 0; i < 3 && bs[i]; i++) out.push({ r: bs[i], to: i + 2, idx: i });
+    return out;
+  }
+  // 先の走者を狙ったが間に合わず、全員セーフ（野選）。フォースの走者だけ1つ進む（満塁なら三塁走者は生還）
+  function fcAllSafe(m, b, pos, to) {
+    var bs = m.bases, nb = bs.slice(), scored = [];
+    if (bs[0] && bs[1] && bs[2]) scored.push(bs[2]);
+    if (bs[0] && bs[1]) nb[2] = bs[1];
+    nb[1] = bs[0]; nb[0] = runnerObj(b);
+    var bn = { 2: '二塁', 3: '三塁', 4: 'ホーム' }[to];
+    return { text: DIR[pos] + 'ゴロ、' + bn + 'へ送球するも間に合わず（フィルダースチョイス）。オールセーフ', short: DIR1[pos] + '野選', kind: 'ground', fielder: pos,
+      ball: { to: jitter(SPOT[pos], 26), arc: 0, kind: 'ground' }, newBases: nb, scored: scored, outsAdd: 0, batterTo: 1, fc: true };
   }
   function PZX(p) { return p.cx != null ? p.cx : p.zx; }
   function PZY(p) { return p.cy != null ? p.cy : p.zy; }

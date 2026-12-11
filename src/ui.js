@@ -1408,6 +1408,7 @@
     if (ev.kind === 'walk') return ev.short === '死球' ? 'デッドボール' : 'フォアボール';
     if (ev.kind === 'k') return '三振';
     if (/失/.test(ev.short || '')) return 'エラー';
+    if (ev.fc || /野選/.test(ev.short || '')) return '野選\n（オールセーフ）';
     if (/犠/.test(ev.short || '')) return /飛/.test(ev.short) ? '犠牲フライ' : '送りバント';
     var oa = ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore;
     // 外野フライ・ライナーで、飛び出した走者が戻れずアウトになったときは、ダブルプレーではなく「アウト」と、その下の行に「ランナーも飛び出してアウト」

@@ -1266,12 +1266,12 @@
                 counted = counted.slice(0, need);
         }
         scoreRuns(m, bs, counted);
-        if (bs === 'us' && res.outsAdd > 0 && res.kind !== 'k' && res.kind !== 'bunt' && !(res.stat && (res.stat.SH || res.stat.SF))) {
+        if (bs === 'us' && (res.outsAdd > 0 || res.fc) && res.kind !== 'k' && res.kind !== 'bunt' && !(res.stat && (res.stat.SH || res.stat.SF))) {
             var bt = res.ball && res.ball.to, bd = bt ? (Array.isArray(bt) ? Math.hypot(bt[0], bt[1]) : Math.hypot(bt.x || 0, bt.y || 0)) : 0;
             (m.tkOut = m.tkOut || []).push({ pid: batter.id, d: Math.round(bd) });
         }
         if (bs === 'us' && !m.tokkun) {
-            var pek = res.hitType ? res.hitType : (res.kind === 'walk' ? 'BB' : (res.stat && res.stat.SH ? 'SH' : (res.stat && res.stat.SF ? 'SF' : (res.outsAdd > 0 && res.kind !== 'k' && res.kind !== 'bunt' ? 'OUT' : null))));
+            var pek = res.hitType ? res.hitType : (res.kind === 'walk' ? 'BB' : (res.stat && res.stat.SH ? 'SH' : (res.stat && res.stat.SF ? 'SF' : ((res.outsAdd > 0 || res.fc) && res.kind !== 'k' && res.kind !== 'bunt' ? 'OUT' : null))));
             if (pek) {
                 var pbt = res.ball && res.ball.to, pbd = pbt ? (Array.isArray(pbt) ? Math.hypot(pbt[0], pbt[1]) : Math.hypot(pbt.x || 0, pbt.y || 0)) : 0;
                 (m.paEv = m.paEv || []).push({ pid: batter.id, k: pek, d: Math.round(pbd) });

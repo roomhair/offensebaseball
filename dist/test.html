@@ -1699,13 +1699,13 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     }
     scoreRuns(m, bs, counted);
     // 三振以外の凡退（バットに当たった）は、飛距離を残す（ミート・パワーの成長に使う。犠打・犠飛は別の成長があるので除く）
-    if (bs === 'us' && res.outsAdd > 0 && res.kind !== 'k' && res.kind !== 'bunt' && !(res.stat && (res.stat.SH || res.stat.SF))) {
+    if (bs === 'us' && (res.outsAdd > 0 || res.fc) && res.kind !== 'k' && res.kind !== 'bunt' && !(res.stat && (res.stat.SH || res.stat.SF))) {   // 野選（オールセーフ）も打者にとっては凡打
       var bt = res.ball && res.ball.to, bd = bt ? (Array.isArray(bt) ? Math.hypot(bt[0], bt[1]) : Math.hypot(bt.x || 0, bt.y || 0)) : 0;
       (m.tkOut = m.tkOut || []).push({ pid: batter.id, d: Math.round(bd) });
     }
     // 試合後の成長のための、打席ごとの結果（1打席につき1回だけ記録する）。成長の計算は打席ごとに行い、小数のまま合算する（season.js の applyGrowth）
     if (bs === 'us' && !m.tokkun) {
-      var pek = res.hitType ? res.hitType : (res.kind === 'walk' ? 'BB' : (res.stat && res.stat.SH ? 'SH' : (res.stat && res.stat.SF ? 'SF' : (res.outsAdd > 0 && res.kind !== 'k' && res.kind !== 'bunt' ? 'OUT' : null))));
+      var pek = res.hitType ? res.hitType : (res.kind === 'walk' ? 'BB' : (res.stat && res.stat.SH ? 'SH' : (res.stat && res.stat.SF ? 'SF' : ((res.outsAdd > 0 || res.fc) && res.kind !== 'k' && res.kind !== 'bunt' ? 'OUT' : null))));
       if (pek) { var pbt = res.ball && res.ball.to, pbd = pbt ? (Array.isArray(pbt) ? Math.hypot(pbt[0], pbt[1]) : Math.hypot(pbt.x || 0, pbt.y || 0)) : 0; (m.paEv = m.paEv || []).push({ pid: batter.id, k: pek, d: Math.round(pbd) }); }
     }
     if (res.hitType) m.H[bs]++;

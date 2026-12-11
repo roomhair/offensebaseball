@@ -19,7 +19,8 @@ function run(speed, n) {
     while (!m.finished && BB.battingSide(m) === 'us' && k++ < 200 && g < n) {
       const p = BB.genPitch(m); const dd = Math.max(Math.abs(p.zx), Math.abs(p.zy));
       const sw = p.inZone ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dd < 1.5 ? 0.3 : 0.08);
-      BB.userPitch(m, p, sw ? { act: 'swing', err: BB.gauss() * 90 } : { act: 'take' }).forEach(e => { if (e.type === 'play' && e.kind === 'ground' && !e.bunt) { g++; if (e.hitType) hit++; if (e.infield) inf++; } });
+      const empty = !m.bases[0] && !m.bases[1] && !m.bases[2];   // 内野安打の基本確率は、走者なし（一塁へ投げる場面）で決める
+      BB.userPitch(m, p, sw ? { act: 'swing', err: BB.gauss() * 90 } : { act: 'take' }).forEach(e => { if (e.type === 'play' && e.kind === 'ground' && !e.bunt && empty) { g++; if (e.hitType) hit++; if (e.infield) inf++; } });
     }
     S.match = null;
   }

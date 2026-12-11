@@ -25,8 +25,8 @@
       return pose;
     }
     if (kind === 'pitcher') {
-      if (typeof pose === 'object') { var k = Math.round(pose.k * 4) / 4; return k <= 0 ? pose.a : k >= 1 ? pose.b : { a: pose.a, b: pose.b, k: k }; }
-      return pose;
+      if (typeof pose === 'object') { var k = Math.round(pose.k * 4) / 4; pose = k <= 0.5 ? pose.a : pose.b; }   // 途中のコマは、近いほうのコマにする
+      return BB.PITCHER_KEYS && BB.PITCHER_KEYS[pose] ? pose : 'set';   // 走る・守備の構えなどは、投手の絵では構えと同じ
     }
     return pose === 'run1' || pose === 'run2' ? pose : 'ready';
   }
@@ -95,12 +95,20 @@
   }
 
   // drawFigure と同じ引数：(x,y)＝足もと、scale＝単位あたりのピクセル
+  // 前もって作った画像（src/pixel_img.js、tools/gen_pixel.js で作る）があれば、それを使う。なければ、その場で作る
+  function fromImage(key, kind) {
+    var src = BB.PIXEL_IMG && BB.PIXEL_IMG[key]; if (!src) return null;
+    var im = new Image(); im.src = src;
+    return { cv: im, B: boxOf(kind), img: true };
+  }
+  function raw(ctx, kind, team, pose, x, y, scale, flip) { var keep = BB.FIG_STYLE; BB.FIG_STYLE = ''; try { BB.drawFigure(ctx, kind, team, pose, x, y, scale, flip); } finally { BB.FIG_STYLE = keep; } }
   BB.drawPixelFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
     if (!BOX[kind]) kind = 'fielder';
-    if (kind === 'batter' && !batterReady()) { var keep = BB.FIG_STYLE; BB.FIG_STYLE = ''; try { BB.drawFigure(ctx, kind, team, pose, x, y, scale, flip); } finally { BB.FIG_STYLE = keep; } return; }
     var p = poseKey(kind, team, pose), key = BB.FIG_STYLE + '/' + kind + '/' + team + '/' + keyStr(p);
-    var sp = cache[key] || (cache[key] = build(kind, team, p)), B = sp.B;
-    var px = scale / B.dpu;                     // 1ドットの大きさ（画面のピクセル）
+    var sp = cache[key] || (cache[key] = fromImage(key, kind));
+    if (!sp) { if (kind === 'batter' && !batterReady()) return raw(ctx, kind, team, pose, x, y, scale, flip); sp = cache[key] = build(kind, team, p); }
+    if (sp.img && !(sp.cv.complete && sp.cv.naturalWidth)) return raw(ctx, kind, team, pose, x, y, scale, flip);   // 画像の読み込みが終わるまでは、元の絵
+    var B = sp.B, px = scale / B.dpu;           // 1ドットの大きさ（画面のピクセル）
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.translate(x, y);
@@ -108,23 +116,33 @@
     ctx.drawImage(sp.cv, (B.x0 * B.dpu - 1) * px, (B.y0 * B.dpu - 1) * px, sp.cv.width * px, sp.cv.height * px);
     ctx.restore();
   };
+  // 試合で使うコマの一覧（前もって作る画像の一覧にも使う）
+  BB.PIXEL_JOBS = function () {
+    var jobs = [];
+    ['us', 'them'].forEach(function (tm) {
+      (tm === 'us' ? ['stance', 'stride', 'swing', 'bunt'] : ['stance', 'stride', 'swing', 'follow', 'bunt']).forEach(function (k) { jobs.push(['batter', tm, k]); });
+      ['set', 'lift', 'follow'].forEach(function (k) { jobs.push(['pitcher', tm, k]); });
+      ['ready', 'run1', 'run2'].forEach(function (k) { jobs.push(['fielder', tm, k]); });
+    });
+    return jobs;
+  };
+  // 画像を作る（tools/gen_pixel.js から呼ぶ）
+  BB.PIXEL_BUILD = function (level, kind, team, pose) {
+    var keep = BB.FIG_STYLE; BB.FIG_STYLE = level;
+    try { var p = poseKey(kind, team, pose); return { key: level + '/' + kind + '/' + team + '/' + keyStr(p), url: build(kind, team, p).cv.toDataURL('image/png') }; } finally { BB.FIG_STYLE = keep; }
+  };
   // 先に作っておく（試合中に初めて出るコマを作ると、一瞬止まるので）。少しずつ、間をあけて作る
   var warmT = null;
   BB.pixelWarm = function () {
     clearTimeout(warmT);
     if (!BB.FIG_STYLE || typeof document === 'undefined') return;
     if (!batterReady()) { warmT = setTimeout(BB.pixelWarm, 500); return; }
-    var st = BB.FIG_STYLE, jobs = [];
-    ['us', 'them'].forEach(function (tm) {
-      ['stance', 'stride', 'swing', 'bunt'].forEach(function (k) { jobs.push(['batter', tm, k]); });
-      ['set', 'lift', 'follow'].forEach(function (k) { jobs.push(['pitcher', tm, k]); });
-      ['ready', 'run1', 'run2'].forEach(function (k) { jobs.push(['fielder', tm, k]); });
-    });
+    var st = BB.FIG_STYLE, jobs = BB.PIXEL_JOBS();
     (function next() {
       if (BB.FIG_STYLE !== st || !jobs.length) return;
       var j = jobs.shift(), p = poseKey(j[0], j[1], j[2]), key = st + '/' + j[0] + '/' + j[1] + '/' + keyStr(p);
-      if (!cache[key]) cache[key] = build(j[0], j[1], p);
-      warmT = setTimeout(next, 30);
+      if (!cache[key]) cache[key] = fromImage(key, j[0]) || build(j[0], j[1], p);   // 画像があれば読み込むだけ（軽い）
+      warmT = setTimeout(next, cache[key].img ? 0 : 30);
     })();
   };
 })(globalThis.BB = globalThis.BB || {});

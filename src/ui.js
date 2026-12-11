@@ -49,7 +49,7 @@
     UI.settings.seVer = 2;   // 効果音は ver.2.0 だけ（選べない）
     if (UI.settings.qv !== 1) { UI.settings.quality = 2; UI.settings.qv = 1; } // 画質の既定を元（高）に戻す
     BB.Audio.settings = UI.settings;
-    BB.FIG_STYLE = UI.settings.fig === 'pixel' ? 'pixel' : '';   // 選手の絵（'pixel'＝ドット絵・試作）
+    BB.FIG_STYLE = UI.settings.fig === 'pixel' || UI.settings.fig === 'pixel2' ? UI.settings.fig : '';   // 選手の絵（'pixel'＝ドット絵・粗め、'pixel2'＝ドット絵・細かめ。試作）
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(UI.settings)); } catch (e) { } BB.Audio.apply(); }
   function speedMul() { return [1.5, 1.5, 1, 0.5][UI.settings.speed] || 1; }
@@ -430,7 +430,7 @@
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
-        '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel', 'ドット絵（試作）']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel2', 'ドット細かめ'], ['pixel', 'ドット粗め']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '</div>' +
         (S ? '<div class="panel set-panel"><h3>学校</h3>' +

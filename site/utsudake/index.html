@@ -8735,7 +8735,7 @@
         shape(g, [[-2.6, -19.6], [2.6, -19.6], [2.1, -21.8], [-2.1, -21.8]], P.main, ol);
     }
     BB.drawFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
-        if (BB.FIG_STYLE === 'pixel' && BB.drawPixelFigure)
+        if ((BB.FIG_STYLE === 'pixel' || BB.FIG_STYLE === 'pixel2') && BB.drawPixelFigure)
             return BB.drawPixelFigure(ctx, kind, team, pose, x, y, scale, flip);
         var P = BB.TEAM_PAL[team] || BB.TEAM_PAL.us;
         ctx.save();
@@ -8761,6 +8761,8 @@
         pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
         fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
     };
+    var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 } };
+    function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors }; }
     var HI = 6;
     var cache = {};
     function poseKey(kind, team, pose) {
@@ -8783,7 +8785,7 @@
     function keyStr(p) { return typeof p === 'object' ? p.a + '>' + p.b + '@' + p.k : String(p); }
     function batterReady() { var IM = BB.BATTER_IMG; return !IM || ['stance', 'load', 'swing', 'bunt'].every(function (k) { return !IM[k] || (IM[k].complete && IM[k].naturalWidth); }); }
     function build(kind, team, pose) {
-        var B = BOX[kind], dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
+        var B = boxOf(kind), dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
         var big = document.createElement('canvas');
         big.width = dw * HI;
         big.height = dh * HI;
@@ -8823,7 +8825,7 @@
                 solid[i] = 1;
                 px.push(i, best[0] / best[3], best[1] / best[3], best[2] / best[3]);
             }
-        var pal = kind === 'batter' && team === 'us' ? kmeans(px, 14) : null;
+        var pal = kind === 'batter' && team === 'us' ? kmeans(px, B.colors) : null;
         for (var n = 0; n < px.length; n += 4) {
             var c = pal ? pal[nearest(pal, px[n + 1], px[n + 2], px[n + 3])] : [px[n + 1], px[n + 2], px[n + 3]], t2 = px[n] * 4;
             d[t2] = c[0];
@@ -8903,7 +8905,7 @@
             }
             return;
         }
-        var p = poseKey(kind, team, pose), key = kind + '/' + team + '/' + keyStr(p);
+        var p = poseKey(kind, team, pose), key = BB.FIG_STYLE + '/' + kind + '/' + team + '/' + keyStr(p);
         var sp = cache[key] || (cache[key] = build(kind, team, p)), B = sp.B;
         var px = scale / B.dpu;
         ctx.save();
@@ -9984,7 +9986,7 @@
             UI.settings.qv = 1;
         }
         BB.Audio.settings = UI.settings;
-        BB.FIG_STYLE = UI.settings.fig === 'pixel' ? 'pixel' : '';
+        BB.FIG_STYLE = UI.settings.fig === 'pixel' || UI.settings.fig === 'pixel2' ? UI.settings.fig : '';
     }
     function saveSettings() { try {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(UI.settings));
@@ -10459,7 +10461,7 @@
                 '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
                 '<div class="panel set-panel"><h3>画面</h3>' +
                 '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
-                '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel', 'ドット絵（試作）']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
+                '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel2', 'ドット細かめ'], ['pixel', 'ドット粗め']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
                 '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
                 '</div>' +
                 (S ? '<div class="panel set-panel"><h3>学校</h3>' +

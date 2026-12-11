@@ -8,11 +8,14 @@
   'use strict';
   var OUT = [20, 26, 38];
   // 絵の範囲（単位。足もと＝原点）と、1単位あたりのドット数
+  //   粗さは2段階：'pixel'＝粗め（打者 約88ドット・14色）、'pixel2'＝細かめ（打者 約130ドット・24色。今のイラストとの中間）
   var BOX = {
     batter: { x0: -80, x1: 100, y0: -172, y1: 14, dpu: 88 / 172 },
     pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
     fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
   };
+  var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 } };
+  function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors }; }
   var HI = 6;   // 元の絵を描くときの、1ドットあたりのピクセル数（大きく描いてから平均して縮める）
   var cache = {};
   function poseKey(kind, team, pose) {
@@ -32,7 +35,7 @@
   function batterReady() { var IM = BB.BATTER_IMG; return !IM || ['stance', 'load', 'swing', 'bunt'].every(function (k) { return !IM[k] || (IM[k].complete && IM[k].naturalWidth); }); }
 
   function build(kind, team, pose) {
-    var B = BOX[kind], dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
+    var B = boxOf(kind), dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
     // 1) 今の絵を大きく描く
     var big = document.createElement('canvas'); big.width = dw * HI; big.height = dh * HI;
     var bg = big.getContext('2d'), s = B.dpu * HI, keep = BB.FIG_STYLE;
@@ -57,7 +60,7 @@
       px.push(i, best[0] / best[3], best[1] / best[3], best[2] / best[3]);
     }
     // 3) 打者のイラスト（陰影のある絵）は、色を14色にまとめる（よく使われる色に寄せる。レトロなゲームの限られた色のように）
-    var pal = kind === 'batter' && team === 'us' ? kmeans(px, 14) : null;
+    var pal = kind === 'batter' && team === 'us' ? kmeans(px, B.colors) : null;
     for (var n = 0; n < px.length; n += 4) {
       var c = pal ? pal[nearest(pal, px[n + 1], px[n + 2], px[n + 3])] : [px[n + 1], px[n + 2], px[n + 3]], t2 = px[n] * 4;
       d[t2] = c[0]; d[t2 + 1] = c[1]; d[t2 + 2] = c[2]; d[t2 + 3] = 255;
@@ -93,7 +96,7 @@
   BB.drawPixelFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
     if (!BOX[kind]) kind = 'fielder';
     if (kind === 'batter' && !batterReady()) { var keep = BB.FIG_STYLE; BB.FIG_STYLE = ''; try { BB.drawFigure(ctx, kind, team, pose, x, y, scale, flip); } finally { BB.FIG_STYLE = keep; } return; }
-    var p = poseKey(kind, team, pose), key = kind + '/' + team + '/' + keyStr(p);
+    var p = poseKey(kind, team, pose), key = BB.FIG_STYLE + '/' + kind + '/' + team + '/' + keyStr(p);
     var sp = cache[key] || (cache[key] = build(kind, team, p)), B = sp.B;
     var px = scale / B.dpu;                     // 1ドットの大きさ（画面のピクセル）
     ctx.save();

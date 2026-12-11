@@ -8755,463 +8755,165 @@
 <script>
 (function (BB) {
     'use strict';
-    var OUT = '#141a26', SHOE = '#2c2f38', GLOVE = '#9a5a22', GLOVED = '#6b3b12', HAIR = '#2a1f1a', WOOD = '#e8c47a', WOODD = '#a87a3a';
-    var BAT = {
-        stance: { hand: [8, 15], tip: [3, 0], g: [
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '............CCCC..............',
-                '..........CCCCCCCC............',
-                '.........CCCCCCCCCC...........',
-                '.........CCCCCCCCCcc..........',
-                '.........cCCCCCCCCcc..........',
-                '.........HHHHHHHcccc..........',
-                '..........HHHHHHHSs...........',
-                '...........HHHHHSs............',
-                '.......SS...sSSSs.............',
-                '......SLLL.uUUUUUuL...........',
-                '.......LLLUUUUUUUUUL..........',
-                '........LUUAAAUUUUUUL.........',
-                '.........UUAUAUUUUUUL.........',
-                '.........UUAAAUUUUUULs........',
-                '.........UUAUAUUUUUUuSS.......',
-                '.........UUAAAUUUUUUu.........',
-                '.........uUUUUUUUUUUu.........',
-                '..........uUUUUUUUUu..........',
-                '..........AAAAAAAAAA..........',
-                '..........PPPPPPPPPPp.........',
-                '.........PPPPPPPPPPPPp........',
-                '.........PPPPp..PPPPPPp.......',
-                '........PPPPp....PPPPPp.......',
-                '........PPPPp.....PPPPPp......',
-                '.......PPPPp.......PPPPp......',
-                '.......PPPPp.......PPPPPp.....',
-                '.......PPPp.........PPPPp.....',
-                '.......PPPp.........PPPPp.....',
-                '......OOOO...........OOOO.....',
-                '......OOOO...........OOOOO....',
-                '......OOOO............OOOO....',
-                '......OOOO............OOOO....',
-                '.....BBBBB............BBBBB...',
-                '....BBBBBB............BBBBBB..'
-            ] },
-        stride: { hand: [7, 16], tip: [1, 2], g: [
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '...........CCCC...............',
-                '.........CCCCCCCC.............',
-                '........CCCCCCCCCC............',
-                '........CCCCCCCCCcc...........',
-                '........cCCCCCCCCcc...........',
-                '........HHHHHHHcccc...........',
-                '.........HHHHHHHSs............',
-                '..........HHHHHSs.............',
-                '......SS...sSSSs..............',
-                '.....SLLL.uUUUUUuL............',
-                '......LLLUUUUUUUUUL...........',
-                '.......LUUAAAUUUUUUL..........',
-                '........UUAUAUUUUUUL..........',
-                '........UUAAAUUUUUULs.........',
-                '........UUAUAUUUUUUuSS........',
-                '........UUAAAUUUUUUu..........',
-                '........uUUUUUUUUUUu..........',
-                '.........uUUUUUUUUu...........',
-                '.........AAAAAAAAAA...........',
-                '.........PPPPPPPPPPPPPP.......',
-                '........PPPPPPPPPPPPPPPPP.....',
-                '........PPPPp.....pPPPPPPPP...',
-                '.......PPPPp..........pPPPPO..',
-                '.......PPPPp............OOOOO.',
-                '......PPPPp..............OOOB.',
-                '......PPPPp...............BBB.',
-                '......PPPp....................',
-                '......PPPp....................',
-                '.....OOOO.....................',
-                '.....OOOO.....................',
-                '.....OOOO.....................',
-                '.....OOOO.....................',
-                '....BBBBB.....................',
-                '...BBBBBB.....................'
-            ] },
-        swing: { hand: [13, 17], tip: [0, 15], cx: 25, g: [
-                '........................................',
-                '........................................',
-                '........................................',
-                '........................................',
-                '........................................',
-                '........................................',
-                '........................CCCC............',
-                '......................CCCCCCCC..........',
-                '.....................CCCCCCCCCC.........',
-                '.....................CCCCCCCCCCC........',
-                '.....................cCCCCCCCCcc........',
-                '.....................HHHHHHHcccc........',
-                '......................HHHHHHHHs.........',
-                '.......................HHHHHHs..........',
-                '.......................sSSSSs...........',
-                '.............SSLLLLLLLLUUUUUUL..........',
-                '............SSLLLLLLLLLUUUUUUUL.........',
-                '.............SS.......UUUUUUUUUL........',
-                '......................UUUUUUUUUUL.......',
-                '......................UUUUUUUUUUU.......',
-                '......................UUUUUUUUUUu.......',
-                '......................uUUUUUUUUUu.......',
-                '......................uUUUUUUUUUu.......',
-                '.......................uUUUUUUUu........',
-                '.......................AAAAAAAAAA.......',
-                '.......................PPPPPPPPPPP......',
-                '.......................PPPPPPPPPPPp.....',
-                '.......................PPPPPpPPPPPp.....',
-                '.......................PPPPp.pPPPPp.....',
-                '.......................PPPPp..PPPPp.....',
-                '.......................PPPPp..PPPPp.....',
-                '.......................PPPp...PPPPp.....',
-                '.......................PPPp....PPPP.....',
-                '.......................PPPp....PPPP.....',
-                '.......................OOOO.....OOOO....',
-                '.......................OOOO.....OOOO....',
-                '.......................OOOO......OOOO...',
-                '.......................OOOO......OBBB...',
-                '......................BBBBB.......BBBB..',
-                '.....................BBBBBB.............'
-            ] },
-        bunt: { hand: [13, 20], tip: [28, 17], hand2: [20, 19], g: [
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '..............................',
-                '...........CCCC...............',
-                '.........CCCCCCCC.............',
-                '........CCCCCCCCCC............',
-                '........CCCCCCCCCcc...........',
-                '........cCCCCCCCCcc...........',
-                '........HHHHHHHcccc...........',
-                '.........HHHHHHHSs............',
-                '..........HHHHHSs.............',
-                '..........LuUUUUuLLL..........',
-                '.........LUUUUUUUUUULLLL......',
-                '........LUUUUUUUUUUUUuLSS.....',
-                '.......LSUUUUUUUUUUUUu.SS.....',
-                '.......SSUUUUUUUUUUUUu........',
-                '.........UUUUUUUUUUUu.........',
-                '.........uUUUUUUUUUUu.........',
-                '..........uUUUUUUUUu..........',
-                '..........AAAAAAAAAA..........',
-                '..........PPPPPPPPPPPP........',
-                '.........PPPPPPPPPPPPPP.......',
-                '.........PPPPp....PPPPPP......',
-                '........PPPPp......pPPPPP.....',
-                '........PPPp........pPPPP.....',
-                '.......PPPPp.........PPPP.....',
-                '.......PPPp..........PPPP.....',
-                '.......OOOO..........OOOO.....',
-                '.......OOOO..........OOOO.....',
-                '.......OOOO..........OOOO.....',
-                '.......OOOO..........OOOO.....',
-                '......BBBBB..........BBBBB....',
-                '.....BBBBBB..........BBBBBB...',
-                '..............................'
-            ] }
+    var OUT = [20, 26, 38];
+    var BOX = {
+        batter: { x0: -80, x1: 100, y0: -172, y1: 14, dpu: 88 / 172 },
+        pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
+        fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
     };
-    var PIT = {
-        set: { g: [
-                '........................',
-                '.........CCCCC..........',
-                '........CCCCCCC.........',
-                '........CCCCCCC.........',
-                '.......cccccccccc.......',
-                '........HSSSSSH.........',
-                '........SSKSKSS.........',
-                '........SSSSSSS.........',
-                '.........sSSSs..........',
-                '......LUUUUUUUUUL.......',
-                '.....LLUUUUUUUUULL......',
-                '.....LLUUUAUUUUULL......',
-                '.....LLUUUAUUUUULL......',
-                '......SUUUGGGUUUS.......',
-                '.......UUUGGGGUU........',
-                '.......UUUUGGUUU........',
-                '.......AAAAAAAAA........',
-                '.......PPPPPPPPP........',
-                '.......PPPPPPPPP........',
-                '.......PPPP.PPPP........',
-                '.......PPPP.PPPP........',
-                '.......PPPP.PPPP........',
-                '.......pPPP.PPPp........',
-                '.......PPPP.PPPP........',
-                '.......OOOO.OOOO........',
-                '.......OOOO.OOOO........',
-                '.......OOOO.OOOO........',
-                '.......OOOO.OOOO........',
-                '......BBBBB.BBBBB.......',
-                '......BBBBB.BBBBB.......'
-            ] },
-        lift: { g: [
-                '........................',
-                '.........CCCCC..........',
-                '........CCCCCCC.........',
-                '........CCCCCCC.........',
-                '.......cccccccccc.......',
-                '........HSSSSSH.........',
-                '........SSKSKSS.........',
-                '........SSSSSSS.........',
-                '.........sSSSs..........',
-                '......LUUUUUUUUUL.......',
-                '.....LLUUUUUUUUULL......',
-                '.....LLUUUAUUUUULL......',
-                '.....LLUUUGGGUUULL......',
-                '......SUUUGGGGUUS.......',
-                '.......UUUUGGUUU........',
-                '.......UUUUUUUUU........',
-                '.......AAAAAAAAA........',
-                '.......PPPPPPPPPPPPP....',
-                '.......PPPPPPPPPPPPP....',
-                '.......PPPP...pPPPPP....',
-                '.......PPPP....PPPPO....',
-                '.......PPPP....OOOOO....',
-                '.......pPPP.....OOOB....',
-                '.......PPPP.....BBBB....',
-                '.......OOOO.............',
-                '.......OOOO.............',
-                '.......OOOO.............',
-                '.......OOOO.............',
-                '......BBBBB.............',
-                '......BBBBB.............'
-            ] },
-        follow: { g: [
-                '........................',
-                '........................',
-                '........................',
-                '...........CCCCC........',
-                '..........CCCCCCC.......',
-                '.........ccCCCCCC.......',
-                '.........cccccccccc.....',
-                '..........HSSSSSH.......',
-                '..........SSKSKSS.......',
-                '.........LSSSSSSSL......',
-                '.......LLUUUUUUUUUL.....',
-                '.....GGLUUUUUUUUUUUL....',
-                '....GGGLUUUAUUUUUUUUS...',
-                '....GGG.UUUAUUUUUUU.SS..',
-                '.........UUUUUUUUU......',
-                '.........UUUUUUUUU......',
-                '.........AAAAAAAAA......',
-                '.......PPPPPPPPPPPP.....',
-                '......PPPPPPPPPPPPPP....',
-                '.....PPPPp.....pPPPPP...',
-                '....PPPPp........PPPPP..',
-                '....PPPp..........OOOO..',
-                '...OOOO...........OOOO..',
-                '...OOOO............OOO..',
-                '...OOOO............OOB..',
-                '...OOOO............BBB..',
-                '..BBBBB.................',
-                '..BBBBB.................',
-                '........................',
-                '........................'
-            ] }
-    };
-    PIT.ready = PIT.set;
-    PIT.stride = PIT.lift;
-    PIT.cock = PIT.lift;
-    PIT.release = PIT.follow;
-    PIT.crouch = PIT.set;
-    var FLD = {
-        ready: { g: [
-                '................',
-                '......CCCC......',
-                '.....CCCCCC.....',
-                '....cccccccc....',
-                '.....SKSSKS.....',
-                '.....SSSSSS.....',
-                '......sSSs......',
-                '...LUUUUUUUUL...',
-                '..LLUUUAUUUULL..',
-                '..LLUUUAUUUULL..',
-                '..LUUUUUUUUUUL..',
-                '..GG.AAAAAA.SS..',
-                '..GG.PPPPPP.....',
-                '....PPPPPPPP....',
-                '...PPPp..pPPP...',
-                '...PPP....PPP...',
-                '..OOO......OOO..',
-                '..OOO......OOO..',
-                '.BBBB......BBBB.',
-                '................'
-            ] },
-        run1: { g: [
-                '................',
-                '......CCCC......',
-                '.....CCCCCC.....',
-                '....cccccccc....',
-                '.....SKSSKS.....',
-                '.....SSSSSS.....',
-                '......sSSs......',
-                '....LUUUUUUL....',
-                '...SLUUAUUUL....',
-                '...SLUUAUUULS...',
-                '.....UUUUUU.S...',
-                '.....AAAAAA.....',
-                '.....PPPPPP.....',
-                '....PPPPPPPP....',
-                '....PPP..PPP....',
-                '...OOO....PPP...',
-                '...OOO.....OOO..',
-                '..BBB......OOO..',
-                '...........BBB..',
-                '................'
-            ] },
-        run2: { g: [
-                '................',
-                '......CCCC......',
-                '.....CCCCCC.....',
-                '....cccccccc....',
-                '.....SKSSKS.....',
-                '.....SSSSSS.....',
-                '......sSSs......',
-                '....LUUUUUUL....',
-                '....LUUAUUULS...',
-                '...SLUUAUUULS...',
-                '...S.UUUUUU.....',
-                '.....AAAAAA.....',
-                '.....PPPPPP.....',
-                '....PPPPPPPP....',
-                '....PPP..PPP....',
-                '...PPP....OOO...',
-                '..OOO.....OOO...',
-                '..OOO......BBB..',
-                '..BBB...........',
-                '................'
-            ] }
-    };
-    function colorOf(ch, P) {
-        switch (ch) {
-            case 'C': return P.main;
-            case 'c': return P.mainD || P.main;
-            case 'H': return HAIR;
-            case 'S': return P.skin;
-            case 's': return shade(P.skin, 0.82);
-            case 'K': return OUT;
-            case 'U': return P.uni;
-            case 'u': return P.uniD || shade(P.uni, 0.85);
-            case 'L': return P.sleeve || P.main;
-            case 'A': return P.acc || P.main;
-            case 'P': return P.pants || P.uni;
-            case 'p': return P.pantsD || shade(P.pants || P.uni, 0.85);
-            case 'O': return P.sock || P.main;
-            case 'B': return SHOE;
-            case 'G': return GLOVE;
-            case 'g': return GLOVED;
-        }
-        return null;
-    }
-    function shade(hex, k) {
-        var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-        return 'rgb(' + Math.round(r * k) + ',' + Math.round(g * k) + ',' + Math.round(b * k) + ')';
-    }
-    function line(grid, a, b, ch) {
-        var x0 = a[0], y0 = a[1], x1 = b[0], y1 = b[1], dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx - dy;
-        for (var i = 0; i < 200; i++) {
-            if (grid[y0] && x0 >= 0 && x0 < grid[y0].length)
-                grid[y0][x0] = ch;
-            if (x0 === x1 && y0 === y1)
-                break;
-            var e2 = 2 * err;
-            if (e2 > -dy) {
-                err -= dy;
-                x0 += sx;
-            }
-            if (e2 < dx) {
-                err += dx;
-                y0 += sy;
-            }
-        }
-    }
+    var HI = 6;
     var cache = {};
-    function sprite(set, pose, team) {
-        var key = set.name + '/' + pose + '/' + team;
-        if (cache[key])
-            return cache[key];
-        var fr = set.frames[pose] || set.frames[set.def], P = BB.TEAM_PAL[team] || BB.TEAM_PAL.us;
-        var rows = fr.g.map(function (r) { return r.split(''); }), H = rows.length, W = 0;
-        rows.forEach(function (r) { W = Math.max(W, r.length); });
-        rows.forEach(function (r) { while (r.length < W)
-            r.push('.'); });
-        if (fr.tip) {
-            line(rows, fr.hand, fr.tip, 'W');
-            var mx = Math.round((fr.hand[0] + fr.tip[0] * 3) / 4), my = Math.round((fr.hand[1] + fr.tip[1] * 3) / 4);
-            var ox = Math.abs(fr.tip[0] - fr.hand[0]) > Math.abs(fr.tip[1] - fr.hand[1]) ? 0 : 1, oy = 1 - ox;
-            line(rows, [mx + ox, my + oy], [fr.tip[0] + ox, fr.tip[1] + oy], 'w');
+    function poseKey(kind, team, pose) {
+        if (kind === 'batter') {
+            if (typeof pose === 'object')
+                pose = pose.t < 0.45 ? 'stance' : (pose.t < 0.8 ? 'swing' : 'follow');
+            if (team === 'us')
+                pose = pose === 'bunt' ? 'bunt' : (pose === 'stride' ? 'stride' : (pose === 'stance' ? 'stance' : 'swing'));
+            return pose;
         }
-        var pad = 1, cv = document.createElement('canvas');
-        cv.width = W + pad * 2;
-        cv.height = H + pad * 2;
-        var g = cv.getContext('2d');
-        function filled(x, y) { return y >= 0 && y < H && x >= 0 && x < W && rows[y][x] !== '.'; }
-        for (var y = -1; y <= H; y++)
-            for (var x = -1; x <= W; x++) {
-                var ch = filled(x, y) ? rows[y][x] : null, col = null;
-                if (ch)
-                    col = ch === 'W' ? WOOD : ch === 'w' ? WOODD : colorOf(ch, P);
-                else if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))
-                    col = OUT;
-                if (col) {
-                    g.fillStyle = col;
-                    g.fillRect(x + pad, y + pad, 1, 1);
+        if (kind === 'pitcher') {
+            if (typeof pose === 'object') {
+                var k = Math.round(pose.k * 4) / 4;
+                return k <= 0 ? pose.a : k >= 1 ? pose.b : { a: pose.a, b: pose.b, k: k };
+            }
+            return pose;
+        }
+        return pose === 'run1' || pose === 'run2' ? pose : 'ready';
+    }
+    function keyStr(p) { return typeof p === 'object' ? p.a + '>' + p.b + '@' + p.k : String(p); }
+    function batterReady() { var IM = BB.BATTER_IMG; return !IM || ['stance', 'load', 'swing', 'bunt'].every(function (k) { return !IM[k] || (IM[k].complete && IM[k].naturalWidth); }); }
+    function build(kind, team, pose) {
+        var B = BOX[kind], dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
+        var big = document.createElement('canvas');
+        big.width = dw * HI;
+        big.height = dh * HI;
+        var bg = big.getContext('2d'), s = B.dpu * HI, keep = BB.FIG_STYLE;
+        BB.FIG_STYLE = '';
+        try {
+            BB.drawFigure(bg, kind, team, pose, -B.x0 * s, -B.y0 * s, s, false);
+        }
+        finally {
+            BB.FIG_STYLE = keep;
+        }
+        var bd = bg.getImageData(0, 0, dw * HI, dh * HI).data, W2 = dw * HI;
+        var d = new Uint8ClampedArray(dw * dh * 4), solid = new Uint8Array(dw * dh), i, x, y, px = [];
+        for (y = 0; y < dh; y++)
+            for (x = 0; x < dw; x++) {
+                var cnt = {}, best = null, bn = 0, filled = 0;
+                for (var yy = 0; yy < HI; yy++)
+                    for (var xx = 0; xx < HI; xx++) {
+                        var t = ((y * HI + yy) * W2 + x * HI + xx) * 4;
+                        if (bd[t + 3] < 160)
+                            continue;
+                        filled++;
+                        var ck = (bd[t] >> 3) << 10 | (bd[t + 1] >> 3) << 5 | (bd[t + 2] >> 3);
+                        var e = cnt[ck] || (cnt[ck] = [0, 0, 0, 0]);
+                        e[0] += bd[t];
+                        e[1] += bd[t + 1];
+                        e[2] += bd[t + 2];
+                        e[3]++;
+                        if (e[3] > bn) {
+                            bn = e[3];
+                            best = e;
+                        }
+                    }
+                if (filled * 2 < HI * HI || !best)
+                    continue;
+                i = y * dw + x;
+                solid[i] = 1;
+                px.push(i, best[0] / best[3], best[1] / best[3], best[2] / best[3]);
+            }
+        var pal = kind === 'batter' && team === 'us' ? kmeans(px, 14) : null;
+        for (var n = 0; n < px.length; n += 4) {
+            var c = pal ? pal[nearest(pal, px[n + 1], px[n + 2], px[n + 3])] : [px[n + 1], px[n + 2], px[n + 3]], t2 = px[n] * 4;
+            d[t2] = c[0];
+            d[t2 + 1] = c[1];
+            d[t2 + 2] = c[2];
+            d[t2 + 3] = 255;
+        }
+        var out = document.createElement('canvas');
+        out.width = dw + 2;
+        out.height = dh + 2;
+        var og = out.getContext('2d'), od = og.createImageData(dw + 2, dh + 2), o = od.data;
+        function S(x, y) { return x >= 0 && y >= 0 && x < dw && y < dh && solid[y * dw + x]; }
+        for (y = -1; y <= dh; y++)
+            for (x = -1; x <= dw; x++) {
+                var j = ((y + 1) * (dw + 2) + (x + 1)) * 4;
+                if (S(x, y)) {
+                    var k = (y * dw + x) * 4;
+                    o[j] = d[k];
+                    o[j + 1] = d[k + 1];
+                    o[j + 2] = d[k + 2];
+                    o[j + 3] = 255;
+                }
+                else if (S(x - 1, y) || S(x + 1, y) || S(x, y - 1) || S(x, y + 1)) {
+                    o[j] = OUT[0];
+                    o[j + 1] = OUT[1];
+                    o[j + 2] = OUT[2];
+                    o[j + 3] = 255;
                 }
             }
-        return (cache[key] = { cv: cv, w: W + pad * 2, h: H + pad * 2 });
+        og.putImageData(od, 0, 0);
+        return { cv: out, B: B };
     }
-    var SETS = {
-        batter: { name: 'batter', frames: BAT, def: 'stance', unitH: 170, footY: 8 },
-        pitcher: { name: 'pitcher', frames: PIT, def: 'set', unitH: 36, footY: 0 },
-        fielder: { name: 'fielder', frames: FLD, def: 'ready', unitH: 22, footY: 0 }
-    };
-    function batterPose(pose) {
-        if (typeof pose === 'object')
-            return pose.t < 0.45 ? 'stance' : 'swing';
-        if (pose === 'stride' || pose === 'load')
-            return 'stride';
-        if (pose === 'bunt')
-            return 'bunt';
-        if (pose === 'swing' || pose === 'follow')
-            return 'swing';
-        return 'stance';
+    function nearest(pal, r, g, b) { var bi = 0, bd = 1e9; for (var k = 0; k < pal.length; k++) {
+        var dr = r - pal[k][0], dg = g - pal[k][1], db = b - pal[k][2], dd = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11 * 2;
+        if (dd < bd) {
+            bd = dd;
+            bi = k;
+        }
+    } return bi; }
+    function kmeans(px, K) {
+        var n = px.length / 4;
+        if (!n)
+            return [[0, 0, 0]];
+        var idx = [];
+        for (var i = 0; i < n; i++)
+            idx.push(i);
+        idx.sort(function (a, b) { return (px[a * 4 + 1] + px[a * 4 + 2] + px[a * 4 + 3]) - (px[b * 4 + 1] + px[b * 4 + 2] + px[b * 4 + 3]); });
+        var pal = [];
+        for (var k = 0; k < K; k++) {
+            var j = idx[Math.floor((k + 0.5) / K * n)] * 4;
+            pal.push([px[j + 1], px[j + 2], px[j + 3]]);
+        }
+        for (var it = 0; it < 10; it++) {
+            var sum = pal.map(function () { return [0, 0, 0, 0]; });
+            for (i = 0; i < n; i++) {
+                var r = px[i * 4 + 1], g = px[i * 4 + 2], b = px[i * 4 + 3], c = nearest(pal, r, g, b);
+                sum[c][0] += r;
+                sum[c][1] += g;
+                sum[c][2] += b;
+                sum[c][3]++;
+            }
+            pal = sum.map(function (s, k) { return s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : pal[k]; });
+        }
+        return pal.map(function (c) { return c.map(Math.round); });
     }
-    function pitcherPose(pose) { if (typeof pose === 'object')
-        pose = pose.k < 0.5 ? pose.a : pose.b; return PIT[pose] ? pose : 'set'; }
-    function fielderPose(pose) { return pose === 'run1' || pose === 'run2' ? pose : 'ready'; }
     BB.drawPixelFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
-        var set = SETS[kind] || SETS.fielder;
-        var p = kind === 'batter' ? batterPose(pose) : kind === 'pitcher' ? pitcherPose(pose) : fielderPose(pose);
-        var sp = sprite(set, p, team);
-        var px = set.unitH * scale / (sp.h - 2);
-        if (px >= 2)
-            px = Math.round(px);
-        var fr = set.frames[p] || set.frames[set.def], cx = (fr.cx != null ? fr.cx + 1 : sp.w / 2);
-        var w = sp.w * px, h = sp.h * px, fy = y + set.footY * scale;
+        if (!BOX[kind])
+            kind = 'fielder';
+        if (kind === 'batter' && !batterReady()) {
+            var keep = BB.FIG_STYLE;
+            BB.FIG_STYLE = '';
+            try {
+                BB.drawFigure(ctx, kind, team, pose, x, y, scale, flip);
+            }
+            finally {
+                BB.FIG_STYLE = keep;
+            }
+            return;
+        }
+        var p = poseKey(kind, team, pose), key = kind + '/' + team + '/' + keyStr(p);
+        var sp = cache[key] || (cache[key] = build(kind, team, p)), B = sp.B;
+        var px = scale / B.dpu;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.translate(Math.round(x), Math.round(fy));
+        ctx.translate(x, y);
         if (flip)
             ctx.scale(-1, 1);
-        ctx.drawImage(sp.cv, Math.round(-cx * px), Math.round(-h + px), Math.round(w), Math.round(h));
+        ctx.drawImage(sp.cv, (B.x0 * B.dpu - 1) * px, (B.y0 * B.dpu - 1) * px, sp.cv.width * px, sp.cv.height * px);
         ctx.restore();
     };
-    BB.PIXEL_SPRITES = { BAT: BAT, PIT: PIT, FLD: FLD, sprite: sprite };
 })(globalThis.BB = globalThis.BB || {});
 </script>
 <script>

@@ -47,7 +47,9 @@ console.log('球種ごとの球速（基準130km/h）:', Object.entries(P).map((
 // 13b) 同じ「バットからの距離」なら、球種が違っても同じ結果になる（時間ではなく距離で決める）：空振りになる境目を調べる
 { const b = S.players.find(p => p.pos !== '投'); b.bats = '右'; b.meet = 60; b.power = 60;
   const edge = (p) => { for (let ms = 0; ms <= 900; ms += 4) { let c = 0; for (let i = 0; i < 60; i++) if (BB.swingOutcome(m, b, p, -ms).r !== 'swing') c++; if (c < 30) return ms; } return 900; };   // 早い側で、当たる（ファウル・インプレー）が半分を切る最初の位置
-  const rows = ['ストレート', ...BB.SPECIAL_NAMES, 'チェンジアップ7'].map(n => { const p = n === 'チェンジアップ7' ? pl('チェンジアップ', 7) : pitch(n, 'mid'); return { n, ms: edge(p), ratio: BB.arriveSpeedRatio(p), kmh: p.kmh }; });
+  // 横に曲がる球（カット・ツーシーム）は、打つ時刻の位置が内角・外角に寄り、コースによるミートポイントのずれ（内角は前・外角は後ろ）も加わるので、
+  //   打つ時刻の位置を真ん中にそろえてから比べる（コースの影響を除いて、距離だけを比べる）
+  const rows = ['ストレート', ...BB.SPECIAL_NAMES, 'チェンジアップ7'].map(n => { const p = Object.assign({}, n === 'チェンジアップ7' ? pl('チェンジアップ', 7) : pitch(n, 'mid'), { cx: 0, zx: 0 }); return { n, ms: edge(p), ratio: BB.arriveSpeedRatio(p), kmh: p.kmh }; });
   console.log('空振りになる境目（早い側）：', rows.map(r => r.n + ' ' + r.ms.toFixed(0) + 'ms×速さ' + r.ratio.toFixed(2) + '＝' + (r.ms * r.ratio).toFixed(0)).join('　'));
   const eq = rows.map(r => r.ms * r.ratio), spread = (Math.max(...eq) - Math.min(...eq)) / mean(eq);
   as(spread < 0.12, '空振りになる境目は、時間ではなく距離（時間×球の速さ）でそろっている（ばらつき ' + (100 * spread).toFixed(1) + '%）');

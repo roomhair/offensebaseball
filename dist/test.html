@@ -3084,7 +3084,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     return clamp(Math.exp(BB.INF_T.kappa * (c.total + (lead || 0) - BB.INF_T.t0)), 0.2, 5);
   };
   // 打球ごとの上限（ヒットになる確率）で頭打ちになる分を補い、全ゴロの平均が基本確率になるようにそろえる係数（走力ごと。試合の実測でそろえた）
-  BB.infNorm = function (speed) { var T = [[40, 1.015], [50, 0.992], [60, 0.979], [70, 0.726], [80, 0.755], [90, 0.717], [100, 0.761], [120, 0.80]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
+  BB.infNorm = function (speed) { var T = [[40, 1.015], [50, 0.992], [60, 0.979], [70, 0.726], [80, 0.72], [90, 0.717], [100, 0.761], [120, 0.80]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
   // 内野手が捕ったゴロで、打者が一塁でセーフになる確率：打者の走力・打球の状況（捕るまでの時間・一塁までの距離）・守備
   BB.infieldHitProb = function (speed, bb, geo, pos, f) { return BB.infieldBase(speed) * infPosF(pos, speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed); };
   // フォースの塁へ向かう走者がセーフになる確率（同じ尺度）：その走者の走力・リード（エンドランならさらに有利）・捕った地点からその塁までの距離

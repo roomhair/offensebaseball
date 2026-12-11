@@ -329,11 +329,11 @@
     if (dur) { if (name !== 'hr' && now < (AU._long || 0)) return; AU._long = now + dur; }
     switch (name) {
       case 'click': tone(1300, 0.04, 'square', 0.12); break;
-      case 'ball': tone(330, 0.07, 'triangle', 0.25); break;
-      case 'strike': tone(660, 0.09, 'square', 0.18); break;
+      case 'ball': tone(330 * (1 + 0.05 * kmhS()), 0.07, 'triangle', 0.25); break;   // 球速で音の高さがわずかに変わる
+      case 'strike': tone(660 * (1 + 0.05 * kmhS()), 0.09, 'square', 0.18); break;
       case 'foul': noise(0.06, 0.25, 2500); tone(500, 0.06, 'triangle', 0.15); break;
       case 'hit': // 金属バットの「カキーン」：短いアタック＋高い倍音が少し残る
-        noise(0.03, 0.9, 4200); tone(2350, 0.32, 'triangle', 0.28); tone(3520, 0.22, 'sine', 0.16); tone(1180, 0.12, 'square', 0.12, 0, null, 900); break;
+        noise(0.03, 0.9, 4200); tone(2350 * (1 + 0.025 * kmhS()), 0.32, 'triangle', 0.28); tone(3520 * (1 + 0.025 * kmhS()), 0.22, 'sine', 0.16); tone(1180, 0.12, 'square', 0.12, 0, null, 900); break;
       case 'out': tone(300, 0.18, 'sawtooth', 0.15, 0, null, 150); break;
       case 'cheer': noise(1.4, 0.35, 900, 0, 0.25); break;
       case 'hr':
@@ -412,7 +412,7 @@
   }
   function bat(t, k, wet, sp) {   // 金属バットの打球音（高校野球の中継音声を測った特徴：①すぐ消える広い帯域のアタック ②約1.0kHz・2.0kHz・2.75kHz・3.3kHzが鳴り、2kHzが約0.4秒のこる ③低い「ボッ」というこもり）。kは打球の強さ（打球速度に比例）
     //   sp（−1〜＋1）：打球が速い（芯で捉えた）ほど＋＝少し高く軽く（高い倍音が強く、低いこもりは少なく）、詰まった遅い打球ほど−＝低く重く（低いこもりが大きく長く、高い音は弱く）
-    k = k || 1; sp = sp || 0; var r = 1 + (Math.random() - 0.5) * 0.06, f0 = 2340 * r * (1 + 0.11 * sp), lo = 1 - 0.5 * sp, hi = 1 + 0.5 * sp;
+    k = k || 1; sp = sp || 0; var r = (1 + (Math.random() - 0.5) * 0.06) * (1 + 0.025 * kmhS()), f0 = 2340 * r * (1 + 0.11 * sp), lo = 1 - 0.5 * sp, hi = 1 + 0.5 * sp;
     nz(t, 0.009, { type: 'highpass', f: 1500 * (1 + 0.3 * sp), v: 0.85 * k, a: 0.0005 });
     nz(t, 0.012, { f: 3200, q: 0.5, v: 0.5 * k * Math.max(0.4, hi), a: 0.0006 });
     nz(t, 0.012, { f: 6500, q: 0.5, v: 0.35 * k * Math.max(0.3, hi), a: 0.0005 });
@@ -422,11 +422,14 @@
     var dm = 1 - 0.25 * sp;   // 速い当たりほど余韻は短くすっきり、詰まると鈍く長めに
     [[0.5, 0.2, 0.3], [1, 0.3, 0.45], [1.35, 0.22 * Math.max(0.35, hi), 0.34], [1.62, 0.16 * Math.max(0.2, hi * hi), 0.28], [0.69, 0.12 * lo, 0.2]].forEach(function (p) { pt(t, f0 * p[0], p[2] * dm, { v: p[1] * k * (sp < 0 ? 0.8 + 0.2 * (1 + sp) : 1), a: 0.0012, wet: wet == null ? 0.22 : wet }); });
   }
+  // 球速による音の変化（わずか）：AU.kmh（その投球の球速）が速いほど＋、遅いほど−（130km/hで0、100〜160km/hで−1〜＋1）
+  function kmhS() { var v = AU.kmh; return v ? Math.max(-1, Math.min(1, (v - 130) / 30)) : 0; }
   function mitt(t, k, soft) {   // ミットに収まる「パシッ」：革の衝撃＋低いこもり
-    k = k || 1; var q = soft ? 0.55 : 1;
-    nz(t, 0.05, { f: soft ? 650 : 1150, q: 1.3, v: 0.85 * k * q, a: 0.0012 });
-    nz(t, 0.02, { type: 'highpass', f: 3000, v: 0.3 * k * q, a: 0.0008 });
-    pt(t, 150, 0.09, { f2: 62, v: 0.5 * k * q, a: 0.001 });
+    //   速い球ほど少し高く鋭い「パンッ」（高い成分がやや強く、こもりは短め）、遅い球ほど少し低く柔らかい
+    k = k || 1; var q = soft ? 0.55 : 1, s = kmhS(), fm = 1 + 0.07 * s;
+    nz(t, 0.05 * (1 - 0.12 * s), { f: (soft ? 650 : 1150) * fm, q: 1.3, v: 0.85 * k * q * (1 + 0.06 * s), a: 0.0012 });
+    nz(t, 0.02, { type: 'highpass', f: 3000 * fm, v: 0.3 * k * q * (1 + 0.25 * s), a: 0.0008 });
+    pt(t, 150 * fm, 0.09 * (1 - 0.1 * s), { f2: 62 * fm, v: 0.5 * k * q, a: 0.001 });
   }
   var BELL = { C5: 523.3, E5: 659.3, G5: 784, C6: 1046.5, G4: 392, E4: 329.6, C4: 261.6 };
   function bell(t, f, v) { pt(t, f, 0.9, { v: v, a: 0.002, wet: 0.3 }); pt(t, f * 2.76, 0.45, { v: v * 0.35, a: 0.002 }); pt(t, f * 5.4, 0.2, { v: v * 0.12, a: 0.002 }); }

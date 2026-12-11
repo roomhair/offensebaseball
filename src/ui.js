@@ -1366,6 +1366,7 @@
       if (input.act === 'bunt') { if (!resumed && input.t != null && mc.tArrive) input.lead = mc.tArrive - input.t; delete input.t; }   // バントの構えを取ってから球が届くまで（ms）：遅いほどセーフティバントが成功しやすい。再読み込み後は測れないので補正なし
       var batterId = BB.currentBatter(m).id;
       m.pendingPitch = null; m.pendingInput = null;
+      BB.Audio.kmh = pitch.kmh;   // この投球の球速：捕球音・打球音が球速に合わせて少し変わる
       var evs = BB.userPitch(m, pitch, input);
       save(); // バットに当たった（結果が決まった）瞬間に保存する。再読み込みでその打席をやり直せないように
       if (input.act === 'bunt') v.bunt(false);

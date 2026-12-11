@@ -652,14 +652,14 @@
     if (inf) {
       // 内野へのゴロ：① 内野を抜けるかどうかは打球だけで決める（走力は関係しない）。
       //   ② 抜けずに内野手が捕ったゴロだけ、走力・打球の状況・守備で内野安打（セーフ）になるかを決める。内野安打のぶんはヒットに上乗せ（足が速いほど打率が上がる）
-      //   ゴロ全体のうち内野安打になる割合が pI（走力の基本確率×打球の状況）になるように、捕ったゴロでのセーフの確率を出す
-      var pThru = clamp(pHit * BB.INF_THRU_F, 0, 0.95), qI = clamp(pI / Math.max(0.05, 1 - pThru), 0, 0.95);
+      //   内野手が捕ったゴロのうち内野安打（セーフ）になる割合が pI（走力の基本確率×打球の状況：捕るまでの時間・投げる塁までの距離）
+      var pThru = clamp(pHit * BB.INF_THRU_F, 0, 0.95), qI = clamp(pI, 0, 0.95);
       if (chance(pThru)) pHit = 1;
       else {
         // 内野手が捕ったゴロ：フォースの走者がいれば、先の走者（その走者の走力・リード）と一塁（打者の走力）のうち、アウトにしやすい方へ投げる
         //   フォースの塁が複数あれば、いちばんアウトにしやすい塁を選ぶ
         var fr = forcedRunners(m), lf = null, sF = 1;
-        fr.forEach(function (x) { var p = clamp(BB.forceSafeProb(x.r.speed, bb, geo, pos, f, x.to, m.hitRun) / Math.max(0.05, 1 - pThru), 0, 0.95); if (p < sF) { sF = p; lf = x; } });
+        fr.forEach(function (x) { var p = clamp(BB.forceSafeProb(x.r.speed, bb, geo, pos, f, x.to, m.hitRun), 0, 0.95); if (p < sF) { sF = p; lf = x; } });
         var toForce = !!lf && sF <= qI + BB.FORCE_PREF;
         if (toForce && chance(sF)) { var fc = fcAllSafe(m, b, pos, lf.to); BB.shapeBall(fc, bb, pos, true, d); fc.text = BB.describeText(fc.text, bb, true); return fc; }
         if (!toForce && chance(qI)) { var ih = baseHit(m, b, kind, pos, f, false, pullX, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }

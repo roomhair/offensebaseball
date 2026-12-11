@@ -24,18 +24,18 @@ function run(speed, n) {
     }
     S.match = null;
   }
-  return { g, inf, hit, r: inf / g * 100 };
+  return { g, inf, hit, r: inf / Math.max(1, g - (hit - inf)) * 100 };   // 内野手が捕ったゴロ（内野を抜けたヒットを除く）のうち、内野安打になった割合
 }
 const res = {};
 for (const sp of [40, 41, 42, 50, 60, 70, 75, 79, 80, 81, 90, 100]) { res[sp] = run(sp, N); const r = res[sp]; console.log(`走力${sp}: ゴロ${r.g} 内野安打${r.inf} 内野安打率 ${r.r.toFixed(2)}%（基本 ${(BB.infieldBase(sp) * 100).toFixed(1)}%） ゴロ全体の安打率 ${(r.hit / r.g * 100).toFixed(1)}%`); }
 const se = (a) => Math.sqrt(0.2 * 0.8 / a.g) * 100;
-// 守備位置ごとの係数などを含めた、ゴロ全体の内野安打率が基本確率になる（打球の弱さ〈ボテボテ〉でも内野安打の出やすさが変わるので、打者のチームによって±15%ほどぶれる）
+// 内野手が捕ったゴロのうち内野安打になる割合（走者なし）が、基本確率になる（打球の弱さ〈ボテボテ〉でも内野安打の出やすさが変わるので、打者のチームによって±15%ほどぶれる）
 for (const sp of [40, 50, 60, 70, 80, 90, 100]) { const base = BB.infieldBase(sp) * 100, r = res[sp].r; as(Math.abs(r - base) < Math.max(0.8, 0.18 * base), `走力${sp}：実測 ${r.toFixed(2)}% が基本 ${base.toFixed(1)}% の近く（±18%以内）`); }
 // 内野を抜けるヒットは打球だけで決まり、走力で変わらない。内野安打はそこに上乗せされる
 { const th = sp => (res[sp].hit - res[sp].inf) / res[sp].g * 100, tot = sp => res[sp].hit / res[sp].g * 100;
   console.log('  内野を抜けるヒット：' + [40, 60, 80, 100].map(sp => '走力' + sp + ' ' + th(sp).toFixed(1) + '%').join('　') + '／ゴロのヒット合計：' + [40, 60, 80, 100].map(sp => '走力' + sp + ' ' + tot(sp).toFixed(1) + '%').join('　'));
   as(Math.abs(th(40) - th(100)) < 1.2 && Math.abs(th(60) - th(80)) < 1.2, '内野を抜けるヒットの割合は走力で変わらない');
-  as(tot(100) > tot(80) && tot(80) > tot(60) && tot(60) > tot(40) && Math.abs((tot(100) - tot(40)) - (res[100].r - res[40].r)) < 1.5, '内野安打のぶんだけ、ゴロのヒットの合計が増える（上乗せ）'); }
+  as(tot(100) > tot(80) && tot(80) > tot(60) && tot(60) > tot(40) && Math.abs((tot(100) - tot(40)) - (res[100].inf - res[40].inf) / res[40].g * 100) < 1.5, '内野安打のぶんだけ、ゴロのヒットの合計が増える（上乗せ）'); }
 for (const [a, b] of [[40, 41], [79, 80], [80, 81], [41, 42]]) { if (!res[a] || !res[b]) continue; console.log(`  差 走力${a}→${b}: ${(res[b].r - res[a].r).toFixed(2)}ポイント（期待 +0.5）`); }
 as(res[41].r + 0.0 > res[40].r - 1 && res[100].r > res[80].r && res[80].r > res[60].r && res[60].r > res[40].r, '走力が高いほど内野安打率が高い（単調）');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

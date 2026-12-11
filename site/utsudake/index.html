@@ -1452,7 +1452,7 @@
         var pHit;
         var gPlan = null, inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f) : 0;
         if (kind === 'ground') {
-            pHit = K.gBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.gMeet + (inf ? 0 : (b.speed - 50) * K.gSpeed) - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF;
+            pHit = K.gBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.gMeet - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF;
         }
         else if (kind === 'line') {
             pHit = K.lBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.lMeet + ((K === BB.BAL ? BB.effPower(b.power) : b.power) - 50) * K.lPow - (f.field - 50 - BB.DEF_SHIFT) * 0.0032 - (pq - 50) * 0.001 * K.pqF;
@@ -1490,12 +1490,12 @@
         if (kind === 'pop')
             pHit = 0;
         if (inf) {
-            var pThru = clamp(pHit * BB.INF_THRU_F, 0, 0.95), qI = clamp(pI / Math.max(0.05, 1 - pThru), 0, 0.95);
+            var pThru = clamp(pHit * BB.INF_THRU_F, 0, 0.95), qI = clamp(pI, 0, 0.95);
             if (chance(pThru))
                 pHit = 1;
             else {
                 var fr = forcedRunners(m), lf = null, sF = 1;
-                fr.forEach(function (x) { var p = clamp(BB.forceSafeProb(x.r.speed, bb, geo, pos, f, x.to, m.hitRun) / Math.max(0.05, 1 - pThru), 0, 0.95); if (p < sF) {
+                fr.forEach(function (x) { var p = clamp(BB.forceSafeProb(x.r.speed, bb, geo, pos, f, x.to, m.hitRun), 0, 0.95); if (p < sF) {
                     sF = p;
                     lf = x;
                 } });
@@ -3041,7 +3041,7 @@
         var c = BB.infieldChain(bb, pos, f, tgt);
         return clamp(Math.exp(BB.INF_T.kappa * (c.total + (lead || 0) - BB.INF_T.t0)), 0.2, 5);
     };
-    BB.infNorm = function (speed) { var T = [[40, 1.015], [50, 1.07], [60, 1.047], [70, 0.726], [80, 0.755], [90, 0.76], [100, 0.761], [120, 0.80]]; if (speed <= T[0][0])
+    BB.infNorm = function (speed) { var T = [[40, 1.015], [50, 0.992], [60, 0.979], [70, 0.726], [80, 0.755], [90, 0.717], [100, 0.761], [120, 0.80]]; if (speed <= T[0][0])
         return T[0][1]; for (var i = 1; i < T.length; i++)
         if (speed <= T[i][0])
             return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };

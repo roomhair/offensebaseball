@@ -20,18 +20,18 @@ as(cs[0] > cs[1] && cs[1] > cs[2], `肩力が高いほど送球時間が短い�
 const TEAM = process.env.TEAM; const S = TEAM ? BB.migrate(JSON.parse(fs.readFileSync(TEAM, 'utf8'))) : (() => { const s = BB.newGame('A', '東東京'); s.season.pref = BB.makeBracket(s, 'pref'); return s; })();   // TEAM（セーブのJSON）が無ければ新しいチームで
 function rate(def, speed, n) {
   S.players.forEach(p => { p.speed = speed; });
-  let g = 0, inf = 0, guard = 0;
+  let g = 0, inf = 0, thru = 0, guard = 0;
   while (g < n && guard++ < 400000) {
     BB.startMatch(S, 'pref'); const m = S.match; m.usHome = false; m.half = 'top';
     m.them.players.forEach(p => { p.field = def.field; p.arm = def.arm; p.catch = def.field; p.throws = 'R'; p.apt = {}; BB.FIELD_POS.forEach(pos => { p.apt[pos] = 'A'; }); }); m._def = null;
     let k = 0; while (!m.finished && BB.battingSide(m) === 'us' && k++ < 200 && g < n) {
       const p = BB.genPitch(m), dd = Math.max(Math.abs(p.zx), Math.abs(p.zy)), sw = p.inZone ? Math.random() < (m.strikes === 2 ? 0.95 : 0.85) : Math.random() < (dd < 1.5 ? 0.3 : 0.08);
       const empty = !m.bases[0] && !m.bases[1] && !m.bases[2];   // 内野安打の基本確率は、走者なし（一塁へ投げる場面）で決める
-      BB.userPitch(m, p, sw ? { act: 'swing', err: BB.gauss() * 90 } : { act: 'take' }).forEach(e => { if (e.type === 'play' && e.kind === 'ground' && !e.bunt && empty) { g++; if (e.infield) inf++; } });
+      BB.userPitch(m, p, sw ? { act: 'swing', err: BB.gauss() * 90 } : { act: 'take' }).forEach(e => { if (e.type === 'play' && e.kind === 'ground' && !e.bunt && empty) { g++; if (e.infield) inf++; else if (e.hitType) thru++; } });
     }
     S.match = null;
   }
-  return inf / g * 100;
+  return inf / Math.max(1, g - thru) * 100;   // 内野手が捕ったゴロのうち内野安打の割合
 }
 const N = +process.argv[2] || 25000;
 const rLow = rate({ field: 30, arm: 30 }, 60, N), rMid = rate({ field: 50, arm: 50 }, 60, N), rHigh = rate({ field: 70, arm: 70 }, 60, N);

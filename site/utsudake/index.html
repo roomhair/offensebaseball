@@ -6998,12 +6998,8 @@
             case 'out':
                 tone(300, 0.18, 'sawtooth', 0.15, 0, null, 150);
                 break;
-            case 'cheer':
-                noise(1.4, 0.35, 900, 0, 0.25);
-                break;
             case 'hr':
                 noise(0.08, 0.7, 3000);
-                noise(2.2, 0.45, 900, 0.1, 0.3);
                 ['C5', 'E5', 'G5', 'C6'].forEach(function (n, i) { tone(NOTE[n], 0.22, 'square', 0.2, 0.15 + i * 0.12); });
                 break;
             case 'score':
@@ -7137,15 +7133,6 @@
             os.stop(t + dur + 0.05);
         });
     }
-    function crowd(t, dur, v, o) {
-        o = o || {};
-        nz(t, dur, { f: 520, q: 0.5, v: v * 0.9, a: dur * 0.22, wet: 0.5 });
-        nz(t, dur, { f: 1250, q: 0.6, v: v * 0.7, a: dur * 0.2, wet: 0.4 });
-        nz(t + 0.05, dur * 0.9, { f: 2600, q: 0.7, v: v * 0.25, a: dur * 0.25 });
-        var n = o.claps == null ? Math.round(dur * 9) : o.claps;
-        for (var i = 0; i < n; i++)
-            nz(t + dur * (0.28 + Math.random() * 0.6), 0.035, { f: 1800 + Math.random() * 1800, q: 0.9, v: v * (0.1 + Math.random() * 0.12), a: 0.004 });
-    }
     function siren(t, dur, v, hi) {
         var c = AU.ctx, os = c.createOscillator(), os2 = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
         var lo = 520, top = hi || 820;
@@ -7243,12 +7230,8 @@
                 mitt(t, 0.8);
                 nz(t + 0.12, 0.9, { f: 800, f2: 320, q: 0.7, v: 0.2, a: 0.18, wet: 0.4 });
                 break;
-            case 'cheer':
-                crowd(t, 1.5, 0.4);
-                break;
             case 'hr':
                 bat(t, Math.max(1, hitK(opt)) * 1.05, 0.4, Math.min(0.5, Math.max(0.3, hitSp(opt))));
-                crowd(t + 0.18, 2.5, 0.5);
                 nz(t + 0.35, 1.5, { type: 'highpass', f: 6000, v: 0.12, a: 0.01, wet: 0.5 });
                 [['C5', 0.3, 0.16], ['E5', 0.43, 0.16], ['G5', 0.56, 0.16], ['C6', 0.69, 0.9]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[2], 0.16, 0.35); });
                 break;
@@ -7269,7 +7252,6 @@
                     nz(t + i * 0.035, 0.05, { f: 1900, q: 0.7, v: 0.08 + i * 0.012, a: 0.002 });
                 nz(t + 0.58, 1.4, { type: 'highpass', f: 5500, v: 0.28, a: 0.003, wet: 0.5 });
                 [['C4', 1], ['E4', 1], ['G4', 1], ['C5', 1]].forEach(function (n) { brass(t + 0.58, BELL[n[0]], 0.95, 0.1, 0.4); });
-                crowd(t + 0.6, 1.3, 0.4);
                 break;
             }
         }
@@ -9781,8 +9763,8 @@
 (function (BB) {
     'use strict';
     var S = null;
-    var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, seVer: 2, speed: 2, quality: 2, qv: 1 } };
-    BB.renderScale = function () { var q = UI.settings.quality; return q === 2 ? Math.min(2, window.devicePixelRatio || 1) : (q === 1 ? 1 : 0.5); };
+    var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, seVer: 2, speed: 2 } };
+    BB.renderScale = function () { return 1; };
     BB.UI = UI;
     var $app, $modal;
     var SETTINGS_KEY = 'yakyubu_story_settings_v1';
@@ -9839,10 +9821,6 @@
         }
         catch (e) { }
         UI.settings.seVer = 2;
-        if (UI.settings.qv !== 1) {
-            UI.settings.quality = 2;
-            UI.settings.qv = 1;
-        }
         BB.Audio.settings = UI.settings;
     }
     function saveSettings() { try {
@@ -10338,7 +10316,6 @@
                 '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
                 '<div class="panel set-panel"><h3>画面</h3>' +
                 '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
-                '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
                 '</div>' +
                 (S ? '<div class="panel set-panel"><h3>学校</h3>' +
                     '<label class="set-row"><span class="set-lb">学校名</span><input type="text" id="set-school" maxlength="12" value="' + esc(S.school) + '"></label>' +
@@ -11831,8 +11808,6 @@
                     BB.Audio.se('hr', { v: ev.ball && ev.ball.v });
                 else if (ev.runs)
                     BB.Audio.se(ev.side === 'us' ? 'score' : 'out');
-                else if (ev.hitType && ev.side === 'us')
-                    BB.Audio.se('cheer');
                 else if ((ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore) > 0)
                     BB.Audio.se('out');
                 if (S.match && !S.match.finished && !S.match.btest && UI.mc && UI.mc.state !== 'defense')
@@ -12775,13 +12750,6 @@
             case 'set-speed':
                 UI.settings.speed = +d.v;
                 saveSettings();
-                renderModal();
-                break;
-            case 'set-quality':
-                UI.settings.quality = +d.v;
-                saveSettings();
-                if (UI.fv)
-                    UI.fv.resize();
                 renderModal();
                 break;
             case 'test-sound':

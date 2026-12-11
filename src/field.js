@@ -335,9 +335,8 @@
       case 'hit': // 金属バットの「カキーン」：短いアタック＋高い倍音が少し残る
         noise(0.03, 0.9, 4200); tone(2350 * (1 + 0.025 * kmhS()), 0.32, 'triangle', 0.28); tone(3520 * (1 + 0.025 * kmhS()), 0.22, 'sine', 0.16); tone(1180, 0.12, 'square', 0.12, 0, null, 900); break;
       case 'out': tone(300, 0.18, 'sawtooth', 0.15, 0, null, 150); break;
-      case 'cheer': noise(1.4, 0.35, 900, 0, 0.25); break;
       case 'hr':
-        noise(0.08, 0.7, 3000); noise(2.2, 0.45, 900, 0.1, 0.3);
+        noise(0.08, 0.7, 3000);   // 観客のどよめきは鳴らさない
         ['C5', 'E5', 'G5', 'C6'].forEach(function (n, i) { tone(NOTE[n], 0.22, 'square', 0.2, 0.15 + i * 0.12); });
         break;
       case 'score': ['G4', 'C5', 'E5'].forEach(function (n, i) { tone(NOTE[n], 0.14, 'square', 0.18, i * 0.09); }); break;
@@ -392,15 +391,7 @@
       os.start(t); os.stop(t + dur + 0.05);
     });
   }
-  function crowd(t, dur, v, o) {   // 観客のどよめき・歓声：帯域の違う雑音を重ね、ゆっくり膨らませ、拍手のぱらぱらを散らす
-    o = o || {};
-    nz(t, dur, { f: 520, q: 0.5, v: v * 0.9, a: dur * 0.22, wet: 0.5 });
-    nz(t, dur, { f: 1250, q: 0.6, v: v * 0.7, a: dur * 0.2, wet: 0.4 });
-    nz(t + 0.05, dur * 0.9, { f: 2600, q: 0.7, v: v * 0.25, a: dur * 0.25 });
-    var n = o.claps == null ? Math.round(dur * 9) : o.claps;
-    // 拍手は歓声が膨らみきってから散らす（静かな出だしに短いクリックが単独で鳴ると「ブチブチ」に聞こえるため）。立ち上がりも少し柔らかく
-    for (var i = 0; i < n; i++) nz(t + dur * (0.28 + Math.random() * 0.6), 0.035, { f: 1800 + Math.random() * 1800, q: 0.9, v: v * (0.1 + Math.random() * 0.12), a: 0.004 });
-  }
+
   function siren(t, dur, v, hi) {   // 試合終了のサイレン：低い音から上がって保ち、ゆっくり下がる。わずかなゆらぎ（ビブラート）つき
     var c = AU.ctx, os = c.createOscillator(), os2 = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
     var lo = 520, top = hi || 820;
@@ -451,9 +442,8 @@
       case 'foul': nz(t, 0.025, { f: 2800, q: 1, v: 0.35, a: 0.001 }); pt(t, 1450 * (1 + Math.random() * 0.06), 0.12, { v: 0.1, a: 0.001 }); pt(t, 210, 0.05, { f2: 120, v: 0.18, a: 0.001 }); break;
       case 'hit': bat(t, hitK(opt), null, hitSp(opt)); break;
       case 'out': mitt(t, 0.8); nz(t + 0.12, 0.9, { f: 800, f2: 320, q: 0.7, v: 0.2, a: 0.18, wet: 0.4 }); break;
-      case 'cheer': crowd(t, 1.5, 0.4); break;
       case 'hr':
-        bat(t, Math.max(1, hitK(opt)) * 1.05, 0.4, Math.min(0.5, Math.max(0.3, hitSp(opt)))); crowd(t + 0.18, 2.5, 0.5);
+        bat(t, Math.max(1, hitK(opt)) * 1.05, 0.4, Math.min(0.5, Math.max(0.3, hitSp(opt))));
         nz(t + 0.35, 1.5, { type: 'highpass', f: 6000, v: 0.12, a: 0.01, wet: 0.5 });
         [['C5', 0.3, 0.16], ['E5', 0.43, 0.16], ['G5', 0.56, 0.16], ['C6', 0.69, 0.9]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[2], 0.16, 0.35); });
         break;
@@ -465,7 +455,6 @@
         for (var i = 0; i < 16; i++) nz(t + i * 0.035, 0.05, { f: 1900, q: 0.7, v: 0.08 + i * 0.012, a: 0.002 });
         nz(t + 0.58, 1.4, { type: 'highpass', f: 5500, v: 0.28, a: 0.003, wet: 0.5 });
         [['C4', 1], ['E4', 1], ['G4', 1], ['C5', 1]].forEach(function (n) { brass(t + 0.58, BELL[n[0]], 0.95, 0.1, 0.4); });
-        crowd(t + 0.6, 1.3, 0.4);
         break;
       }
     }

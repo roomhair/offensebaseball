@@ -2,9 +2,9 @@
 (function (BB) {
   'use strict';
   var S = null;
-  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, seVer: 2, speed: 2, quality: 2, qv: 1 } };
+  var UI = { screen: 'title', param: null, rosterTab: 'ability', modalStack: [], fv: null, mc: null, settings: { bgm: 40, se: 70, seVer: 2, speed: 2 } };
   // 画質：0=低（半分の解像度でドット感のある表示）、1=標準、2=高（高精細画面）
-  BB.renderScale = function () { var q = UI.settings.quality; return q === 2 ? Math.min(2, window.devicePixelRatio || 1) : (q === 1 ? 1 : 0.5); };
+  BB.renderScale = function () { return 1; };   // 画質は「標準」だけ（設定では選べない）
   BB.UI = UI;
   var $app, $modal;
   var SETTINGS_KEY = 'yakyubu_story_settings_v1';
@@ -47,7 +47,6 @@
   function loadSettings() {
     try { var t = localStorage.getItem(SETTINGS_KEY); if (t) Object.assign(UI.settings, JSON.parse(t)); } catch (e) { }
     UI.settings.seVer = 2;   // 効果音は ver.2.0 だけ（選べない）
-    if (UI.settings.qv !== 1) { UI.settings.quality = 2; UI.settings.qv = 1; } // 画質の既定を元（高）に戻す
     BB.Audio.settings = UI.settings;
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(UI.settings)); } catch (e) { } BB.Audio.apply(); }
@@ -445,7 +444,6 @@
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
-        '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '</div>' +
         (S ? '<div class="panel set-panel"><h3>学校</h3>' +
           '<label class="set-row"><span class="set-lb">学校名</span><input type="text" id="set-school" maxlength="12" value="' + esc(S.school) + '"></label>' +
@@ -1473,7 +1471,6 @@
         if (tkm) { if ((ev.outsAdd != null ? ev.outsAdd : 0) > 0) BB.Audio.se('out'); }
         else if (ev.hr) BB.Audio.se('hr', { v: ev.ball && ev.ball.v });
         else if (ev.runs) BB.Audio.se(ev.side === 'us' ? 'score' : 'out');
-        else if (ev.hitType && ev.side === 'us') BB.Audio.se('cheer');
         else if ((ev.outsAdd != null ? ev.outsAdd : ev.outsAfter - ev.outsBefore) > 0) BB.Audio.se('out');
         if (S.match && !S.match.finished && !S.match.btest && UI.mc && UI.mc.state !== 'defense') setupView();   // 次の打者の表示に切り替わるのと同時に、打席の絵・左右も次の打者に合わせる（前の打者の打席に人が残らないように）
         updateMatchUI();
@@ -2128,7 +2125,6 @@
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-sever': UI.settings.seVer = +d.v; saveSettings(); renderModal(); BB.Audio.se('hit'); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
-      case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;
       case 'del-no': renderModal(); break;

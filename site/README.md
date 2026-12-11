@@ -39,6 +39,9 @@ python3 tools/build_site.py        # → site/utsudake/
 
 ## 本番に出すとき（やること）
 
+0. **このリポジトリ（roomhair/offensebaseball）を非公開にする**（GitHub の Settings → Danger Zone → Change visibility → Make private）。
+   開発用の参考画像と開発履歴が公開状態のため。非公開にすると GitHub Actions は月2000分（iOS ビルドは10倍で数えるので月10回前後）になり、
+   1. の自動同期を使うなら、このリポジトリを読めるトークンが要る
 1. `site/sync-utsudake.yml` を、本番（`roomhair/baseball-statsquiz`）の `.github/workflows/` に置く
    （「Sync highschool」と同じトークンの書き方に合わせる）。手で置くなら
    `python3 tools/build_site.py` のあと `site/utsudake/` を丸ごと本番の `utsudake/` にコピー

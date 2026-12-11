@@ -5,9 +5,9 @@ const BB = globalThis.BB, fs = require('fs'); const N = +process.argv[2] || 1000
 const S = process.env.TEAM && fs.existsSync(process.env.TEAM) ? BB.migrate(JSON.parse(fs.readFileSync(process.env.TEAM, 'utf8'))) : (() => { const x = BB.newGame('A', '神奈川'); while (x.phase === 'preseason') { BB.startMatch(x, 'practice', x.players[0].id); BB.simWhole(x.match, 'smart'); BB.finishMatch(x); } BB.enterTournament(x); BB.startMatch(x, 'pref'); x.match = null; return x; })();
 let ok = true; const as = (c, msg) => { console.log(c ? 'ok  ' : 'NG  ', msg); if (!c) ok = false; };
 // 式
-const tbl = { 30: 0, 35: 1, 40: 2, 41: 2.3, 42: 2.6, 45: 3.5, 50: 5, 55: 7.5, 60: 10, 65: 15, 70: 20, 75: 22.5, 79: 24.5, 80: 25, 81: 25.5, 85: 27.5, 90: 30, 95: 32.5, 100: 35, 110: 40, 120: 45, 20: 0, 0: 0 };   // 足の遅い選手の内野安打を減らした表（走力80以上は従来どおり）
+const tbl = { 30: 0, 35: 1, 40: 2, 45: 3.5, 50: 5, 55: 6.5, 60: 8, 65: 10, 70: 12, 75: 14, 80: 16, 85: 17.75, 90: 19.5, 95: 21.25, 100: 23, 110: 26, 120: 29, 20: 0, 0: 0 };   // ゴロ全体のうち内野安打になる割合（内野安打はヒットに上乗せ）
 let f = true; for (const k in tbl) if (Math.abs(BB.infieldBase(+k) * 100 - tbl[k]) > 1e-9) { f = false; console.log('  不一致', k, BB.infieldBase(+k) * 100, tbl[k]); }
-as(f, '基本確率の式が表と一致（走力30以下は0%、80以上は従来どおり）');
+as(f, '基本確率の式が表と一致（走力30以下は0%、100超は1につき0.3%）');
 function run(speed, n) {
   // 実際の試合を何試合も回す：自校の全員の走力をspeedにして、打つ（見送り・スイングの割合も実際の試合と同じ）
   S.players.forEach(p => { p.speed = speed; });
@@ -28,8 +28,13 @@ function run(speed, n) {
 const res = {};
 for (const sp of [40, 41, 42, 50, 60, 70, 75, 79, 80, 81, 90, 100]) { res[sp] = run(sp, N); const r = res[sp]; console.log(`走力${sp}: ゴロ${r.g} 内野安打${r.inf} 内野安打率 ${r.r.toFixed(2)}%（基本 ${(BB.infieldBase(sp) * 100).toFixed(1)}%） ゴロ全体の安打率 ${(r.hit / r.g * 100).toFixed(1)}%`); }
 const se = (a) => Math.sqrt(0.2 * 0.8 / a.g) * 100;
-// 守備位置ごとの係数（遊0.6・二0.65・一投0.8・三1.0）が掛かるので、実測は基本確率の約0.85倍（0.75〜1.0倍の範囲（走力70以上は従来どおりで1.0倍））になる
-for (const sp of [40, 50, 60, 70, 80, 90, 100]) { const base = BB.infieldBase(sp) * 100, r = res[sp].r; as(sp >= 70 ? Math.abs(r - base) < Math.max(0.8, 3 * se(res[sp])) : (r > base * 0.75 - 0.3 && r < base * 1.0 + 0.3), `走力${sp}：実測 ${r.toFixed(2)}% が基本 ${base.toFixed(1)}% の0.75〜1.0倍の範囲（走力70以上は従来どおりで1.0倍）`); }
+// 守備位置ごとの係数などを含めた、ゴロ全体の内野安打率が基本確率になる
+for (const sp of [40, 50, 60, 70, 80, 90, 100]) { const base = BB.infieldBase(sp) * 100, r = res[sp].r; as(Math.abs(r - base) < Math.max(0.8, 3 * se(res[sp])), `走力${sp}：実測 ${r.toFixed(2)}% が基本 ${base.toFixed(1)}% の近く`); }
+// 内野を抜けるヒットは打球だけで決まり、走力で変わらない。内野安打はそこに上乗せされる
+{ const th = sp => (res[sp].hit - res[sp].inf) / res[sp].g * 100, tot = sp => res[sp].hit / res[sp].g * 100;
+  console.log('  内野を抜けるヒット：' + [40, 60, 80, 100].map(sp => '走力' + sp + ' ' + th(sp).toFixed(1) + '%').join('　') + '／ゴロのヒット合計：' + [40, 60, 80, 100].map(sp => '走力' + sp + ' ' + tot(sp).toFixed(1) + '%').join('　'));
+  as(Math.abs(th(40) - th(100)) < 1.2 && Math.abs(th(60) - th(80)) < 1.2, '内野を抜けるヒットの割合は走力で変わらない');
+  as(tot(100) > tot(80) && tot(80) > tot(60) && tot(60) > tot(40) && Math.abs((tot(100) - tot(40)) - (res[100].r - res[40].r)) < 1.5, '内野安打のぶんだけ、ゴロのヒットの合計が増える（上乗せ）'); }
 for (const [a, b] of [[40, 41], [79, 80], [80, 81], [41, 42]]) { if (!res[a] || !res[b]) continue; console.log(`  差 走力${a}→${b}: ${(res[b].r - res[a].r).toFixed(2)}ポイント（期待 +0.5）`); }
 as(res[41].r + 0.0 > res[40].r - 1 && res[100].r > res[80].r && res[80].r > res[60].r && res[60].r > res[40].r, '走力が高いほど内野安打率が高い（単調）');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

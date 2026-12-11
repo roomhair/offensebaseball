@@ -49,6 +49,7 @@
     UI.settings.seVer = 2;   // 効果音は ver.2.0 だけ（選べない）
     if (UI.settings.qv !== 1) { UI.settings.quality = 2; UI.settings.qv = 1; } // 画質の既定を元（高）に戻す
     BB.Audio.settings = UI.settings;
+    BB.FIG_STYLE = UI.settings.fig === 'pixel' ? 'pixel' : '';   // 選手の絵（'pixel'＝ドット絵・試作）
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(UI.settings)); } catch (e) { } BB.Audio.apply(); }
   function speedMul() { return [1.5, 1.5, 1, 0.5][UI.settings.speed] || 1; }
@@ -272,7 +273,7 @@
     var glog = (f.type === 'player' && S ? '<button class="btn small" data-act="growth-log" data-id="' + p.id + '">成長履歴</button> ' : '') + (f.type === 'player' ? '<button class="btn small" data-act="edit-player" data-id="' + p.id + '">名前・投打を変更</button>' : '');
     var body = '<div class="pchips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' +
       (spray ? '<div class="muted" style="font-size:12.5px">打球方向　' + esc(spray) + '</div>' : '') + (badges ? '<div class="row" style="gap:6px">' + badges + '</div>' : '') +
-      '<div class="panel"><div class="row" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
+      '<div class="panel"><div class="row fit1" style="justify-content:space-between"><h3>' + (f.type === 'alumni' ? '最終能力' : '能力') + '</h3>' + glog + '</div>' + abilityBlock(a) + aptHtml + '</div>' +
       (stats ? '<div class="panel"><h3>' + (f.type === 'alumni' ? '高校通算成績' : '通算成績') + '</h3>' + statsTable(stats) + '</div>' : '') +
       pitHtml + logHtml;
     return { title: esc(p.name) + (p.genius ? ' <span class="gstar">★</span>' : '') + (p.awakened ? ' <span class="gdia">◆</span>' : ''), body: body };
@@ -369,8 +370,9 @@
   }
   function infoModal() {
     var np = S ? S.pros.filter(function (p) { return p.status === '現役'; }).length : 0;
-    return { title: 'info', body: '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>チーム情報</h3><button class="btn" data-act="open-team"' + (S ? '' : ' disabled') + '>選手一覧</button><p class="muted" style="font-size:12.5px;margin:0">部員の能力・守備適性・体格・大会の成績を、一覧で見られます。</p></div>' +
-      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>記録</h3><button class="btn" data-act="open-proteam"' + (S ? '' : ' disabled') + '>プロチーム' + (S ? '（現役' + np + '人）' : '') + '</button><p class="muted" style="font-size:12.5px;margin:0">プロ入りした卒業生で作るチームです。9人以上そろうと、2リーグ6チームずつの143試合のシーズンを戦います。年度ごとの順位・ポストシーズン・個人成績・タイトルや、選手の詳細が見られます。</p></div>' +
+    return { title: 'info', body: '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>チーム情報</h3><button class="btn" data-act="open-team"' + (S ? '' : ' disabled') + '>選手一覧</button><p class="muted" style="font-size:12.5px;margin:0">部員の能力・守備適性・体格を、一覧で見られます。</p></div>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>記録</h3><button class="btn" data-act="open-proteam"' + (S ? '' : ' disabled') + '>プロチーム' + (S ? '（現役' + np + '人）' : '') + '</button><p class="muted" style="font-size:12.5px;margin:0">プロ入りした卒業生で作るチームです。9人以上そろうと、2リーグ6チームずつの143試合のシーズンを戦います。年度ごとの順位・ポストシーズン・個人成績・タイトルや、選手の詳細が見られます。</p>' +
+      '<button class="btn" data-act="open-past"' + (S ? '' : ' disabled') + '>過去大会</button><p class="muted" style="font-size:12.5px;margin:0">地方大会・全国大会・世界大会・宇宙大会の出場と優勝の回数と、年度ごとの大会の成績が見られます。</p></div>' +
       '<button class="btn" data-act="modal-back">閉じる</button>' };
   }
   // 大会ごとの出場・優勝の回数（県予選・全国大会・世界大会）。年度の結果の文字から数える
@@ -378,8 +380,8 @@
     var t = txt || '', space = /宇宙/.test(t), spaceWin = /宇宙一|宇宙大会 優勝/.test(t), world = /世界/.test(t) || space, worldWin = /世界一|世界大会 優勝/.test(t) || space, natWin = /全国優勝|全国大会 優勝/.test(t) || world, nat = /全国|世界|宇宙/.test(t);
     return { pref: 1, prefWin: nat ? 1 : 0, nat: nat ? 1 : 0, natWin: natWin ? 1 : 0, world: world ? 1 : 0, worldWin: worldWin ? 1 : 0, space: space ? 1 : 0, spaceWin: spaceWin ? 1 : 0 };
   }
-  function teamModal() {
-    var by = BB.byId(S), order = {}; S.lineup.forEach(function (e, i) { order[e.pid] = { n: i + 1, pos: e.pos }; });
+  // 過去大会：大会ごとの出場・優勝の回数と、年度ごとの大会の成績（info の「記録」から開く）
+  function pastModal() {
     var seasons = S.history.map(function (h) { return { year: h.year, text: h.result, games: h.games, now: false }; }).concat([{ year: S.year, text: BB.seasonResultText(S), games: S.season.games, now: true }]);
     var tot = { pref: [0, 0], nat: [0, 0], world: [0, 0], space: [0, 0] }, nTourney = 0;
     seasons.forEach(function (x) {
@@ -392,6 +394,12 @@
     var hist = seasons.slice().reverse().filter(function (x) { return x.games.length; }).map(function (x) {
       return '<div class="season-block"><h4>' + x.year + '年度　' + esc(x.text) + (x.now && S.phase !== 'over' && S.phase !== 'retire' ? '（進行中）' : '') + '</h4>' + gamesList(x.games) + '</div>';
     }).join('');
+    return { title: '過去大会', body: '<div class="muted" style="font-size:14px">' + esc(S.school) + '</div>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('地方大会', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + row('宇宙大会', tot.space) + '</div>' +
+      '<div class="panel"><h3 style="margin:0 0 6px">大会の成績（' + nTourney + '大会）</h3>' + (hist || '<div class="muted">まだ試合はありません。</div>') + '</div>' };
+  }
+  function teamModal() {
+    var by = BB.byId(S), order = {}; S.lineup.forEach(function (e, i) { order[e.pid] = { n: i + 1, pos: e.pos }; });
     var sort = UI.teamSort || 'order', ab = function (p) { return BB.STAT_KEYS.reduce(function (a, k) { return a + p[k]; }, 0); };
     var POSO = { '捕': 1, '一': 2, '二': 3, '三': 4, '遊': 5, '左': 6, '中': 7, '右': 8, '投': 9, '指': 10 };
     var players = S.players.slice().sort(function (a, b) {
@@ -410,9 +418,7 @@
           BB.STAT_KEYS.map(function (k) { return '<td>' + rk(p[k]) + '</td>'; }).join('') + (det ? '<td>' + (p.ht ? Math.round(p.ht) + 'cm' : '―') + '</td><td>' + (p.wt ? Math.round(p.wt) + 'kg' : '―') + '</td><td class="gold">' + f3(st.avg) + '</td><td>' + p.stats.HR + '</td><td>' + p.stats.RBI + '</td>' : '') + '</tr>';
       }).join('') + '</table></div>';
     return { title: 'チーム情報', body: '<div class="muted" style="font-size:14px">' + esc(S.school) + '　部員' + S.players.length + '人</div>' +
-      '<div class="panel" style="display:flex;flex-direction:column;gap:4px">' + row('地方大会', tot.pref) + row('全国大会', tot.nat) + row('世界大会', tot.world) + row('宇宙大会', tot.space) + '</div>' +
-      '<details class="panel"><summary style="cursor:pointer;font-weight:700">大会の成績（' + nTourney + '大会）</summary>' + (hist || '<div class="muted">まだ試合はありません。</div>') + '</details>' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12px">並び替え</span>' + sb('order', '打順') + sb('grade', '学年') + sb('ability', '能力') + sb('pos', '守備位置') + '</div>' +
+      '<div class="row fit1" style="align-items:center"><span class="muted" style="font-size:12px">並び替え</span>' + sb('order', '打順') + sb('grade', '学年') + sb('ability', '能力') + sb('pos', '守備位置') + '</div>' +
       table + '<p class="muted" style="font-size:12px;margin:0">選手名を押すと詳細を表示します。</p>' };
   }
   function settingsModal() {
@@ -424,6 +430,7 @@
         '<div class="set-test"><button class="btn small" data-act="test-sound">音のテスト</button><span class="muted">音は、画面を一度タップした後に鳴ります。</span></div></div>' +
         '<div class="panel set-panel"><h3>画面</h3>' +
         '<div class="set-row"><span class="set-lb">試合の演出速度</span><div class="seg">' + [1, 2, 3].map(function (v) { return '<button class="btn small' + (st.speed === v ? ' primary' : '') + '" data-act="set-speed" data-v="' + v + '">' + ['', 'ゆっくり', 'ふつう', 'はやい'][v] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="set-row"><span class="set-lb">選手の絵</span><div class="seg">' + [['', 'イラスト'], ['pixel', 'ドット絵（試作）']].map(function (o) { return '<button class="btn small' + ((st.fig || '') === o[0] ? ' primary' : '') + '" data-act="set-fig" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="set-row"><span class="set-lb">画質</span><div class="seg">' + [[0, '低'], [1, '標準'], [2, '高']].map(function (o) { return '<button class="btn small' + ((st.quality || 0) === o[0] ? ' primary' : '') + '" data-act="set-quality" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
         '</div>' +
         (S ? '<div class="panel set-panel"><h3>学校</h3>' +
@@ -795,7 +802,7 @@
       '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (UI.ngPref || '神奈川') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
       '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：特訓（成長）→ 夏の地方大会（4勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
       '<h3>はじめの部員を選ぶ（3組から1つ）</h3><div id="ng-cards" style="display:flex;flex-direction:column;gap:10px">' + ngCards() + '</div>' +
-      '<div class="row"><button class="btn primary" data-act="start-new" id="ng-start"' + (UI.ngPick == null ? ' disabled' : '') + '>この学校で始める</button><button class="btn" data-act="ng-redo">部員を引き直す</button><button class="btn" data-act="go-title">戻る</button></div></div>';
+      '<div class="row fit1"><button class="btn primary" data-act="start-new" id="ng-start"' + (UI.ngPick == null ? ' disabled' : '') + '>この学校で始める</button><button class="btn" data-act="ng-redo">部員を引き直す</button><button class="btn" data-act="go-title">戻る</button></div></div>';
   };
 
   // ---------- ホーム ----------
@@ -1670,7 +1677,7 @@
       '<div class="scout">' + rep.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>' +
       '<div class="row" style="align-items:stretch"><div class="panel" style="flex:1 1 260px"><h3>先発投手　' + pn(rep.pitcher) + '</h3>' + pitchCard(rep.pit).replace('<dl class="kv">', '<dl class="kv"><dt>投打</dt><dd><b>' + (rep.pitcher && rep.pitcher.throws === 'L' ? '左' : '右') + '投' + (rep.pitcher && rep.pitcher.bats === '両' ? '両' : ((rep.pitcher && rep.pitcher.bats) || '右')) + '打</b></dd>') + '</div>' +
       '<div class="panel" style="flex:2 1 360px;min-width:0"><h3>スタメン</h3><div class="tbl-wrap"><table class="t"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>弾道</th><th>ミート</th><th>パワー</th><th>走力</th><th>肩力</th><th>守備力</th><th>捕球</th></tr>' + lu + '</table></div></div></div>' +
-      '<div class="row"><button class="btn primary" data-act="start-match">試合開始</button><button class="btn" data-act="go-order">オーダー変更</button>' + (m.kind === 'pref' || m.kind === 'nat' || m.kind === 'world' || m.kind === 'space' ? '<button class="btn" data-act="go-bracket" data-stage="' + m.kind + '">トーナメント表</button>' : '') + '</div></div>';
+      '<div class="row fit1"><button class="btn primary" data-act="start-match">試合開始</button><button class="btn" data-act="go-order">オーダー変更</button>' + (m.kind === 'pref' || m.kind === 'nat' || m.kind === 'world' || m.kind === 'space' ? '<button class="btn" data-act="go-bracket" data-stage="' + m.kind + '">トーナメント表</button>' : '') + '</div></div>';
   };
 
   // ---------- 試合結果 ----------
@@ -2088,6 +2095,7 @@
       case 'gear': toggleGearMenu(el); break;
       case 'open-info': openModal(infoModal); break;
       case 'open-team': openModal(teamModal); break;
+      case 'open-past': openModal(pastModal); break;
       case 'team-sort': UI.teamSort = d.v; renderModal(); break;
       case 'team-detail': UI.teamDetail = !UI.teamDetail; renderModal(); break;
       case 'info': openModal(infoModal); break;
@@ -2106,6 +2114,7 @@
       case 'open-saveload': case 'open-saveload-title': openModal(saveLoadModal); break;
       case 'set-sever': UI.settings.seVer = +d.v; saveSettings(); renderModal(); BB.Audio.se('hit'); break;
       case 'set-speed': UI.settings.speed = +d.v; saveSettings(); renderModal(); break;
+      case 'set-fig': UI.settings.fig = d.v || ''; BB.FIG_STYLE = UI.settings.fig; saveSettings(); renderModal(); break;
       case 'set-quality': UI.settings.quality = +d.v; saveSettings(); if (UI.fv) UI.fv.resize(); renderModal(); break;
       case 'test-sound': BB.Audio.se('hr'); break;
       case 'del-ask': document.getElementById('del-area').innerHTML = '<span class="redt">本当に削除しますか？</span><button class="btn small red" data-act="del-yes">削除する</button><button class="btn small" data-act="del-no">やめる</button>'; break;

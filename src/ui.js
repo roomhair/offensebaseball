@@ -658,7 +658,7 @@
     var W = 480, H = 440, dpr = Math.min(2, window.devicePixelRatio || 1), CX = 240;
     cv.width = W * dpr; cv.height = H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    BB.Audio.se('cheer');   // 優勝画面は歓声だけ（高い音のファンファーレはなし）
+    // 優勝画面は効果音なし（拍手・歓声も鳴らさない。曲だけ）
     var rnd = Math.random, t0 = performance.now();
     var reduce = false; try { reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
     var FONT = '"Dela Gothic One","Zen Kaku Gothic New","Noto Sans JP",sans-serif';

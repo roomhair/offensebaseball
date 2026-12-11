@@ -6244,7 +6244,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         [['C5', 0.3, 0.16], ['E5', 0.43, 0.16], ['G5', 0.56, 0.16], ['C6', 0.69, 0.9]].forEach(function (n) { brass(t + n[1], BELL[n[0]], n[2], 0.16, 0.35); });
         break;
       case 'score': AU._long = 0; AU.seV1('score'); break;   // 得点の音は ver.1.0 のもの（ピコピコ3音）
-      case 'win': crowd(t + 0.3, 3.4, 0.38);   // サイレン（ウーッ）は消した break;
+      case 'win': break;   // 勝利の瞬間は効果音なし（サイレン・拍手・歓声は消した。曲だけ）
       case 'lose': nz(t + 0.5, 3, { f: 550, f2: 300, q: 0.6, v: 0.13, a: 0.8, wet: 0.5 }); break;
       case 'up': AU._last.up = 0; AU.seV1('up'); break;   // 成長・結果の音は ver.1.0 のもの
       case 'draft': {
@@ -8605,7 +8605,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     var W = 480, H = 440, dpr = Math.min(2, window.devicePixelRatio || 1), CX = 240;
     cv.width = W * dpr; cv.height = H * dpr;
     var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    BB.Audio.se('cheer');   // 優勝画面は歓声だけ（高い音のファンファーレはなし）
+    // 優勝画面は効果音なし（拍手・歓声も鳴らさない。曲だけ）
     var rnd = Math.random, t0 = performance.now();
     var reduce = false; try { reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
     var FONT = '"Dela Gothic One","Zen Kaku Gothic New","Noto Sans JP",sans-serif';

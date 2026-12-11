@@ -7256,7 +7256,7 @@
                 AU._long = 0;
                 AU.seV1('score');
                 break;
-            case 'win': crowd(t + 0.3, 3.4, 0.38);
+            case 'win': break;
             case 'lose':
                 nz(t + 0.5, 3, { f: 550, f2: 300, q: 0.6, v: 0.13, a: 0.8, wet: 0.5 });
                 break;
@@ -10557,7 +10557,6 @@
         cv.height = H * dpr;
         var ctx = cv.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        BB.Audio.se('cheer');
         var rnd = Math.random, t0 = performance.now();
         var reduce = false;
         try {

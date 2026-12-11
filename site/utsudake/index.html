@@ -3010,17 +3010,17 @@
         return { pos: (pb > 0.08 ? best : near) || (kind === 'fly' ? '中' : '遊'), p: pb, g: clamp(pass, 0, 1) };
     };
     var OFX = { '左': 0.88, '中': 1.15, '右': 0.88 };
-    BB.INF_BASE_T = [[40, 2.5], [50, 6.25], [60, 10], [70, 13.75], [80, 17.5], [90, 20.625], [100, 23.75]];
+    BB.INF_BASE_T = [[40, 20 / 7], [50, 50 / 7], [60, 80 / 7], [70, 110 / 7], [80, 20], [90, 165 / 7], [100, 190 / 7]];
     BB.infieldBase = function (speed) {
         var T = BB.INF_BASE_T;
         if (speed >= 100)
-            return (23.75 + (speed - 100) * 0.3125) / 100;
+            return (190 / 7 + (speed - 100) * 2.5 / 7) / 100;
         if (speed <= 40)
-            return Math.max(0, 2.5 + (speed - 40) * 0.25) / 100;
+            return Math.max(0, 20 / 7 + (speed - 40) * 2 / 7) / 100;
         for (var i = 1; i < T.length; i++)
             if (speed <= T[i][0])
                 return (T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0])) / 100;
-        return 0.2375;
+        return 1.9 / 7;
     };
     function infPosF(pos, speed) { var f = BB.INF_POS_F[pos] || 1, w = Math.max(0, Math.min(1, (70 - speed) / 10)); return 1 - (1 - f) * w; }
     BB.INF_POS_F = { '三': 1.0, '遊': 0.6, '二': 0.65, '一': 0.8, '投': 0.8 };

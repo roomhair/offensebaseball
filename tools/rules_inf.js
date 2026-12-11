@@ -5,9 +5,9 @@ const BB = globalThis.BB, fs = require('fs'); const N = +process.argv[2] || 1000
 const S = process.env.TEAM && fs.existsSync(process.env.TEAM) ? BB.migrate(JSON.parse(fs.readFileSync(process.env.TEAM, 'utf8'))) : (() => { const x = BB.newGame('A', '神奈川'); while (x.phase === 'preseason') { BB.startMatch(x, 'practice', x.players[0].id); BB.simWhole(x.match, 'smart'); BB.finishMatch(x); } BB.enterTournament(x); BB.startMatch(x, 'pref'); x.match = null; return x; })();
 let ok = true; const as = (c, msg) => { console.log(c ? 'ok  ' : 'NG  ', msg); if (!c) ok = false; };
 // 式
-const tbl = { 30: 0, 35: 1.25, 40: 2.5, 45: 4.375, 50: 6.25, 55: 8.125, 60: 10, 65: 11.875, 70: 13.75, 75: 15.625, 80: 17.5, 85: 19.0625, 90: 20.625, 95: 22.1875, 100: 23.75, 110: 26.875, 120: 30, 20: 0, 0: 0 };   // ゴロ全体のうち内野安打になる割合（内野安打はヒットに上乗せ）
+const tbl = { 30: 0.0, 35: 1.4285714285714284, 40: 2.8571428571428568, 45: 5.0, 50: 7.142857142857142, 55: 9.285714285714285, 60: 11.428571428571427, 65: 13.571428571428571, 70: 15.714285714285714, 75: 17.857142857142858, 80: 20.0, 85: 21.785714285714285, 90: 23.57142857142857, 95: 25.357142857142854, 100: 27.142857142857142, 110: 30.71428571428571, 120: 34.285714285714285, 20: 0.0, 0: 0.0 };   // ゴロ全体のうち内野安打になる割合（内野安打はヒットに上乗せ）
 let f = true; for (const k in tbl) if (Math.abs(BB.infieldBase(+k) * 100 - tbl[k]) > 1e-9) { f = false; console.log('  不一致', k, BB.infieldBase(+k) * 100, tbl[k]); }
-as(f, '基本確率の式が表と一致（走力30以下は0%、100超は1につき0.3125%）');
+as(f, '基本確率の式が表と一致（走力30以下は0%、走力80で20%、100超は1につき約0.36%）');
 function run(speed, n) {
   // 実際の試合を何試合も回す：自校の全員の走力をspeedにして、打つ（見送り・スイングの割合も実際の試合と同じ）
   S.players.forEach(p => { p.speed = speed; });

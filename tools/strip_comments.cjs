@@ -7,7 +7,10 @@
 const fs = require('fs');
 const path = require('path');
 let ts;
-try { ts = require('typescript'); } catch (e) { ts = require(path.join(require('child_process').execSync('npm root -g').toString().trim(), 'typescript')); }
+// TypeScript を探す順：この場所から → アプリ（app/node_modules。iOS のビルド機ではここにだけ入っている）→ 全体に入れたもの
+for (const f of [() => require('typescript'), () => require(path.join(__dirname, '..', 'app', 'node_modules', 'typescript')),
+  () => require(path.join(require('child_process').execSync('npm root -g').toString().trim(), 'typescript'))]) { try { ts = f(); break; } catch (e) { } }
+if (!ts) { console.error('TypeScript が見つかりません（app で npm ci するか、npm i -g typescript）'); process.exit(1); }
 
 function stripJs(code) {
   return ts.transpileModule(code, {

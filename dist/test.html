@@ -7232,10 +7232,9 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
     fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
   };
-  //   'pixel3'＝ドット弱（打者 約210ドット・40色。今のイラストから、わずかにドット寄り）
-  var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 }, pixel3: { mul: 2.4, colors: 40 } };
-  function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors }; }
-  var HI = 6;   // 元の絵を描くときの、1ドットあたりのピクセル数（大きく描いてから平均して縮める）
+  //   'pixel3'＝ドット弱（打者 約350ドット・64色。今のイラストから、わずかにドット寄り）
+  var LEVEL = { pixel: { mul: 1, colors: 14, hi: 6 }, pixel2: { mul: 1.5, colors: 24, hi: 6 }, pixel3: { mul: 4, colors: 64, hi: 4 } };
+  function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors, hi: L.hi }; }
   var cache = {};
   function poseKey(kind, team, pose) {
     if (kind === 'batter') {
@@ -7254,7 +7253,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   function batterReady() { var IM = BB.BATTER_IMG; return !IM || ['stance', 'load', 'swing', 'bunt'].every(function (k) { return !IM[k] || (IM[k].complete && IM[k].naturalWidth); }); }
 
   function build(kind, team, pose) {
-    var B = boxOf(kind), dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
+    var B = boxOf(kind), HI = B.hi, dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
     // 1) 今の絵を大きく描く
     var big = document.createElement('canvas'); big.width = dw * HI; big.height = dh * HI;
     var bg = big.getContext('2d'), s = B.dpu * HI, keep = BB.FIG_STYLE;
@@ -7299,7 +7298,9 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   function nearest(pal, r, g, b) { var bi = 0, bd = 1e9; for (var k = 0; k < pal.length; k++) { var dr = r - pal[k][0], dg = g - pal[k][1], db = b - pal[k][2], dd = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11 * 2; if (dd < bd) { bd = dd; bi = k; } } return bi; }
   // 色の代表を選ぶ（k平均法）。はじめの代表は、明るさの順に均等に取る
   function kmeans(px, K) {
-    var n = px.length / 4; if (!n) return [[0, 0, 0]];
+    var n0 = px.length / 4; if (!n0) return [[0, 0, 0]];
+    if (n0 > 6000) { var st = n0 / 6000, sub = []; for (var q = 0; q < 6000; q++) { var o = Math.floor(q * st) * 4; sub.push(px[o], px[o + 1], px[o + 2], px[o + 3]); } px = sub; }   // 多いときは、均等に間引いた6000ドットで代表の色を選ぶ（速くするため）
+    var n = px.length / 4;
     var idx = []; for (var i = 0; i < n; i++) idx.push(i);
     idx.sort(function (a, b) { return (px[a * 4 + 1] + px[a * 4 + 2] + px[a * 4 + 3]) - (px[b * 4 + 1] + px[b * 4 + 2] + px[b * 4 + 3]); });
     var pal = []; for (var k = 0; k < K; k++) { var j = idx[Math.floor((k + 0.5) / K * n)] * 4; pal.push([px[j + 1], px[j + 2], px[j + 3]]); }

@@ -8761,9 +8761,8 @@
         pitcher: { x0: -22, x1: 22, y0: -42, y1: 6, dpu: 46 / 40 },
         fielder: { x0: -12, x1: 12, y0: -27, y1: 3, dpu: 30 / 26 }
     };
-    var LEVEL = { pixel: { mul: 1, colors: 14 }, pixel2: { mul: 1.5, colors: 24 }, pixel3: { mul: 2.4, colors: 40 } };
-    function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors }; }
-    var HI = 6;
+    var LEVEL = { pixel: { mul: 1, colors: 14, hi: 6 }, pixel2: { mul: 1.5, colors: 24, hi: 6 }, pixel3: { mul: 4, colors: 64, hi: 4 } };
+    function boxOf(kind) { var L = LEVEL[BB.FIG_STYLE] || LEVEL.pixel, B = BOX[kind]; return { x0: B.x0, x1: B.x1, y0: B.y0, y1: B.y1, dpu: B.dpu * L.mul, colors: L.colors, hi: L.hi }; }
     var cache = {};
     function poseKey(kind, team, pose) {
         if (kind === 'batter') {
@@ -8785,7 +8784,7 @@
     function keyStr(p) { return typeof p === 'object' ? p.a + '>' + p.b + '@' + p.k : String(p); }
     function batterReady() { var IM = BB.BATTER_IMG; return !IM || ['stance', 'load', 'swing', 'bunt'].every(function (k) { return !IM[k] || (IM[k].complete && IM[k].naturalWidth); }); }
     function build(kind, team, pose) {
-        var B = boxOf(kind), dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
+        var B = boxOf(kind), HI = B.hi, dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
         var big = document.createElement('canvas');
         big.width = dw * HI;
         big.height = dh * HI;
@@ -8866,9 +8865,18 @@
         }
     } return bi; }
     function kmeans(px, K) {
-        var n = px.length / 4;
-        if (!n)
+        var n0 = px.length / 4;
+        if (!n0)
             return [[0, 0, 0]];
+        if (n0 > 6000) {
+            var st = n0 / 6000, sub = [];
+            for (var q = 0; q < 6000; q++) {
+                var o = Math.floor(q * st) * 4;
+                sub.push(px[o], px[o + 1], px[o + 2], px[o + 3]);
+            }
+            px = sub;
+        }
+        var n = px.length / 4;
         var idx = [];
         for (var i = 0; i < n; i++)
             idx.push(i);

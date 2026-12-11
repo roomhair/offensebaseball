@@ -122,6 +122,7 @@
   }
   function batterImg(g, pose) {
     // 打者のイラスト（構え・タメ・振り抜き・バント）。位置と大きさは BB.BATTER_GEN（tools/cut_batter2.py）。左右の向きも、そこで決めてある
+    //   ※ゲームでは使わない（ゲームの打者は、このイラストから作ったドット絵＝batterPix）。src/batter_img.js はビルドに入れず、ドット絵を作るときだけ読み込む
     //   コマ割り：構え → タメ（足を上げる。投手が足を上げた時から）→ 振り抜き。途中のコマは挟まない
     var IM = BB.BATTER_IMG || {}, GEN = BB.BATTER_GEN || {};
     var key = pose === 'bunt' ? 'bunt' : (pose === 'stride' ? 'load' : (pose === 'stance' ? 'stance' : 'swing'));
@@ -132,7 +133,7 @@
     return true;
   }
   function batter(g, P, pose, flip) {
-    if (P === BB.TEAM_PAL.us && batterImg(g, pose)) return;
+    if (P === BB.TEAM_PAL.us && BB.BATTER_IMG && batterImg(g, pose)) return;   // 元のイラスト（ドット絵を作るとき＝tools/gen_batter_pix.py だけ読み込む）
     if (typeof pose === 'object') pose = pose.t < 0.45 ? 'stance' : (pose.t < 0.8 ? 'swing' : 'follow');
     var G = BB.BATTER_GEOM[pose] || BB.BATTER_GEOM.stance;
     var turn = pose === 'swing' ? 3 : (pose === 'follow' ? 5 : 0); // 振ると腰と肩が投手側へ回る
@@ -291,9 +292,32 @@
     ell(g, 0, -18.5, 2.3, 2.4, P.skin, ol); shape(g, [[-2.6, -19.6], [2.6, -19.6], [2.1, -21.8], [-2.1, -21.8]], P.main, ol);
   }
 
+  // ---------- 自校の打者：ドット絵（src/batter_pix.js。tools/gen_batter_pix.py で今のイラストから作る）----------
+  //   右打者4コマ（構え・足上げ・振り抜き・バント）＝R と、それを左右反転した左打者4コマ＝L。ドットがぼけないように、拡大はドットのまま
+  var PIX = null;
+  function pixImgs() {
+    if (PIX || !BB.BATTER_PIX || typeof Image === 'undefined') return PIX;
+    PIX = { R: {}, L: {} };
+    ['R', 'L'].forEach(function (sd) { for (var k in BB.BATTER_PIX[sd]) { var im = new Image(); im.src = BB.BATTER_PIX[sd][k]; PIX[sd][k] = im; } });
+    return PIX;
+  }
+  function batterPix(ctx, pose, x, y, scale, flip) {
+    var I = pixImgs(); if (!I) return false;
+    if (typeof pose === 'object') pose = pose.t < 0.45 ? 'stance' : 'swing';
+    var key = pose === 'bunt' ? 'bunt' : (pose === 'stride' ? 'stride' : (pose === 'stance' ? 'stance' : 'swing')), side = I[flip ? 'L' : 'R'];
+    var im = side[key];
+    if (!im || !im.complete || !im.naturalWidth) { im = side.stance; if (!im || !im.complete || !im.naturalWidth) return false; }
+    var B = BB.BATTER_PIX.box, px = scale / B.dpu, w = im.naturalWidth * px, h = im.naturalHeight * px;
+    var left = (B.x0 * B.dpu - 1) * px, top = (B.y0 * B.dpu - 1) * px;   // 右打者の絵の左上（足もとから）
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, x + (flip ? -(left + w) : left), y + top, w, h);   // 左打者の絵は、右打者の絵を左右反転したもの（置く位置も反転）
+    ctx.restore();
+    return true;
+  }
+  BB.preloadBatterPix = pixImgs;
   BB.drawFigure = function (ctx, kind, team, pose, x, y, scale, flip) {
-    if (BB.FIG_STYLE && BB.drawPixelFigure) return BB.drawPixelFigure(ctx, kind, team, pose, x, y, scale, flip);   // 設定でドット絵（試作）を選んだとき
     var P = BB.TEAM_PAL[team] || BB.TEAM_PAL.us;
+    if (kind === 'batter' && P === BB.TEAM_PAL.us && batterPix(ctx, pose, x, y, scale, flip)) return;
     ctx.save();
     ctx.translate(x, y);
     var s = scale * (kind === 'batter' ? 1 : 1);

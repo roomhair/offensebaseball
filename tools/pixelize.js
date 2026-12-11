@@ -1,8 +1,6 @@
-/* 選手のドット絵（レトロ風・試作）。設定の「選手の絵」でドット絵を選んだときに、sprites.js の drawFigure の代わりに描く。
- *   今の絵（打者のイラスト・投手と野手の絵）をそのまま粗いドットに落として描く。ポーズは今の絵と完全に同じ
- *   作り方：今の絵を大きく描く → ドットの数まで縮める（平均の色）→ 色の段階を減らす → 外側に1ドットの輪郭 → 拡大はドットのまま
- *   粗さ（体の高さのドット数）：打者 約88ドット、投手 約46ドット、野手 約30ドット
- *   一度作ったコマは、チーム・ポーズごとにためておく
+/* 打者のイラストをドット絵にする（ゲームには入れない。tools/gen_batter_pix.py が src/batter_pix.js を作るときに読み込む）。
+ *   今の絵をそのまま粗いドットに落とす：大きく描く → 1ドットに入る元の絵のうち、いちばん多い色にする → 色の数をまとめる → 外側に1ドットの輪郭
+ *   ゲームで使うのは 'pixel3'（ドット弱：打者 約350ドット・64色）。'pixel2'（中）・'pixel'（強）は試作で比べたときのもの
  */
 (function (BB) {
   'use strict';
@@ -126,7 +124,8 @@
     });
     return jobs;
   };
-  // 画像を作る（tools/gen_pixel.js から呼ぶ）
+  BB.PIXEL_BOX = function (level, kind) { var keep = BB.FIG_STYLE; BB.FIG_STYLE = level; try { return boxOf(kind); } finally { BB.FIG_STYLE = keep; } };
+  // 画像を作る（tools/gen_batter_pix.js から呼ぶ）
   BB.PIXEL_BUILD = function (level, kind, team, pose) {
     var keep = BB.FIG_STYLE; BB.FIG_STYLE = level;
     try { var p = poseKey(kind, team, pose); return { key: level + '/' + kind + '/' + team + '/' + keyStr(p), url: build(kind, team, p).cv.toDataURL('image/png') }; } finally { BB.FIG_STYLE = keep; }

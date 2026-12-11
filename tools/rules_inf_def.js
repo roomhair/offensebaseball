@@ -17,7 +17,7 @@ as(mod(bb0, '遊', { field: 50, arm: 30 }) > mod(bb0, '遊', { field: 50, arm: 5
 const cs = [30, 50, 70].map(a => BB.infieldChain(bb0, '遊', { field: 50, arm: a }).tThrow);
 as(cs[0] > cs[1] && cs[1] > cs[2], `肩力が高いほど送球時間が短い（肩30/50/70：${cs.map(x => x.toFixed(2)).join(' / ')}秒）`);
 // 4) 実際の試合：守備側の守備力・肩力が違うチームで、同じ走力の打者の内野安打率を比べる（走力60）
-const TEAM = process.env.TEAM; const S = BB.migrate(JSON.parse(fs.readFileSync(TEAM, 'utf8')));
+const TEAM = process.env.TEAM; const S = TEAM ? BB.migrate(JSON.parse(fs.readFileSync(TEAM, 'utf8'))) : (() => { const s = BB.newGame('A', '東東京'); s.season.pref = BB.makeBracket(s, 'pref'); return s; })();   // TEAM（セーブのJSON）が無ければ新しいチームで
 function rate(def, speed, n) {
   S.players.forEach(p => { p.speed = speed; });
   let g = 0, inf = 0, guard = 0;
@@ -34,7 +34,7 @@ function rate(def, speed, n) {
 }
 const N = +process.argv[2] || 25000;
 const rLow = rate({ field: 30, arm: 30 }, 60, N), rMid = rate({ field: 50, arm: 50 }, 60, N), rHigh = rate({ field: 70, arm: 70 }, 60, N);
-console.log(`  走力60の打者の内野安打率：守備側が低い（守備力・肩力30）${rLow.toFixed(1)}%　普通（50）${rMid.toFixed(1)}%　高い（70）${rHigh.toFixed(1)}%（基本 15.0%）`);
+console.log(`  走力60の打者の内野安打率：守備側が低い（守備力・肩力30）${rLow.toFixed(1)}%　普通（50）${rMid.toFixed(1)}%　高い（70）${rHigh.toFixed(1)}%（基本 ${(BB.infieldBase(60) * 100).toFixed(1)}%）`);
 as(rLow > rMid + 1 && rMid > rHigh + 1, '守備側の守備力・肩力が高いほど、内野安打率が低い（差が結果に出る）');
-as(Math.abs(rMid - 15) < 1.8, '平均的な守備側（守備力・肩力50）では、走力60の平均内野安打率は基本確率の15%前後（守備適性の減点などのぶれを含む）');
+as(Math.abs(rMid - BB.infieldBase(60) * 100) < 1.8, '平均的な守備側（守備力・肩力50）では、走力60の平均内野安打率は基本確率（' + (BB.infieldBase(60) * 100).toFixed(1) + '%）前後（守備適性の減点などのぶれを含む）');
 console.log(ok ? 'ALL OK' : 'FAILED'); process.exit(ok ? 0 : 1);

@@ -8,6 +8,7 @@ function career(startAbility, pot, years, opt) {
   const S = { year: 2030, pros: [], usedNames: {}, players: [], history: [], season: {} };
   const pro = { id: 'x' + Math.random(), name: 'T', pos: '左', bats: '右', throws: 'R', school: 'A', gradYear: 2030, draftYear: 2030, draftRank: 1, team: 'T', teamHistory: [], ability: JSON.parse(JSON.stringify(startAbility)), potential: pot, birthYear: 2030 - 18, status: '現役', seasons: [], zeroYears: 0, genius: null };
   S.pros.push(pro); const traj = [];
+  if (opt && opt.keep) for (let j = 0; j < BB.PRO_MIN - 1; j++) S.pros.push(Object.assign(JSON.parse(JSON.stringify(pro)), { id: 'f' + j + Math.random(), name: 'F' + j }));   // 成績を見るときは9人そろえる（9人未満は試合がない）
   for (let y = 1; y <= years; y++) { const before = mean(KEYS.map(k => pro.ability[k])); BB.simulateProSeason(S, 2030 + y); traj.push({ age: 18 + y, avg: mean(KEYS.map(k => pro.ability[k])), status: pro.status, pro }); if (pro.status === '引退' && !(opt && opt.keep)) { pro.status = '現役'; pro.retireYear = null; } }
   return traj;
 }
@@ -39,7 +40,7 @@ const late = decStart.filter(a => a >= 32).length / decStart.length, earlyP = de
 console.log('  ピーク年齢の分布 平均' + mean(decStart).toFixed(1) + ' 標準偏差' + sd.toFixed(1) + ' 25歳以下で頭打ち' + (100 * earlyP).toFixed(0) + '% 32歳以降まで伸びた' + (100 * late).toFixed(0) + '%');
 as(sd >= 2.0 && late > 0 && earlyP > 0, '衰え始め（ピーク）の年齢に個人差がある');
 // 年齢と年数の計算（高卒）
-{ const S = { year: 2030, pros: [], usedNames: {}, players: [], history: [], season: {} }; const pro = { id: 'a', name: 'T', pos: '左', bats: '右', throws: 'R', school: 'A', gradYear: 2030, draftYear: 2030, draftRank: 1, team: 'T', teamHistory: [], ability: JSON.parse(JSON.stringify(start)), potential: 0, birthYear: 2012, status: '現役', seasons: [], zeroYears: 0 }; S.pros.push(pro); for (let y = 2031; y <= 2034; y++) BB.simulateProSeason(S, y);
+{ const S = { year: 2030, pros: [], usedNames: {}, players: [], history: [], season: {} }; const pro = { id: 'a', name: 'T', pos: '左', bats: '右', throws: 'R', school: 'A', gradYear: 2030, draftYear: 2030, draftRank: 1, team: 'T', teamHistory: [], ability: JSON.parse(JSON.stringify(start)), potential: 0, birthYear: 2012, status: '現役', seasons: [], zeroYears: 0 }; S.pros.push(pro); for (let j = 0; j < BB.PRO_MIN - 1; j++) S.pros.push(Object.assign(JSON.parse(JSON.stringify(pro)), { id: 'f' + j, name: 'F' + j }));   /* 9人そろわないと試合（成績の記録）がないので、仲間を足す */ for (let y = 2031; y <= 2034; y++) BB.simulateProSeason(S, y);
   as(pro.seasons[0].age === 19 && pro.seasons[0].n === 1 && pro.seasons[3].age === 22 && pro.seasons[3].n === 4, '高卒年齢：1年目=19歳、4年目=22歳（' + pro.seasons.map(x => x.age).join(',') + '）'); }
 // 二重適用なし：1年に1回だけ能力が動く（1年の変化の大きさ）
 { const d = []; for (let i = 0; i < 2000; i++) { const S = { year: 2030, pros: [], usedNames: {}, players: [], history: [], season: {} }; const pro = { id: 'b', name: 'T', pos: '左', bats: '右', throws: 'R', school: 'A', gradYear: 2030, draftYear: 2030, draftRank: 1, team: 'T', teamHistory: [], ability: JSON.parse(JSON.stringify(start)), potential: 0, birthYear: 2012 + 8, status: '現役', seasons: [], zeroYears: 0 }; S.pros.push(pro); const b = mean(KEYS.map(k => pro.ability[k])); BB.simulateProSeason(S, 2031); d.push(Math.abs(mean(KEYS.map(k => pro.ability[k])) - b)); }

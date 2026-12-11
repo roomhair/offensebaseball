@@ -7144,7 +7144,7 @@
         nz(t + 0.05, dur * 0.9, { f: 2600, q: 0.7, v: v * 0.25, a: dur * 0.25 });
         var n = o.claps == null ? Math.round(dur * 9) : o.claps;
         for (var i = 0; i < n; i++)
-            nz(t + Math.random() * dur * 0.9, 0.025, { f: 1800 + Math.random() * 1800, q: 0.9, v: v * (0.12 + Math.random() * 0.14), a: 0.001 });
+            nz(t + dur * (0.28 + Math.random() * 0.6), 0.035, { f: 1800 + Math.random() * 1800, q: 0.9, v: v * (0.1 + Math.random() * 0.12), a: 0.004 });
     }
     function siren(t, dur, v, hi) {
         var c = AU.ctx, os = c.createOscillator(), os2 = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();

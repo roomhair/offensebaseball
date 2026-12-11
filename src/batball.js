@@ -257,6 +257,7 @@
   BB.infNorm = function (speed) { var T = [[40, 1.83], [50, 2.16], [60, 2.47], [70, 2.76], [80, 3.10], [90, 3.69], [100, 4.95], [120, 7.2]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
   BB.infieldHitProb = function (speed, bb, geo, pos, f) { return BB.infieldBase(speed) * infPosF(pos, speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed); }; // ヒットになる確率を上限として使う（engine側）
   BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.021, pop: 0.7 };
+  BB.INF_THRU_F = 1;   // 内野へのゴロが内野を抜けるヒットになる確率の倍率（走力を外したぶん、内野安打の上乗せで平均的な走力〈50〉のゴロのヒット数が従来とそろうように）
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
   BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };
 

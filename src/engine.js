@@ -628,7 +628,7 @@
     var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
-      pHit = K.gBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.gMeet + (b.speed - 50) * K.gSpeed - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
+      pHit = K.gBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.gMeet + (inf ? 0 : (b.speed - 50) * K.gSpeed) - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
     } else if (kind === 'line') {
       pHit = K.lBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.lMeet + ((K === BB.BAL ? BB.effPower(b.power) : b.power) - 50) * K.lPow - (f.field - 50 - BB.DEF_SHIFT) * 0.0032 - (pq - 50) * 0.001 * K.pqF;
     } else if (kind === 'fly') {
@@ -650,13 +650,15 @@
     pHit = clamp(pHit * oppF, 0.005, 0.88);
     if (kind === 'pop') pHit = 0;   // 内野に上がったポップフライは、内野手が追えるのでヒットにしない（外野手が追ってヒットになる不自然な打球をなくす）
     if (inf) {
-      // 内野安打：従来の「ゴロのヒットになる確率」（従来の内野安打＋通常のヒット）をそのままヒットの総数とし、そのうち内野安打になる分を、走力の基本確率と打球の状況で決める。
-      //   ヒットの総数は打球ごとに従来と同じなので、打率・得点は変わらない（ヒットの内訳が変わるだけ）
-      var pOld = (weak && (pos === '遊' || pos === '三')) ? clamp(0.10 + (b.speed - 50) * 0.009 - (f.arm - 50) * 0.002 - (f.field - 50) * 0.002, 0.01, 0.55) : 0;
-      var pTot = pOld + (1 - pOld) * pHit;
-      pI = Math.min(pTot, pI);
-      if (chance(pI)) { var ih = baseHit(m, b, kind, pos, f, false, pullX, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }
-      pHit = clamp((pTot - pI) / (1 - pI), 0, 0.99);
+      // 内野へのゴロ：① 内野を抜けるかどうかは打球だけで決める（走力は関係しない）。
+      //   ② 抜けずに内野手が捕ったゴロだけ、走力・打球の状況・守備で内野安打（セーフ）になるかを決める。内野安打のぶんはヒットに上乗せ（足が速いほど打率が上がる）
+      //   ゴロ全体のうち内野安打になる割合が pI（走力の基本確率×打球の状況）になるように、捕ったゴロでのセーフの確率を出す
+      var pThru = clamp(pHit * BB.INF_THRU_F, 0, 0.95), qI = clamp(pI / Math.max(0.05, 1 - pThru), 0, 0.95);
+      if (chance(pThru)) pHit = 1;
+      else {
+        if (chance(qI)) { var ih = baseHit(m, b, kind, pos, f, false, pullX, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }
+        pHit = 0;
+      }
     }
 
     if (chance(pHit)) { var hres = baseHit(m, b, kind, pos, f, true, pullX, bb); BB.shapeBall(hres, bb, hres.fielder || pos, false, d); hres.text = BB.describeText(hres.text, bb, true); return hres; }

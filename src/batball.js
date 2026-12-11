@@ -255,7 +255,7 @@
     return clamp(Math.exp(BB.INF_T.kappa * (c.total + (lead || 0) - BB.INF_T.t0)), 0.2, 5);
   };
   // 打球ごとの上限（ヒットになる確率）で頭打ちになる分を補い、全ゴロの平均が基本確率になるようにそろえる係数（走力ごと。試合の実測でそろえた）
-  BB.infNorm = function (speed) { var T = [[40, 1.19], [50, 1.18], [60, 1.14], [70, 0.84], [80, 0.845], [90, 0.83], [100, 0.89], [120, 0.93]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
+  BB.infNorm = function (speed) { var T = [[40, 1.015], [50, 1.07], [60, 1.047], [70, 0.763], [80, 0.755], [90, 0.747], [100, 0.80], [120, 0.837]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
   // 打者が一塁でセーフになる確率（ゴロ全体のうちの割合）：打者の走力・打球の状況（捕るまでの時間・一塁までの距離）・守備
   BB.infieldHitProb = function (speed, bb, geo, pos, f) { return BB.infieldBase(speed) * infPosF(pos, speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed); };
   // フォースの塁へ向かう走者がセーフになる確率（同じ尺度）：その走者の走力・リード（エンドランならさらに有利）・捕った地点からその塁までの距離
@@ -266,6 +266,9 @@
     return BB.infieldBase(speed) * BB.infieldMod(bb, geo, pos, f, BB.BASE_XY[to], BB.INF_LEAD + (hitRun ? BB.INF_LEAD_HR : 0)) * BB.infNorm(speed);
   };
   BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.021, pop: 0.7 };
+  // 内野へのゴロが内野を抜けるヒットになる確率の倍率（全員同じ。走力は関係しない）。以前の仕組みでは「ゴロのヒットの合計」から内野安打の分を差し引いたものが抜けるヒットだったので、
+  //   その頃の割合（走力50の選手で約2割）にそろえる
+  BB.INF_THRU_F = 0.74;
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）
   BB.G_K = { ground: 0.55, line: 0.55, fly: 0.5, pop: 0.3 };
 

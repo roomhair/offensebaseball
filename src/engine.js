@@ -653,7 +653,7 @@
       // 内野へのゴロ：① 内野を抜けるかどうかは打球だけで決める（走力は関係しない）。
       //   ② 抜けずに内野手が捕ったゴロだけ、走力・打球の状況・守備で内野安打（セーフ）になるかを決める。内野安打のぶんはヒットに上乗せ（足が速いほど打率が上がる）
       //   ゴロ全体のうち内野安打になる割合が pI（走力の基本確率×打球の状況）になるように、捕ったゴロでのセーフの確率を出す
-      var pThru = clamp(pHit * BB.INF_THRU_F, 0, 0.95), qI = clamp(pI / Math.max(0.05, 1 - pThru), 0, 0.95);
+      var pThru = clamp(pHit, 0, 0.95), qI = clamp(pI / Math.max(0.05, 1 - pThru), 0, 0.95);
       if (chance(pThru)) pHit = 1;
       else {
         if (chance(qI)) { var ih = baseHit(m, b, kind, pos, f, false, pullX, bb); ih.infield = true; BB.shapeBall(ih, bb, pos, true, d); ih.text = BB.describeText(ih.text, bb, true); return ih; }

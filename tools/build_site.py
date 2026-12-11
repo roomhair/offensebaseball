@@ -142,7 +142,7 @@ foot = '''<aside id="ad-footer" class="ad-slot site-ad" hidden><span class="ad-l
     <a href="../privacy.html">プライバシーポリシー</a>
     <a href="../contact.html">お問い合わせ</a>
   </nav>
-  <p>実在の大会・学校・選手とは関係のない架空のシミュレーションです。</p>
+  <p><span style="display:inline-block">実在の大会・学校・選手とは</span><span style="display:inline-block">関係のない架空のシミュレーションです。</span></p>
 </footer>
 '''
 body = swap(body, '<div id="modal-root"></div>\n', '<div id="modal-root"></div>\n' + foot, 'モーダルの置き場所')

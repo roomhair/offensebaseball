@@ -78,7 +78,7 @@
     <a href="../privacy.html">プライバシーポリシー</a>
     <a href="../contact.html">お問い合わせ</a>
   </nav>
-  <p>実在の大会・学校・選手とは関係のない架空のシミュレーションです。</p>
+  <p><span style="display:inline-block">実在の大会・学校・選手とは</span><span style="display:inline-block">関係のない架空のシミュレーションです。</span></p>
 </footer>
 <script>
 (function (BB) {
@@ -9961,6 +9961,28 @@
             '<div class="tb-l" data-act="' + act + '" style="cursor:pointer">' + (S && !onHome ? '<span class="school">' + esc(S.school) + '</span><span class="when">' + esc(phaseLabel()) + '</span>' : '<span class="school">打つだけ高校野球</span>') + '</div>' +
             '<button class="btn-gear" data-act="gear" aria-label="メニュー（セーブ・設定・info）"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
     }
+    function parts(w) {
+        if (w.length <= 10)
+            return [w];
+        var out = [], cur = '';
+        for (var i = 0; i < w.length; i++) {
+            var ch = w[i], nx = w[i + 1] || '';
+            if (ch === '（' || ch === '「') {
+                if (cur.length >= 3) {
+                    out.push(cur);
+                    cur = '';
+                }
+            }
+            cur += ch;
+            if (/[はがをにでともへ）」]/.test(ch) && /[\u3400-\u9fff々\u30a0-\u30ffA-Za-z0-9０-９（「]/.test(nx) && cur.length >= 3 && w.length - i - 1 >= 3) {
+                out.push(cur);
+                cur = '';
+            }
+        }
+        if (cur)
+            out.push(cur);
+        return out;
+    }
     function wrapProse(root) {
         if (!root || !document.createTreeWalker)
             return;
@@ -9976,13 +9998,11 @@
             if (d.indexOf('flex') >= 0 || d.indexOf('grid') >= 0 || d === 'table-cell')
                 return;
             var f = document.createDocumentFragment();
-            String(t.nodeValue).replace(/([^、。！？：\s\u3000]+[、。！？：]?)|([\s\u3000]+)/g, function (m, w, sp) {
-                if (w) {
-                    var e = document.createElement('span');
-                    e.className = 'cl';
-                    e.textContent = w;
-                    f.appendChild(e);
-                }
+            var K = '\u3400-\u9fff々';
+            var tx = String(t.nodeValue).replace(new RegExp('(^|[^' + K + '])([' + K + ']{1,3}) (?=[' + K + ']{1,3}(?![' + K + ']))', 'g'), '$1$2\u00a0');
+            tx.replace(/([^、。！？： \t\r\n\u3000]+[、。！？：]?)|([ \t\r\n\u3000]+)/g, function (m, w, sp) {
+                if (w)
+                    parts(w).forEach(function (x) { var e = document.createElement('span'); e.className = 'cl'; e.textContent = x; f.appendChild(e); });
                 else
                     f.appendChild(document.createTextNode(sp));
                 return '';
@@ -10516,7 +10536,7 @@
                     '<button class="btn small" data-act="open-saveload-title">スロットからロード</button></div>' + note;
             })() +
             (function () { var a = BB.Store.alt(BB.SAVE_KEY), sm = a ? BB.summaryOf(a.v) : null; return sm ? '<div class="panel"><h3>別のセーブがあります</h3><p class="muted" style="font-size:12.5px;margin:0 0 8px">クラウドの新しい保存で置き換えられた、このブラウザの保存：<b>' + esc(sm.school) + ' ' + sm.year + '年度' + (sm.inMatch ? '（試合中）' : '') + '</b>（' + new Date(a.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '）。「続きから」のデータが違うときは、こちらを読み込めます。</p><button class="btn small" data-act="use-alt-save">こちらを「続きから」にする</button></div>' : ''; })() +
-            '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の地方大会と全国大会を勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
+            '<div class="panel"><h3>打つだけ高校野球とは</h3><p style="margin:0;font-size:14px;line-height:1.85" class="muted">野球部の監督として部員を育て、夏の地方大会と全国大会を<wbr>勝ち抜く育成シミュレーションです。試合では投手の球に合わせて「打つ」、作戦は「バント」「盗塁」。相手の攻撃は実況で伝えられます。試合の活躍で選手が成長し、ごくまれに天才が入部したり、選手が覚醒したりします。卒業した3年生の中からプロ野球選手が生まれ、その後の成績も追いかけられます。</p></div></div>';
     };
     AFTER.title = function () {
         var cv = document.getElementById('title-cv');
@@ -10895,7 +10915,7 @@
     SCREENS.newgame = function () {
         if (!UI.ngRosters)
             ngNew();
-        return topbar() + '<div class="panel" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px">' +
+        return topbar() + '<div class="panel" style="width:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px">' +
             '<h2>新しい野球部をつくる</h2>' +
             '<label class="row"><span style="width:6em">学校名</span><input type="text" id="ng-school" maxlength="12" value="' + esc(UI.ngSchool || '青葉高校') + '"></label>' +
             '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (UI.ngPref || '神奈川') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
@@ -11051,7 +11071,7 @@
         return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
             '<div class="row" style="justify-content:space-between"><h2>オーダー編成</h2><div class="row"><button class="btn small" data-act="order-auto">おまかせ</button><button class="btn small primary" data-act="go-home">決定して戻る</button></div></div>' +
             '<div class="tabs"><button data-act="order-mode" data-v="swap" class="' + (mode === 'swap' ? 'on' : '') + '">打順・選手の入れ替え</button><button data-act="order-mode" data-v="pos" class="' + (mode === 'pos' ? 'on' : '') + '">守備位置の入れ替え</button></div>' +
-            '<p class="muted" style="font-size:12px;margin:0">' + (mode === 'swap' ? '2人を順に選ぶと入れ替わります。スタメン同士なら打順を交換（守備位置は選手についていきます）、控えを選ぶとその打順・守備位置に入ります。' : 'スタメン2人を選ぶと守備位置だけを交換します（打順はそのまま）。') + '　本職以外の守備位置に入ると守備力が下がります。</p>' +
+            '<p class="muted" style="font-size:12px;margin:0">' + (mode === 'swap' ? '2人を順に選ぶと入れ替わります。スタメン同士なら打順を交換<wbr>（守備位置は選手についていきます）、控えを選ぶと<wbr>その打順・守備位置に入ります。' : 'スタメン2人を選ぶと<wbr>守備位置だけを交換します<wbr>（打順はそのまま）。') + '本職以外の守備位置に入ると守備力が下がります。</p>' +
             '<div class="tbl-wrap"><table class="t">' + head + rows + '</table></div>' + spNote(S.lineup.map(function (e) { return by[e.pid]; })) +
             '<h3>控え選手</h3><div class="tbl-wrap"><table class="t">' + head + (brows || '<tr><td colspan="13" class="muted">控えはいません</td></tr>') + '</table></div>' + spNote(bench) + '</div>';
     };
@@ -12299,7 +12319,7 @@
             return '<div class="awaken-card" style="animation-delay:' + (i * 0.5) + 's"><div class="aw-title pixel">' + pn({ id: a.pid, name: a.name }) + ' が覚醒した！</div>' +
                 a.ups.map(function (u) { return '<div class="aw-line"><span class="pixel">' + BB.STAT_LABEL[u.k] + '</span><span class="num">' + u.before + ' → <b>' + u.after + '</b>' + (u.k !== 'traj' ? ' <span class="rk rk-' + BB.rank(u.after) + '">' + BB.rank(u.after) + '</span>' : '') + '</span><span class="aw-up">+' + (u.after - u.before) + '</span></div>'; }).join('') + '</div>';
         }).join('');
-        return topbar() + '<div class="awaken-screen"><canvas id="aw-cv" aria-hidden="true"></canvas><div class="aw-inner"><h2 class="aw-head pixel">覚 醒</h2>' + cards +
+        return topbar() + '<div class="awaken-screen" data-act="go-awaken-status" data-i="0" style="cursor:pointer"><canvas id="aw-cv" aria-hidden="true"></canvas><div class="aw-inner"><h2 class="aw-head pixel">覚 醒</h2>' + cards +
             '<button class="push" data-act="go-awaken-status" data-i="0">PUSH</button></div></div>';
     };
     SCREENS.awakenStatus = function (p) {
@@ -12604,7 +12624,7 @@
             var obs = S.alumni.map(function (a) { return { p: a, pro: false }; }).concat(S.pros.map(function (p) { return { p: p, pro: true }; }));
             obs.sort(function (a, b) { return b.p.gradYear - a.p.gradYear; });
             body = obs.length ? '<div class="tbl-wrap"><table class="t"><tr><th>卒業</th><th class="l">選手名</th><th>守備</th><th class="l">進路</th><th>試合</th><th>打率</th><th>本塁打</th><th>打点</th><th>盗塁</th><th>OPS</th><th class="l">評価</th></tr>' +
-                obs.map(function (o) { var s = o.p.hsStats, c = BB.calc(s); return '<tr><td>' + o.p.gradYear + '</td><td class="l">' + pn(o.p) + '</td><td>' + o.p.pos + '</td><td class="l">' + (o.pro ? '<span class="gold">' + esc(S.proLeague ? S.proLeague.us : o.p.draftTeam) + ' ' + o.p.draftLabel.replace('ドラフト', '') + '</span>' : '<span class="muted">引退</span>') + '</td><td>' + s.G + '</td><td>' + f3(c.avg) + '</td><td>' + s.HR + '</td><td>' + s.RBI + '</td><td>' + s.SB + '</td><td>' + f3(c.ops) + '</td><td class="l">' + esc(o.p.evalLabel) + '</td></tr>'; }).join('') + '</table></div>'
+                obs.map(function (o) { var s = o.p.hsStats, c = BB.calc(s); return '<tr><td>' + o.p.gradYear + '</td><td class="l">' + pn(o.p) + '</td><td>' + o.p.pos + '</td><td class="l">' + (o.pro ? '<span class="gold" style="white-space:nowrap">' + esc(S.proLeague ? S.proLeague.us : o.p.draftTeam) + ' ' + o.p.draftLabel.replace('ドラフト', '') + '</span>' : '<span class="muted" style="white-space:nowrap">引退</span>') + '</td><td>' + s.G + '</td><td>' + f3(c.avg) + '</td><td>' + s.HR + '</td><td>' + s.RBI + '</td><td>' + s.SB + '</td><td>' + f3(c.ops) + '</td><td class="l">' + esc(o.p.evalLabel) + '</td></tr>'; }).join('') + '</table></div>'
                 : '<div class="muted">まだ卒業生はいません。</div>';
         }
         return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2>記録</h2><div class="row"><div class="tabs"><button data-act="rec-tab" data-v="history" class="' + (tab === 'history' ? 'on' : '') + '">年度別</button><button data-act="rec-tab" data-v="ob" class="' + (tab === 'ob' ? 'on' : '') + '">卒業生</button></div><button class="btn small" data-act="go-home">戻る</button></div></div>' + body + '</div>';
@@ -12616,15 +12636,17 @@
         return '<div class="tbl-wrap"><table class="t">' + games.map(function (g) { return '<tr><td class="l">' + esc(g.label) + '</td><td class="l">' + esc(g.opp) + '</td><td class="' + (g.result === '勝' ? 'gold' : 'redt') + '">' + g.result + '</td><td class="num">' + g.us + ' - ' + g.them + '</td></tr>'; }).join('') + '</table></div>';
     }
     function onClick(e) {
+        var gm = document.getElementById('gear-menu');
         var pnEl = e.target.closest('.pn');
         if (pnEl) {
+            if (gm)
+                gm.remove();
             e.preventDefault();
             BB.Audio.init();
             BB.Audio.se('click');
             showPlayer(pnEl.getAttribute('data-pid'));
             return;
         }
-        var gm = document.getElementById('gear-menu');
         var el = e.target.closest('[data-act]');
         if (gm && !(el && el.getAttribute('data-act') === 'gear'))
             gm.remove();

@@ -66,8 +66,10 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .fit1 > * { white-space: nowrap; min-width: 0; }
 .fit1 > .btn { flex: 0 1 auto; padding-left: 9px; padding-right: 9px; font-size: 14.5px; }
 .fit1 > .btn.small { padding-left: 9px; padding-right: 9px; font-size: 12.5px; }
+
+.fit1 > .btn.primary { letter-spacing: .01em; padding-right: 11px; }
 @media (max-width: 380px) { .fit1 { gap: 5px; } .fit1 > .btn { padding-left: 7px; padding-right: 7px; font-size: 13.5px; } }
-@media (max-width: 350px) { .fit1 { gap: 4px; } .fit1 > .btn { padding-left: 6px; padding-right: 6px; font-size: 13px; } .fit1 > .btn.small { padding-left: 6px; padding-right: 6px; font-size: 11.5px; } }
+@media (max-width: 350px) { .fit1 { gap: 4px; } .fit1 > .btn { padding-left: 6px; padding-right: 6px; font-size: 13px; letter-spacing: 0; } .fit1 > .btn.primary { padding-left: 8px; padding-right: 10px; flex-shrink: 0; } .fit1 > .btn:not(.primary):not(.small) { font-size: 12.5px; } #app > .panel, #app > * > .panel { padding-left: 12px; padding-right: 12px; } .fit1 > .btn.small { padding-left: 6px; padding-right: 6px; font-size: 11.5px; } }
 
 
 .btn { min-height: 44px; padding: 8px 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; border: 1.5px solid var(--green); border-radius: 99px;
@@ -107,6 +109,8 @@ table.t td.l, table.t th.l { text-align: left; }
 .ngt .ngs { white-space: nowrap; font-size: 11px; line-height: 1.1; }
 .ngt .ngs .rk { display: block; font-size: 13px; margin: 0 auto; }
 .ngt .ngs .rankval { display: block; font-size: 11px; margin: 0; }
+
+@media (max-width: 340px) { .ngt .ngn .pn { font-size: 11.5px; letter-spacing: -.02em; } .ngt .ngn .nmb { font-size: 9px; letter-spacing: -.03em; } }
 table.t tr.sel td { background: var(--lamp-l) !important; }
 table.t tr.click { cursor: pointer; }
 table.t tr.click:hover td { background: var(--green-l); }
@@ -219,6 +223,18 @@ table.t tr.click:hover td { background: var(--green-l); }
 .fieldbox { position: relative; background: #4eaef0; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .fieldbox canvas { width: 100%; display: block; }
 .fieldbox { container-type: inline-size; }
+
+@media (max-width: 760px) {
+  .mg-main > #fieldbox { width: min(100%, max(240px, calc((100vh - var(--ad-h, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 356px) * 1.089))); align-self: center; }
+  @supports (height: 100dvh) { .mg-main > #fieldbox { width: min(100%, max(240px, calc((100dvh - var(--ad-h, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 356px) * 1.089))); } }
+}
+
+@media (max-width: 760px) and (max-height: 620px) {
+  .mg-main .actions > .btn.primary { min-height: 100px; }
+  .mg-main .actions .act-side .btn { padding: 2px 6px; font-size: 14px; line-height: 1.2; }
+  .mg-main .actions .act-side .btn small { font-size: 9px; line-height: 1.1; }
+  .mg-main > #fieldbox { width: min(100%, max(210px, calc((100vh - var(--ad-h, 0px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 330px) * 1.089))); }
+}
 
 @media (hover: none) and (pointer: coarse) { .kbd-hint { display: none; } }
 
@@ -423,7 +439,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .aw-line { display: grid; grid-template-columns: 5em 1fr auto; gap: 8px; align-items: center; }
 .aw-up { color: var(--clay-d); font-family: var(--font-num); font-weight: 900; font-size: 19px; }
 .awaken-btn { animation: blink 1s steps(2) infinite; }
-.push { background: none; border: 0; color: #fff; font-family: var(--font-num); font-weight: 800; font-size: 20px; letter-spacing: .3em; animation: blink 1s steps(2) infinite; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.push { min-width: 160px; min-height: 48px; background: none; border: 0; color: #fff; font-family: var(--font-num); font-weight: 800; font-size: 20px; letter-spacing: .3em; animation: blink 1s steps(2) infinite; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
 @keyframes blink { 50% { opacity: .35; } }
 
 .slot-list { display: flex; flex-direction: column; gap: 10px; }
@@ -448,6 +464,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .wa-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; animation: rise .7s ease-out .9s both; }
 .wa-chips span { padding: 3px 12px; border: 1.5px solid rgba(255,211,77,.7); border-radius: 99px; font-size: clamp(11.5px, 3.3vw, 13.5px); font-weight: 700; color: #ffe9a8; background: rgba(255,255,255,.06); }
 .wa-btn { position: relative; z-index: 1; margin: 12px 16px 18px; height: 60px; border: 0; border-radius: 99px; background: linear-gradient(180deg, #ff9a47, #e2601c); color: #fff; font-family: var(--font-head); font-weight: 900; font-size: 21px; letter-spacing: .1em; box-shadow: 0 5px 0 #a8420f, 0 10px 22px rgba(0,0,0,.35); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 12px; animation: rise .7s ease-out 1.05s both; }
+.wa-btn { white-space: nowrap; }
 .wa-btn span { font-size: 15px; animation: waNudge 1s ease-in-out infinite; } .wa-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #a8420f, 0 5px 12px rgba(0,0,0,.35); }
 @keyframes waSpin { to { transform: rotate(360deg); } } @keyframes waFloat { 50% { transform: translateY(-6px); } } @keyframes waNudge { 50% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) { .wa-rays, .wa-globe, .wa-btn span { animation: none; } }

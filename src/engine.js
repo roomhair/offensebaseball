@@ -625,7 +625,7 @@
     }
     // エラー判定（アウトになりうる打球）
     var pHit;
-    var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
+    var inf = kind === 'ground' && '三遊二一投'.indexOf(pos) >= 0, pI = inf ? BB.infieldHitProb(b.speed, bb, geo, pos, f, infCtx(m)) : 0; // ゴロの内野安打（走力で決まる確率×打球の状況）
     if (kind === 'ground') {
       // 内野の間を抜けるゴロのヒット（強い打球ほど抜けやすい）
       pHit = K.gBase + ((K === BB.BAL ? BB.effMeet(b.meet) : b.meet) - 50) * K.gMeet + (inf ? 0 : (b.speed - 50) * K.gSpeed) - (f.field - 50 - BB.DEF_SHIFT) * 0.004 - (pq - 50) * 0.0008 * K.pqF; // 足が速いほど内野ゴロがヒットになりやすい（際どい当たりでセーフ）
@@ -1407,6 +1407,12 @@
     return { r: 'inplay', weak: ballWeak || weakX || (!perfectE && chance(Math.min(0.95, (Math.abs(err) <= w.perfect * 1.6 ? (early ? 0.12 : 0.5) : (pullZone ? 0.25 : (early ? 0.35 : 0.5))) * BB.BAL.offWeak))) || (fork && !perfect && chance(0.4)), perfect: perfectE, pull: pl, boost: boost, tn: tnv, pit: pitInfo, dir0: dir0, opt: opt, earlyIn: earlyIn };
   };
   // 打つ時刻でのボールの位置（コース）：変化球は、本塁に着く位置（zx・zy）ではなく、打者が打つ時刻の位置で、内角・外角・高低を決める
+  // 内野ゴロのときのフォースの走者（一塁走者→二塁、一・二塁なら二塁走者→三塁、満塁なら三塁走者→本塁）
+  function infCtx(m) {
+    var bs = m.bases || [], forced = [];
+    if (bs[0]) { forced.push({ speed: bs[0].speed, to: 2 }); if (bs[1]) { forced.push({ speed: bs[1].speed, to: 3 }); if (bs[2]) forced.push({ speed: bs[2].speed, to: 4 }); } }
+    return { forced: forced, hitRun: !!m.hitRun };
+  }
   function PZX(p) { return p.cx != null ? p.cx : p.zx; }
   function PZY(p) { return p.cy != null ? p.cy : p.zy; }
   // 見逃し：ボールの一部でもゾーンを通ればストライク（ゾーン内の球に当たってもストライク）。

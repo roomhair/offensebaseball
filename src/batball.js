@@ -220,14 +220,14 @@
   // 打球の種類ごとの g の平均（ヒット率が従来から大きく変わらないよう、g の平均からのずれでヒット率を増減させる）
   var OFX = { '左': 0.88, '中': 1.15, '右': 0.88 }; // 外野の守備範囲の補正（中堅に集まりすぎないよう、左右をやや広く・中をやや狭く）
   // ゴロの内野安打：ゴロ全体のうち内野安打になる割合（%）。内野安打はヒットに上乗せなので、足の速さで打率が上がりすぎないよう、速い側はなだらかに
-  //   走力40で2%、50で5%、60で8%、70で11%、80で14%、90で16.5%、100で19%（100超は1につき0.25%ずつ）。40未満は1につき0.2%ずつ下がり、最低0%
-  BB.INF_BASE_T = [[40, 2], [50, 5], [60, 8], [70, 11], [80, 14], [90, 16.5], [100, 19]];
+  //   走力40で2.5%、50で6.25%、60で10%、70で13.75%、80で17.5%、90で20.6%、100で23.75%（100超は1につき0.3125%ずつ）。40未満は1につき0.25%ずつ下がり、最低0%
+  BB.INF_BASE_T = [[40, 2.5], [50, 6.25], [60, 10], [70, 13.75], [80, 17.5], [90, 20.625], [100, 23.75]];
   BB.infieldBase = function (speed) {
     var T = BB.INF_BASE_T;
-    if (speed >= 100) return (19 + (speed - 100) * 0.25) / 100;
-    if (speed <= 40) return Math.max(0, 2 + (speed - 40) * 0.2) / 100;
+    if (speed >= 100) return (23.75 + (speed - 100) * 0.3125) / 100;
+    if (speed <= 40) return Math.max(0, 2.5 + (speed - 40) * 0.25) / 100;
     for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return (T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0])) / 100;
-    return 0.19;
+    return 0.2375;
   };
   // 打球が向かった方向ごとの内野安打の出やすさ（一塁側・センター方向＝一塁手・二塁手・遊撃手・投手の前は出にくく、三塁側は従来どおり）
   // 走力70以上は従来どおり（係数なし）。走力60以下で係数が全部かかり、60〜70の間はなだらかに従来へ戻す
@@ -239,7 +239,7 @@
   //   走力そのものの効き（基本確率）とは別に、個々のプレーでの出やすさだけを上下させる（走力ごとの平均は infNorm でそろえる）
   var FB = [63.6, 63.6];   // 一塁ベースの位置
   BB.INF_T = { kappa: 1.6, t0: 3.6, field0: 0.5, fieldPer: 0.0045, runU: 22, release: 0.3, throw0: 28, throwPer: 0.28 };
-  BB.infieldChain = function (bb, pos, f) {
+  BB.infieldChain = function (bb, pos, f, tgt) {
     var T = BB.INF_T, SPOT = BB.SPOT, sp = SPOT[pos] || [0, 100], xr = Math.tan(bb.dir * Math.PI / 180) * sp[1];
     var rt = BB.fielderReachT ? BB.fielderReachT(bb, sp[1], pos === '三' || pos === '一') + 2 : 25;
     var lat = clamp(xr - sp[0], -rt, rt), cx = sp[0] + lat, cy = sp[1];                                   // 捕球位置（野手の守備範囲の中）
@@ -247,16 +247,27 @@
     var tBall = Math.hypot(cx, cy) / Math.max(20, bb.v / 3.6 * U * 0.95 * (1 - dd / 2));                  // 打球が捕球位置に届くまでの時間（秒）
     var field = f && f.field != null ? f.field : 50, arm = f && f.arm != null ? f.arm : 50;
     var tField = Math.max(0.2, T.field0 - T.fieldPer * (field - 50)) + Math.max(0, Math.abs(lat) / T.runU - tBall * 0.85); // 守備力が高いほど素早く処理。打球が来るまでに横へ動ききれない分だけ遅れる
-    var tThrow = T.release + Math.hypot(FB[0] - cx, FB[1] - cy) / ((T.throw0 + T.throwPer * (arm - 50)) * U);   // 一塁への送球時間：一塁から遠い位置で捕るほど、肩力が弱いほど長い
+    var to = tgt || FB, tThrow = T.release + Math.hypot(to[0] - cx, to[1] - cy) / ((T.throw0 + T.throwPer * (arm - 50)) * U);   // 送球時間：投げる先（ふつうは一塁。走者がいればフォースの塁）から遠い位置で捕るほど、肩力が弱いほど長い
     return { tBall: tBall, tField: tField, tThrow: tThrow, total: tBall + tField + tThrow, cx: cx, cy: cy };
   };
-  BB.infieldMod = function (bb, geo, pos, f) {
-    var c = BB.infieldChain(bb, pos, f);
-    return clamp(Math.exp(BB.INF_T.kappa * (c.total - BB.INF_T.t0)), 0.2, 5);
+  BB.infieldMod = function (bb, geo, pos, f, tgt, lead) {
+    var c = BB.infieldChain(bb, pos, f, tgt);
+    return clamp(Math.exp(BB.INF_T.kappa * (c.total + (lead || 0) - BB.INF_T.t0)), 0.2, 5);
   };
   // 打球ごとの上限（ヒットになる確率）で頭打ちになる分を補い、全ゴロの平均が基本確率になるようにそろえる係数（走力ごと。試合の実測でそろえた）
   BB.infNorm = function (speed) { var T = [[40, 1.19], [50, 1.18], [60, 1.14], [70, 0.84], [80, 0.845], [90, 0.83], [100, 0.89], [120, 0.93]]; if (speed <= T[0][0]) return T[0][1]; for (var i = 1; i < T.length; i++) if (speed <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (speed - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
-  BB.infieldHitProb = function (speed, bb, geo, pos, f) { return BB.infieldBase(speed) * infPosF(pos, speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed); }; // ヒットになる確率を上限として使う（engine側）
+  // 走者がいるとき：フォースの塁があれば、守備側は一塁とフォースの塁のうち、いちばんアウトを取りやすい所へ投げる。
+  //   全員セーフ（内野安打）になるのは、その送球にも間に合うとき。フォースの塁へ向かう走者は、その走者の走力と、リードしているぶんの有利（ヒットエンドランならさらに有利）で決まる
+  BB.BASE_XY = { 2: [0, 127.2], 3: [-63.6, 63.6], 4: [0, 0] };
+  BB.INF_LEAD = 0.6; BB.INF_LEAD_HR = 0.5;   // 走者のリードによる有利（秒）／ヒットエンドランで走っているときの上乗せ（秒）
+  BB.infieldHitProb = function (speed, bb, geo, pos, f, ctx) {
+    var p = BB.infieldBase(speed) * infPosF(pos, speed) * BB.infieldMod(bb, geo, pos, f) * BB.infNorm(speed);
+    if (ctx && ctx.forced) ctx.forced.forEach(function (r) {
+      var lead = BB.INF_LEAD + (ctx.hitRun ? BB.INF_LEAD_HR : 0);
+      p = Math.min(p, BB.infieldBase(r.speed) * BB.infieldMod(bb, geo, pos, f, BB.BASE_XY[r.to], lead) * BB.infNorm(r.speed));
+    });
+    return p;
+  }; // ヒットになる確率を上限として使う（engine側）
   BB.GMEAN = { ground: 0.16, line: 0.32, fly: 0.021, pop: 0.7 };
   BB.INF_THRU_F = 0.82;   // 内野へのゴロが内野を抜けるヒットになる確率の倍率（走力を外したぶん、内野安打の上乗せで平均的な走力〈50〉のゴロのヒット数が従来とそろうように）
   BB.FLY_DMEAN = 280;   // 外野フライの平均の落下距離（本塁打の出やすさの補正の基準）

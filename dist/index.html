@@ -6129,6 +6129,9 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     if (AU.ctx && AU.ctx.state === 'closed') { AU.ctx = null; AU.bgmNodes = []; if (AU.bgmTimer) clearInterval(AU.bgmTimer); AU.bgmTimer = null; }   // 閉じられていたら作り直す
     if (AU.ctx) { if (AU.ctx.state !== 'running') { try { AU.ctx.resume(); } catch (e) { } } return; }
     try {
+      // iPhone：標準ではマナーモード（消音スイッチ）中は音が出ない。ゲームの音として、マナーモード中も鳴らす（iOS 17以降のSafari・アプリ内表示が対応）
+      //   アプリ版は起動時にアプリ側で設定済み（ほかのアプリの音楽と重ねて鳴らす設定）なので、ここでは変えない
+      try { var isApp = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform(); if (!isApp && navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { }
       var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       AU.ctx = new C();
       AU.bgmGain = AU.ctx.createGain(); AU.seGain = AU.ctx.createGain();

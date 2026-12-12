@@ -301,8 +301,8 @@
 
   // ===== 出場決定の案内（全国優勝→世界大会、世界優勝→宇宙大会）。優勝画面と同じ組み方・同じ絵の描き方 =====
   var ADV = {
-    world: { from: '全国大会 優勝', en: 'ROAD TO THE WORLD', tn: '世界大会', text: '<b>{S}</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、<wbr>世界の強豪に挑みます。', chips: ['日本代表', '8チームのトーナメント', '世界一をめざせ'], act: 'go-world', btn: '世界大会へ' },
-    space: { from: '世界大会 優勝', en: 'ROAD TO THE COSMOS', tn: '宇宙大会', text: '<b>{S}</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、<wbr>太陽系の惑星の強豪に挑みます。', chips: ['地球代表', '8チームのトーナメント', '宇宙一をめざせ'], act: 'go-space', btn: '宇宙大会へ' }
+    world: { from: '全国大会 優勝', en: 'ROAD TO THE WORLD', tn: '世界大会', text: '<b>{S}</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、<wbr>世界の強豪に挑みます。', act: 'go-world', btn: '世界大会へ' },
+    space: { from: '世界大会 優勝', en: 'ROAD TO THE COSMOS', tn: '宇宙大会', text: '<b>{S}</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、<wbr>太陽系の惑星の強豪に挑みます。', act: 'go-space', btn: '宇宙大会へ' }
   };
   var ADV_EMB = {
     // 線刻の地球儀。日本の位置に赤い印
@@ -338,7 +338,6 @@
       '<h2 class="c2-title"><span class="c2-tn">' + A.tn + '</span><span class="c2-win c2-win4" data-t="出場決定">出場決定</span></h2>' +
       '<svg class="c2-emb" viewBox="0 0 300 240" aria-hidden="true">' + ADV_EMB[kind]() + '</svg>' +
       '<p class="c2-text">' + A.text.replace('{S}', esc(S.school)) + '</p>' +
-      '<div class="c2-chips">' + A.chips.map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' +
       '<button class="c2-btn" data-act="' + A.act + '">' + A.btn + '<span class="c2-chev" aria-hidden="true"></span></button>' +
       '</div></div>';
   };
@@ -357,7 +356,7 @@
         .from(q('.c2-tn'), { opacity: 0, y: 10, letterSpacing: '0.6em', duration: 0.7 }, 0.4)
         .from(q('.c2-win'), { opacity: 0, scale: 1.3, duration: 0.55, ease: 'power4.out' }, 0.52)
         .from(q('.c2-em'), { opacity: 0, scale: 0.85, transformOrigin: '50% 50%', duration: 0.9, ease: 'back.out(1.4)' }, 0.7)
-        .from(q('.c2-text, .c2-chips'), { opacity: 0, y: 8, duration: 0.6, stagger: 0.1 }, 1.0)
+        .from(q('.c2-text'), { opacity: 0, y: 8, duration: 0.6, stagger: 0.1 }, 1.0)
         .from(q('.c2-btn'), { opacity: 0, y: 12, duration: 0.6 }, 1.25)
         .fromTo(q('.c2-win'), { '--c2-shine': '-30%' }, { '--c2-shine': '130%', duration: 1.1, ease: 'power2.inOut' }, 1.0);
       var bgm = q('.c2-mer'), em = q('.c2-mer2'), st = { t: 0 };

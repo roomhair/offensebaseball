@@ -456,26 +456,6 @@ table.t tr.click:hover td { background: var(--green-l); }
 .slot-info { text-align: right; font-size: 14px; }
 .slot-btns { gap: 8px; }
 .slot-btns .btn { min-width: 110px; }
-/* ---- 世界大会への案内画面 ---- */
-.wa { position: relative; overflow: hidden; border-radius: 20px; min-height: min(78vh, 640px); display: flex; flex-direction: column; background: radial-gradient(120% 70% at 50% 28%, #2b4fb8 0%, #1a2a78 45%, #0c1546 100%); box-shadow: var(--shadow-lg); color: #fff; }
-.wa-rays { position: absolute; left: 50%; top: 31%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; background: repeating-conic-gradient(rgba(255,211,77,.13) 0 7deg, transparent 7deg 22deg); animation: waSpin 60s linear infinite; -webkit-mask-image: radial-gradient(closest-side, #000 0, transparent 60%); mask-image: radial-gradient(closest-side, #000 0, transparent 60%); }
-.wa::after { content: ""; position: absolute; inset: 0; background: radial-gradient(2px 2px at 12% 18%, #fff8, transparent), radial-gradient(2px 2px at 84% 12%, #fff9, transparent), radial-gradient(1.5px 1.5px at 70% 40%, #fff8, transparent), radial-gradient(1.5px 1.5px at 20% 52%, #fff7, transparent), radial-gradient(2px 2px at 92% 62%, #fff8, transparent), radial-gradient(1.5px 1.5px at 8% 80%, #fff6, transparent); pointer-events: none; }
-.wa-in { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px 20px 12px; text-align: center; }
-.wa-eyebrow { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: center; font-weight: 800; letter-spacing: .06em; white-space: nowrap; font-size: clamp(12px, 3.5vw, 15px); color: #ffe9a8; animation: rise .6s ease-out both; }
-.wa-eyebrow i { flex: 0 1 40px; height: 2px; background: linear-gradient(90deg, transparent, #ffd34d); } .wa-eyebrow i:last-child { transform: scaleX(-1); }
-.wa-globe { width: clamp(110px, 34vw, 170px); height: auto; margin: 6px 0 0; filter: drop-shadow(0 0 22px rgba(255,211,77,.55)); animation: champIn .9s cubic-bezier(.2,1.4,.4,1) .1s both, waFloat 3.4s ease-in-out 1s infinite; }
-.wa-world { font-family: var(--font-num); font-weight: 900; font-size: clamp(44px, 15vw, 84px); line-height: 1; letter-spacing: .12em; padding-left: .12em; color: #ffd34d; text-shadow: 0 0 20px rgba(255,138,61,.8), 0 4px 0 #6a2a00; animation: champIn .8s cubic-bezier(.2,1.4,.4,1) .25s both; }
-.wa-space { background: radial-gradient(120% 70% at 50% 28%, #4b2a9a 0%, #1f1457 45%, #05041a 100%); }
-.wa-title { font-family: var(--font-head); font-weight: 900; font-size: clamp(24px, 7.4vw, 38px); letter-spacing: .06em; text-shadow: 0 3px 0 rgba(0,0,0,.35); animation: rise .7s ease-out .45s both; }
-.wa-text b { color: #ffd34d; font-weight: 900; font-size: 1.12em; }
-.wa-text { text-wrap: balance; margin: 8px 0 0; max-width: 21em; font-size: clamp(14px, 3.9vw, 17px); line-height: 1.8; color: #e6ecff; animation: rise .7s ease-out .75s both; }
-.wa-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; animation: rise .7s ease-out .9s both; }
-.wa-chips span { padding: 3px 12px; border: 1.5px solid rgba(255,211,77,.7); border-radius: 99px; font-size: clamp(11.5px, 3.3vw, 13.5px); font-weight: 700; color: #ffe9a8; background: rgba(255,255,255,.06); }
-.wa-btn { position: relative; z-index: 1; margin: 12px 16px 18px; height: 60px; border: 0; border-radius: 99px; background: linear-gradient(180deg, #ff9a47, #e2601c); color: #fff; font-family: var(--font-head); font-weight: 900; font-size: 21px; letter-spacing: .1em; box-shadow: 0 5px 0 #a8420f, 0 10px 22px rgba(0,0,0,.35); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 12px; animation: rise .7s ease-out 1.05s both; }
-.wa-btn { white-space: nowrap; }
-.wa-btn span { font-size: 15px; animation: waNudge 1s ease-in-out infinite; } .wa-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #a8420f, 0 5px 12px rgba(0,0,0,.35); }
-@keyframes waSpin { to { transform: rotate(360deg); } } @keyframes waFloat { 50% { transform: translateY(-6px); } } @keyframes waNudge { 50% { transform: translateX(5px); } }
-@media (prefers-reduced-motion: reduce) { .wa-rays, .wa-globe, .wa-btn span { animation: none; } }
 /* ---- 優勝の演出 ---- */
 /* ---------- 優勝画面（src/champion.js）：4大会で同じ組み方・同じ文字の決まり。色だけでなく、背景と主役の絵を大会ごとに変える ---------- */
 .champ2 { --c2-ink: #ffffff; --c2-acc: #f2c94c; --c2-plate: rgba(6, 26, 70, .62); --c2-line: rgba(255,255,255,.55); --c2-shine: -30%;
@@ -529,12 +509,10 @@ table.t tr.click:hover td { background: var(--green-l); }
 .c2-adv { cursor: default; }
 .champ2 .c2-win.c2-win4 { font-size: clamp(44px, 17cqw, 96px); letter-spacing: .04em; padding-left: .04em; white-space: nowrap; }
 .c2-en { white-space: nowrap; }
-@media (max-height: 700px) { .c2-adv .c2-text { line-height: 1.6; font-size: 13px; } .c2-adv .c2-chips { margin-top: 6px; } .c2-adv .c2-btn { margin-top: 10px; min-height: 46px; } .c2-adv .c2-emb { min-height: 56px; } }
+@media (max-height: 700px) { .c2-adv .c2-text { line-height: 1.6; font-size: 13px; } .c2-adv .c2-btn { margin-top: 10px; min-height: 46px; } .c2-adv .c2-emb { min-height: 56px; } }
 .c2-adv .c2-emb { max-height: 230px; }
 .c2-text { margin: 4px 0 0; font-size: clamp(13px, 3.8cqw, 15px); line-height: 1.8; font-weight: 500; }
 .c2-text b { color: var(--c2-acc); font-weight: 800; }
-.c2-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
-.c2-chips span { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--c2-line); white-space: nowrap; }
 .c2-btn { margin-top: 16px; width: min(100%, 320px); min-height: 52px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-family: var(--font-head); font-weight: 900; font-size: 18px; letter-spacing: .12em; color: #10162e; background: var(--c2-acc); box-shadow: 0 3px 0 rgba(0,0,0,.35); display: inline-flex; align-items: center; justify-content: center; }
 .c2-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
 .c2-btn .c2-chev { border-width: 3px; }
@@ -817,7 +795,7 @@ input[type=range] { accent-color: var(--clay); }
 .sp { display: inline-block; width: .5em; }
 .cl { display: inline-block; }
 .panel h2 > span { min-width: 0; }
-.banner, .big, .ace-banner, .champ-title, .champ-sub2, .wa-text, .dr-stat, h1, h2, h3, h4, .toast { text-wrap: balance; }
+.banner, .big, .ace-banner, .champ-title, .champ-sub2, .dr-stat, h1, h2, h3, h4, .toast { text-wrap: balance; }
 p, li, dd, .today, .meta, td, .log div { text-wrap: pretty; }
 .hp-inn { white-space: nowrap; }
 .tabs button { white-space: nowrap; }
@@ -8321,8 +8299,8 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
 
   // ===== 出場決定の案内（全国優勝→世界大会、世界優勝→宇宙大会）。優勝画面と同じ組み方・同じ絵の描き方 =====
   var ADV = {
-    world: { from: '全国大会 優勝', en: 'ROAD TO THE WORLD', tn: '世界大会', text: '<b>{S}</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、<wbr>世界の強豪に挑みます。', chips: ['日本代表', '8チームのトーナメント', '世界一をめざせ'], act: 'go-world', btn: '世界大会へ' },
-    space: { from: '世界大会 優勝', en: 'ROAD TO THE COSMOS', tn: '宇宙大会', text: '<b>{S}</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、<wbr>太陽系の惑星の強豪に挑みます。', chips: ['地球代表', '8チームのトーナメント', '宇宙一をめざせ'], act: 'go-space', btn: '宇宙大会へ' }
+    world: { from: '全国大会 優勝', en: 'ROAD TO THE WORLD', tn: '世界大会', text: '<b>{S}</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、<wbr>世界の強豪に挑みます。', act: 'go-world', btn: '世界大会へ' },
+    space: { from: '世界大会 優勝', en: 'ROAD TO THE COSMOS', tn: '宇宙大会', text: '<b>{S}</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、<wbr>太陽系の惑星の強豪に挑みます。', act: 'go-space', btn: '宇宙大会へ' }
   };
   var ADV_EMB = {
     // 線刻の地球儀。日本の位置に赤い印
@@ -8358,7 +8336,6 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       '<h2 class="c2-title"><span class="c2-tn">' + A.tn + '</span><span class="c2-win c2-win4" data-t="出場決定">出場決定</span></h2>' +
       '<svg class="c2-emb" viewBox="0 0 300 240" aria-hidden="true">' + ADV_EMB[kind]() + '</svg>' +
       '<p class="c2-text">' + A.text.replace('{S}', esc(S.school)) + '</p>' +
-      '<div class="c2-chips">' + A.chips.map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' +
       '<button class="c2-btn" data-act="' + A.act + '">' + A.btn + '<span class="c2-chev" aria-hidden="true"></span></button>' +
       '</div></div>';
   };
@@ -8377,7 +8354,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         .from(q('.c2-tn'), { opacity: 0, y: 10, letterSpacing: '0.6em', duration: 0.7 }, 0.4)
         .from(q('.c2-win'), { opacity: 0, scale: 1.3, duration: 0.55, ease: 'power4.out' }, 0.52)
         .from(q('.c2-em'), { opacity: 0, scale: 0.85, transformOrigin: '50% 50%', duration: 0.9, ease: 'back.out(1.4)' }, 0.7)
-        .from(q('.c2-text, .c2-chips'), { opacity: 0, y: 8, duration: 0.6, stagger: 0.1 }, 1.0)
+        .from(q('.c2-text'), { opacity: 0, y: 8, duration: 0.6, stagger: 0.1 }, 1.0)
         .from(q('.c2-btn'), { opacity: 0, y: 12, duration: 0.6 }, 1.25)
         .fromTo(q('.c2-win'), { '--c2-shine': '-30%' }, { '--c2-shine': '130%', duration: 1.1, ease: 'power2.inOut' }, 1.0);
       var bgm = q('.c2-mer'), em = q('.c2-mer2'), st = { t: 0 };

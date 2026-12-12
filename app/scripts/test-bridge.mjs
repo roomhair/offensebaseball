@@ -69,13 +69,13 @@ const names = (calls) => calls.map((c) => c[0]);
   const callsOf = (page) => page.evaluate(() => window.__calls);
   const count = (calls, n) => calls.filter((c) => c[0] === n).length;
 
-  console.log('1) 起動の順序（同意→追跡確認→初期化→全画面広告の準備→バナー）');
+  console.log('1) 起動の順序（同意→追跡確認→初期化→バナー）。全画面広告は準備しない');
   {
     const { page, errs, external } = await open(browser);
     const calls = await callsOf(page);
     const n = names(calls);
     ok(n.indexOf('requestConsentInfo') < n.indexOf('trackingAuthorizationStatus') && n.indexOf('trackingAuthorizationStatus') < n.indexOf('requestTrackingAuthorization') && n.indexOf('requestTrackingAuthorization') < n.indexOf('initialize'), '同意 → 追跡の確認 → 初期化の順');
-    ok(n.includes('prepareInterstitial'), '全画面広告を準備した');
+    ok(!n.includes('prepareInterstitial') && !n.includes('showInterstitial'), '全画面広告（ゲームが止まる広告）は準備も表示もしない');
     const banner = calls.find((c) => c[0] === 'showBanner');
     ok(!!banner && banner[1].isTesting === true && /3940256099942544/.test(banner[1].adId), 'タイトルでバナーを出した（テスト広告のID・isTesting）');
     ok(banner && banner[1].position === 'BOTTOM_CENTER' && banner[1].adSize === 'ADAPTIVE_BANNER', '画面の下・アダプティブ');
@@ -118,36 +118,15 @@ const names = (calls) => calls.map((c) => c[0]);
     ok(await page.evaluate(() => window.HSNative.__internals.updateBanner && true) && count(await callsOf(page), 'hideBanner') > h1 + 0, '優勝の演出のあいだも、バナーを出さない');
   }
 
-  console.log('3) 全画面広告の頻度');
+  console.log('3) 全画面広告は出さない（区切りでは、いつもすぐ続きへ進む）');
   {
     const { page } = await open(browser);
     const run = async (kind) => page.evaluate((k) => new Promise((res) => { let called = 0; window.HSNative.adBreak(k, () => { called++; }); setTimeout(() => res(called), 50); }), kind);
-    let called = await run('season');
-    let shown = count(await callsOf(page), 'showInterstitial');
-    ok(called === 1 && shown === 0, '起動直後は出さず、続きへ進んだ');
-    await page.evaluate(() => { window.HSNative.__state.started -= 10 * 60 * 1000; window.HSNative.__state.weight = 0; });
-    called = await run('game'); called += await run('game');
-    shown = count(await callsOf(page), 'showInterstitial');
-    ok(called === 2 && shown === 0, '試合の結果2回では、まだ出さない');
-    const p3 = page.evaluate(() => new Promise((res) => { let called = 0; window.HSNative.adBreak('game', () => { called++; res('continued'); }); setTimeout(() => res(called === 0 ? 'waiting' : 'continued'), 300); }));
-    ok((await p3) === 'waiting', '3回目は広告を出し、閉じるまで続きへ進まない');
-    await page.evaluate(() => window.__fire('interstitialAdDismissed'));
-    await page.waitForTimeout(100);
-    ok(await page.evaluate(() => window.HSNative.__state.showing === false), '閉じたら続きへ進んだ（広告表示中の状態が戻る）');
-    await page.evaluate(() => { window.HSNative.__state.weight = 0; window.HSNative.__state.interstitialReady = true; });
-    called = await run('season');
-    shown = count(await callsOf(page), 'showInterstitial');
-    ok(called === 1 && shown === 1, '直後の大会終わりでも、間隔が足りないので出さない（合計1回のまま）');
-    await page.evaluate(() => { window.HSNative.__state.lastShownAt -= 10 * 60 * 1000; window.HSNative.__state.interstitialReady = true; });
-    await page.evaluate(() => { window.HSNative.adBreak('season', () => {}); });
-    await page.waitForTimeout(100);
-    shown = count(await callsOf(page), 'showInterstitial');
-    ok(shown === 2, '間隔を空けると、大会の終わり1回で出る');
-    await page.evaluate(() => window.__fire('interstitialAdFailedToShow'));
-    await page.evaluate(() => { const s = window.HSNative.__state; s.shownCount = 6; s.lastShownAt = 0; s.weight = 9; s.interstitialReady = true; });
-    called = await run('season');
-    shown = count(await callsOf(page), 'showInterstitial');
-    ok(called === 1 && shown === 2, '1回の起動の上限に達したら出さない');
+    let called = 0;
+    for (let i = 0; i < 12; i++) called += await run(i % 4 === 3 ? 'season' : 'game');
+    const c = await callsOf(page);
+    ok(called === 12, '区切り12回で、12回とも続きへ進んだ（' + called + '回）');
+    ok(count(c, 'showInterstitial') === 0 && count(c, 'prepareInterstitial') === 0, '何回区切りを通っても、全画面広告は出さない');
   }
 
   console.log('3b) ゲームの「次へ」が、広告の区切りを通る');
@@ -160,7 +139,7 @@ const names = (calls) => calls.map((c) => c[0]);
     await page.click('[data-act="go-growth"]');
     await page.waitForTimeout(300);
     ok(await page.evaluate(() => window.__breaks.join(',')) === 'game', '試合結果の「次へ」が adBreak(game) を通った');
-    ok(await page.evaluate(() => BB.UI.screen) === 'growth', '広告なし（起動直後）のときは、そのまま成長の画面へ進んだ');
+    ok(await page.evaluate(() => BB.UI.screen) === 'growth', 'そのまま成長の画面へ進んだ（全画面広告は出ない）');
     ok(errs.length === 0, 'ページのエラーなし ' + JSON.stringify(errs));
   }
 
@@ -171,23 +150,6 @@ const names = (calls) => calls.map((c) => c[0]);
     ok(called === 1, '初期化に失敗しても adBreak は続きへ進む');
     ok(errs.length === 0 && (await page.locator('[data-act="new"]').count()) === 1, 'ゲーム（タイトル）は普通に表示されている');
     ok(!names(await callsOf(page)).includes('showBanner'), '初期化に失敗したときはバナーを出さない');
-  }
-  {
-    const { page } = await open(browser, { showHang: true });
-    await page.evaluate(() => { const s = window.HSNative.__state; s.started -= 3600000; s.weight = 9; s.interstitialReady = true; });
-    const r = await page.evaluate(() => new Promise((res) => { window.HSNative.adBreak('season', () => res('continued')); setTimeout(() => res('hung'), 1500); }));
-    ok(r === 'hung', '（参考）広告から返事が来ないときは、見張り時間（既定120秒）で続きへ進む設計');
-  }
-  {
-    const { page } = await open(browser, {});
-    await page.evaluate(() => { const s = window.HSNative.__state; s.started -= 3600000; s.weight = 9; s.interstitialReady = true; });
-    const c = await page.evaluate(() => new Promise((res) => {
-      let n = 0;
-      window.HSNative.adBreak('game', () => { n++; });
-      window.HSNative.adBreak('game', () => { n++; });
-      setTimeout(() => { window.__fire('interstitialAdDismissed'); setTimeout(() => res(n), 100); }, 100);
-    }));
-    ok(c === 1, '広告の表示中に「次へ」を二度押しても、ゲームは1回だけ進む（' + c + '回）');
   }
   {
     const { page } = await open(browser, { consent: { status: 'REQUIRED', canRequestAds: false, isConsentFormAvailable: true } });

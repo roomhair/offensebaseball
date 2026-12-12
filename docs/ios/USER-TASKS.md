@@ -30,7 +30,6 @@ Settings → 左の「Secrets and variables」→「Actions」→「New reposito
 | `ASC_KEY_P8` | 同じ .p8 ファイルの中身を、`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` まで、そのまま貼る |
 | `ADMOB_APP_ID` | 手順 2 で作る、このゲームの AdMob アプリ ID（`ca-app-pub-…~…`。**~ が入っている**） |
 | `ADMOB_BANNER_ID` | 手順 2 で作る、バナーの広告ユニット ID（`ca-app-pub-…/…`。**/ が入っている**） |
-| `ADMOB_INTERSTITIAL_ID` | 手順 2 で作る、インタースティシャルの広告ユニット ID（同上） |
 
 * API キーの権限は **Admin**（強奪高校野球と同じキーなら、設定済みのはずです）。App Store Connect → 「ユーザーとアクセス」→「統合」→「App Store Connect API」で確認できます。
 * 値は、チャットや Issue に貼らないでください。
@@ -42,9 +41,8 @@ Settings → 左の「Secrets and variables」→「Actions」→「New reposito
    * 「アプリは App Store または Google Play に掲載されていますか？」→ **いいえ**（公開後に連携できます）
    * アプリ名：`打つだけ高校野球`
    * 「追加」→ 表示される **アプリ ID（`ca-app-pub-…~…`）** を控える → 手順 1-2 の `ADMOB_APP_ID`。
-3. そのアプリの画面で「広告ユニットを追加」を2回。
+3. そのアプリの画面で「広告ユニットを追加」を1回（バナーだけ。ゲームを止める全画面広告は使いません）。
    1. **バナー**：名前 `バナー`。「作成」→ **広告ユニット ID（`ca-app-pub-…/…`）** を控える → `ADMOB_BANNER_ID`。
-   2. **インタースティシャル**：名前 `全画面`。**フォーマット：インタースティシャル**。作成して、広告ユニット ID を控える → `ADMOB_INTERSTITIAL_ID`。
 4. 左メニュー「プライバシーとメッセージ」→「GDPR（欧州の規制メッセージ）」：このアプリに適用して、メッセージを**公開**（公開しないと、EU で同意の画面が出ず、広告が出なくなります）。強奪高校野球で作ったメッセージを、このアプリにも使えます。
 5. app-ads.txt：**済み**（`https://roomhaird.com/app-ads.txt`。ドメインが同じなので、追加の作業は要りません）。App Store Connect の「マーケティング URL」が roomhaird.com 配下であることが条件です（手順 4）。
 6. 「お支払い」：すでに設定済みのはずです。

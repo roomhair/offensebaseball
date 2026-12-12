@@ -9,7 +9,7 @@
        1. スプラッシュを閉じる・ステータスバー
        2. 同意（UMP）→ 追跡の確認（ATT）→ AdMob の初期化
        3. バナー広告：安全な画面だけに出す。ダイアログが開いているあいだ・試合中は消す
-       4. インタースティシャル：adBreak で、頻度を守って出す
+       4. ゲームを止める全画面広告（インタースティシャル）は出さない（adBreak はすぐ続きへ進む）
        5. 外のリンクは、アプリ内ブラウザで開く
        6. アプリが裏に回る・閉じるとき、ゲームに保存させる
    ================================================== */
@@ -37,7 +37,7 @@
   function adIds() {
     var useTest = CFG.useTestAds !== false;       // 設定が無い・壊れているときは、安全なテスト側
     var set = (CFG.ids && (useTest ? CFG.ids.test : CFG.ids.prod)) || {};
-    return { test: useTest, banner: set.banner || '', interstitial: set.interstitial || '' };
+    return { test: useTest, banner: set.banner || '' };
   }
 
   /* ---------- 状態 ---------- */
@@ -46,12 +46,6 @@
     ready: false,            // 同意が取れて、AdMob を初期化できた
     bannerShown: false,
     bannerWanted: false,
-    interstitialReady: false,
-    preparing: false,
-    shownCount: 0,
-    lastShownAt: 0,
-    weight: 0,
-    showing: false,
   };
 
   function setAdHeight(h) {
@@ -111,7 +105,7 @@
     var AdMob = plugin('AdMob');
     if (!AdMob) { log('AdMob プラグインがありません'); return Promise.resolve(false); }
     var ids = adIds();
-    if (!ids.test && !(ids.banner || ids.interstitial)) { log('本番の広告ユニットIDが未設定のため、広告は出しません'); return Promise.resolve(false); }
+    if (!ids.test && !ids.banner) { log('本番の広告ユニットIDが未設定のため、広告は出しません'); return Promise.resolve(false); }
 
     return Promise.resolve()
       .then(function () { return AdMob.requestConsentInfo(); })
@@ -194,72 +188,13 @@
     } catch (e) { /* 監視できなければ、バナーは出さないだけ */ }
   }
 
-  /* ---------- インタースティシャル ---------- */
-  function prepareInterstitial() {
-    if (!S.ready || S.preparing || S.interstitialReady) return;
-    var ids = adIds(), I = CFG.interstitial || {};
-    if (I.enabled === false || !ids.interstitial) return;
-    S.preparing = true;
-    Promise.resolve(plugin('AdMob').prepareInterstitial({ adId: ids.interstitial, isTesting: ids.test }))
-      .then(function () { S.interstitialReady = true; })
-      .catch(function (e) { log('全画面広告を読み込めませんでした', e && e.message); })
-      .then(function () { S.preparing = false; });
-  }
-
-  function canShowInterstitial(kind) {
-    var I = CFG.interstitial || {};
-    if (I.enabled === false || !S.ready || !S.interstitialReady || S.showing) return false;
-    if (document.visibilityState && document.visibilityState !== 'visible') return false;
-    var now = Date.now();
-    if ((now - S.started) / 1000 < (I.minSessionSeconds || 0)) return false;
-    if (S.lastShownAt && (now - S.lastShownAt) / 1000 < (I.minIntervalSeconds || 0)) return false;
-    if (S.shownCount >= (I.maxPerSession || 0)) return false;
-    return true;
-  }
-
   /**
-   * ゲームから呼ばれる「区切り」。kind は 'game'（試合の結果で「次へ」）か 'season'（大会・年の終わり）。
-   * 広告を出すときは、広告が閉じてから cont を呼ぶ。出さないときは、すぐ cont を呼ぶ。
+   * ゲームから呼ばれる「区切り」（試合の結果で「次へ」、大会・年の終わり）。
+   * ゲームを止める全画面広告（インタースティシャル）は出さない方針なので、いつもすぐに続きへ進む。
    * cont は、必ず1回だけ呼ばれる。
    */
   function adBreak(kind, cont) {
-    /* 全画面広告を開いている途中に、同じ「次へ」がもう一度押されたら無視する
-       （広告が閉じたときに、最初の1回ぶんの続きが進む。二重に進めない） */
-    if (S.showing) { log('広告の表示中なので、重ねて押された区切りは無視します'); return; }
-    var called = false, timer = null;
-    function done() {
-      if (called) return;
-      called = true;
-      clearTimeout(timer);
-      S.showing = false;
-      /* 広告のあと、ゲームの音（WebAudio）が止まっていることがあるので、戻させる（field.js が focus を聞いている） */
-      try { window.dispatchEvent(new Event('focus')); } catch (e) { /* 何もしない */ }
-      try { cont(); } finally { setTimeout(function () { updateBanner(); prepareInterstitial(); }, 400); }
-    }
-    try {
-      var I = CFG.interstitial || {};
-      var w = (I.weights && I.weights[kind]) || 1;
-      S.weight += w;
-      if (S.weight < (I.threshold || 1) || !canShowInterstitial(kind)) { done(); return; }
-
-      var AdMob = plugin('AdMob');
-      S.showing = true;
-      S.interstitialReady = false;
-      S.weight = 0;
-      S.lastShownAt = Date.now();
-      S.shownCount++;
-      setAdHeight(0);
-      var handles = [];
-      var off = function () { handles.forEach(function (h) { try { h.remove(); } catch (e) { /* 何もしない */ } }); };
-      var finish = function () { off(); done(); };
-      timer = setTimeout(finish, (I.watchdogSeconds || 120) * 1000);   // 万一、閉じた知らせが来なくても、ゲームを止めない
-      Promise.all([
-        AdMob.addListener('interstitialAdDismissed', finish),
-        AdMob.addListener('interstitialAdFailedToShow', finish),
-      ]).then(function (hs) { handles = hs; })
-        .then(function () { return AdMob.showInterstitial(); })
-        .catch(function (e) { log('全画面広告を出せませんでした', e && e.message); finish(); });
-    } catch (e) { log('adBreak で例外（続けます）', e && e.message); done(); }
+    try { cont(); } finally { setTimeout(updateBanner, 400); }
   }
 
   /* ---------- 外のリンクはアプリ内ブラウザで ---------- */
@@ -334,7 +269,7 @@
       } catch (e) { /* 何もしない */ }
     }
     setTimeout(function () {
-      startAds().then(function (ok) { if (ok) { prepareInterstitial(); updateBanner(); } });
+      startAds().then(function (ok) { if (ok) updateBanner(); });
     }, 1200);
   }
 
@@ -343,7 +278,7 @@
     adBreak: adBreak,
     /* テスト用（実機では使わない） */
     __state: S,
-    __internals: { updateBanner: updateBanner, canShowInterstitial: canShowInterstitial, startAds: startAds, prepareInterstitial: prepareInterstitial, adIds: adIds },
+    __internals: { updateBanner: updateBanner, startAds: startAds, adIds: adIds },
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

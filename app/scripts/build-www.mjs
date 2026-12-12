@@ -64,15 +64,15 @@ copy(path.join(appDir, 'native', 'ads-config.js'), path.join(out, 'native', 'ads
 copy(path.join(appDir, 'native', 'app.css'), path.join(out, 'native', 'app.css'));
 
 /* --- 本番広告への切り替え（CI の本番ビルドだけ。リポジトリの設定は、いつもテスト広告のまま） ---
-   HS_ADS_MODE=prod HS_BANNER_ID=ca-app-pub-…/… HS_INTERSTITIAL_ID=ca-app-pub-…/… node scripts/build-www.mjs */
+   HS_ADS_MODE=prod HS_BANNER_ID=ca-app-pub-…/… node scripts/build-www.mjs （全画面広告は出さないので、バナーのIDだけ） */
 if (process.env.HS_ADS_MODE === 'prod') {
   const idRe = /^ca-app-pub-\d{16}\/\d{10}$/;
-  const b = process.env.HS_BANNER_ID || '', i = process.env.HS_INTERSTITIAL_ID || '';
-  if (!idRe.test(b) || !idRe.test(i)) { console.error('build-www: 本番広告には、HS_BANNER_ID と HS_INTERSTITIAL_ID（ca-app-pub-…/…）が必要です'); process.exit(1); }
+  const b = process.env.HS_BANNER_ID || '';
+  if (!idRe.test(b)) { console.error('build-www: 本番広告には、HS_BANNER_ID（ca-app-pub-…/…）が必要です'); process.exit(1); }
   const cfg = path.join(out, 'native', 'ads-config.js');
   let t = fs.readFileSync(cfg, 'utf8');
   t = t.replace(/^(\s*)useTestAds: true,/m, '$1useTestAds: false,')
-    .replace(/(prod: \{\s*banner: )''(,\s*interstitial: )''/, "$1'" + b + "'$2'" + i + "'");
+    .replace(/(prod: \{\s*banner: )''/, "$1'" + b + "'");
   must(t.includes(b) && /^\s*useTestAds: false,/m.test(t), '本番広告の設定を書き込めませんでした');
   fs.writeFileSync(cfg, t);
   console.log('build-www: 本番広告のビルドです');

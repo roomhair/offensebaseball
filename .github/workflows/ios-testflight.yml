@@ -9,7 +9,7 @@
 #   ASC_ISSUER_ID        … 同 Issuer ID
 #   ASC_KEY_P8           … API キー（.p8 ファイルの中身そのまま）
 # AdMob のアプリID・広告ユニットIDは秘密ではないので、app/admob-ids.json に置いてある
-# （同じ名前の Secrets ADMOB_APP_ID / ADMOB_BANNER_ID / ADMOB_INTERSTITIAL_ID があれば、そちらを優先）。
+# （同じ名前の Secrets ADMOB_APP_ID / ADMOB_BANNER_ID があれば、そちらを優先）。広告は画面下のバナーだけ（全画面広告は出さない）。
 #
 # 公開リポジトリなので、macOS の実行時間は無料枠の対象（非公開だと有料）。
 name: iOS TestFlight
@@ -49,21 +49,19 @@ jobs:
           P8: ${{ secrets.ASC_KEY_P8 }}
           S_APPID: ${{ secrets.ADMOB_APP_ID }}
           S_BAN: ${{ secrets.ADMOB_BANNER_ID }}
-          S_INT: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
         run: |
           # AdMob の ID は app/admob-ids.json（Secrets にあれば、そちらを優先）
           APPID="${S_APPID:-$(node -p "require('./app/admob-ids.json').appId")}"
           BAN="${S_BAN:-$(node -p "require('./app/admob-ids.json').banner")}"
-          INT="${S_INT:-$(node -p "require('./app/admob-ids.json').interstitial")}"
-          { echo "ADMOB_APP_ID=$APPID"; echo "HS_BANNER_ID=$BAN"; echo "HS_INTERSTITIAL_ID=$INT"; } >> "$GITHUB_ENV"
+          { echo "ADMOB_APP_ID=$APPID"; echo "HS_BANNER_ID=$BAN"; } >> "$GITHUB_ENV"
           miss=""
           for v in TEAM KID ISS P8 APPID; do [ -n "${!v}" ] || miss="$miss $v"; done
-          if [ "$PROD" = "true" ]; then for v in BAN INT; do [ -n "${!v}" ] || miss="$miss $v"; done; fi
-          if [ -n "$miss" ]; then echo "::error::Secrets が足りません:$miss（TEAM=APPLE_TEAM_ID, KID=ASC_KEY_ID, ISS=ASC_ISSUER_ID, P8=ASC_KEY_P8, APPID=ADMOB_APP_ID, BAN=ADMOB_BANNER_ID, INT=ADMOB_INTERSTITIAL_ID）"; exit 1; fi
+          if [ "$PROD" = "true" ]; then for v in BAN; do [ -n "${!v}" ] || miss="$miss $v"; done; fi
+          if [ -n "$miss" ]; then echo "::error::Secrets が足りません:$miss（TEAM=APPLE_TEAM_ID, KID=ASC_KEY_ID, ISS=ASC_ISSUER_ID, P8=ASC_KEY_P8, APPID=ADMOB_APP_ID, BAN=ADMOB_BANNER_ID）"; exit 1; fi
           case "$APPID" in ca-app-pub-*~*) ;; *) echo "::error::ADMOB_APP_ID の形が違います（~ の入ったアプリIDを入れる）"; exit 1;; esac
           if [ "$PROD" = "true" ]; then
-            case "$APPID$BAN$INT" in *3940256099942544*) echo "::error::本番ビルドなのに、Google のテスト用 AdMob ID のままです。AdMob でこのゲームのアプリと広告ユニットを作り、app/admob-ids.json か Secrets に入れてください"; exit 1;; esac
-            for v in BAN INT; do case "${!v}" in ca-app-pub-*/*) ;; *) echo "::error::$v の形が違います（/ の入った広告ユニットIDを入れる）"; exit 1;; esac; done
+            case "$APPID$BAN" in *3940256099942544*) echo "::error::本番ビルドなのに、Google のテスト用 AdMob ID のままです。AdMob でこのゲームのアプリと広告ユニットを作り、app/admob-ids.json か Secrets に入れてください"; exit 1;; esac
+            for v in BAN; do case "${!v}" in ca-app-pub-*/*) ;; *) echo "::error::$v の形が違います（/ の入った広告ユニットIDを入れる）"; exit 1;; esac; done
           fi
           echo "OK（production=$PROD）"
 

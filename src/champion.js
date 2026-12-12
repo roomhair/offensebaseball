@@ -301,8 +301,8 @@
 
   // ===== 出場決定の案内（全国優勝→世界大会、世界優勝→宇宙大会）。優勝画面と同じ組み方・同じ絵の描き方 =====
   var ADV = {
-    world: { from: '全国大会 優勝', en: 'ROAD TO THE WORLD', tn: '世界大会', text: '<b>{S}</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、<wbr>世界の強豪に挑みます。', act: 'go-world', btn: '世界大会へ' },
-    space: { from: '世界大会 優勝', en: 'ROAD TO THE COSMOS', tn: '宇宙大会', text: '<b>{S}</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、<wbr>太陽系の惑星の強豪に挑みます。', act: 'go-space', btn: '宇宙大会へ' }
+    world: { from: '全国大会 優勝', en: 'ROAD TO THE WORLD', tn: '世界大会', text: '<b>{S}</b>が、<wbr>世界大会に<wbr>出場することになりました。<br>日本代表として、<wbr>世界の<wbr>強豪に挑みます。', act: 'go-world', btn: '世界大会へ' },
+    space: { from: '世界大会 優勝', en: 'ROAD TO THE COSMOS', tn: '宇宙大会', text: '<b>{S}</b>が、<wbr>宇宙大会に<wbr>出場することになりました。<br>地球代表として、<wbr>太陽系の惑星の<wbr>強豪に挑みます。', act: 'go-space', btn: '宇宙大会へ' }
   };
   var ADV_EMB = {
     // 線刻の地球儀。日本の位置に赤い印

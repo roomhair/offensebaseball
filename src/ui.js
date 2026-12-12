@@ -386,7 +386,7 @@
   function infoModal() {
     var np = S ? S.pros.filter(function (p) { return p.status === '現役'; }).length : 0;
     return { title: 'info', body: '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>チーム情報</h3><button class="btn" data-act="open-team"' + (S ? '' : ' disabled') + '>選手一覧</button><p class="muted" style="font-size:12.5px;margin:0">部員の能力・守備適性・体格を、一覧で見られます。</p></div>' +
-      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>記録</h3><button class="btn" data-act="open-proteam"' + (S ? '' : ' disabled') + '>プロチーム' + (S ? '（現役' + np + '人）' : '') + '</button><p class="muted" style="font-size:12.5px;margin:0">プロ入りした卒業生で作るチームです。9人以上そろうと、2リーグ6チームずつの<wbr>143試合のシーズンを<wbr>戦います。年度ごとの順位・ポストシーズン・個人成績・タイトルや、選手の詳細が見られます。</p>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>記録</h3><button class="btn" data-act="open-proteam"' + (S ? '' : ' disabled') + '>プロチーム' + (S ? '（現役' + np + '人）' : '') + '</button><p class="muted" style="font-size:12.5px;margin:0">プロ入りした卒業生で作るチームです。9人以上そろうと、<span class="nb">2リーグ6チームずつの</span><span class="nb">143試合のシーズンを戦います。</span>年度ごとの順位・ポストシーズン・個人成績・タイトルや、選手の詳細が見られます。</p>' +
       '<button class="btn" data-act="open-past"' + (S ? '' : ' disabled') + '>過去大会</button><p class="muted" style="font-size:12.5px;margin:0">地方大会・全国大会・世界大会・宇宙大会の出場と優勝の回数と、年度ごとの大会の成績が見られます。</p></div>' +
       '<button class="btn" data-act="modal-back">閉じる</button>' };
   }
@@ -665,7 +665,7 @@
       }).join('');
       return '<div class="panel ng-card' + (pick === i ? ' sel' : '') + '" data-act="' + act + '" data-v="' + i + '" style="cursor:pointer;padding:8px 6px;border:2px solid ' + (pick === i ? 'var(--lamp, #e8702a)' : 'transparent') + '">' +
         '<div class="row" style="justify-content:space-between;padding:0 4px"><h3>部員 ' + 'ABCDE'[i] + '</h3><span class="muted ng-mark" style="font-size:12px">' + (pick === i ? '選択中' : 'タップで選ぶ') + '</span></div>' +
-        '<table class="t ngt"><colgroup><col style="width:7%"><col style="width:7%"><col style="width:26%"><col style="width:6%">' + BB.STAT_KEYS.map(function () { return '<col style="width:9%">'; }).join('') + '</colgroup>' +
+        '<table class="t ngt"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:26%"><col style="width:7%">' + BB.STAT_KEYS.map(function () { return '<col style="width:9%">'; }).join('') + '</colgroup>' +
         '<tr><th>年</th><th>位</th><th class="l">選手</th><th>弾</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + ab[k] + '</th>'; }).join('') + '</tr>' + rows + '</table>' +
         spNote(r.players) + '<div class="muted" style="font-size:10px;padding:2px 4px 0">弾=弾道　ミ=ミート　パ=パワー　走=走力　肩=肩力　守=守備力　捕=捕球</div></div>';
     }).join('');
@@ -683,10 +683,10 @@
   SCREENS.newgame = function () {
     if (!UI.ngRosters) ngNew();
     return topbar() + '<div class="panel" style="width:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px">' +
-      '<h2>新しい野球部をつくる</h2>' +
+      '<h2><span class="nb">新しい野球部を</span><span class="nb">つくる</span></h2>' +
       '<label class="row"><span style="width:6em">学校名</span><input type="text" id="ng-school" maxlength="12" value="' + esc(UI.ngSchool || '青葉高校') + '"></label>' +
       '<label class="row"><span style="width:6em">都道府県</span><select id="ng-pref">' + BB.PREFS.map(function (p) { return '<option' + (p === (UI.ngPref || '神奈川') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
-      '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：特訓（成長）→ 夏の地方大会（4勝で突破）→ 全国大会（5勝で優勝）→ 3年生引退・ドラフト → 新年度。</p>' +
+      '<p class="muted" style="font-size:13px;margin:0">' + BB.START_YEAR + '年度の春から始まります。1年の流れ：<span class="nb">特訓（成長）→</span> <span class="nb">夏の地方大会（4勝で突破）→</span> <span class="nb">全国大会（5勝で優勝）→</span> <span class="nb">3年生引退・ドラフト →</span> <span class="nb">新年度。</span></p>' +
       '<h3>はじめの部員を選ぶ（3組から1つ）</h3><div id="ng-cards" style="display:flex;flex-direction:column;gap:10px">' + ngCards() + '</div>' +
       '<div class="row fit1"><button class="btn primary" data-act="start-new" id="ng-start"' + (UI.ngPick == null ? ' disabled' : '') + '>この学校で始める</button><button class="btn" data-act="ng-redo">部員を引き直す</button><button class="btn" data-act="go-title">戻る</button></div></div>';
   };
@@ -702,7 +702,7 @@
     }).join('');
     var done = (S.season.tokkunLog || []).map(function (l, i) { return '<div class="tk-row"><span class="tk-n">' + (i + 1) + '</span><span class="tk-nm">' + esc(l.name) + '</span><span class="tk-rs">' + (tkChips(l.seq) || '<span class="muted">―</span>') + '</span></div>'; }).join('');
     return '<div class="big">特訓　残り ' + left + '回</div><div class="muted" style="font-size:13px">野手の中から1人を選んで、アウトになるまで何打席でも打ち続けます。</div>' +
-      '<div class="tk-pick"><table class="t ngt"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:28%"><col style="width:6%">' + BB.STAT_KEYS.map(function () { return '<col style="width:8.8%">'; }).join('') + '</colgroup>' +
+      '<div class="tk-pick"><table class="t ngt"><colgroup><col style="width:6%"><col style="width:7%"><col style="width:28%"><col style="width:7%">' + BB.STAT_KEYS.map(function () { return '<col style="width:8.6%">'; }).join('') + '</colgroup>' +
       '<tr><th>年</th><th>位</th><th class="l">選手</th><th>弾</th>' + BB.STAT_KEYS.map(function (k) { return '<th>' + ab[k] + '</th>'; }).join('') + '</tr>' + rows + '</table></div>' +
       '<button class="btn primary" data-act="play-practice"' + (UI.tkSel ? '' : ' disabled') + ' id="tk-start">' + (UI.tkSel ? esc((BB.byId(S)[UI.tkSel] || {}).name) + 'で特訓を始める' : '選手を選んでください') + '</button>' +
       (done ? '<h3 style="margin-top:6px;color:#fff">これまでの特訓</h3><div class="tk-pick"><div class="tk-list" style="max-height:none">' + done + '</div></div>' : '');
@@ -816,7 +816,7 @@
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px">' +
       '<div class="row" style="justify-content:space-between"><h2>オーダー編成</h2><div class="row"><button class="btn small" data-act="order-auto">おまかせ</button><button class="btn small primary" data-act="go-home">決定して戻る</button></div></div>' +
       '<div class="tabs"><button data-act="order-mode" data-v="swap" class="' + (mode === 'swap' ? 'on' : '') + '">打順・選手の入れ替え</button><button data-act="order-mode" data-v="pos" class="' + (mode === 'pos' ? 'on' : '') + '">守備位置の入れ替え</button></div>' +
-      '<p class="muted" style="font-size:12px;margin:0">' + (mode === 'swap' ? '2人を順に選ぶと入れ替わります。スタメン同士なら打順を交換<wbr>（守備位置は選手についていきます）、控えを選ぶと<wbr>その打順・守備位置に入ります。' : 'スタメン2人を選ぶと<wbr>守備位置だけを交換します<wbr>（打順はそのまま）。') + '本職以外の守備位置に入ると守備力が下がります。</p>' +
+      '<p class="muted kw" style="font-size:12px;margin:0">' + (mode === 'swap' ? '2人を順に選ぶと入れ替わります。スタメン同士なら打順を交換<wbr>（守備位置は選手についていきます）、控えを選ぶと<wbr>その打順・守備位置に入ります。' : 'スタメン2人を選ぶと<wbr>守備位置だけを交換します<wbr>（打順はそのまま）。') + '本職以外の守備位置に入ると守備力が下がります。</p>' +
       '<div class="tbl-wrap"><table class="t">' + head + rows + '</table></div>' + spNote(S.lineup.map(function (e) { return by[e.pid]; })) +
       '<h3>控え選手</h3><div class="tbl-wrap"><table class="t">' + head + (brows || '<tr><td colspan="13" class="muted">控えはいません</td></tr>') + '</table></div>' + spNote(bench) + '</div>';
   };
@@ -1782,7 +1782,7 @@
     }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + esc(title) + '</h2>' + stageTabs +
       (rows.length ? '<div class="tbl-wrap"><table class="t tstats"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>二</th><th>三</th><th>本</th><th>打点</th><th>得点</th><th>四死球</th><th>三振</th><th>盗塁</th><th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>wRC+</th><th>WAR</th></tr>' + body + '</table></div>' +
-        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。WARは<b>143試合に換算</b>した推定値です。' + (games.some(function (g) { return (g.box || []).some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録は<wbr>まだありません。</p>') +
+        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。WARは<b>143試合に換算</b>した推定値です。' + (games.some(function (g) { return (g.box || []).some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted kw">この大会の試合の記録は<wbr>まだありません。</p>') +
       (p && p.fromRec ? '<div class="row"><button class="btn primary" data-act="go-records">記録へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>'
         : '<div class="row"><button class="btn primary" data-act="go-bracket" data-stage="' + stage + '">トーナメント表へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>');
   };

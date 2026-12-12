@@ -4103,14 +4103,19 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
   BB.FRESH_GENIUS_P = 1 / 5;    // 新入生：毎年の5セットの候補のどれかに天才が1人以上いる確率（＝天才のいるセットを選べば、およそ5年に1人）
   BB.START_GENIUS_P = 1 / 30;   // チーム創設時、1つの群（チームA・B・Cのそれぞれ）に天才が1人以上いる確率（3群を同時に見られるので、1回の表示で約1/10）
   BB.genStartRoster = function (school) {
-    // 守備位置は学年に固定せず、ランダムに割り振る。野手10人＝8つの守備位置が1人ずつ＋被りの2人。被る守備位置もランダム（2つ。同じ位置が3人になることはない）
+    // 守備位置は学年に固定せず、ランダムに割り振る。野手10人＝8つの守備位置が1人ずつ＋被りの2人。被る守備位置もランダム（2つ。同じ位置が3人になることはない）。同じ学年の中では被らない
     var base8 = ['捕', '一', '二', '三', '遊', '左', '中', '右'], dup = base8.slice();
     for (var di = dup.length - 1; di > 0; di--) { var dj = BB.ri(0, di), dt = dup[di]; dup[di] = dup[dj]; dup[dj] = dt; }
     var poss = base8.concat(dup.slice(0, 2));
-    for (var si = poss.length - 1; si > 0; si--) { var sj = BB.ri(0, si), st = poss[si]; poss[si] = poss[sj]; poss[sj] = st; }
     // 学年は3人・3人・4人。4人の学年（3年・2年・1年のどれか）もランダム
     var big = BB.ri(1, 3), cnt = { 3: 3, 2: 3, 1: 3 }; cnt[big] = 4;
-    var plan = { 3: poss.slice(0, cnt[3]), 2: poss.slice(cnt[3], cnt[3] + cnt[2]), 1: poss.slice(cnt[3] + cnt[2], 10) };
+    // 同じ学年の中で守備位置が被らないように、被りのない並びになるまで混ぜ直す
+    var plan, uniq = function (a) { return a.every(function (x, i) { return a.indexOf(x) === i; }); };
+    for (var tries = 0; tries < 200; tries++) {
+      for (var si = poss.length - 1; si > 0; si--) { var sj = BB.ri(0, si), st = poss[si]; poss[si] = poss[sj]; poss[sj] = st; }
+      plan = { 3: poss.slice(0, cnt[3]), 2: poss.slice(cnt[3], cnt[3] + cnt[2]), 1: poss.slice(cnt[3] + cnt[2], 10) };
+      if (uniq(plan[3]) && uniq(plan[2]) && uniq(plan[1])) break;
+    }
     // ゲーム開始時の部員だけの基準（新入生は newYear の base 44 のまま）。以前は 3年52・2年47・1年42、その後 3年47・2年43・1年39（さらに全体を3下げた）
     var bases = BB.START_BASES || { 3: 44, 2: 40, 1: 36 };
     var used = {}, players = [];
@@ -4946,7 +4951,9 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     var fp = BB.pick(BB.FIELD_POS);
     var p = BB.genPlayer({ grade: 1, pos: fp, base: BB.FRESH.base, spread: BB.FRESH.spread, statOff: BB.STAT_OFF_FRESH, bodyOpt: BB.FRESH_BODY, rareTall: true, fewBoth: true, year: S.year, school: S.school, used: S.usedNames });
     // 天才の抽選は、新入生の候補全員まとめて beginNewYear の最後で行う（FRESH_GENIUS_P）
-    var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(BB.FIELD_POS);
+    // 守備位置は、同じセットのほかの新入生（usedPos）と被らないものから選ぶ
+    var freePos = BB.FIELD_POS.filter(function (pp) { return !usedPos || usedPos.indexOf(pp) < 0; });
+    var pos = type === 'ショートスタメン確約' ? '遊' : BB.pick(freePos.length ? freePos : BB.FIELD_POS);
     if (pos !== p.pos) {
       p.pos = pos;
       if (p.throws === 'L' && ['捕', '二', '三', '遊'].indexOf(pos) >= 0) p.throws = 'R';
@@ -5040,7 +5047,9 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     var picks = need.slice(0, count);
     picks.forEach(function (pp) { cnt[pp]++; });
     while (picks.length < count) {
-      var open = BB.FIELD_POS.filter(function (pp) { return cnt[pp] < 2; });
+      // 新入生どうし（同じ1年生）で守備位置が被らないように、今回まだ選んでいない守備位置から選ぶ
+      var open = BB.FIELD_POS.filter(function (pp) { return cnt[pp] < 2 && picks.indexOf(pp) < 0; });
+      if (!open.length) open = BB.FIELD_POS.filter(function (pp) { return picks.indexOf(pp) < 0; });
       if (!open.length) open = BB.FIELD_POS.slice();
       var pk = open[Math.floor(Math.random() * open.length)];
       picks.push(pk); cnt[pk]++;
@@ -5055,11 +5064,16 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       });
     });
     // 特殊な新入生（スカウトレベルC以上）：5つのセットのどれかに、通常の1人と入れ替わる形で加わる（役割と能力は無関係）
-    BB.rollSpecials(S).forEach(function (t) {
+    // ショートスタメン確約を先に入れる（後から入るほかの特殊な新入生が、遊撃手と被らないように）
+    BB.rollSpecials(S).sort(function (x, y) { return (y === 'ショートスタメン確約') - (x === 'ショートスタメン確約'); }).forEach(function (t) {
       var si = Math.floor(Math.random() * S.freshSets.length), set = S.freshSets[si], cand = [];
       set.forEach(function (q, i) { if (!q.special) cand.push(i); });
       if (!cand.length) return;
-      set[cand[Math.floor(Math.random() * cand.length)]] = BB.genSpecial(S, t);
+      // ショートスタメン確約は、セットに遊撃手がいればその選手と入れ替える（1年生どうしで遊撃手が被らないように）
+      var ss = t === 'ショートスタメン確約' ? cand.filter(function (i) { return set[i].pos === '遊'; }) : [];
+      var ri = ss.length ? ss[0] : cand[Math.floor(Math.random() * cand.length)];
+      var others = set.filter(function (q, j) { return j !== ri; }).map(function (q) { return q.pos; });
+      set[ri] = BB.genSpecial(S, t, others);
     });
     // 天才：5セットの候補のどれかに天才が1人以上いる確率が FRESH_GENIUS_P（1/5）になるように、候補全員×3能力を同じ確率で独立に抽選する
     //   （天才のいるセットを選べば、およそ5年に1人の天才が入部する）

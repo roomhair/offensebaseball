@@ -514,7 +514,7 @@
       title: 'セーブ・ロード', body: '<div class="panel"><h3>セーブスロット</h3><div class="slot-list">' + slots + '</div>' +
 
         '<div class="panel"><h3>自動セーブの履歴</h3><p class="muted" style="font-size:12px;margin:0 0 6px">「続きから」のデータが古かったときのために、少し前の自動セーブを2つ残しています。</p>' + [1, 2].map(function (n) { var at = BB.bakAt(n); return '<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0"><span style="font-size:13px">' + (at ? new Date(at).toLocaleString('ja-JP') : '<span class="muted">なし</span>') + '</span><button class="btn small" data-act="bak-load" data-n="' + n + '"' + (at && !BB.Store.syncing() ? '' : ' disabled') + '>ここから戻す</button></div>'; }).join('') + '</div>' +
-        '<div class="panel"><h3>セーブデータの書き出し・読み込み</h3><p class="muted" style="font-size:12px;margin:0 0 6px">別のブラウザや端末に引き継ぐときは、書き出したコードをコピーして、読み込み欄に貼り付けてください。</p>' +
+        '<div class="panel"><h3><span class="nb">セーブデータの</span><span class="nb">書き出し・読み込み</span></h3><p class="muted" style="font-size:12px;margin:0 0 6px">別のブラウザや端末に引き継ぐときは、書き出したコードをコピーして、読み込み欄に貼り付けてください。</p>' +
         '<div class="row"><button class="btn small" data-act="export">コードを書き出す</button><button class="btn small" data-act="copy-export">コピー</button></div>' +
         '<textarea id="export-area" readonly placeholder="ここに書き出されます"></textarea>' +
         '<textarea id="import-area" placeholder="ここにコードを貼り付けて「読み込む」"></textarea>' +

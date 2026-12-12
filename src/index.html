@@ -728,6 +728,9 @@ textarea:focus, input[type=text]:focus, select:focus { border-color: var(--navy-
 .modal::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; border-radius: 18px 18px 0 0;
   background: linear-gradient(var(--navy) 0 5px, #fff 5px 6px, var(--uni-red) 6px); }
 .modal .mhead h2 { font-style: italic; color: var(--navy); }
+/* 狭い画面で見出しが「名前・投／打を変更」のように語の途中で折り返さないように */
+.modal .mhead h2 { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-width: 380px) { .modal .mhead h2 { font-size: 20px; } }
 
 /* ---- タイトル：夏空の球場。照りつける日差し ---- */
 .hero { border: 4px solid #fff; box-shadow: 0 0 0 1.5px var(--navy), 0 24px 50px rgba(13,42,92,.35); }

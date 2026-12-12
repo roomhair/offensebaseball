@@ -72,6 +72,7 @@
   function powerBand(pw) { return pw >= 75 ? 'top' : pw >= 60 ? 'high' : pw >= 40 ? 'mid' : 'low'; }
   // 1年生：もとの体重（BMIで決めたもの）のまま。ただしパワーが高い選手は、軽すぎないよう下限をつける（身長−体重が大きくなりすぎない）
   var D_CAP_G1 = { top: 102, high: 106, mid: 110 };
+  var BMI_MIN = 16;   // 体重の下限（BMI）。高校の野球部員として自然な範囲に収める
   BB.targetWeight = function (ht, grade, power, curWt) {
     var band = powerBand(power || 50);
     if (grade >= 2) {
@@ -89,6 +90,7 @@
     var zt = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
     var ht = Math.max(HT_MIN, refH + (POS_HT[key] || 0) * BODY_SCALE - HT_SHIFT + zt * (o.sd || 1) * (zt > 0 ? (Math.random() < HT_UP_WIDE_P ? HT_UP_WIDE_SD : HT_UP_SD) : HT_DOWN_SD));
     var bmi = bmiRef(g) + (POS_BMI[key] || 0) / BODY_SCALE + BB.gauss() * 2.0 / BODY_SCALE;
+    bmi = Math.max(BMI_MIN, bmi);   // ばらつきの裾で極端にやせた体（BMI13〜15）が出ないように
     var r = Math.random();
     var wt0 = bmi * Math.pow(ht / 100, 2);
     p.ht = Math.round(ht * 10) / 10; p.wt = Math.round((g >= 2 ? BB.targetWeight(ht, g, p.power, wt0) : BB.targetWeight(ht, 1, p.power, wt0)) * 10) / 10;
@@ -101,7 +103,7 @@
     if (!p.ht) return;
     var g = Math.min(3, Math.max(1, fromGrade)), h0 = p.ht / 100, bmi = p.wt / (h0 * h0);
     var dh = Math.max(0, HT_GROW[g] * (HT_TYPE_F[String(p.htType || 0)] || 1) + BB.gauss() * 0.6);
-    var nb = bmi + (bmiRef(Math.min(4, g + 1)) - bmiRef(g)) + BB.gauss() * 0.5;
+    var nb = Math.max(BMI_MIN, bmi + (bmiRef(Math.min(4, g + 1)) - bmiRef(g)) + BB.gauss() * 0.5);
     p.ht = Math.round((p.ht + dh) * 10) / 10; var h1 = p.ht / 100;
     var w1 = nb * h1 * h1;
     // 2・3年生に上がるときは、冬の間に増量する（身長−体重の確率表。いまより軽くはならない：減っても2kgまで）

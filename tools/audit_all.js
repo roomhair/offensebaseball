@@ -15,7 +15,7 @@ function checkPlayers(S, where) {
     if (!(p.traj >= 1 && p.traj <= 4)) note(where + ': 弾道が範囲外', p.name + ' ' + p.traj);
     if (![1, 2, 3].includes(p.grade)) note(where + ': 学年が不正', p.name + ' ' + p.grade);
     if (!fin(p.ht) || p.ht < 150 || p.ht > 205) note(where + ': 身長が不自然', p.name + ' ' + p.ht);
-    if (!fin(p.wt) || p.wt < 45 || p.wt > 130) note(where + ': 体重が不自然', p.name + ' ' + p.wt);
+    if (!fin(p.wt) || p.wt / Math.pow(p.ht / 100, 2) < 15.5 || p.wt > 130) note(where + ': 体重が不自然（BMI15.5未満など）', p.name + ' ' + p.wt + 'kg/' + p.ht + 'cm');
     if (!p.name) note(where + ': 名前なし', p.id);
     if (!['L', 'R'].includes(p.throws) || !['右', '左', '両'].includes(p.bats)) note(where + ': 投打の左右が不正', p.name + p.throws + p.bats);
   });

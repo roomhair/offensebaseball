@@ -66,7 +66,7 @@ console.log('\n[3] 球種・球速による違い（同じコース・同じタ�
 const types = [['ストレート140', { type: 'ストレート', kmh: 142, k: 20 }], ['ストレート115', { type: 'ストレート', kmh: 115, k: 20 }], ['スライダー', { type: 'スライダー', kmh: 122, k: 70 }], ['カーブ', { type: 'カーブ', kmh: 105, k: 75 }], ['チェンジアップ', { type: 'チェンジアップ', kmh: 108, k: 50 }]];
 const typeRes = {};
 for (const [name, p] of types) {
-  const a = collect(700, {}, p, () => BB.gauss() * 45); typeRes[name] = a;
+  const a = collect(3000, {}, p, () => BB.gauss() * 45); typeRes[name] = a;
   const tags = {}; a.forEach(e => { tags[e.bb.tag || '通常'] = (tags[e.bb.tag || '通常'] || 0) + 1; });
   console.log(`  ${name.padEnd(10)} 速度${mean(a, e => e.bb.v).toFixed(0)} 質${mean(a, e => e.bb.q).toFixed(2)} 角度${mean(a, e => e.bb.angle).toFixed(1)}° ${kindShare(a)}  当たり方:${Object.entries(tags).sort((x, y) => y[1] - x[1]).map(([k, v]) => k + Math.round(100 * v / a.length) + '%').join(' ')}`);
 }

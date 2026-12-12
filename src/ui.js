@@ -386,7 +386,7 @@
   function infoModal() {
     var np = S ? S.pros.filter(function (p) { return p.status === '現役'; }).length : 0;
     return { title: 'info', body: '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>チーム情報</h3><button class="btn" data-act="open-team"' + (S ? '' : ' disabled') + '>選手一覧</button><p class="muted" style="font-size:12.5px;margin:0">部員の能力・守備適性・体格を、一覧で見られます。</p></div>' +
-      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>記録</h3><button class="btn" data-act="open-proteam"' + (S ? '' : ' disabled') + '>プロチーム' + (S ? '（現役' + np + '人）' : '') + '</button><p class="muted" style="font-size:12.5px;margin:0">プロ入りした卒業生で作るチームです。9人以上そろうと、2リーグ6チームずつの143試合のシーズンを戦います。年度ごとの順位・ポストシーズン・個人成績・タイトルや、選手の詳細が見られます。</p>' +
+      '<div class="panel" style="display:flex;flex-direction:column;gap:8px"><h3>記録</h3><button class="btn" data-act="open-proteam"' + (S ? '' : ' disabled') + '>プロチーム' + (S ? '（現役' + np + '人）' : '') + '</button><p class="muted" style="font-size:12.5px;margin:0">プロ入りした卒業生で作るチームです。9人以上そろうと、2リーグ6チームずつの<wbr>143試合のシーズンを<wbr>戦います。年度ごとの順位・ポストシーズン・個人成績・タイトルや、選手の詳細が見られます。</p>' +
       '<button class="btn" data-act="open-past"' + (S ? '' : ' disabled') + '>過去大会</button><p class="muted" style="font-size:12.5px;margin:0">地方大会・全国大会・世界大会・宇宙大会の出場と優勝の回数と、年度ごとの大会の成績が見られます。</p></div>' +
       '<button class="btn" data-act="modal-back">閉じる</button>' };
   }
@@ -1625,44 +1625,11 @@
   }
   // 試合前の画面（相手の紹介。まだ「試合開始」を押していない試合）でセーブされたデータは、続きから開いたときも、その画面に戻す（勝手に試合が始まらないように）
   function goNext() { var n = nextAfterMatch(); if (n === 'bracket:world' && S.season && S.season.world && !S.season.worldIntro) { go('worldAdvance'); return; } if (n === 'bracket:space' && S.season && S.season.space && !S.season.spaceIntro) { go('spaceAdvance'); return; } if (n.indexOf('bracket:') === 0) go('bracket', { stage: n.slice(8) }); else go(n); }
-  // 全国優勝で世界大会に進むときの案内画面（「世界大会へ」を押すと、世界大会の組み合わせへ）
-  SCREENS.worldAdvance = function () {
-    var globe = '<svg class="wa-globe" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="wag" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#7fd0ff"/><stop offset=".55" stop-color="#2a7fd4"/><stop offset="1" stop-color="#103a8a"/></radialGradient></defs>' +
-      '<circle cx="60" cy="60" r="52" fill="url(#wag)" stroke="#ffd34d" stroke-width="3"/>' +
-      '<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"><ellipse cx="60" cy="60" rx="52" ry="20"/><ellipse cx="60" cy="60" rx="22" ry="52"/><ellipse cx="60" cy="60" rx="40" ry="52"/><line x1="8" y1="60" x2="112" y2="60"/><line x1="60" y1="8" x2="60" y2="112"/></g>' +
-      '<path d="M84 34l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffd34d" stroke="#fff3b8" stroke-width="1"/></svg>';
-    return topbar() + '<div class="wa">' +
-      '<div class="wa-rays"></div>' +
-      '<div class="wa-in">' +
-        '<div class="wa-eyebrow"><i></i><span>' + S.year + '年度　全国大会 優勝</span><i></i></div>' +
-        globe +
-        '<div class="wa-world">WORLD</div>' +
-        '<h2 class="wa-title">世界大会出場決定！</h2>' +
-        '<p class="wa-text"><b>' + esc(S.school) + '</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、世界の強豪に挑みます。</p>' +
-        '<div class="wa-chips"><span>日本代表</span><span>8チームのトーナメント</span><span>世界一をめざせ</span></div>' +
-      '</div>' +
-      '<button class="wa-btn" data-act="go-world">世界大会へ<span>▶</span></button>' +
-    '</div>';
-  };
-  // 世界大会の決勝で5点差以上をつけて優勝したときの、宇宙大会への案内画面（「宇宙大会へ」を押すと、宇宙大会の組み合わせへ）
-  SCREENS.spaceAdvance = function () {
-    var planet = '<svg class="wa-globe" viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="wsp" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#d9b8ff"/><stop offset=".55" stop-color="#6a3fc4"/><stop offset="1" stop-color="#1c0f55"/></radialGradient></defs>' +
-      '<circle cx="60" cy="60" r="40" fill="url(#wsp)" stroke="#ffd34d" stroke-width="3"/>' +
-      '<ellipse cx="60" cy="62" rx="56" ry="13" fill="none" stroke="#ffd34d" stroke-width="3" transform="rotate(-18 60 62)"/>' +
-      '<g fill="#fff3b8"><circle cx="14" cy="22" r="2"/><circle cx="104" cy="16" r="1.6"/><circle cx="100" cy="98" r="2"/><circle cx="18" cy="96" r="1.5"/></g></svg>';
-    return topbar() + '<div class="wa wa-space">' +
-      '<div class="wa-rays"></div>' +
-      '<div class="wa-in">' +
-        '<div class="wa-eyebrow"><i></i><span>' + S.year + '年度　世界大会 優勝</span><i></i></div>' +
-        planet +
-        '<div class="wa-world">SPACE</div>' +
-        '<h2 class="wa-title">宇宙大会出場決定！</h2>' +
-        '<p class="wa-text"><b>' + esc(S.school) + '</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、太陽系の惑星の強豪に挑みます。</p>' +
-        '<div class="wa-chips"><span>地球代表</span><span>8チームのトーナメント</span><span>宇宙一をめざせ</span></div>' +
-      '</div>' +
-      '<button class="wa-btn" data-act="go-space">宇宙大会へ<span>▶</span></button>' +
-    '</div>';
-  };
+  // 全国優勝で世界大会に進むとき／世界優勝で宇宙大会に進むときの案内画面（ボタンで、その大会の組み合わせへ）。絵と動きは src/champion.js
+  SCREENS.worldAdvance = function () { return topbar() + BB.advHtml('world', S); };
+  SCREENS.spaceAdvance = function () { return topbar() + BB.advHtml('space', S); };
+  AFTER.worldAdvance = function () { BB.advMount(document.querySelector('#app .c2-adv'), 'world'); };
+  AFTER.spaceAdvance = function () { BB.advMount(document.querySelector('#app .c2-adv'), 'space'); };
   SCREENS.growth = function () {
     var L = S.season.lastGrowth || { label: '特訓', official: false, growth: S.season.growth || [], awaken: [] };
     var rules = BB.GROWTH_RULES.concat(BB.DEF_GROWTH_RULES).map(function (r) { return r.label + '：' + Object.keys(r.gain).map(function (k) { return BB.STAT_LABEL[k] + '+' + r.gain[k]; }).join(' '); }).join('　/　');
@@ -1815,7 +1782,7 @@
     }).join('');
     return topbar() + '<div class="panel" style="display:flex;flex-direction:column;gap:10px"><h2>' + esc(title) + '</h2>' + stageTabs +
       (rows.length ? '<div class="tbl-wrap"><table class="t tstats"><tr><th>打順</th><th>守</th><th class="l">選手名</th><th>試合</th><th>打席</th><th>打数</th><th>安打</th><th>二</th><th>三</th><th>本</th><th>打点</th><th>得点</th><th>四死球</th><th>三振</th><th>盗塁</th><th>打率</th><th>出塁率</th><th>長打率</th><th>OPS</th><th>wRC+</th><th>WAR</th></tr>' + body + '</table></div>' +
-        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。WARは<b>143試合に換算</b>した推定値です。' + (games.some(function (g) { return (g.box || []).some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録はまだありません。</p>') +
+        '<p class="muted" style="font-size:12px;margin:0">この大会（' + games.length + '試合）の成績です。打順と守備は、いちばん最近の試合のもの（出ていない選手は「－」で下に）。WARは<b>143試合に換算</b>した推定値です。' + (games.some(function (g) { return (g.box || []).some(function (b) { return b.D == null; }); }) ? '二塁打・三塁打は、記録を始める前の試合では数えていません。' : '') + '</p>' : '<p class="muted">この大会の試合の記録は<wbr>まだありません。</p>') +
       (p && p.fromRec ? '<div class="row"><button class="btn primary" data-act="go-records">記録へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>'
         : '<div class="row"><button class="btn primary" data-act="go-bracket" data-stage="' + stage + '">トーナメント表へ</button><button class="btn" data-act="go-home">ホーム</button></div></div>');
   };

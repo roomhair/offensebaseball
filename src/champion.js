@@ -298,4 +298,82 @@
     // 画面が変わったら止める（要素が外れたかを、ときどき確かめる）
     var chk = setInterval(function () { if (!root.isConnected) { clearInterval(chk); if (live) { try { live.revert(); } catch (e) { } live = null; } } }, 1000);
   };
+
+  // ===== 出場決定の案内（全国優勝→世界大会、世界優勝→宇宙大会）。優勝画面と同じ組み方・同じ絵の描き方 =====
+  var ADV = {
+    world: { from: '全国大会 優勝', en: 'ROAD TO THE WORLD', tn: '世界大会', text: '<b>{S}</b>が、<wbr>世界大会に出場することになりました。<br>日本代表として、<wbr>世界の強豪に挑みます。', chips: ['日本代表', '8チームのトーナメント', '世界一をめざせ'], act: 'go-world', btn: '世界大会へ' },
+    space: { from: '世界大会 優勝', en: 'ROAD TO THE COSMOS', tn: '宇宙大会', text: '<b>{S}</b>が、<wbr>宇宙大会に出場することになりました。<br>地球代表として、<wbr>太陽系の惑星の強豪に挑みます。', chips: ['地球代表', '8チームのトーナメント', '宇宙一をめざせ'], act: 'go-space', btn: '宇宙大会へ' }
+  };
+  var ADV_EMB = {
+    // 線刻の地球儀。日本の位置に赤い印
+    world: function () {
+      var o = '<g class="c2-em"><circle cx="150" cy="120" r="96" fill="#0b1f4d"/><circle cx="150" cy="120" r="96" fill="none" stroke="#e2b84d" stroke-width="2"/>';
+      o += '<g fill="none" stroke="#e2b84d" stroke-width="1" stroke-opacity=".6">';
+      for (var p = -2; p <= 2; p++) { var y = 120 + p * 32, hw = Math.sqrt(96 * 96 - (y - 120) * (y - 120)); o += '<line x1="' + f1(150 - hw) + '" y1="' + y + '" x2="' + f1(150 + hw) + '" y2="' + y + '"/>'; }
+      for (var m = 0; m < 6; m++) o += '<ellipse class="c2-mer2" data-ph="' + (m / 6) + '" cx="150" cy="120" rx="' + f1(96 * Math.abs(Math.cos(m / 6 * Math.PI))) + '" ry="96"/>';
+      o += '</g><path d="M54 120 A96 96 0 0 0 246 120 A96 30 0 0 1 54 120 Z" fill="#000" opacity=".18"/>';
+      o += '<g class="c2-jp"><circle cx="196" cy="92" r="11" fill="none" stroke="#c8102e" stroke-width="1.5" opacity=".7"/><circle cx="196" cy="92" r="5" fill="#c8102e"/></g>';
+      o += '<ellipse cx="150" cy="120" rx="128" ry="26" fill="none" stroke="#e2b84d" stroke-opacity=".45" stroke-width="1" transform="rotate(-10 150 120)"/>';
+      return o + '</g>';
+    },
+    // 太陽系：金の太陽と、惑星の軌道
+    space: function () {
+      var o = '<g class="c2-em"><g fill="none" stroke="#8ff0ff" stroke-width="1">';
+      var orb = [[46, 12, 0.55], [74, 19, 0.45], [104, 27, 0.35], [134, 35, 0.25]];
+      orb.forEach(function (r) { o += '<ellipse cx="150" cy="120" rx="' + r[0] + '" ry="' + r[1] + '" stroke-opacity="' + r[2] + '"/>'; });
+      o += '</g><circle cx="150" cy="120" r="22" fill="#f2c94c"/><circle cx="150" cy="120" r="30" fill="none" stroke="#f2c94c" stroke-opacity=".35"/><path d="M128 120 A22 22 0 0 0 172 120 A22 10 0 0 1 128 120 Z" fill="#c9961f"/>';
+      var pl = [[0, '#b9c0da', 3.5], [1, '#6fb4e6', 5], [2, '#e07a5f', 4.5], [3, '#d9c08a', 7]];
+      pl.forEach(function (q) { o += '<circle class="c2-pl" data-r="' + orb[q[0]][0] + '" data-ry="' + orb[q[0]][1] + '" data-s="' + (q[0] * 1.7 + 0.6) + '" r="' + q[2] + '" fill="' + q[1] + '" cx="' + (150 + orb[q[0]][0]) + '" cy="120"/>'; });
+      return o + '</g>';
+    }
+  };
+  BB.advHtml = function (kind, S) {
+    var A = ADV[kind] || ADV.world;
+    return '<div class="champ2 c2-adv c2-' + kind + '">' +
+      '<svg class="c2-bg" viewBox="0 0 360 640" preserveAspectRatio="xMidYMin slice" aria-hidden="true">' + BG[kind]() + '</svg>' +
+      '<div class="c2-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="c2-in">' +
+      '<div class="c2-eyebrow"><span class="c2-rule"></span><span class="c2-eb">' + S.year + '年度　' + A.from + '</span><span class="c2-rule"></span></div>' +
+      '<div class="c2-en">' + A.en + '</div>' +
+      '<h2 class="c2-title"><span class="c2-tn">' + A.tn + '</span><span class="c2-win c2-win4" data-t="出場決定">出場決定</span></h2>' +
+      '<svg class="c2-emb" viewBox="0 0 300 240" aria-hidden="true">' + ADV_EMB[kind]() + '</svg>' +
+      '<p class="c2-text">' + A.text.replace('{S}', esc(S.school)) + '</p>' +
+      '<div class="c2-chips">' + A.chips.map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' +
+      '<button class="c2-btn" data-act="' + A.act + '">' + A.btn + '<span class="c2-chev" aria-hidden="true"></span></button>' +
+      '</div></div>';
+  };
+  BB.advMount = function (root, kind) {
+    if (live) { try { live.revert(); } catch (e) { } live = null; }
+    if (!root) return;
+    var G = window.gsap, reduce = false;
+    try { reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
+    if (!G || reduce) { root.classList.add('c2-static'); return; }
+    var q = function (sel) { return root.querySelectorAll(sel); };
+    live = G.context(function () {
+      G.timeline({ defaults: { ease: 'power3.out' } })
+        .from(root.querySelector('.c2-bg'), { opacity: 0, duration: 0.6, ease: 'none' })
+        .from(q('.c2-frame'), { opacity: 0, scale: 1.03, duration: 0.7 }, 0.1)
+        .from(q('.c2-eyebrow, .c2-en'), { opacity: 0, y: -8, duration: 0.6, stagger: 0.08 }, 0.25)
+        .from(q('.c2-tn'), { opacity: 0, y: 10, letterSpacing: '0.6em', duration: 0.7 }, 0.4)
+        .from(q('.c2-win'), { opacity: 0, scale: 1.3, duration: 0.55, ease: 'power4.out' }, 0.52)
+        .from(q('.c2-em'), { opacity: 0, scale: 0.85, transformOrigin: '50% 50%', duration: 0.9, ease: 'back.out(1.4)' }, 0.7)
+        .from(q('.c2-text, .c2-chips'), { opacity: 0, y: 8, duration: 0.6, stagger: 0.1 }, 1.0)
+        .from(q('.c2-btn'), { opacity: 0, y: 12, duration: 0.6 }, 1.25)
+        .fromTo(q('.c2-win'), { '--c2-shine': '-30%' }, { '--c2-shine': '130%', duration: 1.1, ease: 'power2.inOut' }, 1.0);
+      var bgm = q('.c2-mer'), em = q('.c2-mer2'), st = { t: 0 };
+      G.to(st, { t: 1, duration: 24, repeat: -1, ease: 'none', onUpdate: function () {
+        bgm.forEach(function (e) { var ph = (+e.getAttribute('data-ph') + st.t / 6) % 1; e.setAttribute('rx', Math.abs(Math.cos(ph * Math.PI)) * 260); });
+        em.forEach(function (e) { var ph = (+e.getAttribute('data-ph') + st.t) % 1; e.setAttribute('rx', Math.abs(Math.cos(ph * Math.PI)) * 96); });
+      } });
+      if (kind === 'world') G.to(q('.c2-jp circle:first-child'), { attr: { r: 16 }, opacity: 0, duration: 1.4, repeat: -1, ease: 'power1.out' });
+      if (kind === 'space') {
+        q('.c2-tw').forEach(function (e, i) { G.to(e, { opacity: 0.2, duration: 1.2 + (i % 4) * 0.4, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: i * 0.3 }); });
+        var pls = q('.c2-pl'), o = { t: 0 }, rot = -10 * Math.PI / 180;
+        G.to(o, { t: 1000, duration: 1000, repeat: -1, ease: 'none', onUpdate: function () {
+          pls.forEach(function (e) { var a = o.t / (+e.getAttribute('data-s') + 2) * 1.6, rx = +e.getAttribute('data-r'), ry = +e.getAttribute('data-ry'); e.setAttribute('cx', 150 + rx * Math.cos(a)); e.setAttribute('cy', 120 + ry * Math.sin(a)); });
+        } });
+      }
+    }, root);
+    var chk = setInterval(function () { if (!root.isConnected) { clearInterval(chk); if (live) { try { live.revert(); } catch (e) { } live = null; } } }, 1000);
+  };
 })(globalThis.BB = globalThis.BB || {});

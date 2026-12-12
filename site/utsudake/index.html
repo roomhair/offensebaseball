@@ -11066,6 +11066,32 @@
             out.push(cur);
         return out;
     }
+    function relaxLongBalance(root) {
+        if (!root || !root.querySelectorAll)
+            return;
+        [].forEach.call(root.querySelectorAll('.muted'), function (e) {
+            if ((e.textContent || '').length < 40)
+                return;
+            e.style.textWrap = '';
+            var cs = getComputedStyle(e);
+            if (String(cs.textWrapStyle || cs.textWrap || '').indexOf('balance') < 0)
+                return;
+            var rg = document.createRange();
+            rg.selectNodeContents(e);
+            var tops = {}, n = 0;
+            [].forEach.call(rg.getClientRects(), function (r) { if (r.width > 0) {
+                var k = Math.round(r.top / 4);
+                if (!tops[k]) {
+                    tops[k] = 1;
+                    n++;
+                }
+            } });
+            if (n >= 4)
+                e.style.textWrap = 'pretty';
+        });
+    }
+    var relaxTimer = null;
+    window.addEventListener('resize', function () { clearTimeout(relaxTimer); relaxTimer = setTimeout(function () { relaxLongBalance(document.getElementById('app')); relaxLongBalance(document.getElementById('modal-root')); }, 200); });
     function wrapProse(root) {
         if (!root || !document.createTreeWalker)
             return;
@@ -11113,6 +11139,7 @@
             [].forEach.call($app.querySelectorAll('.tbl-wrap'), function (e, i) { if (sc[i])
                 e.scrollLeft = sc[i]; });
         wrapProse($app);
+        relaxLongBalance($app);
         if (AFTER[UI.screen])
             AFTER[UI.screen](UI.param);
     }
@@ -11141,6 +11168,7 @@
         if (r.after)
             r.after();
         wrapProse($modal);
+        relaxLongBalance($modal);
         var bg = $modal.querySelector('.modal-bg');
         if (bg)
             bg.scrollTop = 0;

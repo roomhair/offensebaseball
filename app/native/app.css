@@ -16,6 +16,10 @@ html.is-app input, html.is-app textarea { -webkit-user-select: text; user-select
 /* ステータスバーの余白は、ゲーム側（body::before とトップバー）が env(safe-area-inset-top) で取っている */
 html.is-app .toast { bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--ad-h, 0px) + 8px); }
 html.is-app .modal-bg { padding-bottom: calc(var(--ad-h, 0px)); }
+/* 広告バナーはホームバー（Safe Area）の上に出るので、その下のすき間にゲームの画面が透けて見えないように、無地の帯で覆う。
+   広告が出ていないとき（--ad-h が 0）は高さ 0 */
+html.is-app body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; pointer-events: none; background: #000;
+  height: min(env(safe-area-inset-bottom, 0px), calc(var(--ad-h, 0px) * 1000)); }
 
 /* ライセンスの表示 */
 html.is-app .app-licenses { white-space: pre-wrap; word-break: break-word; font-size: 11px; line-height: 1.5; margin: 0; max-height: 60vh; overflow-y: auto; user-select: text; -webkit-user-select: text; }

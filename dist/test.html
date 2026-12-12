@@ -8561,6 +8561,22 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     if (cur) out.push(cur);
     return out;
   }
+  // 行の長さをそろえる指定（.muted の text-wrap: balance）は、2〜3行の短い文はきれいだが、4行以上の説明文では
+  // 1行ずつが短くなって右側が大きく空く。表示したあとに行数を数え、4行以上の説明文だけ普通の詰め方（pretty）にする
+  function relaxLongBalance(root) {
+    if (!root || !root.querySelectorAll) return;
+    [].forEach.call(root.querySelectorAll('.muted'), function (e) {
+      if ((e.textContent || '').length < 40) return;
+      e.style.textWrap = '';
+      var cs = getComputedStyle(e);
+      if (String(cs.textWrapStyle || cs.textWrap || '').indexOf('balance') < 0) return;
+      var rg = document.createRange(); rg.selectNodeContents(e);
+      var tops = {}, n = 0; [].forEach.call(rg.getClientRects(), function (r) { if (r.width > 0) { var k = Math.round(r.top / 4); if (!tops[k]) { tops[k] = 1; n++; } } });
+      if (n >= 4) e.style.textWrap = 'pretty';
+    });
+  }
+  var relaxTimer = null;
+  window.addEventListener('resize', function () { clearTimeout(relaxTimer); relaxTimer = setTimeout(function () { relaxLongBalance(document.getElementById('app')); relaxLongBalance(document.getElementById('modal-root')); }, 200); });
   function wrapProse(root) {
     if (!root || !document.createTreeWalker) return;
     var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), list = [], n;
@@ -8597,7 +8613,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     if (UI.screen === 'title' || UI.screen === 'newgame') stg = '';
     if (stg) document.documentElement.setAttribute('data-stage', stg); else document.documentElement.removeAttribute('data-stage');
     if (sc) [].forEach.call($app.querySelectorAll('.tbl-wrap'), function (e, i) { if (sc[i]) e.scrollLeft = sc[i]; });
-    wrapProse($app);
+    wrapProse($app); relaxLongBalance($app);
     if (AFTER[UI.screen]) AFTER[UI.screen](UI.param);
   }
 
@@ -8615,7 +8631,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       '<div class="mhead"><h2>' + r.title + '</h2><button class="btn small" data-act="modal-back">' + (UI.modalStack.length > 1 ? '◀ 戻る' : '× 閉じる') + '</button></div>' +
       r.body + '</div></div>';
     if (r.after) r.after();
-    wrapProse($modal);
+    wrapProse($modal); relaxLongBalance($modal);
     var bg = $modal.querySelector('.modal-bg'); if (bg) bg.scrollTop = 0;
   }
   BB.openModal = openModal;

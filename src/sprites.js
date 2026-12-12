@@ -307,8 +307,9 @@
     var key = pose === 'bunt' ? 'bunt' : (pose === 'stride' ? 'stride' : (pose === 'stance' ? 'stance' : 'swing')), side = I[flip ? 'L' : 'R'];
     var im = side[key];
     if (!im || !im.complete || !im.naturalWidth) { im = side.stance; if (!im || !im.complete || !im.naturalWidth) return false; }
-    var B = BB.BATTER_PIX.box, px = scale / B.dpu, w = im.naturalWidth * px, h = im.naturalHeight * px;
-    var left = (B.x0 * B.dpu - 1) * px, top = (B.y0 * B.dpu - 1) * px;   // 右打者の絵の左上（足もとから）
+    var B = BB.BATTER_PIX.box, dpu = B.dpu * ((B.mul && B.mul[im === side.stance ? 'stance' : key]) || 1);   // コマごとのドットの細かさ（振り抜きだけ少し細かい）
+    var px = scale / dpu, w = im.naturalWidth * px, h = im.naturalHeight * px;
+    var left = (B.x0 * dpu - 1) * px, top = (B.y0 * dpu - 1) * px;   // 右打者の絵の左上（足もとから）
     ctx.save(); ctx.imageSmoothingEnabled = false;
     ctx.drawImage(im, x + (flip ? -(left + w) : left), y + top, w, h);   // 左打者の絵は、右打者の絵を左右反転したもの（置く位置も反転）
     ctx.restore();

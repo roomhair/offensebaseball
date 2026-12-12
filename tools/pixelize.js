@@ -32,8 +32,9 @@
   // 打者のイラストの読み込みが終わっているか（終わる前に作ると、空のコマがたまってしまう）
   function batterReady() { var IM = BB.BATTER_IMG; return !IM || ['stance', 'load', 'swing', 'bunt'].every(function (k) { return !IM[k] || (IM[k].complete && IM[k].naturalWidth); }); }
 
-  function build(kind, team, pose) {
-    var B = boxOf(kind), HI = B.hi, dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
+  function build(kind, team, pose, mul) {
+    var B = boxOf(kind); if (mul) B.dpu *= mul;   // mul：このコマだけドットを細かくする（打者の振り抜き）
+    var HI = B.hi, dw = Math.ceil((B.x1 - B.x0) * B.dpu), dh = Math.ceil((B.y1 - B.y0) * B.dpu);
     // 1) 今の絵を大きく描く
     var big = document.createElement('canvas'); big.width = dw * HI; big.height = dh * HI;
     var bg = big.getContext('2d'), s = B.dpu * HI, keep = BB.FIG_STYLE;
@@ -126,9 +127,9 @@
   };
   BB.PIXEL_BOX = function (level, kind) { var keep = BB.FIG_STYLE; BB.FIG_STYLE = level; try { return boxOf(kind); } finally { BB.FIG_STYLE = keep; } };
   // 画像を作る（tools/gen_batter_pix.js から呼ぶ）
-  BB.PIXEL_BUILD = function (level, kind, team, pose) {
+  BB.PIXEL_BUILD = function (level, kind, team, pose, mul) {
     var keep = BB.FIG_STYLE; BB.FIG_STYLE = level;
-    try { var p = poseKey(kind, team, pose); return { key: level + '/' + kind + '/' + team + '/' + keyStr(p), url: build(kind, team, p).cv.toDataURL('image/png') }; } finally { BB.FIG_STYLE = keep; }
+    try { var p = poseKey(kind, team, pose); return { key: level + '/' + kind + '/' + team + '/' + keyStr(p), url: build(kind, team, p, mul).cv.toDataURL('image/png') }; } finally { BB.FIG_STYLE = keep; }
   };
   // 先に作っておく（試合中に初めて出るコマを作ると、一瞬止まるので）。少しずつ、間をあけて作る
   var warmT = null;

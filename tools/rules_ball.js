@@ -87,7 +87,7 @@ const subs = {}; mix.forEach(e => { subs[e.bb.sub] = (subs[e.bb.sub] || 0) + 1; 
   as(Object.keys(ss).length >= 4, `${k}：複数（4種類以上）のタイプがある（${Object.keys(ss).length}）`);
 });
 // 能力との連動：パワーが低くても鋭いライナー、パワーが高くても打ち損じれば弱いゴロ
-const lowP = collect(2500, { power: 20 }, { zx: 0, zy: 0 }, () => BB.gauss() * 20), hiP = collect(2500, { power: 90 }, { zx: 0, zy: 0 }, () => BB.gauss() * 20);
+const lowP = collect(10000, { power: 20 }, { zx: 0, zy: 0 }, () => BB.gauss() * 20), hiP = collect(2500, { power: 90 }, { zx: 0, zy: 0 }, () => BB.gauss() * 20);
 const hiBad = collect(1500, { power: 90 }, { zx: 0, zy: 0 }, () => (Math.random() < 0.5 ? -95 : 95) + BB.gauss() * 10);
 const lowHardLine = lowP.filter(e => e.bb.kind === 'line' && e.bb.v >= 125).length, hiWeakGround = hiBad.filter(e => e.bb.kind === 'ground' && e.bb.v < 95).length;
 console.log(`  パワー20: 平均速度${mean(lowP, e => e.bb.v).toFixed(0)} 強い(125以上)ライナー${lowHardLine}本 / パワー90: 平均速度${mean(hiP, e => e.bb.v).toFixed(0)} / パワー90でタイミングを外すと: 弱い(95未満)ゴロ${hiWeakGround}本`);

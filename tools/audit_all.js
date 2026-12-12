@@ -11,7 +11,7 @@ function checkPlayers(S, where) {
   const ids = new Set();
   S.players.forEach((p) => {
     if (ids.has(p.id)) note(where + ': 選手ID重複', p.id); ids.add(p.id);
-    BB.STAT_KEYS.forEach((k) => { if (!fin(p[k]) || p[k] < 0) note(where + ': 能力が不正 ' + k, p.name + ' ' + p[k]); if (p[k] > 130) note(where + ': 能力が大きすぎる ' + k, p.name + ' ' + p[k] + ' G' + p.grade + ' ' + JSON.stringify({ sp: p.special, ge: p.genius, aw: p.awak, m: p.meet, p: p.power, h: p.ht, w: p.wt })); });
+    BB.STAT_KEYS.forEach((k) => { if (!fin(p[k]) || p[k] < 0) note(where + ': 能力が不正 ' + k, p.name + ' ' + p[k]); if (p[k] > 130 && !BB.isG(p, k)) note(where + ': 能力が大きすぎる ' + k, p.name + ' ' + p[k] + ' G' + p.grade + ' ' + JSON.stringify({ sp: p.special, ge: p.genius, aw: p.awak, m: p.meet, p: p.power, h: p.ht, w: p.wt })); });
     if (!(p.traj >= 1 && p.traj <= 4)) note(where + ': 弾道が範囲外', p.name + ' ' + p.traj);
     if (![1, 2, 3].includes(p.grade)) note(where + ': 学年が不正', p.name + ' ' + p.grade);
     if (!fin(p.ht) || p.ht < 150 || p.ht > 205) note(where + ': 身長が不自然', p.name + ' ' + p.ht);

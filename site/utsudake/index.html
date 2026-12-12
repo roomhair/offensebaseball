@@ -3726,7 +3726,7 @@
         }
         return {
             hbp: hbp, inSide: inSide, cx: cxv, cy: cyv,
-            type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
+            type: t, label: info && info.t === t ? BB.pitchLabel(info) : t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
             inZone: BB.pitchPathHit({ zx: zx, zy: zy, mv: mv, hand: hand, ease: ease }),
             ax: zx - mv.dx, ay: zy - mv.dy
         };
@@ -9952,6 +9952,11 @@
                 }
             }
             cur += ch;
+            if (ch === '・' && cur.length >= 3 && w.length - i - 1 >= 3) {
+                out.push(cur);
+                cur = '';
+                continue;
+            }
             if (/[はがをにでともへ）」]/.test(ch) && /[\u3400-\u9fff々\u30a0-\u30ffA-Za-z0-9０-９（「]/.test(nx) && cur.length >= 3 && w.length - i - 1 >= 3) {
                 out.push(cur);
                 cur = '';
@@ -11277,7 +11282,7 @@
             var hn0 = document.getElementById('hud-next');
             if (hn0)
                 hn0.innerHTML = '';
-            hb.innerHTML = '';
+            hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (m.tokkun ? '特訓終了' : '試合終了') + '</span>' + (m.tokkun ? '' : '<span>' + esc(m.us.name) + ' ' + m.R.us + ' - ' + m.R.them + ' ' + esc(m.them.name) + '</span>') + '</div>';
             if (m.tokkun)
                 bc.innerHTML = '<div class="bn pixel">特訓終了</div><button class="btn primary" data-act="m-result">PUSH（結果へ）</button>';
             else
@@ -11681,7 +11686,7 @@
             var e0x = evs[0] || {};
             if (!(e0x.type === 'play' && e0x.ball) && !(e0x.type === 'pitch' && e0x.ball))
                 v.releaseSwing();
-            document.getElementById('pitchinfo').textContent = pitch.type + ' ' + pitch.kmh + 'km/h';
+            document.getElementById('pitchinfo').textContent = (pitch.label || pitch.type) + ' ' + pitch.kmh + 'km/h';
             if (mc.histBatter !== batterId) {
                 mc.hist = [];
                 mc.histBatter = batterId;
@@ -11689,7 +11694,7 @@
             }
             var e0 = evs[0] || {};
             var res = e0.type === 'pitch' ? e0.text : (e0.type === 'steal' ? (e0.swing ? '空振り・' : '') + (e0.success ? '盗塁成功' : '盗塁死') : (e0.short || e0.text || ''));
-            mc.hist.push({ t: pitch.type, kmh: pitch.kmh, res: res, act: input.act, zone: pitch.inZone });
+            mc.hist.push({ t: pitch.label || pitch.type, kmh: pitch.kmh, res: res, act: input.act, zone: pitch.inZone });
             renderPitchHist();
             return playEvents(evs, speedMul(), tok).then(function () { if (alive(tok))
                 afterEvents(evs, tok); });
@@ -12381,7 +12386,7 @@
         }
         else {
             var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
-            status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
+            status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ && !T.champion ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
                 (S.phase === 'nat' && stage === 'pref' ? '<button class="btn primary" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>' : '') +
                 (S.phase === 'world' && stage !== 'world' ? '<button class="btn primary" data-act="go-bracket" data-stage="world">世界大会の組み合わせへ</button>' : '') +
                 (S.phase === 'space' && stage !== 'space' ? '<button class="btn primary" data-act="go-bracket" data-stage="space">宇宙大会の組み合わせへ</button>' : '') +
@@ -12592,7 +12597,7 @@
             var cur = '<div class="season-block"><h4>' + S.year + '年度（進行中）' + statBtn(S.year, S.season.games) + '</h4><div>' + esc(BB.seasonResultText(S)) + '</div>' + gamesList(S.season.games) + '</div>';
             body = cur + S.history.slice().reverse().map(function (h) {
                 return '<div class="season-block"><h4>' + h.year + '年度　' + esc(h.result) + statBtn(h.year, h.games) + '</h4>' + gamesList(h.games) +
-                    '<div style="font-size:12px;margin-top:4px">卒業生：' + h.retirees.map(function (r) { return pn({ id: r.id, name: r.name }) + (r.rank ? '<span class="gold">（' + BB.DRAFT_LABEL[r.rank - 1] + '・' + esc(r.team) + '）</span>' : ''); }).join('、') + '</div></div>';
+                    '<div style="font-size:12px;margin-top:4px">卒業生：' + h.retirees.map(function (r, i, arr) { var sep = i < arr.length - 1 ? '、' : ''; return r.rank ? '<span style="white-space:nowrap">' + pn({ id: r.id, name: r.name }) + '</span><span class="gold">（' + BB.DRAFT_LABEL[r.rank - 1] + '・' + esc(r.team) + '）' + sep + '</span>' : '<span style="white-space:nowrap">' + pn({ id: r.id, name: r.name }) + sep + '</span>'; }).join('') + '</div></div>';
             }).join('');
         }
         else {

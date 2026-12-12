@@ -223,6 +223,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .sb td.tn { text-align: left; white-space: nowrap; min-width: 7em; font-size: 14px; font-family: var(--font-head); }
 .sb td.cur { color: var(--lamp); text-shadow: 0 0 8px rgba(255,207,51,.6); }
 .sb td.tot { color: var(--lamp); border-left: 2px solid #2b5c45; font-size: 19px; }
+@media (max-width: 520px) { .sb { padding: 6px 6px; } .sb td, .sb th { font-size: 13px; padding: 1px 4px; min-width: 1.5em; } .sb th { font-size: 10px; } .sb td.tn { font-size: 11.5px; min-width: 0; } .sb td.tot { font-size: 14px; } }
 
 /* ---------- 試合（グラウンドはセルルック） ---------- */
 .match-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
@@ -541,7 +542,8 @@ table.t tr.click:hover td { background: var(--green-l); }
 .dr-r1.dr-new { animation: drFlip1 1.1s cubic-bezier(.2,1.3,.4,1) both; }
 @keyframes drFlip { from { transform: perspective(600px) rotateX(-70deg) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes drFlip1 { 0% { transform: scale(.6); opacity: 0; } 55% { transform: scale(1.08); opacity: 1; } 100% { transform: none; } }
-.dr-btns { position: sticky; bottom: 8px; justify-content: center; padding: 6px 0; }
+.dr-btns { position: sticky; bottom: calc(8px + var(--ad-h, 0px) + env(safe-area-inset-bottom, 0px));   /* アプリの広告バナーやホームバーの下に隠れないように */
+  justify-content: center; padding: 6px 0; }
 .dr-list { padding-bottom: 8px; }
 .dr-start { animation: awpulse 1.4s ease-in-out infinite; font-size: 18px; padding: 12px 22px; }
 @media (prefers-reduced-motion: reduce) { .champ-title, .champ-sub2, .dr-new, .dr-r1::after, .dr-start, .dr-q, .dr-tally { animation: none; } }
@@ -568,7 +570,7 @@ table.t tr.click:hover td { background: var(--green-l); }
 .preview.ace-match { border-top: 6px solid var(--red); }
 .scout { background: var(--card-2); border-radius: 12px; padding: 8px 14px; border-left: 5px solid var(--clay); }
 .scout p { margin: 5px 0; line-height: 1.8; max-width: 70ch; }
-.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 20px; border-radius: 99px; font-weight: 700; z-index: 90; box-shadow: var(--shadow-lg); }
+.toast { width: max-content; max-width: calc(100vw - 32px); text-align: center; position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 20px; border-radius: 99px; font-weight: 700; z-index: 90; box-shadow: var(--shadow-lg); }
 textarea, input[type=text], select { background: #fff; color: var(--ink); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; font-family: var(--font-body); font-size: 15px; max-width: 100%; }
 textarea { width: 100%; min-height: 90px; font-size: 11px; }
 input[type=range] { width: 200px; max-width: 100%; accent-color: var(--green); }
@@ -3678,7 +3680,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
     else { cxv = zx - (mv.dx || 0) * (1 - gcn); cyv = zy - (mv.dy || 0) * (1 - gcn); }
     return {
       hbp: hbp, inSide: inSide, cx: cxv, cy: cyv,
-      type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
+      type: t, label: info && info.t === t ? BB.pitchLabel(info) : t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
       // ホームベースの形のゾーンに、ボールの一部でもかかればストライク（画面上の二次元で判定）
       inZone: BB.pitchPathHit({ zx: zx, zy: zy, mv: mv, hand: hand, ease: ease }),   // 画面に描かれる軌道のどこかで、一瞬でもベースにかすればストライク
@@ -8096,6 +8098,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       var ch = w[i], nx = w[i + 1] || '';
       if (ch === '（' || ch === '「') { if (cur.length >= 3) { out.push(cur); cur = ''; } }
       cur += ch;
+      if (ch === '・' && cur.length >= 3 && w.length - i - 1 >= 3) { out.push(cur); cur = ''; continue; }
       if (/[はがをにでともへ）」]/.test(ch) && /[\u3400-\u9fff々\u30a0-\u30ffA-Za-z0-9０-９（「]/.test(nx) && cur.length >= 3 && w.length - i - 1 >= 3) { out.push(cur); cur = ''; }
     }
     if (cur) out.push(cur);
@@ -9061,7 +9064,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         (left < 1 ? '' : '<div class="mini-next">次打者：' + pn(nb) + (left < 2 ? '' : '　<span class="muted">次々：</span>' + pn(nb2)) + '</div>');
     } else {
       var hn0 = document.getElementById('hud-next'); if (hn0) hn0.innerHTML = '';
-      hb.innerHTML = '';
+      hb.innerHTML = '<div class="hb-top"><span class="hb-no">' + (m.tokkun ? '特訓終了' : '試合終了') + '</span>' + (m.tokkun ? '' : '<span>' + esc(m.us.name) + ' ' + m.R.us + ' - ' + m.R.them + ' ' + esc(m.them.name) + '</span>') + '</div>';
       if (m.tokkun) bc.innerHTML = '<div class="bn pixel">特訓終了</div><button class="btn primary" data-act="m-result">PUSH（結果へ）</button>';
       else bc.innerHTML = '<div class="bn pixel">' + (m.winner === 'us' ? '勝利！' : '敗戦') + '</div><div class="pixel" style="font-size:20px">' + m.R.us + ' - ' + m.R.them + '</div><button class="btn primary" data-act="m-result">PUSH（試合結果へ）</button>';
     }
@@ -9346,11 +9349,11 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       var e0x = evs[0] || {};
       if (!(e0x.type === 'play' && e0x.ball) && !(e0x.type === 'pitch' && e0x.ball)) v.releaseSwing();
       // 球種・球速は投球後に確定表示
-      document.getElementById('pitchinfo').textContent = pitch.type + ' ' + pitch.kmh + 'km/h';
+      document.getElementById('pitchinfo').textContent = (pitch.label || pitch.type) + ' ' + pitch.kmh + 'km/h';
       if (mc.histBatter !== batterId) { mc.hist = []; mc.histBatter = batterId; mc.histName = (BB.playerById(m, 'us', batterId) || {}).name || ''; }
       var e0 = evs[0] || {};
       var res = e0.type === 'pitch' ? e0.text : (e0.type === 'steal' ? (e0.swing ? '空振り・' : '') + (e0.success ? '盗塁成功' : '盗塁死') : (e0.short || e0.text || ''));
-      mc.hist.push({ t: pitch.type, kmh: pitch.kmh, res: res, act: input.act, zone: pitch.inZone });
+      mc.hist.push({ t: pitch.label || pitch.type, kmh: pitch.kmh, res: res, act: input.act, zone: pitch.inZone });
       renderPitchHist();
       return playEvents(evs, speedMul(), tok).then(function () { if (alive(tok)) afterEvents(evs, tok); });
     }).catch(function (e) { console.error(e); });
@@ -9824,7 +9827,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
         '<div class="row row1"><button class="btn primary" data-act="play-tourney" data-stage="' + stage + '">' + BB.roundName(T, T.round) + 'へ</button><button class="btn" data-act="go-order">オーダー</button><button class="btn" data-act="go-home">ホーム</button></div>';
     } else {
       var r0 = T.champion ? '優勝！' : (T.finishedRound != null ? BB.roundName(T, T.finishedRound) + 'で敗退' : '');
-      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
+      status = '<div class="row"><span class="pixel gold" style="font-size:18px">' + esc(stage === 'space' ? '地球' : stage === 'world' ? '日本' : S.school) + '：' + r0 + '</span>' + (champ && !T.champion ? '<span class="muted">優勝：' + esc(champ.name) + '</span>' : '') + '</div><div class="row brk-btns">' +
         (S.phase === 'nat' && stage === 'pref' ? '<button class="btn primary" data-act="go-bracket" data-stage="nat">全国大会の組み合わせへ</button>' : '') +
         (S.phase === 'world' && stage !== 'world' ? '<button class="btn primary" data-act="go-bracket" data-stage="world">世界大会の組み合わせへ</button>' : '') +
         (S.phase === 'space' && stage !== 'space' ? '<button class="btn primary" data-act="go-bracket" data-stage="space">宇宙大会の組み合わせへ</button>' : '') +
@@ -10026,7 +10029,7 @@ table.t.tap tr[data-act]:active .tapyr, table.t.tap tr[data-act]:active .tapgo {
       var cur = '<div class="season-block"><h4>' + S.year + '年度（進行中）' + statBtn(S.year, S.season.games) + '</h4><div>' + esc(BB.seasonResultText(S)) + '</div>' + gamesList(S.season.games) + '</div>';
       body = cur + S.history.slice().reverse().map(function (h) {
         return '<div class="season-block"><h4>' + h.year + '年度　' + esc(h.result) + statBtn(h.year, h.games) + '</h4>' + gamesList(h.games) +
-          '<div style="font-size:12px;margin-top:4px">卒業生：' + h.retirees.map(function (r) { return pn({ id: r.id, name: r.name }) + (r.rank ? '<span class="gold">（' + BB.DRAFT_LABEL[r.rank - 1] + '・' + esc(r.team) + '）</span>' : ''); }).join('、') + '</div></div>';
+          '<div style="font-size:12px;margin-top:4px">卒業生：' + h.retirees.map(function (r, i, arr) { var sep = i < arr.length - 1 ? '、' : ''; return r.rank ? '<span style="white-space:nowrap">' + pn({ id: r.id, name: r.name }) + '</span><span class="gold">（' + BB.DRAFT_LABEL[r.rank - 1] + '・' + esc(r.team) + '）' + sep + '</span>' : '<span style="white-space:nowrap">' + pn({ id: r.id, name: r.name }) + sep + '</span>'; }).join('') + '</div></div>';   // 「、」が行の頭に来ないよう、前の名前とくっつける
       }).join('');
     } else {
       var obs = S.alumni.map(function (a) { return { p: a, pro: false }; }).concat(S.pros.map(function (p) { return { p: p, pro: true }; }));

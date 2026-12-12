@@ -412,7 +412,7 @@
     else { cxv = zx - (mv.dx || 0) * (1 - gcn); cyv = zy - (mv.dy || 0) * (1 - gcn); }
     return {
       hbp: hbp, inSide: inSide, cx: cxv, cy: cyv,
-      type: t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
+      type: t, label: info && info.t === t ? BB.pitchLabel(info) : t, kmh: kmh, k: k, dur: dur, ease: ease, zx: zx, zy: zy, mv: mv, hand: hand,
       // ボールの一部でもストライクゾーン（本塁の幅×ひざ頭の下〜肩とベルトの中間）をかすめればストライク
       // ホームベースの形のゾーンに、ボールの一部でもかかればストライク（画面上の二次元で判定）
       inZone: BB.pitchPathHit({ zx: zx, zy: zy, mv: mv, hand: hand, ease: ease }),   // 画面に描かれる軌道のどこかで、一瞬でもベースにかすればストライク
